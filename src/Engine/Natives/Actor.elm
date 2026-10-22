@@ -1,0 +1,1007 @@
+module Engine.Natives.Actor exposing (natives)
+
+{-| The `Actor` namespace, as TWP's `actorlib.cpp`: what a script does to
+an actor, and what it asks about one, both on the actor in the game.
+
+Every native takes the actor first, as `Array`/`Table` take the structure
+first (`Array.get(array, index)`), and fails on anything but an actor the
+game has (`Shared.gameActor`).
+
+-}
+
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
+import Dict
+import Ease exposing (Easing)
+import Engine exposing (SceneId)
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation
+import Engine.Direction as Direction exposing (Direction)
+import Engine.Game as Game exposing (Game)
+import Engine.Motor as Motor
+import Engine.Natives.Shared as Shared
+import Engine.Rect as Rect
+import List.Zipper as Zipper
+import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
+
+
+natives : List ( String, Zak.Native Game )
+natives =
+    [ ( "Actor"
+      , Zak.nativeTable
+            [ ( "walk_to", Zak.nativeFunction walkTo )
+            , ( "walk_forward", Zak.nativeFunction walkForward )
+            , ( "stop_walking", Zak.nativeFunction stopWalking )
+            , ( "place_at", Zak.nativeFunction placeAt )
+            , ( "say_line", Zak.nativeFunction sayLine )
+            , ( "shut_up", Zak.nativeFunction shutUp )
+            , ( "play_animation", Zak.nativeFunction playAnimation )
+            , ( "set_state", Zak.nativeFunction setState )
+            , ( "set_costume", Zak.nativeFunction setCostume )
+            , ( "face", Zak.nativeFunction face )
+            , ( "lock_facing", Zak.nativeFunction lockFacing )
+            , ( "unlock_facing", Zak.nativeFunction unlockFacing )
+            , ( "set_use_position", Zak.nativeFunction setUsePosition )
+            , ( "set_hotspot", Zak.nativeFunction setHotspot )
+            , ( "set_layer_visible", Zak.nativeFunction setLayerVisible )
+            , ( "show_layer", Zak.nativeFunction (setLayerVisibleTo True) )
+            , ( "hide_layer", Zak.nativeFunction (setLayerVisibleTo False) )
+            , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSet )
+            , ( "set_interactive", Zak.nativeFunction setInteractive )
+            , ( "set_visible", Zak.nativeFunction setVisible )
+            , ( "show", Zak.nativeFunction (setVisibleTo True) )
+            , ( "hide", Zak.nativeFunction (setVisibleTo False) )
+            , ( "set_offset", Zak.nativeFunction setOffset )
+            , ( "select", Zak.nativeFunction select )
+            , ( "current", Zak.nativeFunction current )
+            , ( "position", Zak.nativeFunction (onActor position) )
+            , ( "facing", Zak.nativeFunction (onActor facing) )
+            , ( "use_position", Zak.nativeFunction (onActor usePosition) )
+            , ( "is_interactive", Zak.nativeFunction (onActor isInteractive) )
+            , ( "is_walking", Zak.nativeFunction (onActor isWalking) )
+            , ( "is_talking", Zak.nativeFunction (onActor isTalking) )
+            , ( "is_animating", Zak.nativeFunction (onActor isAnimating) )
+            , ( "state", Zak.nativeFunction (onActor state) )
+            , ( "in_scene", Zak.nativeFunction inScene )
+            , ( "in_trigger", Zak.nativeFunction inTrigger )
+            ]
+      )
+    ]
+
+
+
+-- ACTIONS
+
+
+{-| An action on the actor `value` stands for: `act` gives back the world
+it changed, and the native gives back `nil`.
+-}
+actOn : World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
+actOn world value act =
+    Shared.gameActor world value
+        |> Result.andThen act
+        |> Result.map (Tuple.pair Nil)
+
+
+{-| `world` with `f` applied to `actor` in the game.
+-}
+update : Actor -> (Actor -> Actor) -> World Game -> World Game
+update actor f =
+    Zak.updateGame (Game.updateActor actor.id f)
+
+
+{-| `Actor.say_line(actor, line, ...)`, TWP's `sayLine(actor, text, ...)`:
+the actor says the lines one after the other, in its own talk color,
+replacing whatever it was saying. A `nil` line is skipped, as
+DeloresDev's `sayLine` does, and with no lines left nothing changes. The
+lines can also come as one array (`Actor.say_line(actor, ["One",
+"Two"])`), as TWP's `sayOrMumbleLine` takes them (`actorlib.cpp`).
+-}
+sayLine : List Value -> World Game -> Result Problem ( Value, World Game )
+sayLine args world =
+    case args of
+        actorValue :: ((_ :: _) as lineValues) ->
+            actOn world
+                actorValue
+                (\actor ->
+                    case sayLineTexts (sayLineValues world lineValues) of
+                        Err other ->
+                            Err (TypeError { expected = "String or nil", got = other })
+
+                        Ok [] ->
+                            Ok world
+
+                        Ok (text :: queued) ->
+                            Ok (update actor (Motor.say (Actor.talkColor world actor) text queued) world)
+                )
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| The lines `say_line` was given: an array's items when the first one is
+an array, as TWP reads them, otherwise the arguments themselves.
+-}
+sayLineValues : World Game -> List Value -> List Value
+sayLineValues world values =
+    case values of
+        ((Array _) as lines) :: _ ->
+            Zak.items lines world |> Maybe.withDefault []
+
+        _ ->
+            values
+
+
+{-| `say_line`'s lines with the `nil`s dropped, or the first value that is
+neither a string nor `nil`.
+-}
+sayLineTexts : List Value -> Result Value (List String)
+sayLineTexts values =
+    List.foldr
+        (\value result ->
+            case value of
+                String text ->
+                    Result.map ((::) text) result
+
+                Nil ->
+                    result
+
+                other ->
+                    Err other
+        )
+        (Ok [])
+        values
+
+
+{-| `Actor.shut_up()`, the reference engine's no-argument `sayLine()`:
+every actor stops talking, its queued lines dropped too
+(`Engine.Motor.silence`).
+-}
+shutUp : List Value -> World Game -> Result Problem ( Value, World Game )
+shutUp args world =
+    case args of
+        [] ->
+            Ok ( Nil, Zak.updateGame (\game -> { game | actors = Dict.map (\_ -> Motor.silence) game.actors }) world )
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Actor.play_animation(actor, animation, loop=false)`, DeloresDev's
+`playAnimation(actor, animation[, loop])`: the actor plays `animation`
+from now on. The name is matched against the actor's costume when it's
+drawn (exact name first, else direction-suffixed, `Engine.Animation.resolve`),
+since only then is the costume's animation list in scope. A native gets
+exactly the arguments the script passed, so the omittable `loop` is two
+argument lists here.
+-}
+playAnimation : List Value -> World Game -> Result Problem ( Value, World Game )
+playAnimation args world =
+    case args of
+        [ actorValue, String name ] ->
+            playAnimationOf world actorValue name False
+
+        [ actorValue, String name, Bool loop ] ->
+            playAnimationOf world actorValue name loop
+
+        [ _, String _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+playAnimationOf : World Game -> Value -> String -> Bool -> Result Problem ( Value, World Game )
+playAnimationOf world actorValue name loop =
+    actOn world
+        actorValue
+        (\actor -> Ok (update actor (Actor.setAnimation name (Animation.Playing { startTime = (Zak.game world).lastFrameTime, loop = loop })) world))
+
+
+{-| `Actor.set_state(object, state, instant=false)`, DeloresDev's
+`objectState(object, state[, INSTANT])`: the object's state label is
+`state` at once, and it plays the animation of the same name, or, with
+`instant`, shows that animation's last frame right away. A state its art
+has no animation for draws nothing, with a warning (`stateWarning`):
+most likely a typo (`design/Objects.md`).
+-}
+setState : List Value -> World Game -> Result Problem ( Value, World Game )
+setState args world =
+    case args of
+        [ objectValue, String name ] ->
+            setStateOf world objectValue name False
+
+        [ objectValue, String name, Bool instant ] ->
+            setStateOf world objectValue name instant
+
+        [ _, String _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+setStateOf : World Game -> Value -> String -> Bool -> Result Problem ( Value, World Game )
+setStateOf world objectValue name instant =
+    actOn world
+        objectValue
+        (\object ->
+            let
+                game =
+                    Zak.game world
+
+                playback =
+                    if instant then
+                        Animation.Settled
+
+                    else
+                        Animation.Playing { startTime = game.lastFrameTime, loop = False }
+
+                warn =
+                    case Actor.stateWarning game.scenes name object of
+                        Just warning ->
+                            Zak.log LogWarning ("Actor.set_state: " ++ warning)
+
+                        Nothing ->
+                            identity
+            in
+            Ok (update object (Actor.setState name playback) world |> warn)
+        )
+
+
+{-| `Actor.set_costume(actor, costume)`, DeloresDev's `actorCostume`: the
+actor wears `costume` from now on, its size included (`Game.actorSize`).
+Every real use swaps to a special costume for a scripted sequence and back.
+-}
+setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
+setCostume args world =
+    case args of
+        [ actorValue, String name ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setCostume name) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.face(actor, direction)`: the actor turns to `direction`
+(`"Front"`/`"Right"`/`"Back"`/`"Left"`) at once. It folds together what
+DeloresDev splits in two, `actorFace` (instant) and `actorTurnTo` (the
+same change over 2 frames), and takes only a direction for now, not their
+`pos|object|actor` targets (`design/Actor Functions.md`).
+-}
+face : List Value -> World Game -> Result Problem ( Value, World Game )
+face args world =
+    case args of
+        [ actorValue, directionValue ] ->
+            actOn world actorValue (\actor -> directionArg directionValue |> Result.map (\direction -> update actor (Actor.setDirection direction) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.lock_facing(actor, direction)`, DeloresDev's
+`actorLockFacing(actor, dir)`: from now on the actor is shown facing
+`direction`, as `Actor.face` takes it, whatever it does, until
+`Actor.unlock_facing`. Its real direction keeps changing underneath
+(`Actor.shownDirection`). DeloresDev's set of directions (`ok_dirs` bits)
+isn't ported: every script locks to one.
+-}
+lockFacing : List Value -> World Game -> Result Problem ( Value, World Game )
+lockFacing args world =
+    case args of
+        [ actorValue, directionValue ] ->
+            actOn world actorValue (\actor -> directionArg directionValue |> Result.map (\direction -> update actor (Actor.setFacingLock (Just direction)) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.unlock_facing(actor)`, DeloresDev's `actorLockFacing(actor, NO)`:
+the actor is shown facing its real direction again.
+-}
+unlockFacing : List Value -> World Game -> Result Problem ( Value, World Game )
+unlockFacing args world =
+    case args of
+        [ actorValue ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setFacingLock Nothing) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+directionArg : Value -> Result Problem Direction
+directionArg value =
+    let
+        wrong =
+            TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = value }
+    in
+    case value of
+        String name ->
+            Direction.fromString name |> Result.fromMaybe wrong
+
+        _ ->
+            Err wrong
+
+
+{-| `Actor.set_use_position(actor, target)`, DeloresDev's
+`actorUsePos(actor, spot)`: where another actor stands to talk to `actor`,
+and which way it faces, copied from `target`'s own use place. `target` is
+usually a spot (`Diner.spotPlayerSandyTalk`), sometimes an object
+(PostOffice's `tape`). The copy is `Fixed`: it stays put while `actor`
+walks, and a script sets it again when it puts `actor` in another scene,
+as DeloresDev's do.
+
+DeloresDev's optional third argument, a facing, isn't ported: no script
+passes it.
+-}
+setUsePosition : List Value -> World Game -> Result Problem ( Value, World Game )
+setUsePosition args world =
+    case args of
+        [ actorValue, targetValue ] ->
+            actOn world
+                actorValue
+                (\actor ->
+                    case Shared.gameActor world targetValue of
+                        Ok target ->
+                            Ok (update actor (Actor.setUsePlace (Actor.Fixed (Actor.resolveUsePlace (Game.actorSize world target) target))) world)
+
+                        Err (TypeError _) ->
+                            Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
+
+                        Err problem ->
+                            Err problem
+                )
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_hotspot(actor, top_left, bottom_right)`, DeloresDev's
+`actorHotspot(actor, point(...), point(...))`: the actor's clickable
+region, from its two corners, relative to its position. `define_actor`
+gives every character a default one.
+-}
+setHotspot : List Value -> World Game -> Result Problem ( Value, World Game )
+setHotspot args world =
+    case args of
+        [ actorValue, topLeft, bottomRight ] ->
+            actOn world
+                actorValue
+                (\actor ->
+                    case ( pointArg world topLeft, pointArg world bottomRight ) of
+                        ( Just from, Just to ) ->
+                            Ok (update actor (Actor.setHotspot { x = from.x, y = from.y, width = to.x - from.x, height = to.y - from.y }) world)
+
+                        _ ->
+                            Err (TypeError { expected = "two { x, y } corner tables", got = topLeft })
+                )
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.set_layer_visible(actor, layer, visible)`: shows or hides one
+of the actor's costume layers, such as its eyes or a hat
+(`Actor.setLayerVisible`).
+-}
+setLayerVisible : List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisible args world =
+    case args of
+        [ actorValue, String layer, Bool visible ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer visible) world))
+
+        [ _, String _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.show_layer(actor, layer)` and `Actor.hide_layer(actor, layer)`,
+DeloresDev's `actorShowLayer` and `actorHideLayer`: `set_layer_visible`
+with `visible` fixed.
+-}
+setLayerVisibleTo : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisibleTo visible args world =
+    case args of
+        [ actorValue, String layer ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer visible) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.use_walkbox_set(actor, useWalkboxes)`, DeloresDev's
+`actorUseWalkboxSet(actor, set)` ("`0` disables walkboxes"): every real
+call (`DefineActors.dinky`) passes `NO`, so it's a plain boolean, not a
+named walkbox set. Without walkboxes the actor walks straight to where it
+goes (`Actor.walkTo`).
+-}
+useWalkboxSet : List Value -> World Game -> Result Problem ( Value, World Game )
+useWalkboxSet args world =
+    case args of
+        [ actorValue, Bool useWalkboxes ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setIgnoresWalkboxes (not useWalkboxes)) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_interactive(object, interactive)`, DeloresDev's
+`objectTouchable(object, state)`: whether the player can hover and click
+the object (`Actor.findAt` skips one that isn't), read back with
+`Actor.is_interactive`. Setting an object's state to `GONE` also makes it
+non-interactive (`Actor.setState`); this is how to make it interactive
+again.
+-}
+setInteractive : List Value -> World Game -> Result Problem ( Value, World Game )
+setInteractive args world =
+    case args of
+        [ objectValue, Bool interactive ] ->
+            actOn world objectValue (\object -> Ok (update object (Actor.setInteractive interactive) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_visible(object, visible)`, TWP's node visibility, which
+both DeloresDev's `actorHidden(actor, state)` and `objectHidden(object,
+state)` set (`actorlib.cpp:286`, `objlib.cpp:401`), with the argument
+flipped: an actor or object that isn't visible isn't drawn and can't be
+touched (`Actor.findAt`). Its `interactive` flag stays as it was, so making
+it visible again makes it touchable again if it was before.
+
+Not ported: TWP's `actorHidden` also stops the camera following the actor
+it hides; no script hides the actor the camera follows. Nor is
+`objectHidden(object)`, the getter form: no script calls it.
+-}
+setVisible : List Value -> World Game -> Result Problem ( Value, World Game )
+setVisible args world =
+    case args of
+        [ objectValue, Bool visible ] ->
+            actOn world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.show(object)` and `Actor.hide(object)`: `set_visible` with
+`visible` fixed.
+-}
+setVisibleTo : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
+setVisibleTo visible args world =
+    case args of
+        [ objectValue ] ->
+            actOn world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR)`,
+DeloresDev's `objectOffset(object, point)` and `objectOffsetTo(object,
+point, time[, curve])`: shifts what's drawn of the object, its hotspot and
+its use position by `{ x, y }` from its position, which itself stays put
+(the `offset` field of `Engine.Actor`). Replaces any earlier offset;
+`{ x = 0, y = 0 }` puts it back. Works on characters too, as in TWP.
+
+With no `time` (or 0) the shift is at once, and stops a slide under way.
+With a `time` in seconds, the offset slides there from wherever it is,
+along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
+(`Delores/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
+wait: a script that needs the slide over waits `time` itself, as
+DeloresDev's scripts do with `breaktime`.
+-}
+setOffset : List Value -> World Game -> Result Problem ( Value, World Game )
+setOffset args world =
+    case args of
+        [ objectValue, pointValue ] ->
+            offsetBy world objectValue pointValue 0 Ease.linear
+
+        [ objectValue, pointValue, timeValue ] ->
+            setOffset [ objectValue, pointValue, timeValue, String "linear" ] world
+
+        [ objectValue, pointValue, Number time, String curveName ] ->
+            if time < 0 then
+                Err (Problem ("Actor.set_offset: a negative time: " ++ String.fromFloat time))
+
+            else
+                case easing curveName of
+                    Just ease ->
+                        offsetBy world objectValue pointValue time ease
+
+                    Nothing ->
+                        Err (Problem ("Actor.set_offset: not a curve: \"" ++ curveName ++ "\" (use LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)"))
+
+        [ _, _, Number _, other ] ->
+            Err (TypeError { expected = "a curve (LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)", got = other })
+
+        [ _, _, other, _ ] ->
+            Err (TypeError { expected = "a time in seconds", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 4, got = List.length args })
+
+
+{-| A slide's curve from its name in scripts (`LINEAR`, `EASE_IN`,
+`EASE_OUT`, `EASE_INOUT` in `Delores/Helpers.zak`), or `Nothing` for any
+other name. These are DeloresDev's interpolation constants
+(`Defines.dinky`):
+
+  - `LINEAR`: `t`;
+  - `EASE_IN`: `t⁴`, slow to start;
+  - `EASE_OUT`: `1 − (1 − t)⁴`, slow to end;
+  - `EASE_INOUT`: `8t⁴` for the first half, mirrored for the second.
+
+DeloresDev defines six curves, and its scripts use four of them:
+`EASE_OUT` (15 times: the inventory's slide-in, the ending), `LINEAR` (7:
+the BookStore's rats, the stars' twinkling, the credits), `EASE_IN` (5:
+the jail door, the ending) and `EASE_INOUT` (2: the BookStore's ladders).
+Left out:
+
+  - `SLOW_EASE_IN` and `SLOW_EASE_OUT`: no script uses them, and in TWP
+    they're the same functions as `EASE_IN` and `EASE_OUT` (`easing.h`);
+  - the `SWING`, `LOOPING` and `STOP_LOOPING` flags combined with a
+    curve: no script uses them on a curve.
+
+The shapes are TWP's (`engines/twp/easing.h`), since DeloresDev's engine
+isn't public: quartic, which `elm-community/easing-functions` has exactly.
+-}
+easing : String -> Maybe Easing
+easing name =
+    case name of
+        "linear" ->
+            Just Ease.linear
+
+        "ease_in" ->
+            Just Ease.inQuart
+
+        "ease_out" ->
+            Just Ease.outQuart
+
+        "ease_inout" ->
+            Just Ease.inOutQuart
+
+        _ ->
+            Nothing
+
+
+offsetBy : World Game -> Value -> Value -> Float -> Easing -> Result Problem ( Value, World Game )
+offsetBy world objectValue pointValue time ease =
+    actOn world
+        objectValue
+        (\object ->
+            pointArg world pointValue
+                |> Result.fromMaybe (TypeError { expected = "an { x, y } offset", got = pointValue })
+                |> Result.map (\offset -> update object (Motor.slide offset time ease) world)
+        )
+
+
+{-| `Actor.select(actor)`: makes `actor` the one the player controls
+(`Game.currentActorId`), and the one `Actor.current()` gives back.
+-}
+select : List Value -> World Game -> Result Problem ( Value, World Game )
+select args world =
+    case args of
+        [ actorValue ] ->
+            actOn world actorValue (\actor -> Ok (Zak.updateGame (\game -> { game | currentActorId = Just actor.id }) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| A `{ x, y }` table's two numbers.
+-}
+pointArg : World Game -> Value -> Maybe Vec2
+pointArg world value =
+    Maybe.map2 vec2 (numberField world value "x") (numberField world value "y")
+
+
+numberField : World Game -> Value -> String -> Maybe Float
+numberField world value name =
+    case Zak.getField name value world of
+        Just (Number n) ->
+            Just n
+
+        _ ->
+            Nothing
+
+
+
+-- MOTION
+
+
+{-| `Actor.walk_to(actor, target[, direction])`, DeloresDev's
+`actorWalkTo(actor, pos|object|actor[, dir])`, through the walkboxes of the
+walker's scene (`Actor.walkTo`, `Game.sceneOf`):
+
+  - `target` an object or another actor (any table with an `_id`, one the
+    game has): to the object's use position, or just short of the actor,
+    facing it (`Actor.approach`), as TWP's `Object::walk`.
+  - `target` a position (`{ x, y }`), with `direction` (`"Front"`/
+    `"Right"`/`"Back"`/`"Left"`, as `Actor.face` takes) for the actor to
+    turn to on arrival, if given.
+
+`direction` only goes with a position: walking to an object already ends
+facing the way the object says (as in TWP, whose `actorWalkTo` takes no
+direction with an object either).
+
+A walk to where the actor already stands is still a walk: `is_walking` is
+`true` until it arrives, on the next frame (`Motor.walk`).
+-}
+walkTo : List Value -> World Game -> Result Problem ( Value, World Game )
+walkTo args world =
+    case args of
+        [ actorValue, targetValue ] ->
+            actOn world
+                actorValue
+                (\walker ->
+                    case Engine.actorId world targetValue of
+                        Just _ ->
+                            Shared.gameActor world targetValue
+                                |> Result.map
+                                    (\target ->
+                                        let
+                                            destination =
+                                                Actor.approach (feet world walker) (Game.actorSize world target) target
+                                        in
+                                        walk walker destination.position destination.facing world
+                                    )
+
+                        Nothing ->
+                            positionArg world targetValue
+                                |> Result.map (\point -> walk walker point Nothing world)
+                )
+
+        [ actorValue, targetValue, directionValue ] ->
+            actOn world
+                actorValue
+                (\walker ->
+                    directionArg directionValue
+                        |> Result.andThen
+                            (\direction ->
+                                positionArg world targetValue
+                                    |> Result.map (\point -> walk walker point (Just direction) world)
+                            )
+                )
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `walk_to`'s target as a position: a `{ x, y }` table, not an object's.
+-}
+positionArg : World Game -> Value -> Result Problem Vec2
+positionArg world value =
+    case ( Engine.actorId world value, pointArg world value ) of
+        ( Nothing, Just point ) ->
+            Ok point
+
+        _ ->
+            Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = value })
+
+
+{-| `world` with `walker` walking to `destination`, where its feet end
+up, then turning to `ending`, if any.
+-}
+walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
+walk walker destination ending world =
+    update walker (Actor.walkTo (Game.actorSize world walker) (Game.sceneOf (Zak.game world) walker).walkRegions destination ending) world
+
+
+{-| `Actor.walk_forward(actor, distance)`, DeloresDev's
+`actorWalkForward`: walks `distance` pixels the way the actor faces
+(`Actor.facing`).
+-}
+walkForward : List Value -> World Game -> Result Problem ( Value, World Game )
+walkForward args world =
+    case args of
+        [ actorValue, Number distance ] ->
+            actOn world
+                actorValue
+                (\walker ->
+                    let
+                        target =
+                            Vector2.add (feet world walker) (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection walker)))
+                    in
+                    Ok (walk walker target Nothing world)
+                )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.stop_walking(actor)`, DeloresDev's `actorStopWalking`: the
+walk ends where the actor is (`Motor.stopWalking`), the mirror of how
+`Actor.shut_up` stops talking.
+-}
+stopWalking : List Value -> World Game -> Result Problem ( Value, World Game )
+stopWalking args world =
+    case args of
+        [ actorValue ] ->
+            actOn world actorValue (\walker -> Ok (update walker Motor.stopWalking world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.place_at(actor, scene, target)`, DeloresDev's
+`actorAt(actor, room, pos|object|actor)`: puts `actor` into `scene`, and
+stops it walking. A character put into the current scene from elsewhere
+enters it (`enterIfArriving`).
+
+  - `target` an object, a spot or another actor (any table with an `_id`,
+    one the game has): at its use position, facing its use direction
+    (`Actor.resolveUsePlace`). A target that belongs to a scene
+    (`_scene_id`, stamped by `define_scene`) must belong to `scene`.
+  - `target` a position (`{ x, y }`): there, facing as it did.
+
+The scene is always given. DeloresDev also has `actorAt(actor, spot)`,
+taking the scene from the spot, which hides a scene change in the call; it
+isn't ported.
+-}
+placeAt : List Value -> World Game -> Result Problem ( Value, World Game )
+placeAt args world =
+    case args of
+        [ actorValue, sceneValue, targetValue ] ->
+            actOn world
+                actorValue
+                (\subject ->
+                    Shared.sceneArg world sceneValue
+                        |> Result.andThen
+                            (\sceneId ->
+                                placeTarget world sceneId targetValue
+                                    |> Result.map
+                                        (\( spot, turn ) ->
+                                            update subject
+                                                (\placed ->
+                                                    Motor.stopWalking placed
+                                                        |> Actor.placeIntoScene (Game.actorSize world placed) spot (Maybe.withDefault placed.direction turn) sceneId
+                                                )
+                                                world
+                                                |> enterIfArriving subject sceneId
+                                        )
+                            )
+                )
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `place_at`'s actor entering the current scene from elsewhere
+(`Actor.runEnter`), as DeloresDev's `actorAt` runs `_enterActor` for an
+actor put into the current room. Moving within a scene isn't entering it.
+-}
+enterIfArriving : Actor -> SceneId -> World Game -> World Game
+enterIfArriving subject sceneId world =
+    if subject.sceneId /= Just sceneId && (Zipper.current (Zak.game world).scenes).id == sceneId then
+        Actor.runEnter sceneId subject world
+
+    else
+        world
+
+
+{-| Where `place_at` puts the actor for `value`, and which way it then
+faces, if `value` says.
+-}
+placeTarget : World Game -> SceneId -> Value -> Result Problem ( Vec2, Maybe Direction )
+placeTarget world sceneId value =
+    case Engine.actorId world value of
+        Just _ ->
+            if (numberField world value "_scene_id" |> Maybe.map round |> Maybe.withDefault sceneId) /= sceneId then
+                Err (TypeError { expected = "an object or spot of that same scene", got = value })
+
+            else
+                Shared.gameActor world value
+                    |> Result.map
+                        (\target ->
+                            let
+                                use =
+                                    Actor.resolveUsePlace (Game.actorSize world target) target
+                            in
+                            ( use.position, Just use.facing )
+                        )
+
+        Nothing ->
+            pointArg world value
+                |> Maybe.map (\point -> ( point, Nothing ))
+                |> Result.fromMaybe (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = value })
+
+
+
+-- QUESTIONS
+
+
+{-| A native on one actor, answered from the actor the game holds for it
+(`Shared.gameActor`).
+-}
+onActor : (Actor -> World Game -> ( Value, World Game )) -> List Value -> World Game -> Result Problem ( Value, World Game )
+onActor answer args world =
+    case args of
+        [ value ] ->
+            Shared.gameActor world value
+                |> Result.map (\actor -> answer actor world)
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.current()`, TWP's `currentActor`: the table of the actor the
+player controls (`Actor.select`). An error before any actor is selected.
+-}
+current : List Value -> World Game -> Result Problem ( Value, World Game )
+current args world =
+    case args of
+        [] ->
+            (Zak.game world).currentActorId
+                |> Maybe.andThen (\id -> Game.actor id (Zak.game world))
+                |> Maybe.map (\actor -> ( Maybe.withDefault Nil actor.zakBehavior, world ))
+                |> Result.fromMaybe (Problem "Actor.current: no actor is selected yet (Actor.select)")
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Actor.position(actor)`: where the actor is in its scene, as a
+`{ x, y }` table (`feet`). A new table on every call, so a script can keep
+one while the actor moves on.
+-}
+position : Actor -> World Game -> ( Value, World Game )
+position actor world =
+    let
+        point =
+            feet world actor
+    in
+    Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
+
+
+{-| `Actor.facing(actor)`: the direction it's shown facing, its lock if it
+has one (`Actor.shownDirection`).
+-}
+facing : Actor -> World Game -> ( Value, World Game )
+facing actor =
+    Tuple.pair (String (Direction.name (Actor.shownDirection actor)))
+
+
+{-| `Actor.use_position(actor)`: where another actor stands to use it, and
+the direction it faces there, as a new `{ x, y, direction }` table
+(`Actor.resolveUsePlace`): the point the engine itself uses for `place_at`
+and doors, TWP's `objectUsePos` and `objectUseDir`.
+-}
+usePosition : Actor -> World Game -> ( Value, World Game )
+usePosition actor world =
+    let
+        use =
+            Actor.resolveUsePlace (Game.actorSize world actor) actor
+    in
+    Zak.newTable
+        [ ( "x", Number use.position.x )
+        , ( "y", Number use.position.y )
+        , ( "direction", String (Direction.name use.facing) )
+        ]
+        world
+
+
+{-| `Actor.is_interactive(object)`: whether the player can act on it, TWP's
+`objectTouchable`.
+-}
+isInteractive : Actor -> World Game -> ( Value, World Game )
+isInteractive actor =
+    Tuple.pair (Bool actor.interactive)
+
+
+{-| `Actor.is_walking(actor)`: whether the actor is walking
+(`Engine.Motor.isWalking`), a walk to where it already stands included,
+until it arrives.
+-}
+isWalking : Actor -> World Game -> ( Value, World Game )
+isWalking actor =
+    Tuple.pair (Bool (Motor.isWalking actor))
+
+
+{-| `Actor.is_talking(actor)`: whether the actor is saying a line, its
+queued ones included (`Engine.Motor.isTalking`).
+-}
+isTalking : Actor -> World Game -> ( Value, World Game )
+isTalking actor =
+    Tuple.pair (Bool (Motor.isTalking actor))
+
+
+{-| `Actor.is_animating(actor)`: whether the actor plays an animation that
+hasn't ended, `"stand"` aside (`Actor.isAnimating`).
+-}
+isAnimating : Actor -> World Game -> ( Value, World Game )
+isAnimating actor =
+    Tuple.pair (Bool (Actor.isAnimating actor))
+
+
+{-| `Actor.state(object)`, DeloresDev's `objectState(object)`: its state
+label, as `Actor.set_state` or its `initial_state` left it, or `nil`.
+-}
+state : Actor -> World Game -> ( Value, World Game )
+state actor =
+    Tuple.pair (actor.state |> Maybe.map String |> Maybe.withDefault Nil)
+
+
+{-| `Actor.in_scene(actor, scene)`: whether the actor is in that scene.
+-}
+inScene : List Value -> World Game -> Result Problem ( Value, World Game )
+inScene args world =
+    case args of
+        [ actorValue, sceneValue ] ->
+            Result.map2 (\actor sceneId -> ( Bool (actor.sceneId == Just sceneId), world ))
+                (Shared.gameActor world actorValue)
+                (Shared.sceneArg world sceneValue)
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.in_trigger(actor, trigger)`, DeloresDev's `isActorInTrigger`:
+whether the actor's feet are inside the trigger's hotspot, where it is in
+the scene (`Actor.absHotspot`), as TWP's `actorInTrigger` tests them
+(`actorlib.cpp:306`, `Object::contains`). By the same rule as the trigger
+callbacks (`Engine.Trigger.update`, `Rect.isPointInside`), but for any
+actor, and any trigger, armed or not, as in TWP.
+
+Unlike TWP, an actor in another scene than the trigger's, or in none, is
+never in it: positions in two scenes can't be compared.
+-}
+inTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
+inTrigger args world =
+    case args of
+        [ actorValue, triggerValue ] ->
+            Result.map2
+                (\actor trigger ->
+                    let
+                        sameScene =
+                            actor.sceneId /= Nothing && actor.sceneId == trigger.sceneId
+                    in
+                    ( Bool (sameScene && Rect.isPointInside (feet world actor) (Actor.absHotspot trigger)), world )
+                )
+                (Shared.gameActor world actorValue)
+                (Shared.gameActor world triggerValue)
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Where an actor stands: a character's feet (`Actor.absAnchor`, with its
+costume's size), an object's own position, since it has no costume.
+-}
+feet : World Game -> Actor -> Vec2
+feet world actor =
+    Actor.absAnchor (Game.actorSize world actor) actor

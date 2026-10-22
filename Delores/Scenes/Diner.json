@@ -1,0 +1,1528 @@
+{
+    "ambientLight": "#cc9c7eff",
+    "background": [
+        "background"
+    ],
+    "name": "Diner",
+    "pixelScale": 4,
+    "sheet": "Diner",
+    "layers": [
+        {
+            "name": [
+                "near_foreground"
+            ],
+            "parallax": 1.3,
+            "zOrder": -2
+        },
+        {
+            "name": [
+                "mid_foreground"
+            ],
+            "parallax": 1.15,
+            "zOrder": -1
+        },
+        {
+            "name": [
+                "sky"
+            ],
+            "parallax": 0.25,
+            "zOrder": 2
+        },
+        {
+            "name": [
+                "hills"
+            ],
+            "parallax": 0.75,
+            "zOrder": 1
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 113,
+                "y": 53
+            },
+            "color": "#f7efb9ff",
+            "innerRadius": 62,
+            "outerRadius": 95
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 21,
+                "y": 71
+            },
+            "color": "#f6efb9ff",
+            "innerRadius": 27,
+            "outerRadius": 45
+        },
+        {
+            "id": 2,
+            "position": {
+                "x": 268,
+                "y": 88
+            },
+            "color": "#94f4d8ff",
+            "innerRadius": 42,
+            "outerRadius": 44,
+            "clipping": {
+                "x": -34,
+                "y": -15,
+                "width": 77,
+                "height": 32
+            }
+        },
+        {
+            "id": 3,
+            "position": {
+                "x": 185,
+                "y": 109
+            },
+            "color": "#dcd7adff",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -47,
+                "y": -3,
+                "width": 81,
+                "height": 48
+            }
+        },
+        {
+            "id": 4,
+            "position": {
+                "x": 285,
+                "y": 109
+            },
+            "color": "#dcd7adff",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -74,
+                "y": -3,
+                "width": 148,
+                "height": 48
+            }
+        },
+        {
+            "id": 5,
+            "position": {
+                "x": 389,
+                "y": 109
+            },
+            "color": "#dcd7adff",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -74,
+                "y": -3,
+                "width": 148,
+                "height": 48
+            }
+        }
+    ],
+    "objects": [
+        {
+            "name": "flies",
+            "kind": "Prop",
+            "zOrder": 61,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "flies1",
+                        "flies2",
+                        "flies3",
+                        "flies4",
+                        "flies5"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 319,
+                "y": 64
+            }
+        },
+        {
+            "name": "MainStreetDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 88,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "door_opening2",
+                        "door_opening1",
+                        "door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "door_opening1",
+                        "door_opening2",
+                        "door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -19,
+                "y": -35,
+                "width": 37,
+                "height": 69
+            },
+            "position": {
+                "x": 109,
+                "y": 63
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 37
+            }
+        },
+        {
+            "name": "hotDog1",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 61,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "state0",
+                    "frames": [
+                        "hotdog1",
+                        "hotdog2",
+                        "hotdog3",
+                        "hotdog4"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -5,
+                "y": -4,
+                "width": 10,
+                "height": 15
+            },
+            "position": {
+                "x": 299,
+                "y": 76
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 45
+            }
+        },
+        {
+            "name": "hotDog2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 62,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "state0",
+                    "frames": [
+                        "hotdog3",
+                        "hotdog4",
+                        "hotdog1",
+                        "hotdog2"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -5,
+                "y": -4,
+                "width": 10,
+                "height": 16
+            },
+            "position": {
+                "x": 308,
+                "y": 76
+            },
+            "usePosition": {
+                "x": -1,
+                "y": 46
+            }
+        },
+        {
+            "name": "hotDog3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "state0",
+                    "frames": [
+                        "hotdog2",
+                        "hotdog3",
+                        "hotdog4",
+                        "hotdog1"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -4,
+                "y": -4,
+                "width": 9,
+                "height": 17
+            },
+            "position": {
+                "x": 317,
+                "y": 76
+            },
+            "usePosition": {
+                "x": -1,
+                "y": 45
+            }
+        },
+        {
+            "name": "hotDog4",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 64,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "state0",
+                    "frames": [
+                        "hotdog4",
+                        "hotdog1",
+                        "hotdog2",
+                        "hotdog3"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -5,
+                "y": -4,
+                "width": 10,
+                "height": 17
+            },
+            "position": {
+                "x": 326,
+                "y": 76
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 47
+            }
+        },
+        {
+            "name": "CashRegister",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 76,
+            "hotspot": {
+                "x": -20,
+                "y": -17,
+                "width": 25,
+                "height": 21
+            },
+            "position": {
+                "x": 170,
+                "y": 81
+            },
+            "usePosition": {
+                "x": -34,
+                "y": 28
+            }
+        },
+        {
+            "name": "sandyCashRegisterSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 181,
+                "y": 107
+            }
+        },
+        {
+            "name": "menu",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 93,
+            "hotspot": {
+                "x": 31,
+                "y": -85,
+                "width": 30,
+                "height": 41
+            },
+            "position": {
+                "x": 167,
+                "y": 116
+            },
+            "usePosition": {
+                "x": 40,
+                "y": 6
+            }
+        },
+        {
+            "name": "counter",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "counter"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 300,
+                "y": 105
+            }
+        },
+        {
+            "name": "sandySpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 211,
+                "y": 112
+            }
+        },
+        {
+            "name": "kitchen",
+            "kind": "Prop",
+            "zOrder": 74,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "kitchen_wall"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 281,
+                "y": 55
+            }
+        },
+        {
+            "name": "spotPlayerSandyTalk",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 136,
+                "y": 106
+            }
+        },
+        {
+            "name": "spotPlayerSandyTalk2",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 196,
+                "y": 121
+            }
+        },
+        {
+            "name": "radio",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 61,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": [
+                        "radio_off"
+                    ]
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "radio_on"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -14,
+                "y": 0,
+                "width": 21,
+                "height": 15
+            },
+            "position": {
+                "x": 423,
+                "y": 74
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 46
+            }
+        },
+        {
+            "name": "cameraPanSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 68,
+                "y": 57
+            }
+        },
+        {
+            "name": "sandyHotDog1Spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 283,
+                "y": 113
+            }
+        },
+        {
+            "name": "sandyHotDog2Spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 290,
+                "y": 113
+            }
+        },
+        {
+            "name": "sandyHotDog3Spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 300,
+                "y": 113
+            }
+        },
+        {
+            "name": "sandyHotDog4Spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 312,
+                "y": 113
+            }
+        },
+        {
+            "name": "counterLights",
+            "kind": "Prop",
+            "zOrder": 52,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "counter_lamps"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 288,
+                "y": 90
+            }
+        },
+        {
+            "name": "doorLights",
+            "kind": "Prop",
+            "zOrder": 75,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "door_lamps"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 109,
+                "y": 51
+            }
+        },
+        {
+            "name": "sandyRansomeSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 183,
+                "y": 112
+            }
+        },
+        {
+            "name": "fireball",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball1",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball2",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball3",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball4",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball5",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "fireball6",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "flare_up",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "flare_loop",
+                    "frames": [
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11"
+                    ]
+                },
+                {
+                    "name": "flare_down",
+                    "frames": [
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                },
+                {
+                    "name": "flare_up_down",
+                    "frames": [
+                        "fire1",
+                        "fire2",
+                        "fire3",
+                        "fire4",
+                        "fire5",
+                        "fire6",
+                        "fire7",
+                        "fire8",
+                        "fire9",
+                        "fire10",
+                        "fire11",
+                        "fire3",
+                        "fire2",
+                        "fire1",
+                        "fire0"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "smoke",
+            "kind": "Prop",
+            "zOrder": 76,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "smoke",
+                    "frames": [
+                        "smoke1",
+                        "smoke2",
+                        "smoke3",
+                        "smoke4",
+                        "smoke5",
+                        "smoke6",
+                        "smoke7",
+                        "smoke8",
+                        "smoke9"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 270,
+                "y": 56
+            }
+        },
+        {
+            "name": "giveHotDogSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 268,
+                "y": 113
+            }
+        },
+        {
+            "name": "getHotDogSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 251,
+                "y": 120
+            }
+        },
+        {
+            "name": "getFoodSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 248,
+                "y": 108
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 45,
+                "y": 45
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 113,
+                "y": 36
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 121,
+                "y": 50
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 101,
+                "y": 48
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 4,
+                "y": 45
+            }
+        },
+        {
+            "name": "hotDogMachine",
+            "kind": "Prop",
+            "zOrder": 53,
+            "position": {
+                "x": 300,
+                "y": 127
+            }
+        },
+        {
+            "name": "jumpSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 108,
+                "y": 108
+            }
+        },
+        {
+            "name": "daveSpot1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 253,
+                "y": 104
+            }
+        },
+        {
+            "name": "daveSpot2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 266,
+                "y": 104
+            }
+        },
+        {
+            "name": "daveSpot3",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 279,
+                "y": 104
+            }
+        },
+        {
+            "name": "flameMinSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 248,
+                "y": 104
+            }
+        },
+        {
+            "name": "flameMaxSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 283,
+                "y": 104
+            }
+        },
+        {
+            "name": "daveTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 252,
+                "y": 120
+            }
+        },
+        {
+            "name": "fireballsObject",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 96,
+            "hotspot": {
+                "x": -1,
+                "y": -37,
+                "width": 65,
+                "height": 26
+            },
+            "position": {
+                "x": 240,
+                "y": 90
+            },
+            "usePosition": {
+                "x": 16,
+                "y": 31
+            }
+        },
+        {
+            "name": "dance_spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 216,
+                "y": 149
+            }
+        }
+    ],
+    "size": {
+        "x": 480,
+        "y": 180
+    },
+    "scaling": [
+        "1.304@166",
+        ".80@98"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 466,
+                    "y": 127
+                },
+                {
+                    "x": 3,
+                    "y": 127
+                },
+                {
+                    "x": 3,
+                    "y": 96
+                },
+                {
+                    "x": 32,
+                    "y": 96
+                },
+                {
+                    "x": 34,
+                    "y": 101
+                },
+                {
+                    "x": 51,
+                    "y": 101
+                },
+                {
+                    "x": 59,
+                    "y": 97
+                },
+                {
+                    "x": 150,
+                    "y": 97
+                },
+                {
+                    "x": 153,
+                    "y": 103
+                },
+                {
+                    "x": 133,
+                    "y": 103
+                },
+                {
+                    "x": 146,
+                    "y": 123
+                },
+                {
+                    "x": 190,
+                    "y": 123
+                },
+                {
+                    "x": 195,
+                    "y": 120
+                },
+                {
+                    "x": 209,
+                    "y": 120
+                },
+                {
+                    "x": 217,
+                    "y": 123
+                },
+                {
+                    "x": 244,
+                    "y": 123
+                },
+                {
+                    "x": 247,
+                    "y": 120
+                },
+                {
+                    "x": 262,
+                    "y": 120
+                },
+                {
+                    "x": 268,
+                    "y": 123
+                },
+                {
+                    "x": 293,
+                    "y": 123
+                },
+                {
+                    "x": 296,
+                    "y": 120
+                },
+                {
+                    "x": 313,
+                    "y": 120
+                },
+                {
+                    "x": 324,
+                    "y": 123
+                },
+                {
+                    "x": 342,
+                    "y": 123
+                },
+                {
+                    "x": 348,
+                    "y": 120
+                },
+                {
+                    "x": 361,
+                    "y": 120
+                },
+                {
+                    "x": 369,
+                    "y": 124
+                },
+                {
+                    "x": 395,
+                    "y": 124
+                },
+                {
+                    "x": 401,
+                    "y": 120
+                },
+                {
+                    "x": 417,
+                    "y": 120
+                },
+                {
+                    "x": 422,
+                    "y": 124
+                },
+                {
+                    "x": 456,
+                    "y": 124
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 167,
+                    "y": 99
+                },
+                {
+                    "x": 174,
+                    "y": 99
+                },
+                {
+                    "x": 187,
+                    "y": 107
+                },
+                {
+                    "x": 372,
+                    "y": 107
+                },
+                {
+                    "x": 388,
+                    "y": 113
+                },
+                {
+                    "x": 184,
+                    "y": 113
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 211,
+                    "y": 96
+                },
+                {
+                    "x": 356,
+                    "y": 96
+                },
+                {
+                    "x": 358,
+                    "y": 104
+                },
+                {
+                    "x": 207,
+                    "y": 104
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 3,
+                    "y": 127
+                },
+                {
+                    "x": 466,
+                    "y": 127
+                },
+                {
+                    "x": 469,
+                    "y": 166
+                },
+                {
+                    "x": 15,
+                    "y": 166
+                }
+            ]
+        }
+    ]
+}

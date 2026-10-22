@@ -5,42 +5,47 @@ module Engine.Scene exposing
     , ObjectKind(..)
     , Scene
     , codec
+    , enableLight
     , entitiesWithZOrder
     , find
     , isVoid
     , layerMeshes
     , make
-    , natives
     , parseScaling
     , runEnter
     , runExit
     , scaleAt
+    , setAmbientLight
+    , setLayerVisible
+    , layerWarning
+    , shownLayerMeshes
+    , setHiddenWalkboxes
+    , setWalkboxVisible
+    , walkboxWarning
     , setZakBehavior
-    , stampCurrent
     , void
     )
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
-Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
+Implementation.md`'s "Geometry vs. behavior" split, and `Delores/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
-"Scene" rather than "Room": the same generalization `design/Overview.md`
-already uses elsewhere, not tied to indoor/room-shaped spaces specifically.
+"Scene" rather than "Room": a more general term, not tied to
+indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
-matching this codebase's own established convention — see `SaveGame.elm`
+matching this codebase's own established convention — see `Engine.SaveGame`
 and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
 The scene's `ambientLight` and `lights` keys are decoded into one
 `lighting` field (`Engine.Lighting`, which documents what each light
-field means). **Most of `objects`** is deliberately
-omitted, though: `objects` is decoded (`ObjectEntry`, below) for its _geometry_ and its
-`animations`, matching exactly what a scene-assembly step (merging this
-with a Zak-defined scene's own behavior tables) needs. A handful of
-other object-level fields not listed in `ObjectEntry` still aren't
-decoded — narrower in scope than "everything `objects[]` has," on
-purpose.
+field means). **Every key in the scene files is decoded**, including a
+few nothing reads yet (objects' `layer`/`usepos2`/`usedir2`, animations'
+`layer`, `ScalingTrigger`s), so Scene Studio can save a scene without
+losing any of it. Encoding writes the keys in the files' own order, so an
+unedited scene encodes back to the same bytes (with `JSON.stringify`'s
+4-space indent).
 
 **`objects[].animations` reuses `Engine.Animation.Animation`/`animationCodec`
 directly, rather than a smaller, bespoke type just for this.** Bank.json's
@@ -49,20 +54,8 @@ own per-object animations are always flat (`{"name": "closed", "frames":
 fits `Animation`'s own `frames`-without-`layers` shape exactly — the same
 real `engines/twp` struct evidence (`Animation`'s own doc) that a flat
 animation and a layered rig animation are the same underlying shape,
-just with `layers` left empty. `Scene.sheet` is denormalized onto each
-one, the same way `Animation`'s own file-level `sheet` already gets
-denormalized onto its entries — which is why `codec`, below, has to read
-`sheet` before it can decode `objects` at all, rather than being one flat
-`Codec.object` pipeline.
-
-**A real loss, worth keeping a trace of**: `Bank.json`'s own per-object
-animation entries also have `loop`/`layer` keys (`loop: 1` once, on
-`trashcanFire`'s `"fire"` animation; `layer: 2` three times, all on debug
-`astar_*` pathfinding markers) — neither has a field on `Animation` to
-land in, so reusing it means both are silently dropped on decode, the
-same as any unrecognized JSON key. Accepted deliberately, given how thin
-that evidence already was (1 and 3 occurrences out of 28 entries) — see
-`Engine.Animation`'s own doc for the fuller writeup of this same trade.
+just with `layers` left empty. They're drawn from the scene's own sheet
+(`Scene.sheet`).
 
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
@@ -101,7 +94,7 @@ over:**
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
   - **Resolved:** `size` (renamed from `roomSize`, JSON key included)
-    decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
+    decodes via the same `AltMath.Vector2.Extra.codec` `Engine.SaveGame`/
     `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
     `Bank.json` was changed to match (originally ported from `.wimpy`'s
@@ -150,36 +143,35 @@ to decode from directly.
 **`objects[]` no longer merges with a `define_scene` table's own fields
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
-instead of a separate bridge type — `Engine.Boot.attachAll`'s existing,
-already-generic by-id matching then attaches any `define_actor` a `.zak`
-file defines for one, the same mechanism every other actor already goes
-through, rather than a scene-specific merge step of its own.
+instead of a separate bridge type — `define_scene` then attaches each
+`define_object` it holds to its object by id (`Engine.Natives.System`'s
+`_attach_scene`).
 
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Color exposing (Color)
 import Color.Extra
-import Dict exposing (Dict)
+import Engine exposing (SceneId)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
-import Engine exposing (ActorId, SceneId, WorldChange(..))
-import Engine.SceneFx as SceneFx
-import Engine.Walkbox exposing (Walkbox)
-import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Engine.Walkbox exposing (Walkbox)
 import Json.Decode as Decode
-import Json.Encode as Encode
+import Set exposing (Set)
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (Problem(..), Value(..), World)
+import Zak exposing (LogLevel(..), Value(..), World)
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -187,6 +179,17 @@ pixels, top-down). `parseScaling` builds it, `scaleAt` reads it.
 -}
 type alias Scale =
     List { y : Float, scale : Float }
+
+
+{-| A scaling curve that takes over from the scene's own (`scaling`)
+while an actor is inside the trigger object named `trigger`
+(MainStreet's park and city hall). Kept so saving a scene doesn't lose
+them; the game doesn't use them yet.
+-}
+type alias ScalingTrigger =
+    { trigger : String
+    , scaling : List String
+    }
 
 
 type alias Scene =
@@ -200,15 +203,35 @@ type alias Scene =
     , objects : List ObjectEntry
     , size : Vec2
     , scaling : List String
+    , scalingTriggers : List ScalingTrigger
     , walkboxes : List Walkbox
+
+    {- The shown walkboxes' regions and visibility graphs
+       (`Engine.Pathfinding.regions`), for every walk in this scene to
+       reuse. Built when the scene loads, and again only when its hidden
+       walkboxes change (`setHiddenWalkboxes`).
+    -}
+    , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
+
+    {- The layers a script has hidden (`Scene.set_layer_visible`), by their
+       number (`LayerEntry.zOrder`). Runtime state, not in the scene's
+       file: every layer starts shown.
+    -}
+    , hiddenLayers : Set Int
+
+    {- The walkboxes a script has hidden (`Scene.set_walkbox_visible`), by
+       name (`Walkbox.name`). Runtime state, not in the scene's file: every
+       walkbox starts shown.
+    -}
+    , hiddenWalkboxes : Set String
     }
 
 
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be *several* frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `Game/AStreet.wimpy`'s own `background` is
+speculative: `Delores/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
@@ -221,7 +244,7 @@ array.
 -}
 type alias LayerEntry =
     { name : List String
-    , parallax : Float
+    , parallax : Vec2
     , zOrder : Int
     }
 
@@ -231,7 +254,7 @@ type alias LayerEntry =
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
 — _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
-`Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
+`Delores/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Default` case).
 
@@ -279,7 +302,7 @@ describes each as mutually exclusive rather than combinable:
     programmatically"_ (`Overview.md:90-92`), no rendering at all.
 
 **Which position-ish fields each kind actually carries, verified by
-cross-tabulating all 44 objects in `Game/Bank.json` against their
+cross-tabulating all 44 objects in `Delores/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
     Kind      position  usePosition  hotspot  useDirection  zOrder
@@ -333,15 +356,11 @@ behavior tables by name) needs: `kind`, position, the use-position/
 direction pair, and `zOrder` (for depth-sorting against `Scene.layers`'
 own `LayerEntry.zOrder`), each present exactly when the `kind` has them
 (see `ObjectKind`'s own doc for exactly which kinds carry which of
-these, verified against real data). Deliberately not the _whole_
-`objects[]` entry — a handful of other object-level fields aren't
-decoded, on purpose (see this module's own doc).
+these, verified against real data).
 
 **`animations` reuses `Engine.Animation.Animation` directly, rather than
 a smaller, bespoke type** — see this module's own doc for why that's a
-real fit (not a stretch) and what's lost by reusing it (`loop`/`layer`,
-real keys on some real entries here, silently dropped since `Animation`
-has no fields for either).
+real fit (not a stretch).
 -}
 type alias ObjectEntry =
     { name : String
@@ -352,91 +371,105 @@ type alias ObjectEntry =
     , useDirection : Maybe Direction
     , zOrder : Maybe Int
     , animations : List Animation
+
+    {- Kept only so saving a scene doesn't lose them; nothing reads them
+       yet. `layer` is the parallax layer the object is drawn on (the sky's
+       stars); `usepos2`/`usedir2` are a second use position and direction,
+       named as in the data.
+    -}
+    , layer : Maybe Int
+    , usepos2 : Maybe Vec2
+    , usedir2 : Maybe Direction
     }
 
 
-{-| Has to read `sheet` before it can decode `objects` at all — each
-`ObjectEntry.animations` entry needs `sheet` denormalized onto it (see
-`ObjectEntry`'s own doc), the same "read this one field first, thread it
-into a nested codec" shape `Engine.Animation.codec` already uses for
-itself. Every other field is an ordinary `Codec.object` composition
-(`sceneCodec`, below) once `sheet` is known.
--}
-codec : Codec Scene
-codec =
-    Codec.build encodeScene decodeScene
-
-
-decodeScene : Decode.Decoder Scene
-decodeScene =
-    Decode.field "sheet" Decode.string
-        |> Decode.andThen (\sheet -> Codec.decoder (sceneCodec sheet))
-
-
-encodeScene : Scene -> Encode.Value
-encodeScene scene =
-    Codec.encoder (sceneCodec scene.sheet) scene
-
-
 {-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
-this module's own doc). `MainStreet.json` has a list of zones instead
-(`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`):
-the first is the scene's base curve, the others take over while an actor is
-inside the named trigger object. Only the base curve is used for now --
-it's decoded as the scene's one curve, and the trigger zones are dropped.
-Encodes back out as the plain flat shape always.
+`parseScaling`), but a scene with scaling trigger zones has a list of
+objects instead (`[{"scaling": [...]}, {"trigger": "scalingBank",
+"scaling": [...]}, ...]`): the entry with no `trigger` is the scene's
+own curve, the others are `ScalingTrigger`s. Encodes back to the same
+shape it was read from: the flat array when there are no triggers.
 -}
-scalingCodec : Codec (List String)
+scalingCodec : Codec ( List String, List ScalingTrigger )
 scalingCodec =
+    let
+        scalingEntryCodec =
+            Codec.object (\trigger scaling -> ( trigger, scaling ))
+                |> Codec.optionalField "trigger" Tuple.first Codec.string
+                |> Codec.field "scaling" Tuple.second (Codec.list Codec.string)
+                |> Codec.buildObject
+
+        fromEntries entries =
+            ( entries
+                |> List.filter (Tuple.first >> (==) Nothing)
+                |> List.head
+                |> Maybe.map Tuple.second
+                |> Maybe.withDefault []
+            , List.filterMap
+                (\( trigger, scaling ) -> Maybe.map (\name -> { trigger = name, scaling = scaling }) trigger)
+                entries
+            )
+    in
     Codec.build
-        (Codec.encoder (Codec.list Codec.string))
+        (\( scaling, triggers ) ->
+            case triggers of
+                [] ->
+                    Codec.encoder (Codec.list Codec.string) scaling
+
+                _ ->
+                    Codec.encoder (Codec.list scalingEntryCodec)
+                        (( Nothing, scaling ) :: List.map (\entry -> ( Just entry.trigger, entry.scaling )) triggers)
+        )
         (Decode.oneOf
-            [ Decode.list Decode.string
-            , Decode.list (Decode.field "scaling" (Decode.list Decode.string))
-                |> Decode.map (List.head >> Maybe.withDefault [])
+            [ Decode.list Decode.string |> Decode.map (\scaling -> ( scaling, [] ))
+            , Decode.list (Codec.decoder scalingEntryCodec) |> Decode.map fromEntries
             ]
         )
 
 
-{-| `enter`/`exit`/`zakBehavior` aren't in the JSON geometry file at all --
+{-| A scene file. `enter`/`exit`/`zakBehavior` aren't in it at all --
 they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(in practice, `Engine.Boot.attachAll`).
+(`Engine.Natives.System`'s `_attach_scene`).
 -}
-sceneCodec : String -> Codec Scene
-sceneCodec sheet =
+codec : Codec Scene
+codec =
     Codec.object
-        (\name background sheet_ pixelScale ambient layers objects size scaling walkboxes lights ->
+        (\ambient background name pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
             { id = 0
             , name = name
             , background = background
-            , sheet = sheet_
+            , sheet = sheet
             , pixelScale = pixelScale
             , lighting = { ambient = ambient, lights = Maybe.withDefault [] lights }
             , layers = layers
             , objects = objects
             , size = size
             , scaling = scaling
+            , scalingTriggers = scalingTriggers
             , walkboxes = walkboxes
+            , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
+            , hiddenLayers = Set.empty
+            , hiddenWalkboxes = Set.empty
             }
         )
-        |> Codec.field "name" .name Codec.string
-        |> Codec.field "background" .background (Codec.list Codec.string)
-        |> Codec.field "sheet" .sheet Codec.string
-        |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
+        |> Codec.field "background" .background (Codec.list Codec.string)
+        |> Codec.field "name" .name Codec.string
+        |> Codec.field "pixelScale" .pixelScale Codec.int
+        |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
-        |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
-        |> Codec.field "size" .size Vector2.codec
-        |> Codec.field "scaling" .scaling scalingCodec
-        |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         -- Optional: a scene with no lights at all (DeloresDev's own Bathroom,
         -- QuickiePal, ...) has no `lights` key -- same `optionalField` +
         -- `nonEmpty` shape `objectEntryCodec` uses for `animations`.
         |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty (.lighting >> .lights)) (Codec.list Lighting.lightCodec)
+        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
+        |> Codec.field "size" .size Vector2.codec
+        |> Codec.field "scaling" (\scene -> ( scene.scaling, scene.scalingTriggers )) scalingCodec
+        |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         |> Codec.buildObject
 
 
@@ -444,9 +477,33 @@ layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
         |> Codec.field "name" .name (Codec.list Codec.string)
-        |> Codec.field "parallax" .parallax Codec.float
+        |> Codec.field "parallax" .parallax parallaxCodec
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject
+
+
+{-| How fast a layer pans with the camera, per axis. A plain number `p`
+is `(p, 1)`: it pans sideways at `p` and vertically with the background,
+as TWP's `parseParallax` reads a number (`room.cpp:54-62`). An `{ x, y }`
+pair sets both, from `.wimpy`'s `(x,y)` (CityHall's and BookStore's
+layers, both taller than the screen). Written back the same way: a
+number when `y` is 1.
+-}
+parallaxCodec : Codec Vec2
+parallaxCodec =
+    Codec.build
+        (\parallax ->
+            if parallax.y == 1 then
+                Codec.encodeToValue Codec.float parallax.x
+
+            else
+                Codec.encodeToValue Vector2.codec parallax
+        )
+        (Decode.oneOf
+            [ Decode.float |> Decode.map (\x -> Vector2.vec2 x 1)
+            , Codec.decoder Vector2.codec
+            ]
+        )
 
 
 {-| Still an ordinary `Codec.object` composition — `kind` is one explicit
@@ -460,28 +517,46 @@ into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
 `useDirection`, which are genuinely absent (not `null`) for the kinds
 that don't carry them.
 
-Parameterized by `sheet` (denormalized onto each `animations` entry) for
-the same reason `Engine.Animation.animationCodec` is — a lambda
-constructor instead of `ObjectEntry` directly, only because
-`Codec.optionalField`'s own `Maybe (List Animation)` needs unwrapping to
-`animations`' real, always-a-list type via `Maybe.withDefault []`, not
-because of the `sheet` parameter itself.
+A lambda constructor instead of `ObjectEntry` directly, because
+`Codec.optionalField`'s `Maybe (List Animation)` is unwrapped to
+`animations`' always-a-list type (`Maybe.withDefault []`).
 -}
-objectEntryCodec : String -> Codec ObjectEntry
-objectEntryCodec sheet =
+objectEntryCodec : Codec ObjectEntry
+objectEntryCodec =
     Codec.object
-        (\name kind position usePosition hotspot useDirection zOrder animations ->
-            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations)
+        (\layer name kind useDirection usedir2 zOrder animations hotspot position usePosition usepos2 ->
+            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer usepos2 usedir2
         )
+        |> Codec.optionalField "layer" .layer Codec.int
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
+        |> Codec.optionalField "useDirection" .useDirection Direction.codec
+        |> Codec.optionalField "usedir2" .usedir2 Direction.codec
+        |> Codec.optionalField "zOrder" .zOrder Codec.int
+        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
+        |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "hotspot" .hotspot Rect.codec
-        |> Codec.optionalField "useDirection" .useDirection Direction.codec
-        |> Codec.optionalField "zOrder" .zOrder Codec.int
-        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))
+        |> Codec.optionalField "usepos2" .usepos2 pairCodec
         |> Codec.buildObject
+
+
+{-| A point written as a `[x, y]` array (`usepos2`), unlike the `{x, y}`
+objects everything else uses.
+-}
+pairCodec : Codec Vec2
+pairCodec =
+    Codec.list Codec.float
+        |> Codec.andThen
+            (\list ->
+                case list of
+                    [ x, y ] ->
+                        Codec.succeed (Vector2.vec2 x y)
+
+                    _ ->
+                        Codec.fail "expected an [x, y] pair"
+            )
+            (\v -> [ v.x, v.y ])
 
 
 {-| `"Default"`/`"Prop"`/`"Trigger"`/`"Spot"`, matching each constructor's
@@ -528,9 +603,9 @@ isVoid scene =
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
-stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
-matching a `define_scene` table by name) sets it -- the decoder
-(`sceneCodec`) defaults it the exact same way for a real, loaded scene.
+stays `Nothing` until `setZakBehavior` (`_attach_scene`, matching a
+`define_scene` table by id) sets it -- the decoder
+(`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
 -}
 make : String -> Scene
@@ -545,8 +620,12 @@ make name =
     , objects = []
     , size = Vector2.vec2 320 defaultHeight
     , scaling = []
+    , scalingTriggers = []
     , walkboxes = []
+    , walkRegions = []
     , zakBehavior = Nothing
+    , hiddenLayers = Set.empty
+    , hiddenWalkboxes = Set.empty
     }
 
 
@@ -558,60 +637,80 @@ defaultHeight =
 
 
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
-role `Actor.setZakBehavior` plays for actors -- `runEnter`/`runExit` try a
-field on it (`"enter"`/`"exit"`).
+role `Actor.setZakBehavior` plays for actors -- `runEnter` hands it to
+`_on_enter_scene`, which runs its `"enter"`, and `runExit` tries its
+`"exit"`.
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Runs this scene's `enter` hook, if its Zak table has one, as
-`enter(self, from_door)` (Dinky's `enter(from_door=null)`; `from_door` is
-always `nil` for now): as a thread the scene owns
-(`Engine.sceneThreadsOwner`), so `enter` can wait, and what it starts
-(Dave's cooking, the Alleyway neon) is the scene's and stops when the scene
-is left. What it queues before its first wait comes back as
-`WorldChange`s. A scene with no `enter` changes nothing.
--}
-runEnter : Scene -> World -> ( List WorldChange, World )
-runEnter scene world =
-    case zakHook "enter" scene world of
-        Just ( selfValue, fnValue ) ->
-            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world
+{-| Enters this scene: calls the Zak global `_on_enter_scene(self,
+from_door)` (`Delores/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
+starts the scene's music and ambience and then runs its own `enter` hook,
+if it has one. `from_door` is always `nil` for now. It runs as a thread
+the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
+it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
+when the scene is left. A scene with no Zak table changes nothing.
 
-        Nothing ->
-            ( [], world )
+What it queues stays queued, in order with the caller's own effects:
+`Scene.enter_from` calls this from inside a script. An error is logged,
+and the world is left as it was.
+-}
+runEnter : Scene -> World game -> World game
+runEnter scene world =
+    case ( scene.zakBehavior, Zak.getGlobal "_on_enter_scene" world ) of
+        ( Just selfValue, Just fnValue ) ->
+            case Zak.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world of
+                Ok ( _, entered ) ->
+                    entered
+
+                Err error ->
+                    Zak.log LogError (Zak.errorToString "" error) world
+
+        ( Just _, Nothing ) ->
+            Zak.log LogError "Undefined Zak global: _on_enter_scene" world
+
+        ( Nothing, _ ) ->
+            world
 
 
 {-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
 (Dinky's `exit()`), then stops every thread the scene owns -- those
-`exit` started too. `exit` is a plain call, so it can't wait: the scene
-it belongs to is going away.
+`exit` started too. `exit` runs as one of the scene's threads, so it ends
+at its first wait: the scene it belongs to is going away. Silently, though,
+where a wait in a plain call is an error: an open issue
+(`design/TWP-like Model.md`, "Open questions").
+
+What it queues stays queued, as for `runEnter`. An error is logged, and
+the scene's threads stop all the same.
 -}
-runExit : Scene -> World -> ( List WorldChange, World )
+runExit : Scene -> World game -> World game
 runExit scene world =
     let
         owner =
             Engine.sceneThreadsOwner scene.id
 
-        ( changes, world1 ) =
+        exited =
             case zakHook "exit" scene world of
                 Just ( selfValue, fnValue ) ->
-                    world
-                        |> Zak.setThreadOwner owner
-                        |> Engine.call fnValue [ selfValue ]
-                        |> Tuple.mapSecond (Zak.setThreadOwner Engine.gameThreadsOwner)
+                    case Zak.startThread owner fnValue [ selfValue ] world of
+                        Ok ( _, world1 ) ->
+                            world1
+
+                        Err error ->
+                            Zak.log LogError (Zak.errorToString "" error) world
 
                 Nothing ->
-                    ( [], world )
+                    world
     in
-    ( changes, Zak.stopThreads owner world1 )
+    Zak.stopThreads owner exited
 
 
 {-| This scene's Zak table and its hook named `fieldName`, if it has both.
 -}
-zakHook : String -> Scene -> World -> Maybe ( Value, Value )
+zakHook : String -> Scene -> World game -> Maybe ( Value, Value )
 zakHook fieldName scene world =
     scene.zakBehavior
         |> Maybe.andThen
@@ -626,178 +725,141 @@ find id scenes =
     Zipper.findFirst (\scene -> scene.id == id) scenes
 
 
-{-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
-to the reserved global `_current_scene` (`nil` for a scene with none).
-A native only sees the `World`, never the game's scenes, so the game stamps
-this before calling into Zak, as it stamps the actors' live state
-(`Actor.refreshLiveState`): before every engine-called global
-(`Main.callZak`), and in `ChangeScene` before the new scene's `enter`, so
-`enter` sees the scene it's entering.
+-- WHAT SCRIPTS CHANGE
+
+
+{-| The scene `id`'s ambient light becomes `color`, until a script changes
+it again (`Scene.set_ambient_light`). It isn't reset when the scene is
+entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
+scene's file only gives its first value. Saves keep it (`Engine.SaveGame`).
 -}
-stampCurrent : Scene -> World -> World
-stampCurrent scene world =
-    Zak.setGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) world
+setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
+setAmbientLight id color =
+    updateLighting id (\lighting -> { lighting | ambient = color })
 
 
-
--- ZAK NATIVES ("Scene.*")
-
-
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`enable_trigger`. Named after the Zak
-table they feed, as `Engine.Actor`'s own `natives`. What they share with
-those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
-since `Engine.Actor` imports this module and not the reverse.
+{-| The scene `id`'s light `lightId` turns on or off
+(`Scene.enable_light`, `Lighting.enableLight`), until a script switches it
+again. Like the ambient, it isn't reset when the scene is entered again,
+and saves keep it.
 -}
-natives : List ( String, Zak.Native )
-natives =
-    [ ( "Scene"
-      , Zak.nativeTable
-            [ ( "enter_from", Zak.nativeFunction enterFromNative )
-            , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_scene") )
-            , ( "transition", Zak.nativeFunction transitionNative )
-            , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
-            ]
-      )
-    ]
+enableLight : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
+enableLight id lightId on =
+    updateLighting id (Lighting.enableLight lightId on)
 
 
-{-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
-`false` queues a `"disable_trigger"` effect, so `trigger` stops reporting
-until the scene is entered again (`Engine.Trigger.disable`). `_on_trigger`
-uses it for a `once` trigger.
+updateLighting : SceneId -> (Lighting -> Lighting) -> Zipper Scene -> Zipper Scene
+updateLighting id update =
+    updateScene id (\scene -> { scene | lighting = update scene.lighting })
 
-`true` is an error for now: whether turning a trigger back on resets it to
-"outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
-ported scene needs it.
+
+{-| The scene `id`'s layer `layer` shows or hides (`Scene.set_layer_visible`)
+until a script switches it again. Like the lights, it isn't reset when the
+scene is entered again, and saves keep it.
 -}
-enableTriggerNative : List Value -> World -> Result Problem ( Value, World )
-enableTriggerNative args world =
-    case args of
-        [ triggerValue, Bool on ] ->
-            case Engine.actorId world triggerValue of
-                Just triggerId ->
-                    if on then
-                        Err (Problem "Scene.enable_trigger: turning a trigger back on isn't supported yet")
+setLayerVisible : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
+setLayerVisible id layer visible =
+    updateScene id
+        (\scene ->
+            { scene
+                | hiddenLayers =
+                    if visible then
+                        Set.remove layer scene.hiddenLayers
 
                     else
-                        Ok ( Nil, Zak.emitEffect "disable_trigger" [ Engine.idValue triggerId ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "a trigger table (with an id field)", got = triggerValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+                        Set.insert layer scene.hiddenLayers
+            }
+        )
 
 
-{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
-live selection (`Engine.currentActorId state`, resolved from the reserved
-`_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.ChangeScene` by `Engine.toWorldChange`
-(the existing, real mechanism `Main.elm`'s `ChangeScene` handler already
-implements in full: finds the destination scene off `door`'s own
-`sceneId`, positions/faces the entering actor at `door`'s own
-`usePosition`/`useDirection`, runs the old scene's `exit` and the new
-scene's `enter` scripts). One argument only, not the real API's broader
-`enterRoom(room|object[,door])` — this engine has no way to enter a scene
-by name/object alone, without a door supplying both the destination *and*
-where to place the arriving actor, so this native doesn't pretend
-otherwise. The selected actor's id travels inside the effect's own args,
-like every other effect's subject, so `Engine.toWorldChange` needs
-nothing but the effect itself.
-
-No validation here beyond resolving `door` to an id: `ChangeScene`'s own
-handler already has real error paths (`ScriptError`, not a crash) for a
-door with no `sceneId`, or a `sceneId` that doesn't resolve to a real
-scene — duplicating those checks here would just be two places that can
-disagree. Nobody selected yet (`Engine.currentActorId state == Nothing`)
-*is* validated here, though, with a real `Problem` rather than a
-silent no-op or a crash — reusing `UndefinedName "_current_actor"`
-rather than inventing a new `Problem` case just for this, since
-that's exactly what's true: the reserved global genuinely isn't bound
-yet.
-
-Leaving a scene stops the threads it owns, as TWP's `exitRoom` stops the
-local ones (`engines/twp/twp.cpp:1725`), and this native does it right
-away (`Zak.stopThreads` on `Engine.sceneThreadsOwner` of the current
-scene, `_current_scene`): in DeloresDev `enterRoom` is synchronous, so the
-old scene's threads stop before the script's next line. A door's verb
-belongs to the actor's action, not the scene, so it carries on (TWP has to
-spare the calling thread for that). Before the first scene, there's no
-current scene and nothing to stop. So does the thread that called it, if it's still
-running: only a suspended thread can be stopped. The scene change itself
-is still deferred until Main applies the effect, so the old scene's exit
-hook runs after its threads have stopped.
+{-| A warning for a layer number `scene` has no layer for: the background
+is 0, the others are in its file. `Nothing` when it has one.
 -}
-enterFromNative : List Value -> World -> Result Problem ( Value, World )
-enterFromNative args world =
-    case args of
-        [ doorValue ] ->
-            case ( Engine.currentActorId world, Engine.actorId world doorValue ) of
-                ( Just actorId, Just doorId ) ->
-                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (stopCurrentSceneThreads world) )
+layerWarning : Int -> Scene -> Maybe String
+layerWarning layer scene =
+    if List.member layer (List.map .zOrder (allSceneLayers scene)) then
+        Nothing
 
-                ( Nothing, _ ) ->
-                    Err (UndefinedName "_current_actor")
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
+    else
+        Just
+            (scene.name
+                ++ " has no layer "
+                ++ String.fromInt layer
+                ++ " (its layers: "
+                ++ String.join ", " (List.map (.zOrder >> String.fromInt) (allSceneLayers scene))
+                ++ ")"
+            )
 
 
-{-| Stops the threads of the scene `Scene.current()` returns, if any.
+{-| The scene `id`'s walkbox `name` shows or hides
+(`Scene.set_walkbox_visible`) until a script switches it again, and its
+walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
+merged walkbox polygon. Walks already under way keep their path, as in
+TWP. Like the layers, it isn't reset when the scene is entered again;
+saves keep it (`Engine.SaveGame`).
 -}
-stopCurrentSceneThreads : World -> World
-stopCurrentSceneThreads world =
-    case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
-        Just id ->
-            Zak.stopThreads (Engine.sceneThreadsOwner id) world
+setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
+setWalkboxVisible id name visible =
+    updateScene id
+        (\scene ->
+            setHiddenWalkboxes
+                (if visible then
+                    Set.remove name scene.hiddenWalkboxes
 
-        Nothing ->
-            world
+                 else
+                    Set.insert name scene.hiddenWalkboxes
+                )
+                scene
+        )
 
 
-{-| `Scene.transition(name, time)` — queues a `"start_fx"` effect naming a
-whole-screen scene effect (`"blinds_up"`/`"blinds_down"`/`"fade_in"`/
-`"fade_out"`, `Engine.SceneFx.fromName`'s own vocabulary) and its
-duration in seconds, bridged into `Engine.WorldChange.StartFx` by
-`Engine.toWorldChange`. Fire-and-continue, like every other native
-here and in `Engine.Actor` — does **not** block scene changes or anything
-else queued after it; a script waits out the effect's own duration
-itself, explicitly, via `Thread.wait_for(time)`, matching both real
-DeloresDev's own `overlayColorTo(...)`/`breaktime(...)` idiom and real
-`engines/twp`'s own `roomFade(...)`/`breaktime(...)` idiom (neither
-reference engine fires a scene-transition effect automatically — see
-`Main.elm`'s `ChangeScene` handler, which used to).
-
-Validated against `SceneFx.fromName` itself (not a separately-maintained
-list of valid names here) so this native and the actual `WorldChange`
-construction in `Engine.toWorldChange` can never disagree about which names are
-real.
+{-| `scene` with exactly the walkboxes `hidden` hidden, and its walk regions
+rebuilt from the others. Hiding what's already hidden rebuilds nothing, so
+an `enter` that hides the same walkboxes on every visit costs nothing.
 -}
-transitionNative : List Value -> World -> Result Problem ( Value, World )
-transitionNative args world =
-    case args of
-        [ String name, Number time ] ->
-            case SceneFx.fromName name time of
-                Just _ ->
-                    Ok ( Nil, Zak.emitEffect "start_fx" [ String name, Number time ] world )
+setHiddenWalkboxes : Set String -> Scene -> Scene
+setHiddenWalkboxes hidden scene =
+    if hidden == scene.hiddenWalkboxes then
+        scene
 
-                Nothing ->
-                    Err (Problem ("Scene.transition: unknown effect name " ++ name))
+    else
+        { scene
+            | hiddenWalkboxes = hidden
+            , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+        }
 
-        [ String _, other ] ->
-            Err (TypeError { expected = "a number (duration in seconds)", got = other })
 
-        [ other, _ ] ->
-            Err (TypeError { expected = "an effect name string", got = other })
+{-| A warning for a walkbox name `scene` has none called: most walkboxes
+have no name, and only the named ones can be hidden. `Nothing` when it has
+one.
+-}
+walkboxWarning : String -> Scene -> Maybe String
+walkboxWarning name scene =
+    let
+        names =
+            List.filterMap .name scene.walkboxes
+    in
+    if List.member name names then
+        Nothing
 
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+    else if List.isEmpty names then
+        Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (none of its walkboxes has a name)")
+
+    else
+        Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
+
+
+updateScene : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene
+updateScene id update scenes =
+    Zipper.map
+        (\scene ->
+            if scene.id == id then
+                update scene
+
+            else
+                scene
+        )
+        scenes
 
 
 {-| Parses `Scene.scaling`'s `"<scale>@<y>"` strings (e.g. `"1.304@166"`,
@@ -865,7 +927,7 @@ scaleFrom previous rest y =
 -- GEOMETRY / Z-ORDER HELPERS (shared by the WebGL renderer below)
 
 
-{-| `background` treated as one more `LayerEntry` (`parallax = 1`, the
+{-| `background` treated as one more `LayerEntry` (`parallax = (1, 1)`, the
 same "pans at the normal rate" default every real per-object parallax
 value already falls back to when absent) at `zOrder = 0`, sorting it in
 alongside `scene.layers` -- matching `Tools/SceneStudio.elm`'s own
@@ -873,7 +935,7 @@ alongside `scene.layers` -- matching `Tools/SceneStudio.elm`'s own
 -}
 allSceneLayers : Scene -> List LayerEntry
 allSceneLayers scene =
-    LayerEntry scene.background 1 0
+    LayerEntry scene.background (Vector2.vec2 1 1) 0
         :: scene.layers
         |> List.sortBy .zOrder
 
@@ -970,8 +1032,9 @@ single mesh, plus the two per-layer values `entitiesWithZOrder` still
 needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
 -}
 type alias LayerMesh =
-    { sortKey : Int
-    , parallax : Float
+    { zOrder : Int
+    , sortKey : Int
+    , parallax : Vec2
     , mesh : Mesh Vertex
     }
 
@@ -986,11 +1049,20 @@ layerMeshes atlas sheet scene =
     allSceneLayers scene
         |> List.map
             (\layer ->
-                { sortKey = layerZOrder layer.zOrder
+                { zOrder = layer.zOrder
+                , sortKey = layerZOrder layer.zOrder
                 , parallax = layer.parallax
                 , mesh = tilesMesh atlas sheet layer.name
                 }
             )
+
+
+{-| The layer meshes `scene` shows: every one but those a script has
+hidden (`hiddenLayers`).
+-}
+shownLayerMeshes : Scene -> List LayerMesh -> List LayerMesh
+shownLayerMeshes scene meshes =
+    List.filter (\mesh -> not (Set.member mesh.zOrder scene.hiddenLayers)) meshes
 
 
 {-| Lays out a layer's frame names left-to-right, into one combined mesh:
@@ -1042,15 +1114,15 @@ type alias Vertex =
 (post camera/parallax) to clip space -- see `Main.elm`'s own projection
 builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
-`parallax` together compute `-camera.x * layer.parallax` in the vertex
-shader. `atlas` is the loaded sprite-sheet texture every entity built
+`parallax` together compute `-camera * layer.parallax`, per axis, in the
+vertex shader. `atlas` is the loaded sprite-sheet texture every entity built
 here samples from. No lighting: tile art is never lit, it's already
 painted with the scene's light (`Engine.Lighting`).
 -}
 type alias Uniforms =
     { projection : Mat4
     , cameraOffset : V2.Vec2
-    , parallax : Float
+    , parallax : V2.Vec2
     , atlas : Texture
     }
 
@@ -1063,7 +1135,7 @@ attribute vec2 position;
 attribute vec2 uv;
 uniform mat4 projection;
 uniform vec2 cameraOffset;
-uniform float parallax;
+uniform vec2 parallax;
 varying vec2 vUv;
 
 void main () {
@@ -1097,7 +1169,7 @@ void main () {
 {-| One layer's entity: its prebuilt mesh, drawn with the camera and the
 layer's parallax as uniforms.
 -}
-layerEntity : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity
+layerEntity : Mat4 -> Vec2 -> Vec2 -> Texture -> Mesh Vertex -> Entity
 layerEntity projection camera parallax atlas mesh =
     WebGL.entityWith
         [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
@@ -1106,7 +1178,7 @@ layerEntity projection camera parallax atlas mesh =
         mesh
         { projection = projection
         , cameraOffset = toGL camera
-        , parallax = parallax
+        , parallax = toGL parallax
         , atlas = atlas
         }
 

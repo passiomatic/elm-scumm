@@ -1,0 +1,116 @@
+# ----------------------------------------------------------------------------
+#
+#  Inventory, ported from real DeloresDev's own
+#  `Scripts/Helpers/InventoryHelpers.dinky` -- same model, same names
+#  (underscored): an inventory item is a plain Zak table, defined with
+#  `define_inventory` and kept separate from any scene object (picking up a
+#  scene object means `pickup_object(Items.bottle)` *plus* the scene
+#  object hiding itself -- the caller's job, exactly as in the real game).
+#  Items live in `Delores/Items.zak`'s `Items` table.
+#
+#  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
+#  of item tables. The engine draws the *current* actor's items, asking
+#  every frame through `Inventory.view` (below) -- so, unlike DeloresDev,
+#  there is no `refreshInventory()` to remember to call after a change.
+#
+#  Divergences, deliberate:
+#    - `pickup_object` skips an item the actor already has (the real one
+#      appends a duplicate).
+#    - No slide-in animation, and so no inventory open/close sounds: the
+#      inventory is always shown for now (`design/Inventory.md`).
+#    - No `pickup_sound`: no item sets one, so a pickup always plays
+#      `Sounds.pickup`.
+#    - Real `base_inventory` (`get_icon`, attached via `setdelegate`) has
+#      no counterpart: Zak has no delegates, and `get_value(item,
+#      item.icon)` (`SystemHelpers.zak`) already does what `get_icon` did.
+#
+# ----------------------------------------------------------------------------
+
+# Actor `_key` (its name) -> array of item tables. Only touch it through the functions
+# below (real `GLOBAL(inventory)`'s own rule). `const`: the table itself is
+# never replaced, only its entries.
+const _inventory = {}
+
+# Every name `define_inventory` has seen -- rejects a second definition
+# under the same name (real `master_inventory_list`).
+const _inventory_names = []
+
+# Real `_defineInventory` (`InventoryHelpers.dinky:26-38`).
+let define_inventory = function(name, table):
+    if not Table.contains(table, "icon"):
+        error(String.format("Inventory %s has no 'icon' defined", [name]))
+    end
+    if Array.contains(_inventory_names, name):
+        error(String.format("Inventory %s already defined.", [name]))
+    end
+    Array.push(_inventory_names, name)
+    table._key = name
+    table._is_inventory = true
+    _check_verbs(table, String.format("Items.%s", [name]))
+    return table
+end
+
+# Real `getInventory` -- the actor's own array, created on first use.
+let get_inventory = function(actor):
+    if not Table.contains(_inventory, actor._key):
+        Table.set(_inventory, actor._key, [])
+    end
+    return Table.get(_inventory, actor._key)
+end
+
+# Real `setInventory` -- replaces the actor's whole array (e.g. after
+# filtering it).
+let set_inventory = function(actor, items):
+    Table.set(_inventory, actor._key, items)
+    return nil
+end
+
+# Real `inInventory` -- identity membership, for the current actor unless
+# another is given.
+let in_inventory = function(object, actor = nil):
+    if actor == nil:
+        actor = Actor.current()
+    end
+    return Array.contains(get_inventory(actor), object)
+end
+
+# Real `pickupObject` (`InventoryHelpers.dinky:123-157`), minus the
+# slide-in: plays the pickup sound unless `silent`.
+let pickup_object = function(object, actor = nil, silent = false):
+    if actor == nil:
+        actor = Actor.current()
+    end
+    if not ("_is_inventory" in object):
+        Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
+        return nil
+    end
+    if not in_inventory(object, actor):
+        Array.push(get_inventory(actor), object)
+    end
+    if not silent:
+        Sound.play(Sounds.pickup)
+    end
+    return nil
+end
+
+# Real `removeInventory`.
+let remove_inventory = function(object, actor = nil):
+    if actor == nil:
+        actor = Actor.current()
+    end
+    Array.remove(get_inventory(actor), object)
+    return nil
+end
+
+# What the engine reads to draw the inventory row: `Inventory.view(actor)`,
+# asked once per frame for the current actor (`guide/Inventory.md`). It
+# gives back the actor's items, in pickup order, each paired with its
+# resolved icon frame name (`icon` may be a function -- real `get_icon`).
+# Read-only: the engine keeps nothing of the state it changes but logs.
+const Inventory = {
+    view = function(actor):
+        return Array.map(get_inventory(actor), function(item):
+            return { item = item, icon = get_value(item, item.icon) }
+        end)
+    end
+}

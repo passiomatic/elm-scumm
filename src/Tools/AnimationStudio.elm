@@ -2,7 +2,7 @@ port module Tools.AnimationStudio exposing (main)
 
 {-| A small standalone viewer for DeloresDev's real animation assets —
 separate from the actual game (`Main.elm`).
-Loads the real `Animation/DeloresAnimation.json` rig and the real
+Loads the real `Costumes/DeloresAnimation.json` costume and the real
 `SpriteSheets/Delores.json` atlas over HTTP, and renders the picked
 animation using CSS alone (`background-position` cropping a `<div>`
 against the real `SpriteSheets/Delores.png`) — no WebGL, no `elm-canvas`,
@@ -35,24 +35,23 @@ other layer (`eyes_left`/`eyes_right`/`blink`/both hats) is an optional
 overlay or alternation, so left out of the *composited* preview — they
 still show up in the layer list below, just not stacked into one
 character. Compositing the general case (head-swapping, hats,
-lip-syncing to a `blink`/`eyes_*` layer) is real, separate work.
+lip-syncing to a `blink`/`eyes_*` layer) is real, separate work. A flat
+animation (`Frames`, e.g. in `DeloresDancingAnimation`) shows its one
+layer of frames.
 
-**Playback is one shared frame counter, not truly per-layer.** Different
-layers can have different frame counts (a `body` walk cycle might have 9
-frames, a `head1` alternative just 1) — advancing one counter and
-wrapping each layer's own frame list independently (`modBy (length of
-its own frames)`) keeps everything synchronized without needing a
-separate clock per layer. The rate itself comes from the picked
-animation's own `fps` when set, else a default — real per-*layer* `fps`
-overrides (`Engine.Animation.Layer.fps`, genuinely present on some real
-layers) are **not** respected yet, a deliberate simplification, not an
-oversight.
+**Playback is the game's own (`Engine.Animation`).** The studio keeps a
+clock, `elapsedMs`, and each layer shows the frame `Animation.frameAt`
+gives for it, at the layer's own `fps`, moved by its frame's offset
+(`Animation.offsetAt`), exactly as the game draws it. With Loop off,
+playing stops once the animation is finished (`Animation.isFinished`).
+Clicking a thumbnail moves the clock to that frame of that layer.
 -}
 
 import Browser
 import Browser.Events
+import AltMath.Vector2 exposing (Vec2)
 import Codec
-import Engine.Animation as Animation exposing (Animation, Content(..), Layer)
+import Engine.Animation as Animation exposing (Animation, Content(..), Costume, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
 import Html exposing (Html, div, option, optgroup, select, text)
@@ -61,6 +60,7 @@ import Html.Events exposing (onCheck, onClick, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
+import Manifest
 import Phosphor
 import Task
 import Time
@@ -114,15 +114,6 @@ thumbnailSize =
     32
 
 
-{-| Playback rate when the picked animation itself doesn't set `fps` —
-see this module's own doc for why per-layer `fps` isn't respected yet
-either.
--}
-defaultFps : Float
-defaultFps =
-    8
-
-
 main : Program (Maybe String) Model Msg
 main =
     Browser.element
@@ -133,23 +124,22 @@ main =
         }
 
 
-{-| Remembers the last successfully-loaded animation rig's own file
+{-| Remembers the last successfully-loaded costume's own file
 name (e.g. `"DeloresAnimation.json"`) in `localStorage`, keyed on the
 host page's own JS -- see `animation-studio.html`, and `SceneStudio`'s
 own `saveLastSceneFileName` (this tool's port mirrors it exactly, down
 to the reasoning: only the *name* is persisted, looked up fresh under
-`Animation/` on the next startup, not an arbitrary dropped file from
+`Costumes/` on the next startup, not an arbitrary dropped file from
 elsewhere on disk).
 -}
 port saveLastAnimationFileName : String -> Cmd msg
 
 
 {-| `NotLoaded` is the real startup state now -- this tool no longer
-fetches a fixed rig on its own: it waits for an animation JSON to be
+fetches a fixed costume on its own: it waits for an animation JSON to be
 dropped onto it, and only then kicks off `Loading` the corresponding
-spritesheet over `Http`, resolved from the dropped rig's own `sheet`
-field (see `Engine.Animation`'s own doc -- denormalized onto every
-`Animation`, the same way `Engine.Scene.Scene.sheet` works).
+spritesheet over `Http`, resolved from the dropped costume's own `sheet`
+(`Engine.Animation.Costume`).
 -}
 type Load a
     = NotLoaded
@@ -159,10 +149,13 @@ type Load a
 
 
 type alias Model =
-    { rig : Load (List Animation)
+    { costume : Load Costume
     , spriteSheet : Load SpriteSheet
     , selectedAnimationName : String
-    , frameIndex : Int
+    {- How far into the selected animation the preview is, in
+       milliseconds: its clock (see this module's own doc).
+    -}
+    , elapsedMs : Float
     , playing : Bool
     , looping : Bool
     , zoom : Float
@@ -176,20 +169,20 @@ type Msg
     | PickedZoom Float
     | ClickedPlayStop
     | ToggledLoop Bool
-    | PickedFrame Int
-    | Tick
+    | PickedFrame Layer Int
+    | Tick Float
     | DroppedAnimationFile File
     | GotDroppedAnimationFileContent String String
     | DragEnteredDropZone
     | DragLeftDropZone
-    | GotRememberedRig (Result Http.Error (List Animation))
+    | GotRememberedCostume (Result Http.Error Costume)
 
 
 {-| `flags` is whatever `animation-studio.html`'s own bootstrap script
 read out of `localStorage` before starting the Elm app -- the last
-animation rig file name saved by `saveLastAnimationFileName`, or
+costume file name saved by `saveLastAnimationFileName`, or
 `Nothing` if there isn't one yet. When present, it names a file under
-`Animation/`, fetched over `Http` exactly the way this tool used to
+`Costumes/`, fetched over `Http` exactly the way this tool used to
 always fetch `DeloresAnimation.json`; any failure there (missing/
 renamed file, bad JSON) just falls back to the ordinary blank slate
 rather than showing an error the user never asked to see -- this is an
@@ -201,10 +194,10 @@ init lastAnimationFileName =
     let
         model : Model
         model =
-            { rig = NotLoaded
+            { costume = NotLoaded
             , spriteSheet = NotLoaded
             , selectedAnimationName = defaultAnimationName
-            , frameIndex = 0
+            , elapsedMs = 0
             , playing = False
             , looping = False
             , zoom = defaultZoom
@@ -213,10 +206,10 @@ init lastAnimationFileName =
     in
     case lastAnimationFileName of
         Just fileName ->
-            ( { model | rig = Loading }
+            ( { model | costume = Loading }
             , Http.get
-                { url = "./Game/Animation/" ++ fileName
-                , expect = Http.expectJson GotRememberedRig (Codec.decoder Animation.codec)
+                { url = "./" ++ Manifest.baseFolder ++ "/Costumes/" ++ fileName
+                , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.codec)
                 }
             )
 
@@ -224,21 +217,15 @@ init lastAnimationFileName =
             ( model, Cmd.none )
 
 
-{-| Fetches the spritesheet a *decoded* rig names via its own `sheet`
-field (denormalized onto every `Animation`, so the first one in the
-list carries it same as any other) -- the same URL shape `init` used
-to build for the one fixed rig it loaded, just triggered once a rig is
-actually known instead of unconditionally at startup.
+{-| Fetches the spritesheet a *decoded* costume names (`Costume.sheet`) --
+the same URL shape `init` used to build for the one fixed costume it loaded,
+just triggered once a costume is actually known instead of unconditionally at
+startup.
 -}
-fetchSpriteSheetCmd : List Animation -> Cmd Msg
-fetchSpriteSheetCmd animations =
-    let
-        sheetName : String
-        sheetName =
-            animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault ""
-    in
+fetchSpriteSheetCmd : Costume -> Cmd Msg
+fetchSpriteSheetCmd costume =
     Http.get
-        { url = "./Game/SpriteSheets/" ++ sheetName ++ ".json"
+        { url = "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ costume.sheet ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -253,26 +240,26 @@ update msg model =
 
         GotDroppedAnimationFileContent fileName raw ->
             case Codec.decodeString Animation.codec raw of
-                Ok animations ->
+                Ok costume ->
                     -- A drop replaces whatever was loaded before -- reset
-                    -- playback state so nothing from the old rig lingers,
+                    -- playback state so nothing from the old costume lingers,
                     -- but leave `zoom`/`looping` alone: those are display
                     -- preferences, not per-document data (unlike
                     -- `SceneStudio`'s `zoom`, which resets to the new
                     -- scene's own native `pixelScale` because there *is*
-                    -- no equivalent per-rig default here).
+                    -- no equivalent per-costume default here).
                     ( { model
-                        | rig = Loaded animations
+                        | costume = Loaded costume
                         , spriteSheet = Loading
                         , selectedAnimationName = defaultAnimationName
-                        , frameIndex = 0
+                        , elapsedMs = 0
                         , playing = False
                       }
-                    , Cmd.batch [ fetchSpriteSheetCmd animations, saveLastAnimationFileName fileName ]
+                    , Cmd.batch [ fetchSpriteSheetCmd costume, saveLastAnimationFileName fileName ]
                     )
 
                 Err error ->
-                    ( { model | rig = Failed (Decode.errorToString error), spriteSheet = NotLoaded }
+                    ( { model | costume = Failed (Decode.errorToString error), spriteSheet = NotLoaded }
                     , Cmd.none
                     )
 
@@ -282,18 +269,18 @@ update msg model =
         DragLeftDropZone ->
             ( { model | isDraggingOver = False }, Cmd.none )
 
-        GotRememberedRig (Ok animations) ->
-            ( { model | rig = Loaded animations, spriteSheet = Loading }
-            , fetchSpriteSheetCmd animations
+        GotRememberedCostume (Ok costume) ->
+            ( { model | costume = Loaded costume, spriteSheet = Loading }
+            , fetchSpriteSheetCmd costume
             )
 
-        GotRememberedRig (Err _) ->
+        GotRememberedCostume (Err _) ->
             -- The remembered file is gone, renamed, or no longer valid --
             -- this was an automatic background retry, not something the
             -- user asked for, so it fails quietly into the ordinary blank
             -- slate rather than showing an error for a load they never
             -- triggered themselves.
-            ( { model | rig = NotLoaded }, Cmd.none )
+            ( { model | costume = NotLoaded }, Cmd.none )
 
         GotSpriteSheet (Ok sheet) ->
             ( { model | spriteSheet = Loaded sheet }, Cmd.none )
@@ -302,51 +289,54 @@ update msg model =
             ( { model | spriteSheet = Failed (httpErrorToString err) }, Cmd.none )
 
         PickedAnimation name ->
-            ( { model | selectedAnimationName = name, frameIndex = 0 }, Cmd.none )
+            ( { model | selectedAnimationName = name, elapsedMs = 0 }, Cmd.none )
 
         PickedZoom zoom ->
             ( { model | zoom = zoom }, Cmd.none )
 
         ClickedPlayStop ->
-            ( { model | playing = not model.playing }, Cmd.none )
+            if model.playing then
+                ( { model | playing = False }, Cmd.none )
+
+            else
+                -- Playing a finished animation again starts it over.
+                ( { model
+                    | playing = True
+                    , elapsedMs =
+                        if isFinished model then
+                            0
+
+                        else
+                            model.elapsedMs
+                  }
+                , Cmd.none
+                )
 
         ToggledLoop looping ->
             ( { model | looping = looping }, Cmd.none )
 
-        PickedFrame index ->
-            ( { model | frameIndex = index }, Cmd.none )
+        PickedFrame layer index ->
+            ( { model | elapsedMs = toFloat (index * Animation.frameDurationMs layer.fps) }, Cmd.none )
 
-        Tick ->
-            case selectedAnimation model of
-                Nothing ->
-                    ( model, Cmd.none )
+        Tick delta ->
+            let
+                advanced =
+                    { model | elapsedMs = model.elapsedMs + delta }
+            in
+            if isFinished advanced then
+                -- Loop off and played through: stop, holding the last
+                -- frame, as the game settles it.
+                ( { advanced | playing = False }, Cmd.none )
 
-                Just animation ->
-                    let
-                        nextIndex : Int
-                        nextIndex =
-                            model.frameIndex + 1
-                    in
-                    if not model.looping && nextIndex >= longestLayerFrameCount animation then
-                        -- Reached the end of the longest layer's frames with
-                        -- looping off — stop right there, holding on the
-                        -- last frame, instead of wrapping back to the start.
-                        ( { model | playing = False }, Cmd.none )
-
-                    else
-                        ( { model | frameIndex = nextIndex }, Cmd.none )
+            else
+                ( advanced, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
-        [ if model.playing then
-            case ( model.rig, selectedAnimation model ) of
-                ( Loaded _, Just animation ) ->
-                    Time.every (1000 / animationFps animation) (\_ -> Tick)
-
-                _ ->
-                    Sub.none
+        [ if model.playing && selectedAnimation model /= Nothing then
+            Browser.Events.onAnimationFrameDelta Tick
 
           else
             Sub.none
@@ -382,22 +372,40 @@ playStopShortcutDecoder =
 
 selectedAnimation : Model -> Maybe Animation
 selectedAnimation model =
-    case model.rig of
-        Loaded animations ->
-            findAnimation model.selectedAnimationName animations
+    case model.costume of
+        Loaded costume ->
+            Animation.find model.selectedAnimationName costume.animations
 
         _ ->
             Nothing
 
 
-findAnimation : String -> List Animation -> Maybe Animation
-findAnimation name animations =
-    animations |> List.filter (\a -> a.name == name) |> List.head
+{-| How the preview plays: from the start of its clock, looping if Loop
+is on.
+-}
+playback : Model -> Animation.Playback
+playback model =
+    Animation.Playing { startTime = Time.millisToPosix 0, loop = model.looping }
 
 
-animationFps : Animation -> Float
-animationFps animation =
-    animation.fps |> Maybe.map toFloat |> Maybe.withDefault defaultFps
+{-| The frame `layer` shows at the preview's clock (`Animation.frameAt`).
+-}
+currentFrame : Model -> Animation -> Layer -> Maybe { index : Int, name : String }
+currentFrame model animation layer =
+    Animation.frameAt (Time.millisToPosix (round model.elapsedMs)) (playback model) animation layer
+
+
+{-| Whether the selected animation has played through (never with Loop
+on).
+-}
+isFinished : Model -> Bool
+isFinished model =
+    case selectedAnimation model of
+        Just animation ->
+            Animation.isFinished (Time.millisToPosix (round model.elapsedMs)) (playback model) animation
+
+        Nothing ->
+            False
 
 
 httpErrorToString : Http.Error -> String
@@ -441,12 +449,12 @@ view model =
         , preventDefaultOn "dragleave" (Decode.succeed ( DragLeftDropZone, True ))
         , preventDefaultOn "drop" (Decode.map (\msg -> ( msg, True )) animationFileDecoder)
         ]
-        (case ( model.rig, model.spriteSheet ) of
+        (case ( model.costume, model.spriteSheet ) of
             ( Loaded _, Loaded _ ) ->
                 viewLoadedLayout model
 
             ( Failed err, _ ) ->
-                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load the animation rig: " ++ err)) ]
+                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load the costume: " ++ err)) ]
 
             ( _, Failed err ) ->
                 [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load the sprite sheet: " ++ err)) ]
@@ -472,7 +480,7 @@ animationFileDecoder =
 
 
 {-| Today's toolbar+stage+info+layer-list layout -- only reachable once
-both `rig` and `spriteSheet` are `Loaded` (see `view`'s own `case`),
+both `costume` and `spriteSheet` are `Loaded` (see `view`'s own `case`),
 same markup as before this module accepted drops at all.
 -}
 viewLoadedLayout : Model -> List (Html Msg)
@@ -491,7 +499,7 @@ viewLoadedLayout model =
     ]
 
 
-{-| The whole app while there's no fully-loaded rig+spritesheet yet
+{-| The whole app while there's no fully-loaded costume+spritesheet yet
 (startup, a decode/fetch error, or a fetch in flight) -- no toolbar
 (nothing to pick/play yet), no layer list, just a centered message
 filling the same space the toolbar+stage column normally would.
@@ -597,8 +605,8 @@ viewToolbar model =
 
 viewAnimationPicker : Model -> Html Msg
 viewAnimationPicker model =
-    case model.rig of
-        Loaded animations ->
+    case model.costume of
+        Loaded costume ->
             select
                 [ onInput PickedAnimation
                 , style "font-size" "var(--text-base)"
@@ -607,7 +615,7 @@ viewAnimationPicker model =
                 , style "border-radius" "0.25rem"
                 , style "background" "white"
                 ]
-                (animations
+                (costume.animations
                     |> List.map .name
                     |> groupAnimationNames
                     |> List.map (viewAnimationEntry model.selectedAnimationName)
@@ -633,8 +641,8 @@ type AnimationEntry
     | AnimationGroup String (List String)
 
 
-{-| The rig's 101 real animation names are too flat a list to scan
-(confirmed against `Animation/DeloresAnimation.json`) -- but they do
+{-| The costume's 101 real animation names are too flat a list to scan
+(confirmed against `Costumes/DeloresAnimation.json`) -- but they do
 follow a real naming convention: an action word, then qualifiers, then
 often a direction (`front`/`back`/`right`). Grouping by each name's
 first `_`-delimited token recovers that structure cheaply and, checked
@@ -734,9 +742,9 @@ viewStageArea model =
 
 viewStage : Model -> Html Msg
 viewStage model =
-    case ( model.rig, model.spriteSheet ) of
+    case ( model.costume, model.spriteSheet ) of
         ( Failed err, _ ) ->
-            viewMessage ("Couldn't load the animation rig: " ++ err)
+            viewMessage ("Couldn't load the costume: " ++ err)
 
         ( _, Failed err ) ->
             viewMessage ("Couldn't load the sprite sheet: " ++ err)
@@ -744,10 +752,10 @@ viewStage model =
         ( Loaded _, Loaded sheet ) ->
             case selectedAnimation model of
                 Just animation ->
-                    viewCharacter sheet animation model.frameIndex model.zoom
+                    viewCharacter sheet animation (currentFrame model animation) model.zoom
 
                 Nothing ->
-                    viewMessage ("Animation \"" ++ model.selectedAnimationName ++ "\" wasn't found in the loaded rig")
+                    viewMessage ("Animation \"" ++ model.selectedAnimationName ++ "\" wasn't found in the loaded costume")
 
         _ ->
             viewMessage "Loading…"
@@ -769,35 +777,33 @@ viewErrorMessage message =
 
 
 {-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current frame
-into one on-screen character — see this module's own doc for why just
-these two layers, and why overlaying them at a shared origin is correct.
+into one on-screen character (or a flat animation's frames, `compositedLayers`)
+— see this module's own doc for why just these two layers. Each is placed
+by its frame's trim (`FrameGeometry.offset`) plus its animation offset
+(`Animation.offsetAt`), as the game places it.
 -}
-viewCharacter : SpriteSheet -> Animation -> Int -> Float -> Html msg
-viewCharacter sheet animation frameIndex zoom =
+viewCharacter : SpriteSheet -> Animation -> (Layer -> Maybe { index : Int, name : String }) -> Float -> Html msg
+viewCharacter sheet animation frameOf zoom =
     let
-        layerGeometry : String -> Maybe FrameGeometry
-        layerGeometry layerName =
-            layersOf animation
-                |> List.filter (\layer -> layer.name == layerName)
-                |> List.head
-                |> Maybe.andThen (currentFrameName frameIndex)
-                |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
+        placed : Layer -> Maybe ( FrameGeometry, Vec2 )
+        placed layer =
+            frameOf layer
+                |> Maybe.andThen
+                    (\frame ->
+                        SpriteSheet.frame frame.name sheet
+                            |> Maybe.map (\geometry -> ( geometry, Animation.offsetAt False frame.index layer ))
+                    )
+
+        layers : List ( FrameGeometry, Vec2 )
+        layers =
+            List.filterMap placed (compositedLayers animation)
     in
-    case layerGeometry bodyLayerName of
-        Nothing ->
+    case layers of
+        [] ->
             viewMessage
                 ("No \"" ++ bodyLayerName ++ "\" layer with a resolvable frame found for \"" ++ animation.name ++ "\"")
 
-        Just bodyGeometry ->
-            let
-                layers : List FrameGeometry
-                layers =
-                    bodyGeometry
-                        :: (layerGeometry defaultHeadLayerName
-                                |> Maybe.map List.singleton
-                                |> Maybe.withDefault []
-                           )
-            in
+        ( first, _ ) :: _ ->
             div
                 -- `transform` doesn't affect layout/box size, only how it
                 -- paints -- so the actual on-screen (scaled) footprint has
@@ -806,49 +812,48 @@ viewCharacter sheet animation frameIndex zoom =
                 -- and the visible, scaled result ends up looking
                 -- off-center (confirmed: exactly what happened before this
                 -- wrapper existed).
-                [ style "width" (px (bodyGeometry.sourceSize.x * zoom))
-                , style "height" (px (bodyGeometry.sourceSize.y * zoom))
+                [ style "width" (px (first.sourceSize.x * zoom))
+                , style "height" (px (first.sourceSize.y * zoom))
                 , style "border" "4px solid lightgray"
                 ]
                 [ div
                     [ style "position" "relative"
-                    , style "width" (px bodyGeometry.sourceSize.x)
-                    , style "height" (px bodyGeometry.sourceSize.y)
+                    , style "width" (px first.sourceSize.x)
+                    , style "height" (px first.sourceSize.y)
                     , style "transform" ("scale(" ++ String.fromFloat zoom ++ ")")
                     , style "transform-origin" "top left"
                     , style "image-rendering" "pixelated"
                     ]
-                    (List.map (viewLayer ("./Game/SpriteSheets/" ++ sheet.image)) layers)
+                    (List.map (\( geometry, offset ) -> viewLayer ("./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image) geometry offset) layers)
                 ]
 
 
-{-| The frame name a layer is currently showing — `frameIndex` wraps
-around that *specific* layer's own frame count (see this module's own
-doc for why one shared counter still works with mismatched lengths).
-`Nothing` for a layer with no frames at all.
+{-| The layers the composited preview stacks: `body` and `head1` (see
+this module's own doc), or a flat animation's one layer of frames.
 -}
-currentFrameName : Int -> Layer -> Maybe String
-currentFrameName frameIndex layer =
-    case layer.frames of
-        [] ->
-            Nothing
+compositedLayers : Animation -> List Layer
+compositedLayers animation =
+    case animation.content of
+        Frames _ ->
+            Animation.layers animation
 
-        frames ->
-            frames |> List.drop (modBy (List.length frames) frameIndex) |> List.head
+        Layers layers ->
+            List.filter (\layer -> layer.name == bodyLayerName || layer.name == defaultHeadLayerName) layers
 
 
 {-| One layer's current frame, cropped from the atlas image via plain CSS
-`background-position` (no canvas, no WebGL) — positioned at `offset`
-inside the shared canvas `viewCharacter` already sized to `sourceSize`,
-so a trimmed frame lands exactly where it should relative to its
-siblings rather than snapping to `(0,0)`.
+`background-position` (no canvas, no WebGL) — positioned at its trim
+`offset` inside the shared canvas `viewCharacter` already sized to
+`sourceSize`, so a trimmed frame lands exactly where it should relative
+to its siblings rather than snapping to `(0,0)`, and moved by the
+layer's own animation offset (`moved`).
 -}
-viewLayer : String -> FrameGeometry -> Html msg
-viewLayer imageUrl geometry =
+viewLayer : String -> FrameGeometry -> Vec2 -> Html msg
+viewLayer imageUrl geometry moved =
     div
         [ style "position" "absolute"
-        , style "left" (px geometry.offset.x)
-        , style "top" (px geometry.offset.y)
+        , style "left" (px (geometry.offset.x + moved.x))
+        , style "top" (px (geometry.offset.y + moved.y))
         , style "width" (px geometry.frame.width)
         , style "height" (px geometry.frame.height)
         , style "background-image" ("url(\"" ++ imageUrl ++ "\")")
@@ -860,8 +865,8 @@ viewLayer imageUrl geometry =
 
 {-| One line of at-a-glance facts about the picked animation, right above
 the layer list: its own `fps` (only shown when the data actually sets
-one — this is about what the animation *declares*, not what `animationFps`
-falls back to for playback), and `longestLayerFrameCount`.
+one — this is about what the animation *declares*, not the default it
+plays at without one), and `longestLayerFrameCount`.
 -}
 viewAnimationInfo : Model -> Html msg
 viewAnimationInfo model =
@@ -893,33 +898,15 @@ animationInfoText animation =
         |> String.join "  ·  "
 
 
-{-| How many frames the *longest* layer of an animation has — not every
-layer's own count, since layers commonly differ (see this module's own
-doc on shared-counter playback), but the longest one is what determines
-how long a full, non-looping play-through actually takes (see `Tick`'s
-own handling of `looping`).
+{-| How many frames the *longest* layer of an animation has — layers
+commonly differ.
 -}
 longestLayerFrameCount : Animation -> Int
 longestLayerFrameCount animation =
-    layersOf animation
+    Animation.layers animation
         |> List.map (.frames >> List.length)
         |> List.maximum
         |> Maybe.withDefault 0
-
-
-
-{-| The layers this studio shows: a `Layers` animation's own, none for a
-`Frames` one (a costume's few flat animations, e.g. in
-`DeloresDancingAnimation`) -- this studio only previews rigs.
--}
-layersOf : Animation -> List Layer
-layersOf animation =
-    case animation.content of
-        Layers layers ->
-            layers
-
-        Frames _ ->
-            []
 
 
 
@@ -935,15 +922,15 @@ viewLayerListArea model =
         ]
         [ case ( model.spriteSheet, selectedAnimation model ) of
             ( Loaded sheet, Just animation ) ->
-                div [] (List.map (viewLayerRow sheet model.frameIndex) (layersOf animation))
+                div [] (List.map (\layer -> viewLayerRow sheet (currentFrame model animation layer |> Maybe.map .index) layer) (Animation.layers animation))
 
             _ ->
                 text ""
         ]
 
 
-viewLayerRow : SpriteSheet -> Int -> Layer -> Html Msg
-viewLayerRow sheet frameIndex layer =
+viewLayerRow : SpriteSheet -> Maybe Int -> Layer -> Html Msg
+viewLayerRow sheet currentIndex layer =
     div
         [ style "display" "flex"
         , style "align-items" "center"
@@ -969,7 +956,7 @@ viewLayerRow sheet frameIndex layer =
             (layer.frames
                 |> List.indexedMap
                     (\index frameName ->
-                        viewThumbnail sheet (index == modBy (List.length layer.frames) frameIndex) index frameName
+                        viewThumbnail sheet (currentIndex == Just index) (PickedFrame layer index) frameName
                     )
             )
         ]
@@ -986,16 +973,15 @@ centered scaling keeps it centered, corner-scaling wouldn't.
 
 A real `<button>` (not a `div` with an `onClick`), so it's keyboard-
 reachable and clicking it is a real interaction, not just a visual
-affordance — clicking jumps the shared `frameIndex` straight to this
-frame's own index, so the next `Play` press continues from exactly
-there. The button's native chrome (background/border/font) is reset via
+affordance — clicking moves the preview's clock to this frame
+(`PickedFrame`), so the next `Play` press continues from exactly there. The button's native chrome (background/border/font) is reset via
 inline styles the same way every other element here is styled, so it
 looks identical to the plain `div` this used to be.
 -}
-viewThumbnail : SpriteSheet -> Bool -> Int -> String -> Html Msg
-viewThumbnail sheet isCurrent index frameName =
+viewThumbnail : SpriteSheet -> Bool -> Msg -> String -> Html Msg
+viewThumbnail sheet isCurrent picked frameName =
     Html.button
-        [ onClick (PickedFrame index)
+        [ onClick picked
         , style "flex" ("0 0 " ++ px thumbnailSize)
         , style "width" (px thumbnailSize)
         , style "height" (px thumbnailSize)
@@ -1030,7 +1016,7 @@ viewThumbnail sheet isCurrent index frameName =
                     [ style "width" (px geometry.frame.width)
                     , style "height" (px geometry.frame.height)
                     , style "transform" ("scale(" ++ String.fromFloat scale ++ ")")
-                    , style "background-image" ("url(\"./Game/SpriteSheets/" ++ sheet.image ++ "\")")
+                    , style "background-image" ("url(\"./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image ++ "\")")
                     , style "background-repeat" "no-repeat"
                     , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
                     , style "image-rendering" "pixelated"

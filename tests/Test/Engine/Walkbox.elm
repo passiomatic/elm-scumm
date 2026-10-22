@@ -40,6 +40,40 @@ farSquare =
     }
 
 
+{-| A U: a bar along the top, `y` 0-10, and two arms hanging from it,
+`x` 0-10 and 20-30, down to `y` 30, with a notch between them.
+-}
+uShape : Walkbox
+uShape =
+    { name = Nothing
+    , polygon =
+        [ Vec2 0 0
+        , Vec2 30 0
+        , Vec2 30 30
+        , Vec2 20 30
+        , Vec2 20 10
+        , Vec2 10 10
+        , Vec2 10 30
+        , Vec2 0 30
+        ]
+    }
+
+
+{-| A diamond whose top and bottom vertices, `(10, 0)` and `(10, 20)`,
+line up vertically.
+-}
+diamond : Walkbox
+diamond =
+    { name = Nothing
+    , polygon =
+        [ Vec2 10 0
+        , Vec2 20 10
+        , Vec2 10 20
+        , Vec2 0 10
+        ]
+    }
+
+
 suite : Test
 suite =
     describe "Engine.Walkbox"
@@ -96,6 +130,17 @@ suite =
                 \_ ->
                     ( Walkbox.containsAnyStrictly (Vec2 5 -0.5) [ square ], Walkbox.containsAnyStrictly (Vec2 5 5) [ square ] )
                         |> Expect.equal ( False, True )
+            , test "a concave walkbox contains its arms and its bar, not the notch between them" <|
+                \_ ->
+                    [ Vec2 5 20, Vec2 25 25, Vec2 15 5, Vec2 15 20 ]
+                        |> List.map (\point -> Walkbox.containsAnyStrictly point [ uShape ])
+                        |> Expect.equal [ True, True, True, False ]
+            , test "a point straight above or below a vertex counts that vertex once" <|
+                \_ ->
+                    -- The ray from (10, 5) passes through (10, 20) only; the
+                    -- one from (10, -5) through both (10, 0) and (10, 20).
+                    ( Walkbox.containsAnyStrictly (Vec2 10 5) [ diamond ], Walkbox.containsAnyStrictly (Vec2 10 -5) [ diamond ] )
+                        |> Expect.equal ( True, False )
             , test "a degenerate polygon (fewer than 3 points) contains nothing" <|
                 \_ ->
                     Walkbox.contains (Vec2 0 0) { name = Nothing, polygon = [ Vec2 0 0, Vec2 1 1 ] }

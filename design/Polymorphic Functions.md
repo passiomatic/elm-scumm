@@ -20,7 +20,7 @@ That leaves two holes:
 **The id ranges** (characters from `Engine.firstCharacterId` = 1000, objects from `Engine.firstObjectId` = 3000) **are read in one place only:** `Main.resolveCostumeAssets`. An object draws its animations from its room's JSON, and a character draws its costume. Id allocation is the only other code that knows the ranges: `_create_actor` for characters, `Actor.objectActors` for objects.
 
 **Game code does call `Actor.*` on objects:**
-- `set_state` / `state`: doors (`Game/SystemHelpers.zak`), the Diner radio, the Alleyway neon;
+- `set_state` / `state`: doors (`Delores/SystemHelpers.zak`), the Diner radio, the Alleyway neon;
 - `set_interactive`: MainStreet's `bankDoor`;
 - `use_position`: the click-walk code, whose target can be of either kind.
 
@@ -92,7 +92,7 @@ The id ranges make the first two steps cheap, and they fit a single `Actor.*` na
 
 1. **Reject the wrong kind at the boundary**, as `sqactor` does.
    - A `Engine.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `place_at`.
-   - The natives meant for either kind keep `Engine.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`, `set_offset`, `is_animating`.
+   - The natives meant for either kind keep `Engine.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `set_visible`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`, `set_offset`, `is_animating`.
    - This also closes the room-as-actor hole, since room ids 1..N fall in neither range.
 2. **One target decoder for `walk_to`, `face` and `place_at`:**
    - a table without `_id` is a point;

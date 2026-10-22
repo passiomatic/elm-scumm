@@ -50,7 +50,7 @@ MainStreet's scaling zones, stay unarmed.
 Every one starts outside, as TWP's `addTrigger` does: an actor who
 arrives standing in one enters it on the first `update`.
 -}
-arm : World -> Scene -> Dict ActorId Actor -> Triggers
+arm : World game -> Scene -> Dict ActorId Actor -> Triggers
 arm world scene actors =
     let
         triggerNames =
@@ -74,7 +74,7 @@ arm world scene actors =
 
 
 {-| Stops a trigger reporting anything, until the scene is entered again
-(`Scene.enable_trigger(trigger, false)`).
+(`Scene.disable_trigger(trigger)`).
 -}
 disable : ActorId -> Triggers -> Triggers
 disable id (Triggers armed) =

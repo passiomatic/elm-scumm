@@ -21,8 +21,16 @@ class Parser:
         self.len = len(text)
 
     def skip_ws(self):
-        while self.pos < self.len and self.text[self.pos] in " \t\r\n":
-            self.pos += 1
+        """Skips whitespace and `//` line comments (MorenaAnimation.json
+        has three)."""
+        while self.pos < self.len:
+            if self.text[self.pos] in " \t\r\n":
+                self.pos += 1
+            elif self.text.startswith("//", self.pos):
+                end = self.text.find("\n", self.pos)
+                self.pos = self.len if end == -1 else end
+            else:
+                break
 
     def peek(self):
         return self.text[self.pos] if self.pos < self.len else ""

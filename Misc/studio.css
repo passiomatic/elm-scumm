@@ -39,8 +39,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --size-xsmall: .75rem;
 
     --base-font: system-ui, sans-serif;
-
-    --balloon-width: 20rem;
 }
 
 .text-yellow { color: var(--color-yellow); }
@@ -360,26 +358,6 @@ main{
 
 .picker button {
 
-}
-
-.balloon {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 10;
-    margin-left: calc(var(--balloon-width) / 2 * -1);
-    width: var(--balloon-width);
-    display: flex;    
-    justify-content: center;
-}
-
-.balloon__content {
-    background: rgba(0, 0, 0, 0.65);
-    font-family: var(--base-font);
-    border-radius: .25rem;
-    padding: .5rem;
-    line-height: 1;
-    text-align: center;
 }
 
 .swatch {

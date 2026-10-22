@@ -1,0 +1,318 @@
+# ----------------------------------------------------------------------------
+#
+#  QuickiePal: Leonard's convenience store; reached through
+#  QuickiePalOutside's sliding door. Ported from DeloresDev's
+#  `Scripts/Rooms/QuickiePal.dinky`; every line is the real game's own
+#  text.
+#
+#  Ported: the sliding door (`door_trigger`), Leonard greeting Delores and
+#  rambling while he wanders behind the counter, the flickering
+#  fluorescent light with its sound and its dimming of the characters,
+#  the snapping plant and poisoning it with the glass, the Ransome candy
+#  dispensers, the mail drop, the bottle sign, the boxes, the Lotto, the
+#  music and the ambience.
+#
+#  Not ported, and why:
+#    - mailing the letter at the mail drop (`accepts_mail`, read by the
+#      letter), and giving Leonard the bottle: the letter isn't ported,
+#      and give verbs aren't.
+#    - talking to Leonard: yacks aren't ported (Actors.zak).
+#    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
+#      no-op, so it isn't ported either.
+#    - the plant's `stateChange` hook: it isn't ported as a hook, so the
+#      plant's state is set through `set_snapping`, which plays and stops
+#      its sound.
+#
+#  The other objects in `QuickiePal.json` (the greeting cards, the camera,
+#  the maps, the note cards, the T-shirt, the rat, the comic, ...) have no
+#  script in the real game either, or one that's commented out; they stay
+#  JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `QuickiePal` as a
+# global itself.
+let defineQuickiePal = function():
+    let QuickiePal = define_scene("QuickiePal", {
+        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        music_pool = "quickiepal",
+        ambient_sound = Sounds.ambient_inside,
+
+        # Leonard says his welcome only on the first visit.
+        leonard_greeting = true,
+
+        enter = function(self, from_door):
+            self.flash_fluorescent_light(self)
+            self.leonard_ramble(self)
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # Real `leonardGreeting`: Leonard welcomes Delores, then every so
+        # often offers to help, unless she's talking, and moves to another
+        # spot behind the counter. Its thread belongs to the scene, so it
+        # stops when Delores leaves; DeloresDev stops the previous one by
+        # hand (`leonard_rambleTID`) instead.
+        leonard_ramble = function(self):
+            let spots = [self.leonardSpot, self.leonardSpot2, self.leonardSpot3, self.leonardSpot4]
+            Thread.start(function():
+                Thread.wait_for(0.5)
+                if QuickiePal.leonard_greeting:
+                    Actor.say_line(Leonard, "Welcome to Quickie Pal. Can I help you find anything?")
+                    QuickiePal.leonard_greeting = false
+                    Thread.wait_while_talking(Leonard)
+                end
+                while true:
+                    Thread.wait_for(Random.number(2, 3))
+                    Thread.wait_for(Random.number(8, 12))
+                    if not Actor.is_talking(Actor.current()):
+                        # The repeats weigh the pick, as in the real game.
+                        Actor.say_line(Leonard, Random.pick([
+                            "I personally am really fond of the chocolate bon bons.",
+                            "Let me know if I can help you find anything.",
+                            "Let me know if I can help you find anything.",
+                            "Let me know if I can help you find anything.",
+                            "Let me know if I can help you find anything.",
+                            "Let me know if I can help you find anything.",
+                            "Let me know if I can help you with anything.",
+                            "Let me know if I can help you with anything.",
+                            "I'm here to serve.",
+                            "I'm here to serve.",
+                            "I'm here to serve.",
+                            "How about that sunset?",
+                            "How about that Ransome the Clown? He's so funny.",
+                            "Don't forget to get your flu shot.",
+                            "Want some expired milk? 50% off normal price.",
+                            "Sure glad the Pigeon Sisters got rid of our rat problem!",
+                            "Want to buy a Fine Leather Jacket™?"
+                        ]))
+                        Thread.wait_while_talking(Leonard)
+                    end
+                    Actor.walk_to(Leonard, Random.pick(spots))
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `flashFlourescentLight`: the fluorescent tube over the counter
+        # keeps going out, dimming the characters with the ambient light.
+        # The state names are the reverse of what they show: `ON` is the
+        # tube out (its `flicker_light_off` frame), `OFF` the tube lit with
+        # its cone of light (`flicker_light_on`). A recording of DeloresDev
+        # (design/Lighting.md) shows it lit for 0.03-0.2 s and out for
+        # 0.1-1 s, so out about 80% of the time, as written here.
+        flash_fluorescent_light = function(self):
+            let light = self.flickerLight
+            Thread.start(function():
+                Actor.set_state(light, OFF)
+                while true:
+                    Thread.wait_for(Random.number(0.05, 0.2))
+                    Actor.set_state(light, ON)
+                    Scene.set_ambient_light(QuickiePal, "#97b3a5")
+                    Sound.play(Sounds.flicker_fluorescent_quick)
+                    Thread.wait_for(Random.number(0.1, 1))
+                    Actor.set_state(light, OFF)
+                    Scene.set_ambient_light(QuickiePal, "#cbfae3")
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        flickerLight = define_object("flickerLight", {}),
+
+        # The real door's `door_trigger = @doorTrigger`.
+        doorTrigger = door_trigger("doorTrigger", function(): return QuickiePal.quickiePalDoor end),
+
+        quickiePalDoor = define_object("quickiePalDoor", {
+            name = "Quickie Pal door",
+            door_sound = { open = Sounds.sliding_door_open, close = Sounds.sliding_door_close },
+            photo_name = "the Quickie Pal door",
+            is_door = true,
+            verb_use_text = "Leave",
+            verb_use_desc = "Leave the Quickie Pal",
+            to_door = function(): return QuickiePalOutside.quickiePalDoor end
+        }),
+
+        # Real `plantTrigger`: the plant snaps while Delores stands near it,
+        # and once poisoned it never stops.
+        plantTrigger = define_object("plantTrigger", {
+            trigger_enter = function(self, actor):
+                let plant = QuickiePal.plant
+                if Actor.state(plant) != "start_snapping":
+                    plant.set_snapping(plant, true)
+                    if actor == Delores and not Actor.is_talking(Actor.current()) and once("QuickiePal.plantTrigger.trigger_enter", true, false):
+                        Actor.say_line(Delores, "Yikes!")
+                    end
+                end
+                return nil
+            end,
+            trigger_leave = function(self, actor):
+                let plant = QuickiePal.plant
+                if not plant.poisoned:
+                    plant.set_snapping(plant, false)
+                end
+                return nil
+            end
+        }),
+
+        plant = define_object("plant", {
+            initial_state = "stop_snapping",
+            photo_no_move = true,
+            poisoned = false,
+            snapping_sound = nil,
+
+            name = function(self):
+                if Actor.state(self) == "start_snapping":
+                    return "snapping plant"
+                end
+                return "plant"
+            end,
+            article = "a",
+            for_story = function(self):
+                if Actor.state(self) == "start_snapping":
+                    return "wildlife"
+                end
+                return nil
+            end,
+            photo_dir = function(self):
+                if Actor.state(self) == "start_snapping":
+                    return BACK
+                end
+                return self
+            end,
+
+            # Real `objectState(plant, ...)` with its `stateChange`: the
+            # snapping sound plays while it snaps.
+            set_snapping = function(self, snapping):
+                if self.snapping_sound != nil:
+                    Sound.stop(self.snapping_sound)
+                    self.snapping_sound = nil
+                end
+                if snapping:
+                    Actor.set_state(self, "start_snapping")
+                    self.snapping_sound = Sound.play(Sounds.plant_snapping)
+                else:
+                    Actor.set_state(self, "stop_snapping")
+                end
+                return nil
+            end,
+
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Yikes!")
+                return nil
+            end,
+            can_empty = function(self, noun2 = nil):
+                return noun2 == Items.glass and Items.glass.filled_with != nil and not self.poisoned
+            end,
+            verb_empty = function(self, noun2):
+                if noun2 == Items.glass:
+                    self.poisoned = true
+                    Items.glass.fill_with(Items.glass, nil)
+                    Sound.play_at(Sounds.water_pour, self)
+                    Actor.say_line(Delores, "Drink up!")
+                end
+                return nil
+            end
+        }),
+
+        mailBox = define_object("mailBox", {
+            name = "mail drop",
+            article = "a",
+            accepts_mail = true,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a mail drop.")
+                return nil
+            end
+        }),
+
+        quickiPalTextBottleRedeem = define_object("quickiPalTextBottleRedeem", {
+            name = "sign",
+            article = "a",
+            default_verb = "verb_read",
+            verb_read = function(self):
+                Actor.say_line(Delores, "It says “Redeem bottles here, 5¢.”")
+                return nil
+            end
+        }),
+
+        pillowBearBoxes = define_object("pillowBearBoxes", {
+            name = "boxes",
+            photo_name = "boxes",
+            bad_story = ["pillow_bears", "No one cares about a bunch of boxes."],
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "They all say, “1 Dozen PillowBears™.”", once("QuickiePal.pillowBearBoxes.look_at", "I'm so proud of Dad for thinking up this idea!"))
+                return nil
+            end
+        }),
+
+        # No `default` art: it starts `here` (`Engine.Animation.resting`).
+        ransomeCandy = define_object("ransomeCandy", { initial_state = HERE }),
+
+        # Leonard gives one away, once Delores has looked at them.
+        ransomeCandyDisplay = define_object("ransomeCandyDisplay", {
+            name = "Ransome candy dispensers",
+            photo_name = "Ransome candy dispensers",
+            taken_one = false,
+            looked_at = false,
+            bad_story = [
+                ["pillow_bears", "Definitely not a new toy craze. I had one when I was a kid."],
+                ["ransome", "It's a celebrity's head, but kind of demeaning being a candy dispenser. I need a better photo."]
+            ],
+
+            verb_look_at = function(self):
+                if self.taken_one:
+                    Items.ransomeCandy.verb_look_at(Items.ransomeCandy)
+                    return nil
+                end
+                # A cutscene in the real game; here it runs with input off
+                # until cutscenes exist.
+                Thread.with_input_off(function():
+                    Actor.say_line(Delores, "That's a lot of Ransome candy dispensers.")
+                    Thread.wait_while_talking(Delores)
+                    Actor.say_line(Leonard, "Giving them away as a promotion for the Ransome the Clown House for Wayward Kids. Take one.")
+                    self.looked_at = true
+                    self.default_verb = "verb_take"
+                    return nil
+                end)
+                return nil
+            end,
+            can_take = function(self, noun2 = nil):
+                return self.looked_at
+            end,
+            verb_take = function(self):
+                if self.taken_one:
+                    Actor.say_line(Leonard, "It's one per customer. Corporate policy.")
+                else:
+                    pickup_object(Items.ransomeCandy)
+                    Actor.set_state(QuickiePal.ransomeCandy, GONE)
+                    self.taken_one = true
+                end
+                return nil
+            end
+        }),
+
+        quickiePalLotto = define_object("quickiePalLotto", {
+            name = "Lotto",
+            photo_name = "the Lotto sign",
+            for_story = "gambling",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "I'd play if it were a sure thing.")
+                return nil
+            end
+        })
+    })
+
+    # Leonard's `init()` (`DefineActors.dinky`): behind the counter, and
+    # Delores talks to him from across it.
+    Actor.place_at(Leonard, QuickiePal, QuickiePal.leonardSpot)
+    Actor.set_use_position(Leonard, QuickiePal.leonardTalkSpot)
+    return nil
+end

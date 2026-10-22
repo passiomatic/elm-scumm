@@ -1,0 +1,75 @@
+# Unimplemented
+
+Engine features we know about and have deliberately left for after version 1. Each entry says what the feature is in DeloresDev (and TWP, when it differs), what our engine does instead, and what implementing it would take.
+
+Work that is still being designed or built belongs in its own design doc; this list is only for what is parked.
+
+## Objects on parallax layers
+
+**What it is.** A scene's `layers` each have a `parallax` factor and a `zsort`, and the layer's `zsort` number is also its id. An object's `layer` field puts the object on one of them: `layer: 2` is the sky (`parallax: 0.25`), so the object scrolls with the sky instead of with the scene. Scripts can also move an object at runtime: DeloresDev's `objectAttachToLayer(object, layer)` (its scripts never call it), TWP's `objectParallaxLayer(obj, zsort)` (`objlib.cpp:595`). TWP's data has no `layer` field: every object starts on layer 0 (`room.cpp:336`).
+
+**Where Delores uses it.**
+
+| Scene | Objects with a `layer` |
+|---|---|
+| MainStreet, AStreet, BookStore, QuickiePalOutside | stars on the sky layer (78, 53, 51, 28) |
+| Bank, Diner, Nickel, SheriffsOffice | stars on the sky layer (2 to 5 each) |
+| Vista | 12 buildings in the distance (hotel, circus, mansion, radio tower…) on layer 2 |
+| QuickiePal | `rat` and `pillowBearComic` on layer −1 (`foreground_shelves`, `parallax: 1`, so only their drawing order changes) |
+
+**What we do.** `ObjectEntry.layer` is decoded and saved back, and nothing reads it. Scene layers do scroll with their parallax (`Scene.layerEntity`'s vertex shader, `position - cameraOffset * parallax`), but every object is drawn as an actor through `Sprite.toEntity`, whose shader has the same `parallax` uniform fixed at `1`, and is sorted among the other actors instead of inside its layer.
+
+**What it takes.**
+
+- The actor keeps its object's layer, and `Actor.toEntity` passes that layer's parallax to `Sprite.toEntity` instead of `1`.
+- Sorting places the object inside its layer's band (`Scene.layerZOrder`), then by its own `zOrder`.
+- Hit-testing, the hover text and the say line use the same translation, so a building in Vista is clicked where it is drawn.
+- A native for `objectAttachToLayer`, only if ported content needs one.
+
+Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
+
+## Camera bounds (`room_bounds`)
+
+**What it is.** Every `.wimpy` file has a `room_bounds` rect next to its `room_size`, and DeloresDev's camera stays inside it. The evidence is the Diner: its `room_bounds` is `((10,10),(470,170))`, a 10 px inset on every side of its 480×180 size, and DeloresDev's dev-build Room Info panel shows the Diner's camera center ranging over 170–310. That's exactly the bounds minus half the 320 px view (`design/Lighting.md`, the aside on the camera). TWP has no such field in its data; scripts set bounds with `cameraBounds(xMin, xMax, yMin, yMax)` (`genlib.cpp:135`), and `Camera::clamp` (`camera.cpp:30-40`) clamps to those bounds first, then to the room's size.
+
+**Where Delores uses it.**
+
+| Scene | `room_bounds` | `room_size` |
+|---|---|---|
+| Diner | `((10,10),(470,170))` | 480×180: 10 px inside every edge |
+| Vista | `((0,0),(890,240))` | 900×240: 10 px inside the right edge |
+| Nickel | `((1,1),(398,180))` | 400×180 |
+| QuickiePal, CoronersOffice, SheriffsOffice, BookStore, Book, Note | start at `(1,1)` | the bounds otherwise match the size |
+| Bathroom | `((0,0),(320,240))` | 320×180: 60 px *taller* than the scene; no effect, the view doesn't move |
+| the other 11 | equal to `room_size` | |
+
+The `(1,1)` corners look like an editor artifact rather than a design choice; only the Diner, the Vista and the Nickel have a real inset. Inventory's is a string, `"{{10,10},{300,200}}"`, with no `room_size` at all.
+
+**What we do.** `scripts/convert_wimpy.py` drops `room_bounds` (`convert`). `Engine.Camera` clamps its center to the scene's size only (`clampCenter`). So in the Diner and the Vista our camera can go up to 10 px further toward the edge than DeloresDev's.
+
+**What it takes.**
+
+- The converter keeps the rect, as a `bounds` field in the scene JSON, and `Engine.Scene`'s codec reads and writes it (optional, defaulting to the scene's size, so the scene files stay as they are until reconverted).
+- `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
+- The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's. They have no effect in DeloresDev either: its Bathroom is exactly one screen and the view doesn't move (checked in the game). The camera should still clamp to the scene's size after the bounds, as TWP's `Camera::clamp` does.
+- A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.
+
+## Lighting an object (`objectUseLighting`)
+
+**What it is.** DeloresDev's `objectUseLighting(actor|object, state)` "sets an object to be lit by room lighting": the scene's ambient tint and its lights, as characters are. Its twin `actorUseLighting(actor|object, state)` is documented the same way and never called. Characters are lit by default and objects aren't, as in TWP, where only objects with `_lit` set (`objectLit`, `objlib.cpp`) are drawn with the lighting shader.
+
+**Where Delores uses it.**
+
+| Scene | Call | When |
+|---|---|---|
+| AStreet | `objectUseLighting(leatherChair, YES)` (`AStreet.dinky:146`) | every entry |
+| Bank | `objectUseLighting(leatherChair, YES)` (`Bank.dinky:38`) | once Lenore works there, and the chair has moved in |
+
+Both are Peter's leather chair, by the burning trash can: lit, it takes the fire's glow, as Peter sitting in it does.
+
+**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.make`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
+
+**What it takes.**
+
+- A native setting `useLighting` directly on the actor in the game, shaped like `Actor.set_visible` and `Actor.set_interactive`, for characters and objects alike (say `Actor.set_lit(object, lit)`, after TWP's `objectLit`).
+- Uncommenting the two calls, and checking the chair against the fire's light in both scenes.

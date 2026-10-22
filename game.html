@@ -12,9 +12,21 @@
 <body>
   <div id="app"></div>
   <script src="./build/app.js"></script>
+  <script src="./build/elm-audio.js"></script>
   <script>
     var app = Elm.Main.init({
       node: document.getElementById("app")
+    });
+
+    // elm-audio's side of the audioPortToJS/audioPortFromJS ports
+    // (Misc/elm-audio.js).
+    startAudio(app);
+
+    // Main.elm's showModal: opens a <dialog> (the options) as a modal, which
+    // Elm can't do itself. The dialog closes on its own.
+    app.ports.showModal.subscribe(function (id) {
+      var dialog = document.getElementById(id);
+      if (dialog && !dialog.open) dialog.showModal();
     });
 
     // Zak's Debug.log* output plus the engine's own script errors (see

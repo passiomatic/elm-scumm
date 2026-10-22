@@ -2,6 +2,7 @@ module Engine.Lighting exposing
     ( Light
     , Lighting
     , default
+    , enableLight
     , falloff
     , lightCodec
     , tintAt
@@ -27,12 +28,16 @@ TWP's per-pixel `ambient + Σ lights`:
     `outerRadius`, by the distance from the light to the actor's feet;
   - a light with a clipping rect only counts when the feet are inside it
     (the rects are floor zones);
-  - several lights add their pulls toward their own colors, clamped to
-    `0..1` per channel -- **an assumption**: no screenshot has shown two
-    lights on one actor yet.
+  - several lights mix one after another, in `id` order: each moves the
+    tint so far toward its own color by its own `f`. Measured from a
+    recording of the Alleyway's neon, whose lights 0 and 1 overlap
+    (`design/Lighting.md`, "Overlapping lights").
 
-Not here yet: per-light on/off state (every light is on), script-set
-ambient, and the fire shimmer (`Light.flicker`: only `color` is used).
+A fire's light flickers (`Light.flicker`, `colorAt`).
+
+A light that's off (`Light.on`, switched by scripts through `enableLight`)
+doesn't count at all. A script can also change the ambient
+(`Engine.Scene.setAmbientLight`).
 
 -}
 
@@ -42,6 +47,8 @@ import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
 import Engine.Rect as Rect exposing (Rect)
+import Random
+import Time exposing (Posix)
 
 
 {-| The scene's ambient color, and its lights.
@@ -78,17 +85,17 @@ never read from the scene file at all:
     `innerRadius` can be `0` (3 real lights). The exact curve between the
     two is unknown.
   - `flicker`: `color2`/`rate` in the source, present only on the two
-    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven shimmer.
-    Neon-style flicker is something else entirely: script loops toggling
-    `roomLightEnable`. `rate`'s unit is unknown.
+    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven flicker
+    (`colorAt`). Neon-style flicker is something else entirely: script
+    loops toggling `roomLightEnable`.
   - `clipping`: a rect relative to `position`, same top-down-additive
     shape as `ObjectEntry.hotspot` (every real one contains the origin);
     `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
     sentinel.
 
-No `on` flag here: whether a light is on is runtime state
-(`roomLightEnable`), not authored data -- and lights start **on** (scripts
-only ever toggle 6 of the 61; the other 55 would never show otherwise).
+  - `on`: whether the light is on (`enableLight`). Not in the scene's
+    file: it's runtime state, and every light starts on (scripts only
+    ever switch 6 of the 61; the other 55 would never show otherwise).
 
 -}
 type alias Light =
@@ -99,11 +106,13 @@ type alias Light =
     , outerRadius : Float
     , flicker : Maybe Flicker
     , clipping : Maybe Rect
+    , on : Bool
     }
 
 
-{-| A light's shimmer: the second color it flickers toward, and how fast
-(unit unknown -- both real flickering lights use `0.0105`).
+{-| A light's flicker: the second color its color is picked against, and
+the seconds between picks (`colorAt`; both real flickering lights use
+`0.0105`).
 -}
 type alias Flicker =
     { color : Color
@@ -113,11 +122,15 @@ type alias Flicker =
 
 {-| `flicker`/`clipping` are genuinely absent (not `null`) on lights that
 don't have them -- `Codec.optionalField`, same reasoning as
-`objectEntryCodec`'s own doc.
+`objectEntryCodec`'s own doc. `on` isn't in the file: every light decodes
+on, and switching one never changes what's saved.
 -}
 lightCodec : Codec Light
 lightCodec =
-    Codec.object Light
+    Codec.object
+        (\id position color innerRadius outerRadius flicker clipping ->
+            Light id position color innerRadius outerRadius flicker clipping True
+        )
         |> Codec.field "id" .id Codec.int
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "color" .color Color.Extra.codec
@@ -136,16 +149,14 @@ flickerCodec =
         |> Codec.buildObject
 
 
-{-| The tint for an actor whose feet are at `feet` (scene pixels), lit by
-`lighting`.
+{-| The tint at `time` for an actor whose feet are at `feet` (scene
+pixels), lit by `lighting`: the ambient, mixed toward each light that's
+on, in `id` order.
 -}
-tintAt : Lighting -> Vec2 -> Color
-tintAt lighting feet =
+tintAt : Posix -> Lighting -> Vec2 -> Color
+tintAt time lighting feet =
     let
-        ambient =
-            Color.toRgba lighting.ambient
-
-        pull light =
+        mixToward light tint =
             let
                 f =
                     if inClip feet light then
@@ -155,23 +166,102 @@ tintAt lighting feet =
                         0
 
                 color =
-                    Color.toRgba light.color
+                    Color.toRgba (colorAt time light)
+
+                between from to =
+                    from + (to - from) * f
             in
-            { red = f * (color.red - ambient.red)
-            , green = f * (color.green - ambient.green)
-            , blue = f * (color.blue - ambient.blue)
+            { red = between tint.red color.red
+            , green = between tint.green color.green
+            , blue = between tint.blue color.blue
             }
 
-        pulls =
-            List.map pull lighting.lights
+        ambient =
+            Color.toRgba lighting.ambient
 
-        channel ambientValue part =
-            clamp 0 1 (ambientValue + List.sum (List.map part pulls))
+        tinted =
+            lighting.lights
+                |> List.filter .on
+                |> List.sortBy .id
+                |> List.foldl mixToward { red = ambient.red, green = ambient.green, blue = ambient.blue }
     in
-    Color.rgb
-        (channel ambient.red .red)
-        (channel ambient.green .green)
-        (channel ambient.blue .blue)
+    Color.rgb tinted.red tinted.green tinted.blue
+
+
+{-| Turns the light `id` on or off: DeloresDev's `roomLightEnable(id,
+state)`. An `id` the scene has no light for changes nothing; every call in
+DeloresDev's scripts names a real one.
+-}
+enableLight : Int -> Bool -> Lighting -> Lighting
+enableLight id on lighting =
+    { lighting
+        | lights =
+            List.map
+                (\light ->
+                    if light.id == id then
+                        { light | on = on }
+
+                    else
+                        light
+                )
+                lighting.lights
+    }
+
+
+{-| `light`'s color at `time`. A flickering light (`flicker`) picks a new
+color every `rate` seconds: each channel a random value between its
+`color`'s and its `flicker.color`'s, picked on its own.
+
+That's what a recording of DeloresDev's AStreet fire shows
+(`design/Lighting.md`, "The fire's flicker"): the lit characters' colors
+change on almost every frame, the green and blue channels hardly move
+together, each spreads evenly between the two colors' values, and
+nothing goes beyond them. `rate` is 0.0105 s on both fires, under a
+frame, so a new pick every frame. Reading `rate` as the time between
+picks is an inference: one value can't confirm it.
+
+The picks are seeded from the light's `id` and the `rate`-long slot
+`time` falls in, so the color is a function of the time alone, like an
+animation's frame: no stored state.
+
+-}
+colorAt : Posix -> Light -> Color
+colorAt time light =
+    case light.flicker of
+        Just flicker ->
+            if flicker.rate > 0 then
+                let
+                    slot =
+                        floor (toFloat (Time.posixToMillis time) / (flicker.rate * 1000))
+
+                    ( picks, _ ) =
+                        Random.step
+                            (Random.map3 (\r g b -> { red = r, green = g, blue = b })
+                                (Random.float 0 1)
+                                (Random.float 0 1)
+                                (Random.float 0 1)
+                            )
+                            (Random.initialSeed (slot * 128 + light.id))
+
+                    from =
+                        Color.toRgba light.color
+
+                    to =
+                        Color.toRgba flicker.color
+
+                    between a b t =
+                        a + (b - a) * t
+                in
+                Color.rgb
+                    (between from.red to.red picks.red)
+                    (between from.green to.green picks.green)
+                    (between from.blue to.blue picks.blue)
+
+            else
+                light.color
+
+        Nothing ->
+            light.color
 
 
 {-| How strongly `light` reaches a point `distance` scene pixels from its

@@ -7,7 +7,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 
 This is a research log, not a finished spec. It separates what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior.
 
-Status: nothing is implemented yet. `Game/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
+Status: nothing is implemented yet. `Delores/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
 
 # Summary
 
@@ -196,7 +196,7 @@ The argument is always `"File"` or `"File:label"`. `selectedActor` is the player
 | `Scripts/Rooms/StartScreen.dinky:25-26` | `startYack(delores, natalie, "Natalie:start_assignment")`, then `breakwhileyacking()`, inside a cutscene |
 | `Scripts/Rooms/Diner.dinky:191` | `startYack(delores, sandy, "Sandy:start_first_time")` |
 
-Our copies of the MainStreet and Diner calls are in `Game/Scenes/MainStreet.dinky:370-371` and `Game/Scenes/Diner.dinky:191`.
+Our copies of the MainStreet and Diner calls are in `Delores/Scenes/MainStreet.dinky:370-371` and `Delores/Scenes/Diner.dinky:191`.
 
 ## How yack lines use Dinky
 
@@ -306,4 +306,7 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
   * Code blocks run as awaited Zak threads.
   * A working `waitfor`.
 * **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`.
+* **Save games** (`design/Save Games.md`, "Yacks"): the once-flags must be saved, except `temponce`.
+  * They're typed engine state, not a Zak global.
+  * Their key must not be the source line, which shifts with every edit. Proposed: dialog name, text id (`SAY(12006, …)`), mode and actor, with label plus position for a choice that has no text id.
 * **Before designing the runtime:** open questions 1 and 2 need an answer, ideally by testing the real DeloresDev app.

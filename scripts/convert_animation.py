@@ -9,10 +9,11 @@ as a .wimpy file) into this repo's JSON costume format
     offsets point y up (`reach_low_front` moves its head by y = -13, down),
     room space points it down, so nothing needs to flip it again at
     runtime;
-  - layer `triggers` entries `NULL` to JSON `null`.
+  - `triggers` entries `NULL` to JSON `null`, a layer's and a flat
+    animation's own (`DeloresVomitAnimation`'s `vomit_right`).
 
 Everything else is kept verbatim. Validated against the three costumes in
-Game/Animation (Delores, Dave, Coroner): without the y flip it reproduces
+Delores/Costumes (Delores, Dave, Coroner): without the y flip it reproduces
 them exactly.
 
 Usage: python3 convert_animation.py path/to/NameAnimation.json path/to/NameAnimation.json
@@ -46,6 +47,8 @@ def convert_layer(layer):
 
 def convert_animation(animation):
     out = OrderedDict(animation)
+    if "triggers" in out:
+        out["triggers"] = [convert_trigger(t) for t in out["triggers"]]
     if "layers" in out:
         out["layers"] = [convert_layer(layer) for layer in out["layers"]]
     return out

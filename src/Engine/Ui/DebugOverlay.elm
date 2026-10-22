@@ -8,7 +8,8 @@ engine is working with, so it can be checked by eye against the art.
     area against where it's authored.
   - **Walkboxes:** the scene's walkboxes in green (`scene.walkboxes`, the
     same polygons `Engine.Actor.walkTo` and `Engine.Pathfinding` route
-    through), every walking actor's remaining legs as a dashed red line,
+    through), the ones a script has hidden (`Scene.set_walkbox_visible`)
+    in dashed gray, every walking actor's remaining legs as a dashed red line,
     and every actor's anchor point (`Actor.absAnchor`, its feet) as a
     small blue cross, like the reference engine's own debug view.
 
@@ -21,10 +22,12 @@ or hides all of it at once (the `d` key, in `Main`).
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Motor as Motor
 import Engine.Rect as Rect
 import Engine.Scene exposing (Scene)
 import Html as H exposing (Html)
 import Html.Attributes as A
+import Set
 import Svg
 import Svg.Attributes as SvgA
 
@@ -102,12 +105,16 @@ walkboxes { scaling, translation, actorSize } scene actors =
             scene.walkboxes
                 |> List.map
                     (\walkbox ->
+                        let
+                            style =
+                                if Maybe.map (\name -> Set.member name scene.hiddenWalkboxes) walkbox.name == Just True then
+                                    [ SvgA.fill "none", SvgA.stroke "gray", SvgA.strokeDasharray "4 3" ]
+
+                                else
+                                    [ SvgA.fill "rgba(0, 255, 0, 0.08)", SvgA.stroke "lime" ]
+                        in
                         Svg.polygon
-                            [ SvgA.points (pointsAttr (List.map toScreen walkbox.polygon))
-                            , SvgA.fill "rgba(0, 255, 0, 0.08)"
-                            , SvgA.stroke "lime"
-                            , SvgA.strokeWidth "1"
-                            ]
+                            (SvgA.points (pointsAttr (List.map toScreen walkbox.polygon)) :: SvgA.strokeWidth "1" :: style)
                             []
                     )
 
@@ -115,18 +122,21 @@ walkboxes { scaling, translation, actorSize } scene actors =
             actors
                 |> List.filterMap
                     (\actor ->
-                        Actor.getWalking actor
-                            |> Maybe.map
-                                (\data ->
-                                    Svg.polyline
-                                        [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: data.target :: data.remaining)))
+                        case Motor.walkRoute actor of
+                            [] ->
+                                Nothing
+
+                            route ->
+                                Just
+                                    (Svg.polyline
+                                        [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: route)))
                                         , SvgA.fill "none"
                                         , SvgA.stroke "red"
                                         , SvgA.strokeWidth "2"
                                         , SvgA.strokeDasharray "4 3"
                                         ]
                                         []
-                                )
+                                    )
                     )
 
         anchorArmLength =

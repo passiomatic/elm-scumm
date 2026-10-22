@@ -4,8 +4,8 @@ the same field conversions Bank.json/AStreet.json already went
 through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
 JSON array, lights normalized into Engine.Scene's `Light` shape
-(`convert_light`). Validated against Bank.wimpy (reproduces Bank.json
-byte-for-byte) and used to produce AStreet.json from AStreet.wimpy.
+(`convert_light`). Reproduces every committed Delores/Scenes/*.json from
+its .wimpy byte-for-byte.
 
 Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer)
 are kept verbatim in the output JSON rather than stripped --
@@ -41,6 +41,15 @@ def vec2(t):
     return OrderedDict([("x", x), ("y", y)])
 
 
+def point(value):
+    """A .wimpy point: a `(x,y)` tuple, or, in a few hand-edited objects
+    (PostOffice's stars), a `"{x,y}"` string."""
+    if isinstance(value, str):
+        x, y = value.strip("{}").split(",")
+        return int(x), int(y)
+    return value
+
+
 def strip_dir(s):
     """"DIR_BACK" -> "Back", matching Engine.Direction.codec's own
     enum strings exactly."""
@@ -56,11 +65,20 @@ def names_list(value):
     return [value]
 
 
+def parallax(value):
+    """A layer's `parallax`: a plain number stays one (Engine.Scene reads
+    it as `(p, 1)`, as TWP does); an `(x,y)` pair (CityHall, BookStore)
+    becomes `{x, y}`."""
+    if isinstance(value, (list, tuple)):
+        return vec2(value)
+    return value
+
+
 def convert_layer(layer):
     return OrderedDict(
         [
             ("name", names_list(layer["name"])),
-            ("parallax", layer["parallax"]),
+            ("parallax", parallax(layer["parallax"])),
             ("zOrder", layer["zsort"]),
         ]
     )
@@ -141,7 +159,7 @@ def convert_object(obj, room_height):
     # `Engine.Scene.objectPositionY`'s own `room_height - y` flip, once,
     # here, so `ObjectEntry.position.y` is already plain top-down room
     # space (`Actor.position`'s own convention) by the time Elm decodes it.
-    pos_x, pos_y = obj["pos"]
+    pos_x, pos_y = point(obj["pos"])
     out["position"] = vec2((pos_x, room_height - pos_y))
 
     if "usepos" in obj:
@@ -160,19 +178,20 @@ def convert_object(obj, room_height):
     return out
 
 
-def color_to_hex_rgb(s):
-    """`color_to_hex` without the alpha byte -- a light's own `color1`/
+def color_to_hex_opaque(s):
+    """`color_to_hex` with an opaque alpha byte -- a light's own `color1`/
     `color2` alpha is always 0 in every real room (61/61 lights), unused,
-    so it's dropped rather than baked into the JSON as a misleading
-    "fully transparent"."""
-    return color_to_hex(s)[:7]
+    so it's replaced rather than baked into the JSON as a misleading
+    "fully transparent". `#rrggbbff` is what Scene Studio's encoder
+    writes, so a downloaded scene diffs only where it was edited."""
+    return color_to_hex(s)[:7] + "ff"
 
 
 def convert_light(light, room_height):
     """Normalizes one `.wimpy` light into Engine.Scene's `Light` shape:
       - `pos` -> `position`, floor-up flipped to top-down (`room_height -
         y`), same as `convert_object`'s own `position`.
-      - `color1` -> `color`, rgb-only hex (`color_to_hex_rgb`).
+      - `color1` -> `color`, opaque hex (`color_to_hex_opaque`).
       - `color2`/`rate` -> one optional `flicker`, only when `rate > 0` --
         the two never appear without each other in any real room (only
         the two trashcan-fire lights, AStreet 0 and Bank 4, use them).
@@ -185,12 +204,12 @@ def convert_light(light, room_height):
     out["id"] = light["id"]
     pos_x, pos_y = light["pos"]
     out["position"] = vec2((pos_x, room_height - pos_y))
-    out["color"] = color_to_hex_rgb(light["color1"])
+    out["color"] = color_to_hex_opaque(light["color1"])
     out["innerRadius"] = light["iradius"]
     out["outerRadius"] = light["oradius"]
     if light["rate"]:
         out["flicker"] = OrderedDict(
-            [("color", color_to_hex_rgb(light["color2"])), ("rate", light["rate"])]
+            [("color", color_to_hex_opaque(light["color2"])), ("rate", light["rate"])]
         )
     (min_x, min_y), (max_x, max_y) = light["clipping"]
     if (min_x, min_y, max_x, max_y) != (0, 0, 0, 0):
@@ -275,7 +294,10 @@ def convert(source):
     room_height = source["room_size"][1]
 
     out = OrderedDict()
-    out["ambientLight"] = color_to_hex(source["ambient_light"])
+    # Some rooms have none (the Bathroom, whose script sets it on every
+    # entry; the close-ups): white, which leaves the art as it is. Our
+    # choice: DeloresDev's own default isn't known.
+    out["ambientLight"] = color_to_hex(source["ambient_light"]) if "ambient_light" in source else "#ffffffff"
     out["background"] = names_list(source["background"])
     out["name"] = source["name"]
     out["pixelScale"] = source["room_scale"]
@@ -284,8 +306,8 @@ def convert(source):
     if "lights" in source:
         out["lights"] = [convert_light(l, room_height) for l in source["lights"]]
     out["objects"] = [convert_object(o, room_height) for o in source["objects"]]
-    # room_bounds dropped -- see the sanity check in __main__ below,
-    # which refuses to drop it silently if it ever isn't just room_size.
+    # room_bounds dropped: DeloresDev's camera stays inside it, which isn't
+    # supported yet (design/Unimplemented.md, "Camera bounds").
     out["size"] = vec2(source["room_size"])
     out["scaling"] = convert_scaling(source.get("scaling", []), room_height)
     out["walkboxes"] = [convert_walkbox(w, room_height) for w in source.get("walkboxes", [])]
@@ -302,23 +324,6 @@ if __name__ == "__main__":
         text = f.read()
     source = parse_wimpy(text)
     result = convert(source)
-
-    # sanity check: room_bounds (if present) is always dropped -- confirmed
-    # safe to do unconditionally (see Engine.Scene's own doc): the real
-    # engine's camera bounds come from room_size alone, room_bounds is
-    # never read at all. Bank/AStreet happened to have room_bounds exactly
-    # equal to room_size; Diner's is a real inset instead (a 10px margin
-    # on every side) -- still fine to drop, since nothing consumes either
-    # value. Only guard against it ever extending *past* room_size, which
-    # would be a stranger case worth a second look rather than a silent
-    # drop.
-    if "room_bounds" in source:
-        (bx0, by0), (bx1, by1) = source["room_bounds"]
-        sx, sy = source["room_size"]
-        assert 0 <= bx0 and 0 <= by0 and bx1 <= sx and by1 <= sy, (
-            f"room_bounds {source['room_bounds']} extends outside room_size {source['room_size']} -- "
-            "dropping room_bounds here might lose real data, stopping."
-        )
 
     with open(out_path, "w") as f:
         json.dump(result, f, indent=4)

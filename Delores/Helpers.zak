@@ -1,0 +1,90 @@
+# ----------------------------------------------------------------------------
+# Game helpers
+# ----------------------------------------------------------------------------
+
+let error = function(message):
+    Debug.assert(false, message)
+end
+
+let print = function(message):
+    Debug.log(message)
+end
+
+let point = function(x, y):
+    return { x=x, y=y }
+end
+
+# ----------------------------------------------------------------------------
+# Constants
+# ----------------------------------------------------------------------------
+
+const BACK = "Back"
+const RIGHT = "Right"
+const FRONT = "Front"
+const LEFT = "Left"
+
+const FX_BLINDS_UP = "blinds_up"
+const FX_BLINDS_DOWN = "blinds_down"
+const FX_FADE_IN = "fade_in"
+const FX_FADE_OUT = "fade_out"
+
+# Object states (`Actor.set_state`). DeloresDev writes these as plain
+# strings; `GONE` also makes the object non-interactive (the engine checks
+# the same string, `Engine.Actor.setState`).
+const OPEN = "open"
+const CLOSED = "closed"
+const ON = "on"
+const OFF = "off"
+const GONE = "gone"
+const HERE = "here"
+
+# How a slide is spread over its time (`Actor.set_offset` with a time):
+# even, slow to start, slow to end, or both. DeloresDev's interpolation
+# constants; the engine reads these names (`Engine.Natives.Actor`).
+const LINEAR = "linear"
+const EASE_IN = "ease_in"
+const EASE_OUT = "ease_out"
+const EASE_INOUT = "ease_inout"
+
+# Real `SETTING(flashback_odds)` (`Settings.dinky`): how often a flashback
+# trigger does nothing. Read with `Random.odds`, as the real `randomodds`.
+const FLASHBACK_ODDS = 0.95
+
+# How high an actor reaches for an object (its `reach` field) before a
+# verb runs, and for how long (`Defines.dinky:76-83`); an object with no
+# `reach` gets `REACH_MED`. The real `REACH_NONE` is `null`, which here
+# couldn't be told apart from no `reach` at all (`Table.get_default`
+# returns `nil` for both), hence `0`.
+const REACH_TIME = 0.25
+const REACH_NONE = 0
+const REACH_LOW = 1
+const REACH_MED = 2
+const REACH_HIGH = 3
+
+# ----------------------------------------------------------------------------
+#
+#  Real `Defines.dinky`'s own COLOR_* block, ported as `"#rrggbbaa"` hex
+#  strings, the shape `Color.Extra.parse` reads (`Scene.flash`,
+#  `talk_color`).
+#
+# ----------------------------------------------------------------------------
+
+const COLOR_NONE = "#00000000"
+const COLOR_BLACK = "#000000ff"
+const COLOR_WHITE = "#ffffffff"
+const COLOR_RED = "#ff0000ff"
+const COLOR_BROWN = "#805000ff"
+const COLOR_GREEN = "#00ff00ff"
+const COLOR_BLUE = "#0000ffff"
+const COLOR_YELLOW = "#ffff00ff"
+const COLOR_CYAN = "#00ffffff"
+const COLOR_PURPLE = "#ff00ffff"
+const COLOR_LIGHTGRAY = "#b0b0b0ff"
+const COLOR_GRAY = "#808080ff"
+const COLOR_ORANGE = "#ff8000ff"
+const COLOR_LIGHTPURPLE = "#ff80ffff"
+const COLOR_DARKRED = "#040000ff"
+const COLOR_DARKGREEN = "#004000ff"
+const COLOR_LIGHTGREEN = "#80ff80ff"
+const COLOR_DARKBLUE = "#000040ff"
+const COLOR_DARKGRAY = "#404040ff"

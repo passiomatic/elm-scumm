@@ -4,6 +4,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Pathfinding as Pathfinding
 import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Expect
+import Graph
 import Test exposing (Test, describe, test)
 
 
@@ -60,7 +61,7 @@ adjoiningBoxes =
     ]
 
 
-{-| The Diner's four real walkboxes, as in `Game/Scenes/Diner.json`: the
+{-| The Diner's four real walkboxes, as in `Delores/Scenes/Diner.json`: the
 main floor (`dinerFloor` and `dinerFront`, which share their whole-width
 `y = 127` edge), and two walkboxes that touch neither: behind the counter
 (`dinerCounter`, Sandy's) and the kitchen (`dinerKitchen`, Dave's).
@@ -117,6 +118,40 @@ pathLength start waypoints =
 
 suite : Test
 suite =
+    describe "Engine.Pathfinding"
+        [ findPathSuite
+        , regionsSuite
+        ]
+
+
+regionsSuite : Test
+regionsSuite =
+    describe "Engine.Pathfinding.regions"
+        [ test "the Diner's walkboxes make three regions, in the scene's order: the main floor, the counter, the kitchen" <|
+            \_ ->
+                Pathfinding.regions diner
+                    |> List.map .walkboxes
+                    |> Expect.equal [ [ dinerFloor, dinerFront ], [ dinerCounter ], [ dinerKitchen ] ]
+        , test "walkboxes that only touch through others are still one region" <|
+            \_ ->
+                Pathfinding.regions frameScene
+                    |> List.map .walkboxes
+                    |> Expect.equal [ frameScene ]
+        , test "each region's graph has a node per distinct point of its walkboxes" <|
+            \_ ->
+                -- 16 corners, 4 of them shared by two strips.
+                Pathfinding.regions frameScene
+                    |> List.map (.graph >> Graph.size)
+                    |> Expect.equal [ 12 ]
+        , test "no walkboxes, no regions" <|
+            \_ ->
+                Pathfinding.regions []
+                    |> Expect.equal []
+        ]
+
+
+findPathSuite : Test
+findPathSuite =
     describe "Engine.Pathfinding.findPath"
         [ test "no walkboxes at all -- skips pathfinding, walks straight to the raw target" <|
             \_ ->
@@ -124,11 +159,11 @@ suite =
                     |> Expect.equal [ Vec2 500 500 ]
         , test "already at the target -- no legs to walk" <|
             \_ ->
-                Pathfinding.findPath openScene (Vec2 50 50) (Vec2 50 50)
+                Pathfinding.findPath (Pathfinding.regions openScene) (Vec2 50 50) (Vec2 50 50)
                     |> Expect.equal []
         , test "an open scene with nothing to route around returns a single, direct leg" <|
             \_ ->
-                Pathfinding.findPath openScene (Vec2 10 10) (Vec2 90 90)
+                Pathfinding.findPath (Pathfinding.regions openScene) (Vec2 10 10) (Vec2 90 90)
                     |> Expect.equal [ Vec2 90 90 ]
         , test "a real obstacle forces a longer, detoured path than the blocked direct line" <|
             \_ ->
@@ -140,7 +175,7 @@ suite =
                         Vec2 90 90
 
                     path =
-                        Pathfinding.findPath frameScene start end
+                        Pathfinding.findPath (Pathfinding.regions frameScene) start end
 
                     directDistance =
                         Vector2.distance start end
@@ -154,36 +189,36 @@ suite =
         , test "a target with real line-of-sight to the start still resolves directly even with other walkboxes around" <|
             \_ ->
                 -- Both points sit in the same (bottom) strip -- no need to detour at all.
-                Pathfinding.findPath frameScene (Vec2 10 10) (Vec2 90 10)
+                Pathfinding.findPath (Pathfinding.regions frameScene) (Vec2 10 10) (Vec2 90 10)
                     |> Expect.equal [ Vec2 90 10 ]
         , test "a target in a walkbox that doesn't connect to the start's lands on the start's own region, never a straight line across" <|
             \_ ->
-                Pathfinding.findPath disjointSquares (Vec2 5 5) (Vec2 1005 1005)
+                Pathfinding.findPath (Pathfinding.regions disjointSquares) (Vec2 5 5) (Vec2 1005 1005)
                     |> Expect.equal [ Vec2 10 10 ]
         , test "a start outside every walkbox uses the nearest walkbox's region" <|
             \_ ->
-                Pathfinding.findPath disjointSquares (Vec2 -5 5) (Vec2 1005 1005)
+                Pathfinding.findPath (Pathfinding.regions disjointSquares) (Vec2 -5 5) (Vec2 1005 1005)
                     |> arrival (Vec2 -5 5)
                     |> Expect.equal (Vec2 10 10)
         , test "a target far outside every walkbox is clamped onto the nearest edge, not left untouched" <|
             \_ ->
-                Pathfinding.findPath openScene (Vec2 50 50) (Vec2 500 50)
+                Pathfinding.findPath (Pathfinding.regions openScene) (Vec2 50 50) (Vec2 500 50)
                     |> Expect.equal [ Vec2 100 50 ]
         , test "crossing between two separate walkboxes that share a full edge resolves directly, not via a distant shared corner" <|
             \_ ->
-                Pathfinding.findPath adjoiningBoxes (Vec2 30 20) (Vec2 70 90)
+                Pathfinding.findPath (Pathfinding.regions adjoiningBoxes) (Vec2 30 20) (Vec2 70 90)
                     |> Expect.equal [ Vec2 70 90 ]
         , describe "the Diner's real walkboxes: an actor never walks into a region she didn't start in"
             [ test "from the main floor, a target behind the counter stops at the counter's front" <|
                 \_ ->
-                    Pathfinding.findPath diner (Vec2 100 140) (Vec2 280 110)
+                    Pathfinding.findPath (Pathfinding.regions diner) (Vec2 100 140) (Vec2 280 110)
                         |> arrival (Vec2 100 140)
                         |> Expect.equal (Vec2 280 123)
             , test "from the main floor, a target in the kitchen stops on the main floor" <|
                 \_ ->
                     let
                         end =
-                            Pathfinding.findPath diner (Vec2 300 125) (Vec2 280 100)
+                            Pathfinding.findPath (Pathfinding.regions diner) (Vec2 300 125) (Vec2 280 100)
                                 |> arrival (Vec2 300 125)
                     in
                     Expect.all
@@ -193,22 +228,22 @@ suite =
                         ()
             , test "from behind the counter, a target on the main floor stays behind the counter" <|
                 \_ ->
-                    Pathfinding.findPath diner (Vec2 280 110) (Vec2 100 140)
+                    Pathfinding.findPath (Pathfinding.regions diner) (Vec2 280 110) (Vec2 100 140)
                         |> arrival (Vec2 280 110)
                         |> Expect.equal (Walkbox.clampToWalkable (Vec2 100 140) [ dinerCounter ])
             , test "from the kitchen, a target on the main floor stays in the kitchen" <|
                 \_ ->
-                    Pathfinding.findPath diner (Vec2 280 100) (Vec2 100 140)
+                    Pathfinding.findPath (Pathfinding.regions diner) (Vec2 280 100) (Vec2 100 140)
                         |> arrival (Vec2 280 100)
                         |> Expect.equal (Walkbox.clampToWalkable (Vec2 100 140) [ dinerKitchen ])
             , test "a target just off the floor's edge (Sandy's talk spot, by the counter) is snapped onto the edge and still reached" <|
                 \_ ->
-                    Pathfinding.findPath diner (Vec2 104 98) (Vec2 136 106)
+                    Pathfinding.findPath (Pathfinding.regions diner) (Vec2 104 98) (Vec2 136 106)
                         |> arrival (Vec2 104 98)
                         |> Expect.equal (Walkbox.clampToWalkable (Vec2 136 106) [ dinerFloor ])
             , test "a walk across the seam between the two main-floor walkboxes still goes straight there" <|
                 \_ ->
-                    Pathfinding.findPath diner (Vec2 100 110) (Vec2 100 150)
+                    Pathfinding.findPath (Pathfinding.regions diner) (Vec2 100 110) (Vec2 100 150)
                         |> Expect.equal [ Vec2 100 150 ]
             ]
         ]

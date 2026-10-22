@@ -14,7 +14,7 @@ documented convention, lines 170-188/372-373: `frames{name:{frame:{x,y,w,h},
 sourceSize}}` plus a `meta` block naming the paired `.png`). This is the
 "frame name → pixel rect" half of DeloresDev's own art pipeline only —
 _not_ the separate, layered "Actor animation rig" format
-(`Engine.Animation`'s own `Animation/<Name>.json`), which composites
+(`Engine.Animation`'s own `Costumes/<Name>.json`), which composites
 multiple named frames from a sheet like this one across layers
 (body/head-variants/blink), each resolved against a sheet like this one
 with `frame`.

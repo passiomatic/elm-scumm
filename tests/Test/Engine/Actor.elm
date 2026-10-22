@@ -1,28 +1,35 @@
 module Test.Engine.Actor exposing (suite)
 
-import AltMath.Vector2 exposing (vec2)
+import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Dict
 import Engine
-import Engine.Rect exposing (Rect)
-import Engine.Actor as Actor exposing (Actor, Playback(..))
-import Engine.Animation exposing (Animation, Content(..), Layer)
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives as Natives
+import Engine.Game as Game exposing (Game)
+import Engine.Motor as Motor
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.System as SystemNatives
+import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
+import Engine.Sound as Sound
 import Expect
+import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
+import Test.Engine.GameState exposing (lines, spoken, walkTarget)
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
 test, everything else is irrelevant to that function's own filtering
-logic (it never reads `fps`/`frames`/`offsets`/`triggers`). Also a layer
-without offsets for `layerOffset`.
+logic (it never reads `fps`/`frames`/`offsets`/`triggers`).
 -}
 testLayer : String -> Layer
 testLayer name =
@@ -30,43 +37,82 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Natives.natives` (`_create_actor`/
+under test) and `Engine.Natives.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
 value. `define_actor` itself is real Zak source now
-(`Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
+(`Delores/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
 hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
 -}
-runWithState : String -> Result Problem ( Value, World )
+runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (Natives.natives ++ Actor.natives)
+    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives)
 
 
-{-| `runWithState` plus the `Scene.*` natives, for the door tests
-(`exit_scene_from_door` calls `Scene.enter_from`).
+{-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
+tests (`exit_scene_from_door` calls `Scene.enter_from`, and opening and
+closing play a sound).
 -}
-runWithScene : String -> Result Problem ( Value, World )
+runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives)
+    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
-{-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
-leaving out the ones `define_actor`/`define_scene` queue themselves.
+{-| The objects the door and exit tests make by stamping their `_id`s by
+hand (`doors.street._id = 3010`), in the game as the scene data's are.
 -}
-walkToEffects : String -> Result Problem (List HostEffect)
-walkToEffects source =
-    runWithState source
-        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
+handStamped : Dict.Dict Int Actor
+handStamped =
+    -- Each in a scene the test game has, so going through one changes
+    -- scene: the street door and the B exit on MainStreet (4), the Diner
+    -- door in the Diner (3), the A exit on AStreet (1).
+    [ ( 3010, 4 ), ( 3011, 3 ), ( 3020, 1 ), ( 3021, 4 ) ]
+        |> List.map (\( id, sceneId ) -> ( id, Actor.make id "stamped" |> Actor.setScene sceneId ))
+        |> Dict.fromList
 
 
-runWithNatives : List ( String, Zak.Native ) -> String -> Result Problem ( Value, World )
+{-| Taylor, as the game holds her after `let taylor = define_actor("Taylor",
+{})` and `source`.
+-}
+taylorAfter : String -> Result Problem (Maybe Actor)
+taylorAfter source =
+    objectAfter 1000 ("let taylor = define_actor(\"Taylor\", {})\n" ++ source)
+
+
+{-| The actor with this id, as the game holds it after `source`.
+-}
+objectAfter : Int -> String -> Result Problem (Maybe Actor)
+objectAfter id source =
+    runWithState (source ++ "\nreturn nil")
+        |> Result.map (\( _, world ) -> Game.actor id (Zak.game world))
+
+
+{-| Where Taylor (1000) walks to after `source`, and where she stands and
+faces once there (her motor run on to the end of a single-leg walk, the
+test scenes having no walkboxes).
+-}
+walkAfter : String -> Result Problem ( Maybe Vec2, Maybe ( Vec2, Direction ) )
+walkAfter source =
+    runWithState (source ++ "\nreturn nil")
+        |> Result.map
+            (\( _, world ) ->
+                ( walkTarget 1000 world
+                , Game.actor 1000 (Zak.game world)
+                    |> Maybe.map (Motor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, arrived.direction )))
+                )
+            )
+
+
+runWithNatives : List ( String, Zak.Native Game ) -> String -> Result Problem ( Value, World Game )
 runWithNatives natives source =
     let
         state0 =
-            (Zak.init natives |> DefineHelpersFixture.seedScenes)
+            Zak.init DefineHelpersFixture.testGame natives
+                |> DefineHelpersFixture.seedScenes
+                |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundTable = Just sounds })
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -75,39 +121,50 @@ runWithNatives natives source =
 
 
 
+{-| The sounds the door and inventory tests hear.
+-}
+sounds : Sound.SoundTable
+sounds =
+    DefineHelpersFixture.soundTable
+        [ "event:/objects/doors/door_open"
+        , "event:/objects/doors/door_close"
+        , "event:/sliding_open"
+        , "event:/sliding_close"
+        , "event:/objects/misc/pickup"
+        ]
+
+
+{-| The events playing in the game, in the order they started.
+-}
+playing : World Game -> List String
+playing world =
+    Sound.files (Zak.game world).sounds
+
+
 suite : Test
 suite =
-    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/set_costume/place_at -- queue an Effect, never touch the game directly; every native is actor-first, matching Array/Table's own \"structure first\" convention)"
+    describe "The Actor.* natives (Engine.Natives.Actor): the walks and place_at still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
         [ describe "Actor.say_line(actor, text)" <|
-            [ test "queues a say_line effect naming the actor's id and the text" <|
+            [ test "makes the actor say the line, at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.say_line(taylor, "Hi there!")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect
-                            -- (Engine.Natives.defineActor) -- filtered out here since this
-                            -- test is only about say_line's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "say_line", args = [ Number 1000, String "Hi there!" ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "several lines go into one effect, nil lines dropped" <|
+                    taylorAfter "Actor.say_line(taylor, \"Hi there!\")"
+                        |> Result.map (Maybe.map spoken)
+                        |> Expect.equal (Ok (Just [ "Hi there!" ]))
+            , test "several lines are said one after the other, nil lines dropped" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, \"One\", nil, \"Two\", \"Three\")\nreturn nil"
-                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
-                        |> Expect.equal (Ok [ { name = "say_line", args = [ Number 1000, String "One", String "Two", String "Three" ] } ])
-            , test "only nil lines queue nothing" <|
+                    taylorAfter "Actor.say_line(taylor, \"One\", nil, \"Two\", \"Three\")"
+                        |> Result.map (Maybe.map spoken)
+                        |> Expect.equal (Ok (Just [ "One", "Two", "Three" ]))
+            , test "only nil lines say nothing" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, nil, nil)\nreturn nil"
-                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
-                        |> Expect.equal (Ok [])
+                    taylorAfter "Actor.say_line(taylor, nil, nil)"
+                        |> Result.map (Maybe.map spoken)
+                        |> Expect.equal (Ok (Just []))
+            , test "an array of lines says its items, as TWP's sayLine takes them" <|
+                \_ ->
+                    taylorAfter "Actor.say_line(taylor, [\"One\", nil, \"Two\"])"
+                        |> Result.map (Maybe.map spoken)
+                        |> Expect.equal (Ok (Just [ "One", "Two" ]))
             , test "wrong line type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"
@@ -140,38 +197,22 @@ suite =
                         |> Expect.equal (Ok Color.white)
             ]
         , describe "Actor.shut_up()" <|
-            [ test "queues a shut_up effect with no arguments" <|
+            [ test "every actor stops talking, queued lines too" <|
                 \_ ->
-                    case runWithState "Actor.shut_up()\nreturn nil" of
-                        Ok ( _, state ) ->
-                            (hostEffects state) |> Expect.equal [ { name = "shut_up", args = [] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.say_line(taylor, \"A\")\nActor.say_line(rob, \"B\", \"C\")\nActor.shut_up()\nreturn nil"
+                        |> Result.map (Tuple.second >> lines)
+                        |> Expect.equal (Ok [])
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.shut_up(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
         , describe "Actor.walk_to(actor, target)" <|
-            [ test "queues a walk_to effect naming the actor's id and the target's x/y" <|
+            [ test "walks to the position at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.walk_to(taylor, { x = 10, y = 20 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about walk_to's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.walk_to(taylor, { x = 10, y = 20 })"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Just (vec2 10 20)))
             , test "a target table missing x/y is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -186,35 +227,25 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a direction after a position goes into the walk_to_position effect" <|
+            , test "a direction after a position: she turns to it on arrival" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        Actor.walk_to(taylor, { x = 10, y = 20 }, "Back")
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20, String "Back" ] } ])
-            , test "an object target queues walk_to_object with both ids -- resolved later, from the live actors" <|
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nActor.walk_to(taylor, { x = 10, y = 20 }, \"Back\")"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 10 20, Back )))
+            , test "an object target: to its use position, turning to its use direction" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        let diner = define_scene("Diner", { radio = define_object("radio", {}) })
-                        Actor.walk_to(taylor, diner.radio)
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 3001 ] } ])
-            , test "an actor target queues walk_to_object too" <|
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 30, y = 40 })\nActor.set_use_position(diner.radio, rob)\nActor.walk_to(taylor, diner.radio)"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 30 40, Right )))
+            , test "an actor target: just short of the actor, facing it" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        let rob = define_actor("Rob", {})
-                        Actor.walk_to(taylor, rob)
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 1001 ] } ])
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 100, y = 0 })\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 70 0, Right )))
+            , test "an object the game doesn't have is an error" <|
+                \_ ->
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nActor.walk_to(taylor, { _id = 3999 })"
+                        |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
             , test "a direction with an object target is a TypeError: it only goes with a position" <|
                 \_ ->
                     case
@@ -250,40 +281,16 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.play_animation(actor, animation, loop=false) -- unifies what used to be play_animation/loop_animation, now that Zak has real default-argument support" <|
-            [ test "queues a play_animation effect naming the actor's id and the animation name, loop defaulting to false" <|
+            [ test "plays the animation at once, from this frame's time, not looping by default" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.play_animation(taylor, "kick_back")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about play_animation's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "play_animation", args = [ Number 1000, String "kick_back", Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an explicit third argument sets loop = true" <|
+                    taylorAfter "Actor.play_animation(taylor, \"kick_back\")"
+                        |> Result.map (Maybe.andThen .animation)
+                        |> Expect.equal (Ok (Just { name = "kick_back", playback = Playing { startTime = Time.millisToPosix 0, loop = False } }))
+            , test "an explicit third argument loops it" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.play_animation(taylor, "flip_coin_front", true)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "play_animation", args = [ Number 1000, String "flip_coin_front", Bool True ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.play_animation(taylor, \"flip_coin_front\", true)"
+                        |> Result.map (Maybe.andThen .animation)
+                        |> Expect.equal (Ok (Just { name = "flip_coin_front", playback = Playing { startTime = Time.millisToPosix 0, loop = True } }))
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, 1)"
@@ -310,40 +317,16 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 4 }))
             ]
         , describe "Actor.set_state(object, state, instant=false) / Actor.state(object) -- DeloresDev's objectState" <|
-            [ test "queues a set_state effect naming the object's id and the state, instant defaulting to false" <|
+            [ test "sets the object's state at once, playing the animation of the same name" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let door = define_object("door", {})
-                            door._id = 3002
-                            Actor.set_state(door, "open")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            (hostEffects state)
-                                |> Expect.equal [ { name = "set_state", args = [ Number 3002, String "open", Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an explicit third argument sets instant = true" <|
+                    objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_state(door, \"open\")"
+                        |> Result.map (Maybe.map (\door -> ( door.state, door.animation )))
+                        |> Expect.equal (Ok (Just ( Just "open", Just { name = "open", playback = Playing { startTime = Time.millisToPosix 0, loop = False } } )))
+            , test "an explicit third argument shows the animation's end at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let door = define_object("door", {})
-                            door._id = 3002
-                            Actor.set_state(door, "open", true)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            (hostEffects state)
-                                |> Expect.equal [ { name = "set_state", args = [ Number 3002, String "open", Bool True ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_state(door, \"open\", true)"
+                        |> Result.map (Maybe.andThen .animation)
+                        |> Expect.equal (Ok (Just { name = "open", playback = Settled }))
             , test "wrong third argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_state(door, \"open\", 1)"
@@ -356,18 +339,67 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "Actor.state reads the engine-stamped state" <|
+            , test "Actor.state reads a state set in the same call at once, as DeloresDev's objectState does" <|
                 \_ ->
-                    runWithState "return Actor.state({ _state = \"open\" })"
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_state(door, \"open\")\nreturn Actor.state(door)"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "open"))
+            , test "Actor.state is nil for an object with no state" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.state(door)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok Nil)
+            ]
+        , describe "Actor.set_visible(object, visible) -- TWP's setVisible, DeloresDev's actorHidden/objectHidden" <|
+            [ test "hides the object at once" <|
+                \_ ->
+                    objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_visible(door, false)"
+                        |> Result.map (Maybe.map .visible)
+                        |> Expect.equal (Ok (Just False))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_visible(door, 1)"
+                        |> Expect.equal (Err (TypeError { expected = "Bool", got = Number 1 }))
+            , test "an object argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.set_visible({ name = \"door\" }, false)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_visible(door)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Actor.show(object) / Actor.hide(object)" <|
+            [ test "hide hides the object, show shows it again" <|
+                \_ ->
+                    [ objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.hide(door)"
+                    , objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.hide(door)\nActor.show(door)"
+                    ]
+                        |> List.map (Result.map (Maybe.map .visible))
+                        |> Expect.equal [ Ok (Just False), Ok (Just True) ]
+            , test "an object the game doesn't have is an error" <|
+                \_ ->
+                    case runWithState "return Actor.hide({ name = \"door\" })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "they take the object only" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.show(door, true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
             ]
         , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
-            [ test "queues a set_interactive effect naming the object's id" <|
+            [ test "makes the object untouchable at once" <|
                 \_ ->
-                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_interactive(door, false)\nreturn nil"
-                        |> Result.map (Tuple.second >> hostEffects)
-                        |> Expect.equal (Ok [ { name = "set_interactive", args = [ Number 3002, Bool False ] } ])
+                    objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_interactive(door, false)"
+                        |> Result.map (Maybe.map .interactive)
+                        |> Expect.equal (Ok (Just False))
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door, 1)"
@@ -384,18 +416,74 @@ suite =
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door)"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
-            , test "Actor.is_interactive reads the engine-stamped flag" <|
+            , test "Actor.is_interactive on a table with no id is a TypeError: it reads the actor in the game, not a field (Test.Actor)" <|
                 \_ ->
-                    runWithState "return Actor.is_interactive({ _is_interactive = false })"
-                        |> Result.map Tuple.first
-                        |> Expect.equal (Ok (Bool False))
+                    case runWithState "return Actor.is_interactive({ _is_interactive = false })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             ]
-        , describe "Actor.set_offset(object, { x, y }) -- DeloresDev's objectOffset" <|
-            [ test "queues a set_offset effect naming the object's id" <|
+        , describe "Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR) -- DeloresDev's objectOffset and objectOffsetTo" <|
+            [ test "with no time, shifts the object at once" <|
                 \_ ->
-                    runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nActor.set_offset(fireball, { x = 20, y = -3 })\nreturn nil"
-                        |> Result.map (Tuple.second >> hostEffects)
-                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number 20, Number -3 ] } ])
+                    objectAfter 3002 "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nActor.set_offset(fireball, { x = 20, y = -3 })"
+                        |> Result.map (Maybe.map .offset)
+                        |> Expect.equal (Ok (Just (vec2 20 -3)))
+            , test "with a time and a curve, slides there over that time" <|
+                \_ ->
+                    objectAfter 3002 "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nActor.set_offset(door, { x = -58, y = 0 }, 1.2, EASE_IN)"
+                        |> Result.map (Maybe.map (\door -> ( door.offset, (Motor.update 1.2 door |> Tuple.second).offset )))
+                        |> Expect.equal (Ok (Just ( vec2 0 0, vec2 -58 0 )))
+            , test "with a time and no curve, the slide is linear" <|
+                \_ ->
+                    objectAfter 3002 "let rat = define_object(\"rat\", {})\nrat._id = 3002\nActor.set_offset(rat, { x = 1, y = -1 }, 0.2)"
+                        |> Result.map (Maybe.map (\rat -> (Motor.update 0.1 rat |> Tuple.second).offset.x))
+                        |> Result.withDefault Nothing
+                        |> Maybe.withDefault 0
+                        |> Expect.within (Expect.Absolute 0.001) 0.5
+            , test "each curve has its shape: a quarter of the time in, linear is a quarter of the way, ease in t⁴, ease out 1 − (1 − t)⁴, ease in-out 8t⁴" <|
+                \_ ->
+                    [ "LINEAR", "EASE_IN", "EASE_OUT", "EASE_INOUT" ]
+                        |> List.map
+                            (\curve ->
+                                objectAfter 3002 ("let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nActor.set_offset(door, { x = 100, y = 0 }, 1, " ++ curve ++ ")")
+                                    |> Result.map (Maybe.map (\door -> (Motor.update 0.25 door |> Tuple.second).offset.x))
+                            )
+                        |> Expect.equal (List.map (Just >> Ok) [ 25, 100 * 0.25 ^ 4, 100 * (1 - 0.75 ^ 4), 100 * 8 * 0.25 ^ 4 ])
+            , test "a negative time is a Problem" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, -1)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a curve name it doesn't know is a Problem" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, 1.2, \"swing\")" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a time that isn't a number is a TypeError" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, EASE_IN)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a time in seconds" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a curve that isn't a name is a TypeError" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, 1.2, 3)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a curve (LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "an offset without x and y is a TypeError" <|
                 \_ ->
                     case runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball, { x = 20 })" of
@@ -415,13 +503,13 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
-                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+                        |> Expect.equal (Err (WrongArgCount { expected = 4, got = 1 }))
             ]
-        , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
+        , describe "Doors: define_object with is_door = true (Delores/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
-                -- Two paired doors and a selected actor. `street`'s
-                -- `_state` is set by hand where a test needs it, the way
-                -- the engine stamps it (`Engine.Actor.stampActor`).
+                -- Two paired doors and a selected actor. A test that
+                -- needs one open sets its state at once
+                -- (`Actor.set_state(door, "open", true)`).
                 setup =
                     """
                     let delores = define_actor("Delores", {})
@@ -436,8 +524,14 @@ suite =
                 run body =
                     runWithScene (setup ++ body)
 
-                doorEffects state =
-                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) (hostEffects state)
+                doorEffects =
+                    playing
+
+                sceneOf id state =
+                    Game.actor id (Zak.game state) |> Maybe.andThen .sceneId
+
+                stateOf id state =
+                    Game.actor id (Zak.game state) |> Maybe.andThen .state
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -456,42 +550,58 @@ suite =
                     runWithScene "let o = define_object(\"o\", { name = \"menu\" })\nreturn Table.contains(o, \"verb_open\")"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (Bool False))
-            , test "opening a closed door opens its pair too, and both default to use" <|
+            , test "opening a closed door opens its pair too, plays the door sound, and both default to use" <|
                 \_ ->
                     case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
                         Ok ( value, state ) ->
-                            ( value, doorEffects state )
+                            ( value, ( stateOf 3010 state, stateOf 3011 state ), doorEffects state )
                                 |> Expect.equal
                                     ( String "verb_use verb_use"
-                                    , [ { name = "set_state", args = [ Number 3010, String "open", Bool False ] }
-                                      , { name = "set_state", args = [ Number 3011, String "open", Bool False ] }
-                                      ]
+                                    , ( Just "open", Just "open" )
+                                    , [ "event:/objects/doors/door_open" ]
                                     )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a door's own state_change runs when its pair opens it from the other side, and sees the new state" <|
+                \_ ->
+                    returns "let seen = []\ndoors.diner.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_open(doors.street)\nreturn String.join(seen, \",\")"
+                        |> Expect.equal (Ok (String "open"))
+            , test "a door's own state_change runs when it closes itself too" <|
+                \_ ->
+                    returns "let seen = []\nActor.set_state(doors.street, \"open\", true)\ndoors.street.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_close(doors.street)\nreturn String.join(seen, \",\")"
+                        |> Expect.equal (Ok (String "closed"))
+            , test "a no_animation door starts in its default state, defaults to use, and can't be opened or closed" <|
+                \_ ->
+                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nd._id = 3002\nreturn String.format(\"%s %s %s %s\", [d.initial_state, d.default_verb, String.from(d.can_open(d)), String.from(d.can_use(d))])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "default verb_use false true"))
             , test "opening an already open door changes nothing" <|
                 \_ ->
-                    run "doors.street._state = \"open\"\ndoors.street.verb_open(doors.street)\nreturn nil"
-                        |> Result.map (Tuple.second >> doorEffects)
-                        |> Expect.equal (Ok [])
-            , test "closing an open door closes its pair too, and both default to open" <|
+                    run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_open(doors.street)\nreturn nil"
+                        |> Result.map (\( _, state ) -> ( stateOf 3011 state, doorEffects state ))
+                        |> Expect.equal (Ok ( Nothing, [] ))
+            , test "closing an open door closes its pair too, plays the door sound, and both default to open" <|
                 \_ ->
-                    case run "doors.street._state = \"open\"\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
+                    case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
                         Ok ( value, state ) ->
-                            ( value, doorEffects state )
+                            ( value, ( stateOf 3010 state, stateOf 3011 state ), doorEffects state )
                                 |> Expect.equal
                                     ( String "verb_open verb_open"
-                                    , [ { name = "set_state", args = [ Number 3010, String "closed", Bool False ] }
-                                      , { name = "set_state", args = [ Number 3011, String "closed", Bool False ] }
-                                      ]
+                                    , ( Just "closed", Just "closed" )
+                                    , [ "event:/objects/doors/door_close" ]
                                     )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "the verb_ok checks follow the door's state" <|
+            , test "a door's own door_sound plays instead of the default one" <|
                 \_ ->
-                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])\nd._state = \"open\"\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])"
+                    run "doors.street.door_sound = { open = \"event:/sliding_open\", close = \"event:/sliding_close\" }\ndoors.street.verb_open(doors.street)\ndoors.street.verb_close(doors.street)\nreturn nil"
+                        |> Result.map (Tuple.second >> doorEffects)
+                        |> Expect.equal (Ok [ "event:/sliding_open", "event:/sliding_close" ])
+            , test "the can_* checks follow the door's state" <|
+                \_ ->
+                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])"
                         |> Expect.equal (Ok (String "true false false / false true true"))
             , test "using a closed door does nothing" <|
                 \_ ->
@@ -500,15 +610,15 @@ suite =
                         |> Expect.equal (Ok [])
             , test "using an open door arrives through its pair, already open, one step into the scene, and the pair defaults to open again" <|
                 \_ ->
-                    case run "doors.street._state = \"open\"\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
+                    case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
                         Ok ( value, state ) ->
-                            ( value, doorEffects state )
+                            -- The pair is at (0, 0), its use direction Right: she arrives
+                            -- there facing Left, and steps 4 px that way.
+                            ( value, Game.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
                                 |> Expect.equal
                                     ( String "verb_open"
-                                    , [ { name = "set_state", args = [ Number 3011, String "open", Bool True ] }
-                                      , { name = "enter_scene", args = [ Number 1000, Number 3011 ] }
-                                      , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
-                                      ]
+                                    , Just { name = "open", playback = Settled }
+                                    , ( Just 3, Just (vec2 -4 0) )
                                     )
 
                         Err err ->
@@ -516,41 +626,23 @@ suite =
             , test "a street exit arrives at the other exit with no state to open, and steps into the scene" <|
                 \_ ->
                     run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
-                        |> Result.map (Tuple.second >> doorEffects)
-                        |> Expect.equal
-                            (Ok
-                                [ { name = "enter_scene", args = [ Number 1000, Number 3021 ] }
-                                , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
-                                ]
-                            )
+                        |> Result.map (\( _, state ) -> ( sceneOf 1000 state, walkTarget 1000 state ))
+                        |> Expect.equal (Ok ( Just 4, Just (vec2 -4 0) ))
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
                     returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"
                         |> Expect.equal (Ok (String "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
-                    returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\ndoors.street._state = \"open\"\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
+                    returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\nActor.set_state(doors.street, \"open\", true)\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
                         |> Expect.equal (Ok (String "Open door / Leave the Diner"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
-            [ test "queues a set_costume effect naming the actor's id and the new costume name" <|
+            [ test "the actor wears the costume at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.set_costume(taylor, "DeloresDancingAnimation")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about set_costume's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "set_costume", args = [ Number 1000, String "DeloresDancingAnimation" ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
+                        |> Result.map (Maybe.andThen .currentCostume)
+                        |> Expect.equal (Ok (Just "DeloresDancingAnimation"))
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"
@@ -569,14 +661,16 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.lock_facing(actor, direction) / Actor.unlock_facing(actor) -- DeloresDev's actorLockFacing" <|
-            [ test "lock_facing queues a lock_facing effect naming the actor's id and the direction" <|
+            [ test "lock_facing locks the facing at once" <|
                 \_ ->
-                    lockFacingEffects "Actor.lock_facing(taylor, \"Front\")"
-                        |> Expect.equal (Ok [ { name = "lock_facing", args = [ Number 1000, String "Front" ] } ])
-            , test "unlock_facing queues an unlock_facing effect naming the actor's id" <|
+                    taylorAfter "Actor.lock_facing(taylor, \"Front\")"
+                        |> Result.map (Maybe.andThen .facingLock)
+                        |> Expect.equal (Ok (Just Front))
+            , test "unlock_facing unlocks it" <|
                 \_ ->
-                    lockFacingEffects "Actor.unlock_facing(taylor)"
-                        |> Expect.equal (Ok [ { name = "unlock_facing", args = [ Number 1000 ] } ])
+                    taylorAfter "Actor.lock_facing(taylor, \"Front\")\nActor.unlock_facing(taylor)"
+                        |> Result.map (Maybe.andThen .facingLock)
+                        |> Expect.equal (Ok Nothing)
             , test "an unrecognized direction is a TypeError" <|
                 \_ ->
                     case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.lock_facing(taylor, \"Sideways\")" of
@@ -608,22 +702,11 @@ suite =
                         |> Expect.equal ( Err (WrongArgCount { expected = 2, got = 1 }), Err (WrongArgCount { expected = 1, got = 2 }) )
             ]
         , describe "Actor.face(actor, direction) -- folds actorTurnTo/actorFace into one instant facing change (design/Actor Functions.md)" <|
-            [ test "queues a face effect naming the actor's id and the direction name" <|
+            [ test "turns the actor at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.face(taylor, "Back")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "face", args = [ Number 1000, String "Back" ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.face(taylor, \"Back\")"
+                        |> Result.map (Maybe.map .direction)
+                        |> Expect.equal (Ok (Just Back))
             , test "an unrecognized direction string is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.face(taylor, \"Sideways\")" of
@@ -646,22 +729,11 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.set_use_position(actor, target) -- DeloresDev's actorUsePos(actor, spot)" <|
-            [ test "queues a use_position effect naming the actor's id and the target's (a spot, here a stand-in table with an _id)" <|
+            [ test "copies the target's use place as a fixed one (a spot, here a stand-in table with the id of one the game has)" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.set_use_position(taylor, { _id = 3200 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "use_position", args = [ Number 1000, Number 3200 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.set_use_position(taylor, { _id = 3200 })"
+                        |> Result.map (Maybe.map .usePlace)
+                        |> Expect.equal (Ok (Just (Actor.Fixed { position = vec2 0 0, facing = Right })))
             , test "a target with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -690,22 +762,11 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
-            [ test "queues a stop_walking effect naming the actor's id" <|
+            [ test "ends the walk where she is" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.stop_walking(taylor)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "stop_walking", args = [ Number 1000 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.walk_to(taylor, { x = 10, y = 20 })\nActor.stop_walking(taylor)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok Nothing)
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.stop_walking({ health = 100 })" of
@@ -719,23 +780,12 @@ suite =
                     runWithState "return Actor.stop_walking()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
-        , describe "Actor.walk_forward(actor, distance) -- carries only actor id + distance; live anchor/direction resolution happens at WorldChange-apply-time in Main.elm, not here (see the query-state gap this native deliberately sidesteps)" <|
-            [ test "queues a walk_forward effect naming the actor's id and the distance" <|
+        , describe "Actor.walk_forward(actor, distance)" <|
+            [ test "walks the distance the way she faces" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.walk_forward(taylor, 50)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "walk_forward", args = [ Number 1000, Number 50 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.face(taylor, \"Left\")\nActor.walk_forward(taylor, 50)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Just (vec2 -50 0)))
             , test "a non-number distance is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -764,25 +814,11 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.set_hotspot(actor, top_left, bottom_right) -- closes a real gap: only JSON-driven objects got a real clickable hotspot before this, a define_actor'd actor was stuck at Rect.zero forever" <|
-            [ test "queues a set_hotspot effect naming the actor's id and the two corners -- on top of define_actor's own default one" <|
+            [ test "sets the hotspot from its two corners, over define_actor's default one" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.set_hotspot(taylor, { x = -10, y = -5 }, { x = 10, y = 40 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_hotspot") (hostEffects state)
-                                |> Expect.equal
-                                    [ { name = "set_hotspot", args = [ Number 1000, Number -18, Number -20, Number 18, Number 50 ] }
-                                    , { name = "set_hotspot", args = [ Number 1000, Number -10, Number -5, Number 10, Number 40 ] }
-                                    ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.set_hotspot(taylor, { x = -10, y = -5 }, { x = 10, y = 40 })"
+                        |> Result.map (Maybe.map .hotspot)
+                        |> Expect.equal (Ok (Just { x = -10, y = -5, width = 20, height = 45 }))
             , test "a corner table missing x/y is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -793,7 +829,7 @@ suite =
                             """
                     of
                         Err (TypeError { expected }) ->
-                            Expect.equal "an actor table and two { x, y } corner tables" expected
+                            Expect.equal "two { x, y } corner tables" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -801,7 +837,7 @@ suite =
                 \_ ->
                     case runWithState "return Actor.set_hotspot({ health = 100 }, { x = -18, y = 0 }, { x = 18, y = 70 })" of
                         Err (TypeError { expected }) ->
-                            Expect.equal "an actor table and two { x, y } corner tables" expected
+                            Expect.equal "an actor table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -810,97 +846,25 @@ suite =
                     runWithState "return Actor.set_hotspot({ x = -18, y = 0 }, { x = 18, y = 70 })"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , describe "Actor.hide_layer(actor, layer, state=true) / Actor.show_layer(actor, layer, state=true) -- the same underlying \"set this layer's visibility\" primitive under two names, evidenced by IdleHelpers.dinky's actorEyesLook toggling eyes_left/eyes_right on the same call shape" <|
-            [ test "hide_layer(actor, layer), 2-arg default, hides" <|
+        , describe "Actor.set_layer_visible(actor, layer, visible) / Actor.show_layer(actor, layer) / Actor.hide_layer(actor, layer)" <|
+            [ test "set_layer_visible hides and shows" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.hide_layer(taylor, "pirate_hat")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.reverse
-                                |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "show_layer(actor, layer), 2-arg default, shows" <|
+                    [ taylorAfter "Actor.set_layer_visible(taylor, \"head1\", false)"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
+                    , taylorAfter "Actor.set_layer_visible(taylor, \"pirate_hat\", true)"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                    ]
+                        |> Expect.equal [ Ok (Just True), Ok (Just False) ]
+            , test "hide_layer hides" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.show_layer(taylor, "pirate_hat")
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.reverse
-                                |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool True ] })
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "hide_layer(actor, layer, true) hides -- same as omitting state" <|
+                    taylorAfter "Actor.hide_layer(taylor, \"head1\")"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Expect.equal (Ok (Just True))
+            , test "show_layer shows" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.hide_layer(taylor, "pirate_hat", true)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.reverse
-                                |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "hide_layer(actor, layer, false) inverts -- shows" <|
-                \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.hide_layer(taylor, "pirate_hat", false)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.reverse
-                                |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool True ] })
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "show_layer(actor, layer, false) inverts -- hides" <|
-                \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.show_layer(taylor, "pirate_hat", false)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.reverse
-                                |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    taylorAfter "Actor.show_layer(taylor, \"pirate_hat\")"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Expect.equal (Ok (Just False))
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
                     case runWithState "return Actor.hide_layer({ health = 100 }, \"pirate_hat\")" of
@@ -909,9 +873,9 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a non-Bool third argument is a TypeError (show_layer)" <|
+            , test "a non-Bool third argument is a TypeError (set_layer_visible)" <|
                 \_ ->
-                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.show_layer(taylor, \"pirate_hat\", 1)" of
+                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_layer_visible(taylor, \"pirate_hat\", 1)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "Bool" expected
 
@@ -925,12 +889,16 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "wrong argument count (show_layer)" <|
+            , test "show_layer and hide_layer take no third argument" <|
                 \_ ->
-                    runWithState "return Actor.show_layer(\"pirate_hat\")"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.hide_layer(taylor, \"head1\", false)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
+            , test "wrong argument count (set_layer_visible)" <|
+                \_ ->
+                    runWithState "return Actor.set_layer_visible(\"pirate_hat\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 1 }))
             ]
-        , describe "Actor.setLayerVisible (backs hide_layer/show_layer)" <|
+        , describe "Actor.setLayerVisible (backs set_layer_visible, show_layer, hide_layer)" <|
             [ test "visible = False adds the layer to hiddenLayers" <|
                 \_ ->
                     Actor.make 1000 "Taylor"
@@ -960,31 +928,7 @@ suite =
                     Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
-            , test "every non-blink layer needs only the hiddenLayers check, no timing gate" <|
-                \_ ->
-                    let
-                        actor =
-                            Actor.make 1000 "Taylor"
-
-                        layers =
-                            [ testLayer "body", testLayer "head1" ]
-                    in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
-                        |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body", "head1" ]
-            , test "blink is excluded even when not hidden, if its own timing gate says no (actor is walking)" <|
-                \_ ->
-                    let
-                        actor =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10) Nothing
-
-                        layers =
-                            [ testLayer "body", testLayer "blink" ]
-                    in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
-                        |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body" ]
-            , test "blink is excluded while the actor shows anything but stand (a played gesture)" <|
+            , test "blink is a plain layer: drawn unless hidden, whatever the actor does (the scripts toggle it, start_blinking)" <|
                 \_ ->
                     let
                         actor =
@@ -993,9 +937,12 @@ suite =
                         layers =
                             [ testLayer "body", testLayer "blink" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
+                    ( Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body" ]
+                    , Actor.visibleLayers (Time.millisToPosix 0) (Actor.setLayerVisible "blink" False actor) layers
+                        |> List.map (\( _, layer ) -> layer.name)
+                    )
+                        |> Expect.equal ( [ "body", "blink" ], [ "body" ] )
             , test "original list index is preserved through filtering, not the post-filter position" <|
                 \_ ->
                     let
@@ -1008,6 +955,93 @@ suite =
                     Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map Tuple.first
                         |> Expect.equal [ 0, 2 ]
+            , describe "a talking actor's mouth (measured from DeloresDev: one of head1-head5 every 0.11 s, at random)" <|
+                let
+                    headLayers =
+                        List.map (\n -> testLayer ("head" ++ String.fromInt n)) (List.range 1 6)
+
+                    layers =
+                        testLayer "body" :: headLayers
+
+                    -- What DeloresDev's `hideDefaultLayers` leaves: head1 shown.
+                    resting actor =
+                        List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
+
+                    talking id =
+                        Actor.make id "Taylor" |> resting |> Motor.say Color.white "Hello there, how are you?" []
+
+                    shown millis actor layerList =
+                        Actor.visibleLayers (Time.millisToPosix millis) actor layerList
+                            |> List.map (\( _, layer ) -> layer.name)
+
+                    -- The head shown in each of `count` consecutive 110 ms slots.
+                    headsOver count actor layerList =
+                        List.range 0 (count - 1)
+                            |> List.map (\slot -> shown (slot * 110 + 55) actor layerList |> List.filter (String.startsWith "head"))
+                in
+                [ test "exactly one head draws, and the body still does" <|
+                    \_ ->
+                        shown 500 (talking 1000) layers
+                            |> Expect.all
+                                [ List.member "body" >> Expect.equal True
+                                , List.filter (String.startsWith "head") >> List.length >> Expect.equal 1
+                                ]
+                , test "only head1 to head5, each about a fifth of the time" <|
+                    \_ ->
+                        let
+                            picks =
+                                headsOver 500 (talking 1000) layers |> List.concat
+
+                            share name =
+                                toFloat (List.length (List.filter ((==) name) picks)) / 500
+                        in
+                        ( List.length picks, List.map share [ "head1", "head2", "head3", "head4", "head5", "head6" ] |> List.map (\s -> s > 0.12 && s < 0.28) )
+                            |> Expect.equal ( 500, [ True, True, True, True, True, False ] )
+                , test "the same head all through a slot" <|
+                    \_ ->
+                        List.map (\millis -> shown millis (talking 1000) layers) [ 2210, 2260, 2309 ]
+                            |> (\all -> List.map ((==) (shown 2210 (talking 1000) layers)) all)
+                            |> Expect.equal [ True, True, True ]
+                , test "picked again from slot to slot, repeats allowed" <|
+                    \_ ->
+                        let
+                            heads =
+                                headsOver 200 (talking 1000) layers
+
+                            changes =
+                                List.map2 (/=) heads (List.drop 1 heads) |> List.filter identity |> List.length
+                        in
+                        -- An even pick out of five changes 80% of the time.
+                        Expect.all [ Expect.greaterThan 140, Expect.lessThan 180 ] changes
+                , test "two actors talking at once move their mouths differently" <|
+                    \_ ->
+                        headsOver 50 (talking 1000) layers |> Expect.notEqual (headsOver 50 (talking 1001) layers)
+                , test "a head the animation lacks shows as head1" <|
+                    \_ ->
+                        let
+                            fewer =
+                                [ testLayer "body", testLayer "head1", testLayer "head2" ]
+
+                            picks =
+                                headsOver 200 (talking 1000) fewer |> List.concat
+                        in
+                        ( List.all (\name -> name == "head1" || name == "head2") picks
+                        , List.length (List.filter ((==) "head1") picks) > 120
+                        )
+                            |> Expect.equal ( True, True )
+                , test "a silent actor shows the scripts' heads: head1" <|
+                    \_ ->
+                        shown 500 (Actor.make 1000 "Taylor" |> resting) layers
+                            |> Expect.equal [ "body", "head1" ]
+                , test "when the scripts hid head1 (another head set), the heads keep following hiddenLayers" <|
+                    \_ ->
+                        let
+                            otherSet =
+                                talking 1000 |> Actor.setLayerVisible "head1" False
+                        in
+                        shown 500 otherSet (layers ++ [ testLayer "head_nm1" ])
+                            |> Expect.equal [ "body", "head_nm1" ]
+                ]
             ]
         , describe "Actor.renderScale (the scene's scale curve applies by kind, not by the animation's shape)"
             [ test "a character follows the scene's scale" <|
@@ -1020,26 +1054,10 @@ suite =
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
         , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
-            [ test "a position queues place_at_position, naming the actor's id, the scene's id, and the position" <|
+            [ test "a position: she's in the scene there at once, facing as she did, and stops walking" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            let diner = define_scene("Diner", {})
-                            Actor.place_at(taylor, diner, { x = 10, y = 20 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect, and
-                            -- define_scene a set_interactive for each object it adds --
-                            -- filtered out here, this test is only about place_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") (hostEffects state)
-                                |> Expect.equal [ { name = "place_at_position", args = [ Number 1000, Number 3, Number 10, Number 20 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", [p.x, p.y, Actor.is_walking(taylor)])"
+                        |> Expect.equal (Ok ( String "10 20 false", Just ( Just 3, vec2 10 20, Left ) ))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1083,58 +1101,34 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a spot of that scene queues place_at_object, naming the actor, the scene and the spot" <|
+            , test "a spot of that scene: at its use position, facing its use direction" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, diner.daveSpot1)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 3002 ] } ])
-            , test "another actor queues place_at_object too" <|
+                    placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, diner.daveSpot1)\nreturn nil"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Right )))
+            , test "another actor: at its use position too" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(taylor, diner, bob)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 1001 ] } ])
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(bob, diner, { x = 50, y = 60 })\nActor.place_at(taylor, diner, bob)\nreturn nil"
+                        |> Result.map (Tuple.second >> Maybe.map (\( scene, position, _ ) -> ( scene, position )))
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 50 60 )))
             , test "a spot of another scene is a TypeError" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })\nreturn nil"
                         |> isTypeError "an object or spot of that same scene"
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.place_at(1, 2)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , test "multiple calls accumulate in call order, not reversed" <|
-            \_ ->
-                case
-                    runWithState
-                        """
-                        let taylor = define_actor("Taylor", { health = 100 })
-                        Actor.say_line(taylor, "first")
-                        Actor.walk_to(taylor, { x = 1, y = 2 })
-                        Actor.shut_up()
-                        return nil
-                        """
-                of
-                    Ok ( _, state ) ->
-                        -- define_actor's own create_actor/hide_default_layers
-                        -- (11 set_layer_visible calls)/set_hotspot effects land
-                        -- first, matching real push order -- still proves
-                        -- accumulation isn't reversed.
-                        List.map .name (hostEffects state)
-                            |> Expect.equal
-                                ("create_actor"
-                                    :: List.repeat 11 "set_layer_visible"
-                                    ++ [ "set_hotspot", "say_line", "walk_to_position", "shut_up" ]
-                                )
-
-                    Err err ->
-                        Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
-                (Zak.init [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
+                (Zak.init () [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
                     |> Result.mapError Zak.errorProblem
                     |> Expect.equal (Err (UndefinedName "Actor"))
-        , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
+        , describe "the current animation (Actor.animation): one, unless the actor shows nothing" <|
             let
                 flat name loop =
-                    Animation "Test" name Nothing Nothing loop (Frames [])
+                    Animation name Nothing Nothing loop (Frames []) Nothing []
 
                 currentName actor =
                     Maybe.map .name actor.animation
@@ -1150,7 +1144,7 @@ suite =
                             Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
-                            walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
+                            walking |> Motor.update 1.0 |> Tuple.second |> Motor.update 1.0
                     in
                     ( currentName walking, currentName arrived )
                         |> Expect.equal ( Just "walk", Just "stand" )
@@ -1158,44 +1152,63 @@ suite =
                 \_ ->
                     Actor.make 1000 "Taylor"
                         |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
-                        |> Actor.stopWalking
+                        |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
             , test "stop_walking when not walking leaves a played animation alone" <|
                 \_ ->
                     Actor.make 1000 "Taylor"
                         |> Actor.setAnimation "kick" Settled
-                        |> Actor.stopWalking
+                        |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "kick")
-            , test "an object with no animations has no render data" <|
-                \_ ->
-                    Actor.restingAnimation []
-                        |> Expect.equal Nothing
-            , test "an object rests settled on its first animation" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "closed" False, flat "open" False ]
-                        |> Expect.equal (Just { name = "closed", playback = Settled })
-            , test "an animation named default wins over the first one" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "closed" False, flat "default" False ]
-                        |> Maybe.map .name
-                        |> Expect.equal (Just "default")
-            , test "an authored-looping animation keeps looping" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "sizzle" True ]
-                        |> Maybe.map .playback
-                        |> Expect.equal (Just (Playing { startTime = Time.millisToPosix 0, loop = True }))
             , test "setState records the label and plays the animation of the same name" <|
                 \_ ->
                     let
                         door =
                             Actor.make 3002 "door"
-                                |> (\a -> { a | animation = Actor.restingAnimation [ flat "closed" False, flat "open" False ] })
+                                |> (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
                         |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
+            , describe "stateWarning (a state the object's art has no animation for)"
+                (let
+                    poster =
+                        { name = "poster"
+                        , kind = Scene.Default
+                        , position = vec2 0 0
+                        , usePosition = Nothing
+                        , hotspot = Nothing
+                        , useDirection = Nothing
+                        , zOrder = Nothing
+                        , animations = [ flat "on" False, flat "off" False ]
+                        , layer = Nothing
+                        , usepos2 = Nothing
+                        , usedir2 = Nothing
+                        }
+
+                    alleyway =
+                        Scene.make "Alleyway"
+
+                    scenes =
+                        Zipper.singleton { alleyway | id = 2, objects = [ poster, { poster | name = "exit", animations = [] } ] }
+
+                    inAlleyway name =
+                        Actor.make 3000 name |> (\a -> { a | sceneId = Just 2 })
+                 in
+                 [ test "a state its art has: no warning" <|
+                    \_ -> Actor.stateWarning scenes "on" (inAlleyway "poster") |> Expect.equal Nothing
+                 , test "a state its art lacks: a warning naming the art it has" <|
+                    \_ ->
+                        Actor.stateWarning scenes "lit" (inAlleyway "poster")
+                            |> Expect.equal (Just "poster has no \"lit\" animation, so it shows nothing (its art has: on, off)")
+                 , test "an object with no art at all: its state is plain data, no warning" <|
+                    \_ -> Actor.stateWarning scenes "open" (inAlleyway "exit") |> Expect.equal Nothing
+                 , test "a character (not one of the scene's objects): no warning" <|
+                    \_ -> Actor.stateWarning scenes "lit" (inAlleyway "Delores") |> Expect.equal Nothing
+                 ]
+                )
             , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
                 \_ ->
                     let
@@ -1208,72 +1221,32 @@ suite =
                 \_ ->
                     (Actor.make 3002 "door" |> Actor.setState "open" Settled).interactive
                         |> Expect.equal True
-            , test "setState on an object with no render data only records the label" <|
+            , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->
-                    Actor.make 3004 "trigger"
+                    Actor.make 3004 "poster"
                         |> (\a -> { a | animation = Nothing })
                         |> Actor.setState "on" Settled
                         |> (\a -> ( a.state, a.animation ))
-                        |> Expect.equal ( Just "on", Nothing )
-            ]
-        , describe "Actor.frameNameAt (which frame of a playback is current)" <|
-            let
-                frames =
-                    [ "a", "b", "c" ]
-
-                -- 8 fps default: 125 ms a frame
-                at ms =
-                    Time.millisToPosix ms
-
-                playing loop =
-                    Playing { startTime = at 1000, loop = loop }
-            in
-            [ test "Settled shows the last frame" <|
-                \_ ->
-                    Actor.frameNameAt (at 1000) Settled False Nothing frames
-                        |> Expect.equal (Just "c")
-            , test "Playing counts frames from its start time" <|
-                \_ ->
-                    Actor.frameNameAt (at 1130) (playing False) False Nothing frames
-                        |> Expect.equal (Just "b")
-            , test "a non-looping playback holds its last frame once played through" <|
-                \_ ->
-                    Actor.frameNameAt (at 9000) (playing False) False Nothing frames
-                        |> Expect.equal (Just "c")
-            , test "a looping playback wraps" <|
-                \_ ->
-                    Actor.frameNameAt (at 1380) (playing True) False Nothing frames
-                        |> Expect.equal (Just "a")
-            , test "an authored loop wraps even when the playback doesn't ask for it" <|
-                \_ ->
-                    Actor.frameNameAt (at 1380) (playing False) True Nothing frames
-                        |> Expect.equal (Just "a")
-            , test "the frame index follows the same rules, and there's none without frames" <|
-                \_ ->
-                    ( Actor.frameIndexAt (at 1130) (playing False) False Nothing 3
-                    , Actor.frameIndexAt (at 1000) Settled False Nothing 3
-                    , Actor.frameIndexAt (at 1000) Settled False Nothing 0
-                    )
-                        |> Expect.equal ( Just 1, Just 2, Nothing )
+                        |> Expect.equal ( Just "on", Just { name = "on", playback = Settled } )
             ]
         , describe "Actor.settleIfFinished / Actor.isAnimating (TWP's Anim::disable and isAnimating)" <|
             let
                 at ms =
                     Time.millisToPosix ms
 
-                -- 3 frames at the 8 fps default: 375 ms to play through.
+                -- 3 frames at the 10 fps default: 300 ms to play through.
                 flare loop =
-                    Animation "Test" "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
+                    Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing []
 
                 layer fps frameCount =
                     Layer "layer" Nothing fps (List.repeat frameCount "f") [] []
 
-                -- One frame at 8 fps (125 ms) and three at 4 fps (750 ms).
+                -- One frame at 10 fps (100 ms) and three at 4 fps (750 ms).
                 layered =
-                    Animation "Test" "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ])
+                    Animation "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ]) Nothing []
 
                 gone =
-                    Animation "Test" "gone" Nothing Nothing False (Frames [])
+                    Animation "gone" Nothing Nothing False (Frames []) Nothing []
 
                 showing name loop =
                     Actor.make 3005 "fireball"
@@ -1284,8 +1257,8 @@ suite =
             in
             [ test "a non-looping animation keeps playing until played through, then settles" <|
                 \_ ->
-                    ( showing "flare" False |> Actor.settleIfFinished (at 1374) [ flare False ] |> playback
-                    , showing "flare" False |> Actor.settleIfFinished (at 1375) [ flare False ] |> playback
+                    ( showing "flare" False |> Actor.settleIfFinished (at 1299) [ flare False ] |> playback
+                    , showing "flare" False |> Actor.settleIfFinished (at 1300) [ flare False ] |> playback
                     )
                         |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
             , test "a looping one never settles, asked to loop or authored to" <|
@@ -1314,6 +1287,35 @@ suite =
                         |> Actor.settleIfFinished (at 1200) [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
                         |> playback
                         |> Expect.equal (Just (Playing { startTime = at 1000, loop = False }))
+            , describe "triggersReached (which frames an animation that just replaced another fires)" <|
+                let
+                    -- `step` on the second of two frames, 100 ms each.
+                    walk =
+                        { gone | name = "walk_front", content = Frames [ "a", "b" ], triggers = [ Nothing, Just "step" ] }
+
+                    walking =
+                        Actor.make 1000 "Dave"
+                            |> Actor.setDirection Front
+                            |> Actor.setAnimation "walk" Animation.looping
+                in
+                [ test "the same animation as before fires the frame it moved on to" <|
+                    \_ ->
+                        walking
+                            |> Actor.triggersReached (at 1050) (at 1110) walking.animation [ walk ]
+                            |> Expect.equal [ "step" ]
+                , test "a shared-clock loop that just came in fires nothing on the frame it shows first" <|
+                    \_ ->
+                        walking
+                            |> Actor.triggersReached (at 1050) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> Expect.equal []
+                , test "an animation played since before counts from its own start" <|
+                    \_ ->
+                        Actor.make 1000 "Dave"
+                            |> Actor.setDirection Front
+                            |> Actor.setAnimation "walk" (Playing { startTime = at 1000, loop = False })
+                            |> Actor.triggersReached (at 1000) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> Expect.equal [ "step" ]
+                ]
             , test "isAnimating: playing is animating, settled isn't, nor stand, nor nothing" <|
                 \_ ->
                     [ showing "flare" False
@@ -1344,50 +1346,6 @@ suite =
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "true false true false"))
-            ]
-        , describe "Actor.layerOffset (a layer's per-frame offset, TWP's Anim::update)" <|
-            let
-                -- `reach_low_right`'s head, as converted: y already points
-                -- down, so 14 is down.
-                head =
-                    { name = "head1", flags = Nothing, fps = Nothing, frames = [ "a", "b" ], offsets = [ vec2 7 14 ], triggers = [] }
-            in
-            [ test "the frame's offset, as is" <|
-                \_ ->
-                    Actor.layerOffset Right 0 head
-                        |> Expect.equal (vec2 7 14)
-            , test "mirrored on x when the actor faces left, like the sprite" <|
-                \_ ->
-                    Actor.layerOffset Left 0 head
-                        |> Expect.equal (vec2 -7 14)
-            , test "no offset for a frame past the end of the list, or a layer without offsets" <|
-                \_ ->
-                    ( Actor.layerOffset Right 1 head, Actor.layerOffset Right 0 (testLayer "body") )
-                        |> Expect.equal ( vec2 0 0, vec2 0 0 )
-            ]
-        , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
-            let
-                animations =
-                    [ Animation "Test" "kick_back" Nothing Nothing False (Frames [])
-                    , Animation "Test" "stand_front" Nothing Nothing False (Frames [])
-                    ]
-            in
-            [ test "a literal exact match is used as-is, no suffix appended" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Back "kick_back"
-                        |> Expect.equal "kick_back"
-            , test "a bare base name with no exact match falls through to the direction-suffixed variant" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Back "kick"
-                        |> Expect.equal "kick_back"
-            , test "Left has no real art -- reuses the Right suffix, matching poseSuffix's own mirroring rule" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Left "kick"
-                        |> Expect.equal "kick_right"
-            , test "a name that resolves to neither an exact match nor a real suffixed variant still returns a (best-effort, unresolvable) suffixed name -- layerFrame fails soft on it, not this function" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Front "nonexistent"
-                        |> Expect.equal "nonexistent_front"
             ]
         , describe "actorZOrder / objectZOrder (moved here from Engine.Scene -- only ever consumed here and in Main.elm; see Main.elm's own AnimationFrame refresh -- confirmed against real engines/twp source, 'actors typically have a sort order of their Y position')" <|
             [ test "actorZOrder reuses objectZOrder's own formula/offset, not a separate scheme" <|
@@ -1420,7 +1378,7 @@ suite =
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
-        , describe "_create_hover_name(object) (Game/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+        , describe "_create_hover_name(object) (Delores/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
             let
                 hover body =
                     runWithState body |> Result.map Tuple.first
@@ -1460,12 +1418,12 @@ suite =
                         return _create_hover_name(dave)
                         """
                         |> Expect.equal (Ok Nil)
-            , test "verb_ok_<verb> saying no -> nil" <|
+            , test "can_<verb> saying no -> nil" <|
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use",
                             verb_use = function(self): return nil end,
-                            verb_ok_use = function(self, noun2): return false end }
+                            can_use = function(self, noun2): return false end }
                         return _create_hover_name(radio)
                         """
                         |> Expect.equal (Ok Nil)
@@ -1497,7 +1455,7 @@ suite =
                         """
                         |> Expect.equal (Ok (String "sign"))
             ]
-        , describe "_default_verb(object) (Game/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
+        , describe "_default_verb(object) (Delores/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
             let
                 defaultVerb fields =
                     runWithState ("return _default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
@@ -1534,12 +1492,12 @@ suite =
                 \_ ->
                     defaultVerb "{ default_verb = \"verb_talk_to\" }"
                         |> Expect.equal (Ok Nil)
-            , test "verb_ok_<verb> saying no -> nil" <|
+            , test "can_<verb> saying no -> nil" <|
                 \_ ->
-                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", verb_ok_look_at = function(self, noun2): return false end }")
+                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
-        , describe "_verbs_for(object) (Game/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
+        , describe "_verbs_for(object) (Delores/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
             let
                 -- Each row as "verb=label", joined with "|", so a whole
                 -- menu compares as one string.
@@ -1558,9 +1516,9 @@ suite =
                 \_ ->
                     rows ("{ " ++ verb "verb_pick_up" ++ ", " ++ verb "verb_look_at" ++ ", " ++ verb "verb_walk_to" ++ " }")
                         |> Expect.equal (Ok (String "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
-            , test "a verb_ok_<verb> saying no leaves that verb out" <|
+            , test "a can_<verb> saying no leaves that verb out" <|
                 \_ ->
-                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", verb_ok_open = function(self, noun2): return false end }")
+                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = function(self, noun2): return false end }")
                         |> Expect.equal (Ok (String "|verb_close=Close"))
             , test "two-noun verbs (verb_use_with_list) are never listed" <|
                 \_ ->
@@ -1575,7 +1533,7 @@ suite =
                     rows "{ name = \"thing\", verb_look_at = \"not a function\", verb_use_desc = \"Enter Diner\" }"
                         |> Expect.equal (Ok (String ""))
             ]
-        , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
+        , describe "Inventory (Delores/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
                 run body =
                     runWithState body |> Result.map Tuple.first
@@ -1591,6 +1549,11 @@ suite =
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
                         |> Expect.equal (Ok (Number 1))
+            , test "picking up plays the pickup sound, unless silent" <|
+                \_ ->
+                    runWithState (setup ++ "pickup_object(key, hero)\npickup_object(key, sidekick, true)\nreturn nil")
+                        |> Result.map (Tuple.second >> playing)
+                        |> Expect.equal (Ok [ "event:/objects/misc/pickup" ])
             , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
@@ -1615,7 +1578,7 @@ suite =
 
                         other ->
                             Expect.fail ("expected a failed assertion, got: " ++ Debug.toString other)
-            , test "_inventory_view lists the current actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
+            , test "Inventory.view lists the actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
                 \_ ->
                     run
                         (setup
@@ -1627,40 +1590,31 @@ suite =
                                     end
                                     return "glass"
                                 end })
-                            Actor.select(hero)
-                            pickup_object(key)
-                            pickup_object(glass)
-                            let view = _inventory_view()
+                            pickup_object(key, hero)
+                            pickup_object(glass, hero)
+                            let view = Inventory.view(hero)
                             return String.format("%s %s", [view[0].icon, view[1].icon])
                             """
                         )
                         |> Expect.equal (Ok (String "jail_key glass_with_water"))
             , test "a sentence about an inventory item runs its verb right away, without walking" <|
                 \_ ->
-                    case
-                        runWithState
-                            (setup
-                                ++ """
-                                let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
-                                    verb_check = function(self):
-                                        Actor.say_line(Actor.current(), "Ten shots left.")
-                                        return nil
-                                    end })
-                                Actor.select(hero)
-                                pickup_object(camera)
-                                _on_object_clicked(camera)
-                                return nil
-                                """
-                            )
-                    of
-                        Ok ( _, state ) ->
-                            (hostEffects state)
-                                |> List.map .name
-                                |> List.filter (\name -> name == "say_line" || name == "walk_to_position")
-                                |> Expect.equal [ "say_line" ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithState
+                        (setup
+                            ++ """
+                            let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
+                                verb_check = function(self):
+                                    Actor.say_line(Actor.current(), "Ten shots left.")
+                                    return nil
+                                end })
+                            Actor.select(hero)
+                            pickup_object(camera)
+                            _on_object_clicked(camera)
+                            return nil
+                            """
+                        )
+                        |> Result.map (\( _, state ) -> ( lines state, walkTarget 1000 state ))
+                        |> Expect.equal (Ok ( [ ( 1000, "Ten shots left." ) ], Nothing ))
             ]
         , describe "Actor.findAt (the frontmost interactive actor under the cursor, like engines/twp's objsAt/GetByZOrder)"
             [ test "Diner: hotDog1 (zsort 61) is in front of fireballsObject (zsort 96)" <|
@@ -1720,6 +1674,16 @@ suite =
                     Actor.findAt Nothing (vec2 299 75.5) [ Actor.setInteractive False dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
+            , test "an actor that isn't visible is skipped" <|
+                \_ ->
+                    Actor.findAt Nothing (vec2 299 75.5) [ Actor.setVisible False dinerHotDog1, dinerFireballs ]
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "fireballsObject")
+            , test "made visible again, it can be touched again: interactive was left alone" <|
+                \_ ->
+                    Actor.findAt Nothing (vec2 299 75.5) [ dinerHotDog1 |> Actor.setVisible False |> Actor.setVisible True, dinerFireballs ]
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "hotDog1")
             , test "on an equal zOrder, the higher id (later in the scene JSON) wins" <|
                 \_ ->
                     Actor.findAt Nothing
@@ -1740,7 +1704,7 @@ suite =
 {-| A promoted scene object as `Engine.Actor.objectActor` builds it:
 `index` is its place in the scene JSON's `objects` (its id is
 `Engine.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
-the `findAt` tests are copied from `Game/Scenes/*.json`.
+the `findAt` tests are copied from `Delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =
@@ -1777,13 +1741,19 @@ dinerCharacter feetY =
         |> (\actor -> { actor | zOrder = Actor.actorZOrder 180 feetY })
 
 
-{-| The `place_at_*` effects a script queues, after `let taylor =
-define_actor("Taylor", {})`.
+{-| What `source` returns, after `let taylor = define_actor("Taylor", {})`,
+and where Taylor (1000) is in the game after it: her scene, position and
+direction.
 -}
-placeAtEffects : String -> Result Problem (List HostEffect)
-placeAtEffects source =
-    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
-        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
+placeAfter : String -> Result Problem ( Value, Maybe ( Maybe Int, Vec2, Direction ) )
+placeAfter source =
+    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source)
+        |> Result.map
+            (\( value, world ) ->
+                ( value
+                , Game.actor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
+                )
+            )
 
 
 isTypeError : String -> Result Problem a -> Expect.Expectation

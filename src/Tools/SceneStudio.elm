@@ -16,6 +16,9 @@ loaded -- scene art renders at its own native `pixelScale` by default,
 often too large to see the whole scene at once, so the picker lets you
 zoom back out.
 
+Edits are saved by downloading the scene ("Download scene",
+`viewDownloadSceneButton`) and putting the file back in `Delores/Scenes/`.
+
 Run via
 
     npm run scene
@@ -72,7 +75,7 @@ and reveals the rest.
 
 **A `background`/layer `name` can be _several_ frame names, tiled
 left-to-right into one wider image — a real need, confirmed against
-`Game/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
+`Delores/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
 `background` is `["background_left", "background_right"]`, and its
 `foreground` layer is `["foreground_left", "foreground_right"]` too
 (`Bank.json` never needed more than one frame per layer, but
@@ -87,9 +90,9 @@ sum of every earlier tile's own `sourceSize.width`; the trimmed frame
 within each tile still sits at its own `offset`, exactly like the
 single-tile case already worked.
 
-`LayerEntry.parallax` staying a single `Float` (rather than a 2D
-vector) is still fine — no real data here (`Bank.json` or
-`AStreet.wimpy`) ever sets a distinct vertical parallax rate.
+`LayerEntry.parallax` is a 2D vector, as in TWP: CityHall's and
+BookStore's layers set a vertical rate too. The studio's camera never
+moves vertically, so only its `x` shows here.
 
 **Objects are anchored at their sprite's _center_, not their top-left —
 confirmed against `engines/twp/scenegraph.cpp`'s `Anim::drawCore`**:
@@ -142,12 +145,14 @@ import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), 
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
 import File exposing (File)
+import File.Download
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, id, selected, style, type_, value)
 import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
+import Manifest
 import Phosphor
 import Set exposing (Set)
 import Svg
@@ -203,7 +208,7 @@ main =
 see `scene-studio.html`. This tool's first port: nothing else here
 needed to reach outside the Elm runtime before. Only the _name_ is
 persisted, not its content, because on the next startup that name is
-looked up fresh under `Game/` (see `init`'s own flags handling) --
+looked up fresh under `Delores/` (see `init`'s own flags handling) --
 this only ever remembers one of the checked-in scenes, not an
 arbitrary dropped file from elsewhere on disk (a browser can't re-open
 a path it was never given a persistent handle to).
@@ -232,9 +237,15 @@ type alias Model =
     , ambientLightEnabled : Bool
     , lightsVisible : Bool
     , walkboxesVisible : Bool
+    , autoCenterObjects : Bool
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
+
+    {- The loaded scene's file name (`AStreet.json`), what "Download scene"
+       saves it as.
+    -}
+    , sceneFileName : Maybe String
     }
 
 
@@ -253,6 +264,8 @@ type Msg
     | ToggledAmbientLight Bool
     | ToggledLights Bool
     | ToggledWalkboxes Bool
+    | ToggledAutoCenterObjects Bool
+    | ClickedDownloadScene
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -281,7 +294,7 @@ zoomLevels =
 out of `localStorage` before starting the Elm app -- the last scene
 file name saved by `saveLastSceneFileName`, or `Nothing` if there
 isn't one yet (first run, or `localStorage` cleared). When present, it
-names one of the checked-in files under `Game/`, so it's fetched
+names one of the checked-in files under `Delores/`, so it's fetched
 over `Http` exactly the way this tool used to always fetch
 `AStreet.json`; any failure there (missing/renamed/moved file, bad
 JSON) just falls back to the ordinary blank slate rather than showing
@@ -302,16 +315,18 @@ init lastSceneFileName =
             , ambientLightEnabled = False
             , lightsVisible = False
             , walkboxesVisible = False
+            , autoCenterObjects = False
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
+            , sceneFileName = Nothing
             }
     in
     case lastSceneFileName of
         Just fileName ->
-            ( { model | scene = Loading }
+            ( { model | scene = Loading, sceneFileName = Just fileName }
             , Http.get
-                { url = "./Game/" ++ fileName
+                { url = "./" ++ Manifest.baseFolder ++ "/Scenes/" ++ fileName
                 , expect = Http.expectJson GotRememberedScene (Codec.decoder Scene.codec)
                 }
             )
@@ -329,7 +344,7 @@ known instead of unconditionally at startup.
 fetchSpriteSheetCmd : Scene -> Cmd Msg
 fetchSpriteSheetCmd scene =
     Http.get
-        { url = "./Game/SpriteSheets/" ++ scene.sheet ++ ".json"
+        { url = "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ scene.sheet ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -374,6 +389,7 @@ update msg model =
                         , lightsVisible = False
                         , walkboxesVisible = False
                         , objectFilter = ""
+                        , sceneFileName = Just fileName
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
                     )
@@ -400,7 +416,7 @@ update msg model =
             -- user asked for, so it fails quietly into the ordinary blank
             -- slate rather than showing an error for a load they never
             -- triggered themselves.
-            ( { model | scene = NotLoaded }, Cmd.none )
+            ( { model | scene = NotLoaded, sceneFileName = Nothing }, Cmd.none )
 
         PickedZoom zoom ->
             ( { model | zoom = zoom }, centerCameraCmd )
@@ -454,7 +470,23 @@ update msg model =
             )
 
         PickedObjectName name ->
-            ( { model | selectedObjectName = Just name }, Cmd.none )
+            let
+                centerCmd =
+                    case model.scene of
+                        Loaded scene ->
+                            if model.autoCenterObjects then
+                                scene.objects
+                                    |> List.Extra.find (\object -> object.name == name)
+                                    |> Maybe.map (\object -> centerOnPointCmd model.zoom object.position)
+                                    |> Maybe.withDefault Cmd.none
+
+                            else
+                                Cmd.none
+
+                        _ ->
+                            Cmd.none
+            in
+            ( { model | selectedObjectName = Just name }, centerCmd )
 
         AddObject ->
             case model.scene of
@@ -495,6 +527,22 @@ update msg model =
 
         ToggledWalkboxes isVisible ->
             ( { model | walkboxesVisible = isVisible }, Cmd.none )
+
+        ToggledAutoCenterObjects isEnabled ->
+            ( { model | autoCenterObjects = isEnabled }, Cmd.none )
+
+        ClickedDownloadScene ->
+            case model.scene of
+                Loaded scene ->
+                    ( model
+                    , File.Download.string
+                        (Maybe.withDefault (scene.name ++ ".json") model.sceneFileName)
+                        "application/json"
+                        (Codec.encodeToString 4 Scene.codec scene ++ "\n")
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -652,6 +700,37 @@ centerCameraCmd =
         |> Task.attempt CenteredCamera
 
 
+{-| Scrolls the scene stage so the scene point `point` lands in the
+middle of the visible viewport -- what "Auto-center objects" does when
+an object is picked from the list. Measures where `point` actually is
+on screen (the stage's own rect, already reflecting scroll and zoom,
+the same way `ClickedScene` reads it) rather than assuming the stage
+starts at the viewport's scroll origin, then scrolls by the difference
+from the viewport's center. The browser clamps the result, so an object
+near the scene's edge just scrolls as far as it can.
+-}
+centerOnPointCmd : Float -> Vec2 -> Cmd Msg
+centerOnPointCmd zoom point =
+    Task.map3
+        (\{ viewport } viewportElement stageElement ->
+            let
+                screenX =
+                    stageElement.element.x + point.x * zoom
+
+                screenY =
+                    stageElement.element.y + point.y * zoom
+            in
+            Dom.setViewportOf sceneViewportId
+                (viewport.x + screenX - (viewportElement.element.x + viewport.width / 2))
+                (viewport.y + screenY - (viewportElement.element.y + viewport.height / 2))
+        )
+        (Dom.getViewportOf sceneViewportId)
+        (Dom.getElement sceneViewportId)
+        (Dom.getElement sceneStageId)
+        |> Task.andThen identity
+        |> Task.attempt CenteredCamera
+
+
 subscriptions : Model -> Sub Msg
 subscriptions _ =
     Sub.none
@@ -727,25 +806,27 @@ sceneFileDecoder =
         |> Decode.map DroppedSceneFile
 
 
-{-| Today's toolbar+stage+sidebar layout -- only reachable once both
-`scene` and `spriteSheet` are `Loaded` (see `view`'s own `case`), same
-markup as before this module accepted drops at all.
+{-| The toolbar across the whole window, and below it the objects panel,
+the stage and the inspector side by side -- only reachable once both
+`scene` and `spriteSheet` are `Loaded` (see `view`'s own `case`).
+`min-height: 0` on the row lets the panels scroll inside it rather than
+stretch the page past the window.
 -}
 viewLoadedLayout : Model -> Scene -> SpriteSheet -> List (Html Msg)
 viewLoadedLayout model scene sheet =
     [ div
         [ style "display" "flex"
+        , style "flex-direction" "column"
         , style "flex" "1"
         , style "min-width" "0"
         ]
-        [ viewObjectsListPanel model scene
+        [ viewToolbar model scene
         , div
-            [ style "flex" "1"
-            , style "min-width" "0"
-            , style "display" "flex"
-            , style "flex-direction" "column"
+            [ style "display" "flex"
+            , style "flex" "1"
+            , style "min-height" "0"
             ]
-            [ viewToolbar model scene
+            [ viewObjectsListPanel model scene
             , div
                 [ -- The scene is almost always wider (and can be taller) than
                   -- the browser window at `zoom`, so this is a real scrollable
@@ -767,6 +848,7 @@ viewLoadedLayout model scene sheet =
                   -- scene.
                   id sceneViewportId
                 , style "flex" "1"
+                , style "min-width" "0"
                 , style "display" "flex"
                 , style "align-items" "center"
                 , style "justify-content" "center"
@@ -774,8 +856,8 @@ viewLoadedLayout model scene sheet =
                 , style "background" "#1e1e1e"
                 ]
                 [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene sheet ]
+            , viewInspector model
             ]
-        , viewInspector model
         ]
     ]
 
@@ -865,6 +947,47 @@ viewToolbar model scene =
             , text "Zoom "
             , viewZoomPicker model
             ]
+        , Html.label
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.5rem"
+            , style "cursor" "pointer"
+            , style "font-size" "var(--text-base)"
+            ]
+            [ Html.input
+                [ type_ "checkbox"
+                , checked model.autoCenterObjects
+                , onCheck ToggledAutoCenterObjects
+                ]
+                []
+            , text "Auto-center objects"
+            ]
+        , viewDownloadSceneButton
+        ]
+
+
+{-| Saves the scene as edited, under the name it was loaded from. The
+codec writes the scene files' own key order and `JSON.stringify`'s
+4-space indent (plus the files' trailing newline), so an unedited scene
+downloads byte-identical to its file, and a diff shows only the edits.
+-}
+viewDownloadSceneButton : Html Msg
+viewDownloadSceneButton =
+    Html.button
+        [ Html.Events.onClick ClickedDownloadScene
+        , style "margin-left" "auto"
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "0.5rem"
+        , style "font-size" "var(--text-base)"
+        , style "padding" "0.5rem 1rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        , style "background" "white"
+        , style "cursor" "pointer"
+        ]
+        [ Phosphor.downloadSimple Phosphor.Regular |> Phosphor.toHtml []
+        , text "Download scene"
         ]
 
 
@@ -1449,6 +1572,9 @@ freshSceneObject scene =
     , useDirection = Nothing
     , zOrder = defaultZOrder
     , animations = []
+    , layer = Nothing
+    , usepos2 = Nothing
+    , usedir2 = Nothing
     }
 
 
@@ -1715,7 +1841,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
     let
         imageUrl : String
         imageUrl =
-            "./Game/SpriteSheets/" ++ sheet.image
+            "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image
 
         visibleLayers : List LayerEntry
         visibleLayers =
@@ -1978,7 +2104,7 @@ layer regardless of visibility.
 -}
 allSceneLayers : Scene -> List LayerEntry
 allSceneLayers scene =
-    LayerEntry scene.background 1 0
+    LayerEntry scene.background (Vector2.vec2 1 1) 0
         :: scene.layers
         |> List.sortBy .zOrder
 
@@ -1994,7 +2120,7 @@ viewParallaxLayer imageUrl sheet layer =
         , style "left" "0"
         , style "top" "0"
         , style "z-index" (zIndexFor layer.zOrder)
-        , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
+        , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax.x) ++ ")")
         ]
         (viewTiles imageUrl sheet layer.name)
 

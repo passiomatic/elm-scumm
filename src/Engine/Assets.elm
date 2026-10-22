@@ -38,7 +38,7 @@ type LoadStatus a
 
 
 {-| Fetch and decode a JSON asset — wraps `Http.get`/`Http.expectJson`,
-the exact call every JSON fetch in this codebase (`SaveGame`, `Scene`,
+the exact call every JSON fetch in this codebase (`Scene`,
 `SpriteSheet`, `Animation`) already makes by hand.
 -}
 fetchJson : String -> Codec a -> (Result Http.Error a -> msg) -> Cmd msg
@@ -103,9 +103,8 @@ startAll entries fetch =
 
 
 {-| Combines two independent `LoadStatus`es into one, the shape every
-"wait for N fetches" join in this codebase actually needs (Main.elm's
-`SaveGame`+`SceneAssets` gate, `SceneAssets`'s own `Scene`+`SpriteSheet`
-join). A `Failed` on either side wins over a still-`Loading` other side,
+"wait for N fetches" join in this codebase actually needs
+(`SceneAssets`'s own `Scene`+`SpriteSheet` join). A `Failed` on either side wins over a still-`Loading` other side,
 since there's no reason to keep waiting on a fetch that can no longer
 matter.
 -}

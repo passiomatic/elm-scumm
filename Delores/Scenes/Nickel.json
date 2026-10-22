@@ -1,0 +1,1776 @@
+{
+    "ambientLight": "#95955aff",
+    "background": [
+        "background"
+    ],
+    "name": "Nickel",
+    "pixelScale": 4,
+    "sheet": "Nickel",
+    "layers": [
+        {
+            "name": [
+                "sky"
+            ],
+            "parallax": 0.25,
+            "zOrder": 2
+        },
+        {
+            "name": [
+                "hills"
+            ],
+            "parallax": 0.75,
+            "zOrder": 1
+        },
+        {
+            "name": [
+                "foreground"
+            ],
+            "parallax": 1.25,
+            "zOrder": -1
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 70,
+                "y": 110
+            },
+            "color": "#fff28aff",
+            "innerRadius": 33,
+            "outerRadius": 60
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 293,
+                "y": 99
+            },
+            "color": "#fff28aff",
+            "innerRadius": 42,
+            "outerRadius": 128
+        }
+    ],
+    "objects": [
+        {
+            "name": "door",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 88,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "door_opening2",
+                        "door_opening1",
+                        "door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "door_opening1",
+                        "door_opening2",
+                        "door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -19,
+                "y": -37,
+                "width": 38,
+                "height": 65
+            },
+            "position": {
+                "x": 269,
+                "y": 68
+            },
+            "usePosition": {
+                "x": -3,
+                "y": 35
+            },
+            "usepos2": [
+                1,
+                -47
+            ]
+        },
+        {
+            "name": "desk",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "desk"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 56,
+                "y": 104
+            }
+        },
+        {
+            "name": "copyTron",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 56,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copytron"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -28,
+                "y": -26,
+                "width": 44,
+                "height": 48
+            },
+            "position": {
+                "x": 371,
+                "y": 106
+            },
+            "usePosition": {
+                "x": -34,
+                "y": 24
+            }
+        },
+        {
+            "name": "behindDeskSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 51,
+                "y": 112
+            }
+        },
+        {
+            "name": "spotTalk",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 33,
+                "y": 122
+            }
+        },
+        {
+            "name": "nickelCountyMap",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 149,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "map"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "map_anim1",
+                        "map_anim2",
+                        "map_anim3",
+                        "map_anim4",
+                        "map_anim5",
+                        "null"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "map_anim5",
+                        "map_anim4",
+                        "map_anim3",
+                        "map_anim2",
+                        "map_anim1"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -35,
+                "y": -53,
+                "width": 31,
+                "height": 25
+            },
+            "position": {
+                "x": 209,
+                "y": 91
+            },
+            "usePosition": {
+                "x": -22,
+                "y": 15
+            }
+        },
+        {
+            "name": "thimbleweedMap",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 117,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "map"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -38,
+                "y": -57,
+                "width": 39,
+                "height": 33
+            },
+            "position": {
+                "x": 210,
+                "y": 90
+            },
+            "usePosition": {
+                "x": -18,
+                "y": 1
+            }
+        },
+        {
+            "name": "nickelMapOnCopytron",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 55,
+            "hotspot": {
+                "x": -18,
+                "y": -4,
+                "width": 42,
+                "height": 12
+            },
+            "position": {
+                "x": 363,
+                "y": 84
+            },
+            "usePosition": {
+                "x": -26,
+                "y": 46
+            }
+        },
+        {
+            "name": "nickelMapOnCopytronImageLidUp",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 53,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "map_on_copytron_lid_up"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "map_on_copytron_lit_lid_up"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -16,
+                "y": -6,
+                "width": 36,
+                "height": 10
+            },
+            "position": {
+                "x": 363,
+                "y": 87
+            },
+            "usePosition": {
+                "x": -26,
+                "y": 42
+            }
+        },
+        {
+            "name": "doorwayTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -121,
+                "y": 20,
+                "width": 52,
+                "height": 7
+            },
+            "position": {
+                "x": 345,
+                "y": 80
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "nickelRadio",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 66,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "radiotron"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -19,
+                "y": -11,
+                "width": 28,
+                "height": 31
+            },
+            "position": {
+                "x": 20,
+                "y": 71
+            },
+            "usePosition": {
+                "x": -10,
+                "y": 51
+            }
+        },
+        {
+            "name": "nickelCopytronLidOpen",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 54,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copytron_lid_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -24,
+                "y": -12,
+                "width": 36,
+                "height": 26
+            },
+            "position": {
+                "x": 365,
+                "y": 72
+            },
+            "usePosition": {
+                "x": -37,
+                "y": 53
+            }
+        },
+        {
+            "name": "nickelCopytronLidClosed",
+            "kind": "Prop",
+            "zOrder": 51,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copytron_lid_closed"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 364,
+                "y": 75
+            }
+        },
+        {
+            "name": "typewriter",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "typewriter"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -16,
+                "y": -6,
+                "width": 33,
+                "height": 15
+            },
+            "position": {
+                "x": 52,
+                "y": 83
+            },
+            "usePosition": {
+                "x": -8,
+                "y": 40
+            }
+        },
+        {
+            "name": "typewriterPaper",
+            "kind": "Prop",
+            "zOrder": 66,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper1",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper2",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper3",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper4",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper5",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper6",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                },
+                {
+                    "name": "paper7",
+                    "frames": [
+                        "typewriter_paper"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 52,
+                "y": 84
+            }
+        },
+        {
+            "name": "fileCabinet",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 68,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "file_cabinet"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -13,
+                "y": -34,
+                "width": 28,
+                "height": 64
+            },
+            "position": {
+                "x": 344,
+                "y": 87
+            },
+            "usePosition": {
+                "x": -31,
+                "y": 31
+            },
+            "usepos2": [
+                -76,
+                -29
+            ]
+        },
+        {
+            "name": "beam",
+            "kind": "Prop",
+            "zOrder": 69,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "beam"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 206,
+                "y": 57
+            }
+        },
+        {
+            "name": "copyTronTubeProp",
+            "kind": "Prop",
+            "zOrder": 54,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copytron_tube_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 349,
+                "y": 74
+            }
+        },
+        {
+            "name": "copyTronTube",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 19,
+            "hotspot": {
+                "x": -4,
+                "y": -7,
+                "width": 8,
+                "height": 13
+            },
+            "position": {
+                "x": 349,
+                "y": 74
+            },
+            "usePosition": {
+                "x": -14,
+                "y": 53
+            }
+        },
+        {
+            "name": "printingPress",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 75,
+            "hotspot": {
+                "x": 41,
+                "y": -66,
+                "width": 34,
+                "height": 40
+            },
+            "position": {
+                "x": 102,
+                "y": 105
+            },
+            "usePosition": {
+                "x": 37,
+                "y": 1
+            },
+            "usepos2": [
+                29,
+                -9
+            ]
+        },
+        {
+            "name": "nickelSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 75,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 58,
+                "height": 33
+            },
+            "position": {
+                "x": 113,
+                "y": 62
+            },
+            "usePosition": {
+                "x": 13,
+                "y": 45
+            },
+            "usepos2": [
+                4,
+                -52
+            ]
+        },
+        {
+            "name": "nickelFarPaperStack",
+            "kind": "Prop",
+            "zOrder": 74,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "far_paper_stack"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 308,
+                "y": 95
+            }
+        },
+        {
+            "name": "nickelMidPaperStack",
+            "kind": "Prop",
+            "zOrder": 69,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "mid_paper_stack"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 258,
+                "y": 76
+            }
+        },
+        {
+            "name": "nickelLeftPaperStack",
+            "kind": "Prop",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "left_paper_stack"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 152,
+                "y": 103
+            }
+        },
+        {
+            "name": "nickelNearPaperStack",
+            "kind": "Prop",
+            "zOrder": 59,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "near_paper_stack"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 209,
+                "y": 95
+            }
+        },
+        {
+            "name": "newspaper1",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 28,
+                "height": 4
+            },
+            "position": {
+                "x": 148,
+                "y": 101
+            },
+            "usePosition": {
+                "x": -28,
+                "y": 19
+            }
+        },
+        {
+            "name": "newspaper2",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -1,
+                "y": -2,
+                "width": 25,
+                "height": 3
+            },
+            "position": {
+                "x": 155,
+                "y": 111
+            },
+            "usePosition": {
+                "x": 14,
+                "y": 8
+            }
+        },
+        {
+            "name": "newspaper3",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 28,
+                "height": 4
+            },
+            "position": {
+                "x": 201,
+                "y": 85
+            },
+            "usePosition": {
+                "x": -11,
+                "y": 34
+            }
+        },
+        {
+            "name": "newspaper4",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -16,
+                "y": 0,
+                "width": 25,
+                "height": 4
+            },
+            "position": {
+                "x": 224,
+                "y": 103
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 16
+            }
+        },
+        {
+            "name": "newspaper5",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 28,
+                "height": 4
+            },
+            "position": {
+                "x": 254,
+                "y": 110
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 10
+            }
+        },
+        {
+            "name": "newspaper6",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 25,
+                "height": 4
+            },
+            "position": {
+                "x": 282,
+                "y": 122
+            },
+            "usePosition": {
+                "x": -5,
+                "y": -3
+            }
+        },
+        {
+            "name": "newspaper7",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 70,
+            "hotspot": {
+                "x": 1,
+                "y": -20,
+                "width": 9,
+                "height": 4
+            },
+            "position": {
+                "x": 156,
+                "y": 111
+            },
+            "usePosition": {
+                "x": 19,
+                "y": 2
+            }
+        },
+        {
+            "name": "newspaper8",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -7,
+                "y": -19,
+                "width": 15,
+                "height": 3
+            },
+            "position": {
+                "x": 165,
+                "y": 102
+            },
+            "usePosition": {
+                "x": 17,
+                "y": 7
+            }
+        },
+        {
+            "name": "newspaper9",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -2,
+                "y": -19,
+                "width": 7,
+                "height": 3
+            },
+            "position": {
+                "x": 173,
+                "y": 103
+            },
+            "usePosition": {
+                "x": 15,
+                "y": 3
+            }
+        },
+        {
+            "name": "newspaper10",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -1,
+                "y": -19,
+                "width": 9,
+                "height": 3
+            },
+            "position": {
+                "x": 211,
+                "y": 112
+            },
+            "usePosition": {
+                "x": 3,
+                "y": -7
+            }
+        },
+        {
+            "name": "newspaper11",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 23,
+                "height": 2
+            },
+            "position": {
+                "x": 241,
+                "y": 58
+            },
+            "usePosition": {
+                "x": -9,
+                "y": 48
+            }
+        },
+        {
+            "name": "newspaper12",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": 4,
+                "y": -17,
+                "width": 7,
+                "height": 3
+            },
+            "position": {
+                "x": 258,
+                "y": 112
+            },
+            "usePosition": {
+                "x": 3,
+                "y": -5
+            }
+        },
+        {
+            "name": "newspaper13",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 17,
+                "height": 4
+            },
+            "position": {
+                "x": 291,
+                "y": 104
+            },
+            "usePosition": {
+                "x": -12,
+                "y": 4
+            }
+        },
+        {
+            "name": "newspaper14",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -20,
+                "y": -17,
+                "width": 14,
+                "height": 3
+            },
+            "position": {
+                "x": 312,
+                "y": 112
+            },
+            "usePosition": {
+                "x": -13,
+                "y": -3
+            }
+        },
+        {
+            "name": "newspaper15",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -17,
+                "y": -20,
+                "width": 17,
+                "height": 3
+            },
+            "position": {
+                "x": 323,
+                "y": 110
+            },
+            "usePosition": {
+                "x": -8,
+                "y": 0
+            }
+        },
+        {
+            "name": "newspaper16",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -17,
+                "y": -20,
+                "width": 15,
+                "height": 4
+            },
+            "position": {
+                "x": 305,
+                "y": 100
+            },
+            "usePosition": {
+                "x": -9,
+                "y": 5
+            }
+        },
+        {
+            "name": "newspaper17",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -6,
+                "y": -20,
+                "width": 4,
+                "height": 4
+            },
+            "position": {
+                "x": 333,
+                "y": 110
+            },
+            "usePosition": {
+                "x": -2,
+                "y": -5
+            }
+        },
+        {
+            "name": "overseeMapReplacementSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 212,
+                "y": 106
+            }
+        },
+        {
+            "name": "nickelCopytronLidLit",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 54,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "copytron_door_open_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 40,
+                "height": 40
+            },
+            "position": {
+                "x": 362,
+                "y": 71
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "natalieDialogTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 71,
+            "hotspot": {
+                "x": -49,
+                "y": 12,
+                "width": 50,
+                "height": 9
+            },
+            "position": {
+                "x": 125,
+                "y": 109
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "nickelFiveCentsSign",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 58,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "five_cent_sign"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -13,
+                "width": 14,
+                "height": 22
+            },
+            "position": {
+                "x": 390,
+                "y": 69
+            },
+            "usePosition": {
+                "x": -53,
+                "y": 61
+            }
+        },
+        {
+            "name": "nickelCopytronMask",
+            "kind": "Prop",
+            "zOrder": 54,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "tray_copy_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 371,
+                "y": 109
+            }
+        },
+        {
+            "name": "nickelMapCopy",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 55,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "tray_copy"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -18,
+                "y": -5,
+                "width": 33,
+                "height": 8
+            },
+            "position": {
+                "x": 377,
+                "y": 107
+            },
+            "usePosition": {
+                "x": -34,
+                "y": 25
+            }
+        },
+        {
+            "name": "nickelCopytronTonerDoor",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 47,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copier_door_closed"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "copier_door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -17,
+                "y": -7,
+                "width": 27,
+                "height": 15
+            },
+            "position": {
+                "x": 376,
+                "y": 118
+            },
+            "usePosition": {
+                "x": -32,
+                "y": 15
+            }
+        },
+        {
+            "name": "nickelTonerCartridge",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 45,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "copier_cartridge"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 13,
+                "height": 10
+            },
+            "position": {
+                "x": 371,
+                "y": 119
+            },
+            "usePosition": {
+                "x": -27,
+                "y": 14
+            }
+        },
+        {
+            "name": "nickelTonerSlot",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 46,
+            "hotspot": {
+                "x": 71,
+                "y": 11,
+                "width": 12,
+                "height": 8
+            },
+            "position": {
+                "x": 294,
+                "y": 103
+            },
+            "usePosition": {
+                "x": 50,
+                "y": 32
+            }
+        },
+        {
+            "name": "redhandedSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 245,
+                "y": 106
+            }
+        },
+        {
+            "name": "natalieRadioSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 26,
+                "y": 112
+            }
+        },
+        {
+            "name": "typewriterSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 58,
+                "y": 112
+            }
+        },
+        {
+            "name": "nickelRadioTube",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 64,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 10,
+                "height": 14
+            },
+            "position": {
+                "x": 30,
+                "y": 84
+            },
+            "usePosition": {
+                "x": -20,
+                "y": 38
+            }
+        },
+        {
+            "name": "nickelPoliceRadioLight",
+            "kind": "Prop",
+            "zOrder": 64,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "radiotron_light_off"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "radiotron_light_on"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 6,
+                "y": 57
+            }
+        },
+        {
+            "name": "nickelStar1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 213,
+                "y": 47
+            }
+        },
+        {
+            "name": "nickelStar2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 257,
+                "y": 28
+            }
+        },
+        {
+            "name": "nickelStar3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 293,
+                "y": 20
+            }
+        },
+        {
+            "name": "nickelStar4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 317,
+                "y": 36
+            }
+        },
+        {
+            "name": "nickelStarB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 290,
+                "y": 42
+            }
+        },
+        {
+            "name": "historicPhotos",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 151,
+            "hotspot": {
+                "x": 32,
+                "y": -32,
+                "width": 40,
+                "height": 35
+            },
+            "position": {
+                "x": 327,
+                "y": 51
+            },
+            "usePosition": {
+                "x": 11,
+                "y": 73
+            },
+            "usepos2": [
+                -55,
+                -75
+            ]
+        },
+        {
+            "name": "fileDrawer",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 62,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "file_drawer3",
+                        "file_drawer2",
+                        "file_drawer1",
+                        "null"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "file_drawer1",
+                        "file_drawer2",
+                        "file_drawer3"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -4,
+                "y": -14,
+                "width": 34,
+                "height": 63
+            },
+            "position": {
+                "x": 332,
+                "y": 67
+            },
+            "usePosition": {
+                "x": -19,
+                "y": 51
+            },
+            "usepos2": [
+                -64,
+                -49
+            ]
+        },
+        {
+            "name": "natalieTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 81,
+                "y": 125
+            }
+        },
+        {
+            "name": "jumpSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 199,
+                "y": 128
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 213,
+                "y": 47
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 257,
+                "y": 28
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 293,
+                "y": 20
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 317,
+                "y": 36
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 290,
+                "y": 42
+            }
+        },
+        {
+            "name": "light1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 70,
+                "y": 110
+            }
+        },
+        {
+            "name": "light2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 293,
+                "y": 99
+            }
+        }
+    ],
+    "size": {
+        "x": 400,
+        "y": 180
+    },
+    "scaling": [
+        "1.195@147",
+        ".85@103"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 246,
+                    "y": 102
+                },
+                {
+                    "x": 290,
+                    "y": 102
+                },
+                {
+                    "x": 291,
+                    "y": 104
+                },
+                {
+                    "x": 335,
+                    "y": 104
+                },
+                {
+                    "x": 337,
+                    "y": 105
+                },
+                {
+                    "x": 282,
+                    "y": 105
+                },
+                {
+                    "x": 281,
+                    "y": 109
+                },
+                {
+                    "x": 340,
+                    "y": 109
+                },
+                {
+                    "x": 341,
+                    "y": 110
+                },
+                {
+                    "x": 278,
+                    "y": 110
+                },
+                {
+                    "x": 277,
+                    "y": 107
+                },
+                {
+                    "x": 192,
+                    "y": 107
+                },
+                {
+                    "x": 184,
+                    "y": 114
+                },
+                {
+                    "x": 317,
+                    "y": 114
+                },
+                {
+                    "x": 323,
+                    "y": 123
+                },
+                {
+                    "x": 336,
+                    "y": 124
+                },
+                {
+                    "x": 351,
+                    "y": 138
+                },
+                {
+                    "x": 303,
+                    "y": 147
+                },
+                {
+                    "x": 301,
+                    "y": 125
+                },
+                {
+                    "x": 300,
+                    "y": 120
+                },
+                {
+                    "x": 162,
+                    "y": 120
+                },
+                {
+                    "x": 188,
+                    "y": 105
+                },
+                {
+                    "x": 244,
+                    "y": 105
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 3,
+                    "y": 147
+                },
+                {
+                    "x": 0,
+                    "y": 121
+                },
+                {
+                    "x": 104,
+                    "y": 121
+                },
+                {
+                    "x": 124,
+                    "y": 110
+                },
+                {
+                    "x": 123,
+                    "y": 105
+                },
+                {
+                    "x": 144,
+                    "y": 104
+                },
+                {
+                    "x": 118,
+                    "y": 125
+                },
+                {
+                    "x": 301,
+                    "y": 125
+                },
+                {
+                    "x": 303,
+                    "y": 147
+                }
+            ]
+        },
+        {
+            "name": "natalie_desk",
+            "polygon": [
+                {
+                    "x": 26,
+                    "y": 103
+                },
+                {
+                    "x": 109,
+                    "y": 103
+                },
+                {
+                    "x": 108,
+                    "y": 107
+                },
+                {
+                    "x": 77,
+                    "y": 107
+                },
+                {
+                    "x": 60,
+                    "y": 113
+                },
+                {
+                    "x": 2,
+                    "y": 113
+                }
+            ]
+        },
+        {
+            "name": "desk_path",
+            "polygon": [
+                {
+                    "x": 109,
+                    "y": 103
+                },
+                {
+                    "x": 123,
+                    "y": 105
+                },
+                {
+                    "x": 124,
+                    "y": 110
+                },
+                {
+                    "x": 108,
+                    "y": 107
+                }
+            ]
+        }
+    ]
+}

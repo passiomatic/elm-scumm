@@ -1,0 +1,3756 @@
+{
+    "ambientLight": "#6097b2ff",
+    "background": [
+        "background_left",
+        "background_right"
+    ],
+    "name": "MainStreet",
+    "pixelScale": 3,
+    "sheet": "MainStreet",
+    "layers": [
+        {
+            "name": [
+                "sky"
+            ],
+            "parallax": 0.25,
+            "zOrder": 2
+        },
+        {
+            "name": [
+                "hills_left",
+                "hills_right"
+            ],
+            "parallax": 0.75,
+            "zOrder": 1
+        },
+        {
+            "name": [
+                "foreground_left",
+                "foreground_right"
+            ],
+            "parallax": 1.1,
+            "zOrder": -2
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 832,
+                "y": 156
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 23,
+            "outerRadius": 100
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 1327,
+                "y": 155
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 23,
+            "outerRadius": 100
+        },
+        {
+            "id": 2,
+            "position": {
+                "x": 1752,
+                "y": 156
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 23,
+            "outerRadius": 100
+        },
+        {
+            "id": 3,
+            "position": {
+                "x": 2171,
+                "y": 159
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 23,
+            "outerRadius": 100
+        },
+        {
+            "id": 4,
+            "position": {
+                "x": 2586,
+                "y": 157
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 23,
+            "outerRadius": 100
+        },
+        {
+            "id": 5,
+            "position": {
+                "x": 1060,
+                "y": 61
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 64,
+            "outerRadius": 106
+        },
+        {
+            "id": 6,
+            "position": {
+                "x": 1976,
+                "y": 83
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 37,
+            "outerRadius": 83
+        },
+        {
+            "id": 7,
+            "position": {
+                "x": 2472,
+                "y": 107
+            },
+            "color": "#d487d4ff",
+            "innerRadius": 119,
+            "outerRadius": 198
+        },
+        {
+            "id": 8,
+            "position": {
+                "x": 2305,
+                "y": 124
+            },
+            "color": "#b275c8ff",
+            "innerRadius": 27,
+            "outerRadius": 32
+        }
+    ],
+    "objects": [
+        {
+            "name": "highwayDoor",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -172,
+                "y": -123,
+                "width": 32,
+                "height": 247
+            },
+            "position": {
+                "x": 166,
+                "y": 120
+            },
+            "usePosition": {
+                "x": -120,
+                "y": 46
+            }
+        },
+        {
+            "name": "AStreetDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 114,
+            "hotspot": {
+                "x": 92,
+                "y": -150,
+                "width": 59,
+                "height": 155
+            },
+            "position": {
+                "x": 1342,
+                "y": 142
+            },
+            "usePosition": {
+                "x": 105,
+                "y": 10
+            }
+        },
+        {
+            "name": "electronicsDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 116,
+            "hotspot": {
+                "x": 22,
+                "y": -30,
+                "width": 71,
+                "height": 81
+            },
+            "position": {
+                "x": 1596,
+                "y": 100
+            },
+            "usePosition": {
+                "x": 57,
+                "y": 55
+            },
+            "usepos2": [
+                58,
+                -71
+            ]
+        },
+        {
+            "name": "dinerDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 118,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "diner_door_open",
+                        "diner_door_opening2",
+                        "diner_door_opening1",
+                        "diner_door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "diner_door_closed",
+                        "diner_door_opening1",
+                        "diner_door_opening2",
+                        "diner_door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -22,
+                "y": -39,
+                "width": 42,
+                "height": 77
+            },
+            "position": {
+                "x": 2407,
+                "y": 100
+            },
+            "usePosition": {
+                "x": 4,
+                "y": 42
+            }
+        },
+        {
+            "name": "alleywayDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 122,
+            "hotspot": {
+                "x": -21,
+                "y": -64,
+                "width": 32,
+                "height": 83
+            },
+            "position": {
+                "x": 2316,
+                "y": 116
+            },
+            "usePosition": {
+                "x": -18,
+                "y": 16
+            }
+        },
+        {
+            "name": "BStreetDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 114,
+            "hotspot": {
+                "x": -17,
+                "y": -129,
+                "width": 111,
+                "height": 158
+            },
+            "position": {
+                "x": 2637,
+                "y": 123
+            },
+            "usePosition": {
+                "x": 42,
+                "y": 38
+            }
+        },
+        {
+            "name": "bankDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 124,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "bank_door_opening",
+                        "bank_door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "bank_door_opening",
+                        "bank_door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -25,
+                "y": -28,
+                "width": 51,
+                "height": 65
+            },
+            "position": {
+                "x": 1975,
+                "y": 88
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 36
+            }
+        },
+        {
+            "name": "quickiePalDoor",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 114,
+            "hotspot": {
+                "x": 92,
+                "y": -130,
+                "width": 40,
+                "height": 247
+            },
+            "position": {
+                "x": 2928,
+                "y": 128
+            },
+            "usePosition": {
+                "x": 114,
+                "y": 29
+            }
+        },
+        {
+            "name": "cityHallDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 121,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "city_hall_door_open",
+                        "city_hall_door_opening2",
+                        "city_hall_door_opening1",
+                        "city_hall_door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "city_hall_door_closed",
+                        "city_hall_door_opening1",
+                        "city_hall_door_opening2",
+                        "city_hall_door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -22,
+                "y": -38,
+                "width": 42,
+                "height": 59
+            },
+            "position": {
+                "x": 1060,
+                "y": 100
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 22
+            }
+        },
+        {
+            "name": "thimbleweedSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 88,
+            "hotspot": {
+                "x": -296,
+                "y": -38,
+                "width": 113,
+                "height": 49
+            },
+            "position": {
+                "x": 322,
+                "y": 115
+            },
+            "usePosition": {
+                "x": -239,
+                "y": 44
+            },
+            "usepos2": [
+                -223,
+                -75
+            ]
+        },
+        {
+            "name": "mainStreetDime",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 112,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "dime"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -4,
+                "width": 12,
+                "height": 7
+            },
+            "position": {
+                "x": 1886,
+                "y": 155
+            },
+            "usePosition": {
+                "x": -17,
+                "y": 0
+            }
+        },
+        {
+            "name": "mainStreetPizzaFlyer",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 100,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "pizza_flyer"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -20,
+                "y": -9,
+                "width": 37,
+                "height": 20
+            },
+            "position": {
+                "x": 2803,
+                "y": 157
+            },
+            "usePosition": {
+                "x": -23,
+                "y": 2
+            }
+        },
+        {
+            "name": "mainStreetE_storeLit",
+            "kind": "Prop",
+            "zOrder": 238,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "e_store_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1689,
+                "y": 82
+            }
+        },
+        {
+            "name": "mainStreetSignsLamps",
+            "kind": "Prop",
+            "zOrder": 82,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "fixed_foreground"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1734,
+                "y": 80
+            }
+        },
+        {
+            "name": "mainStreetE_storeLampost",
+            "kind": "Prop",
+            "zOrder": 81,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "e_store_lamp_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1752,
+                "y": 80
+            }
+        },
+        {
+            "name": "dinerSign",
+            "kind": "Prop",
+            "zOrder": 118,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "diner_lit"
+                    ]
+                },
+                {
+                    "name": "off",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 2408,
+                "y": 31
+            }
+        },
+        {
+            "name": "mainStreetAlleyMask",
+            "kind": "Prop",
+            "zOrder": 88,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "alley_left_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2283,
+                "y": 99
+            }
+        },
+        {
+            "name": "mainStreetDinerMask",
+            "kind": "Prop",
+            "zOrder": 91,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "diner_right_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2594,
+                "y": 89
+            }
+        },
+        {
+            "name": "mainStreetParkTreesBack",
+            "kind": "Prop",
+            "zOrder": 107,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "crths_back_tree_left"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 878,
+                "y": 84
+            }
+        },
+        {
+            "name": "mainStreetParkTrees",
+            "kind": "Prop",
+            "zOrder": 102,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "crths_trees"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1081,
+                "y": 73
+            }
+        },
+        {
+            "name": "mainStreetParkBushes",
+            "kind": "Prop",
+            "zOrder": 91,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "bushes"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 848,
+                "y": 137
+            }
+        },
+        {
+            "name": "mainStretBStSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 112,
+            "hotspot": {
+                "x": -8,
+                "y": -67,
+                "width": 34,
+                "height": 24
+            },
+            "position": {
+                "x": 2636,
+                "y": 128
+            },
+            "usePosition": {
+                "x": -3,
+                "y": 29
+            }
+        },
+        {
+            "name": "mainSreetAStSign",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 105,
+            "hotspot": {
+                "x": -4,
+                "y": -87,
+                "width": 33,
+                "height": 27
+            },
+            "position": {
+                "x": 1332,
+                "y": 135
+            },
+            "usePosition": {
+                "x": -15,
+                "y": 12
+            }
+        },
+        {
+            "name": "mainStreetMainStSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 111,
+            "hotspot": {
+                "x": -22,
+                "y": -70,
+                "width": 36,
+                "height": 13
+            },
+            "position": {
+                "x": 333,
+                "y": 129
+            },
+            "usePosition": {
+                "x": 7,
+                "y": 26
+            }
+        },
+        {
+            "name": "watchRepairDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 114,
+            "hotspot": {
+                "x": -23,
+                "y": -48,
+                "width": 43,
+                "height": 62
+            },
+            "position": {
+                "x": 490,
+                "y": 126
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 22
+            }
+        },
+        {
+            "name": "watchRepairShopSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 112,
+            "hotspot": {
+                "x": -57,
+                "y": -38,
+                "width": 42,
+                "height": 29
+            },
+            "position": {
+                "x": 628,
+                "y": 128
+            },
+            "usePosition": {
+                "x": -40,
+                "y": 28
+            }
+        },
+        {
+            "name": "realtorDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 112,
+            "hotspot": {
+                "x": 20,
+                "y": -59,
+                "width": 36,
+                "height": 73
+            },
+            "position": {
+                "x": 628,
+                "y": 128
+            },
+            "usePosition": {
+                "x": 33,
+                "y": 19
+            }
+        },
+        {
+            "name": "flowerShopDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 114,
+            "hotspot": {
+                "x": 35,
+                "y": -57,
+                "width": 41,
+                "height": 82
+            },
+            "position": {
+                "x": 2210,
+                "y": 126
+            },
+            "usePosition": {
+                "x": 50,
+                "y": 29
+            }
+        },
+        {
+            "name": "scalingBank",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 80,
+            "hotspot": {
+                "x": -100,
+                "y": -163,
+                "width": 189,
+                "height": 191
+            },
+            "position": {
+                "x": 1980,
+                "y": 160
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "alleyBlueNeon",
+            "kind": "Prop",
+            "zOrder": 136,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "diner_side_blue_neon_on"
+                    ]
+                },
+                {
+                    "name": "off",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 2321,
+                "y": 73
+            }
+        },
+        {
+            "name": "scalingCityHall",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 73,
+            "hotspot": {
+                "x": -72,
+                "y": -168,
+                "width": 121,
+                "height": 176
+            },
+            "position": {
+                "x": 1069,
+                "y": 167
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "scalingParkLeft",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 123,
+            "hotspot": {
+                "x": -227,
+                "y": -73,
+                "width": 182,
+                "height": 106
+            },
+            "position": {
+                "x": 1056,
+                "y": 118
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "scalingParkRight",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 124,
+            "hotspot": {
+                "x": -16,
+                "y": -49,
+                "width": 187,
+                "height": 90
+            },
+            "position": {
+                "x": 1134,
+                "y": 108
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "bankDoorSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 118,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "bank_door_sign"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -10,
+                "width": 18,
+                "height": 19
+            },
+            "position": {
+                "x": 1975,
+                "y": 90
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 35
+            },
+            "usepos2": [
+                -18,
+                -67
+            ]
+        },
+        {
+            "name": "trafficCone1",
+            "kind": "Default",
+            "useDirection": "Left",
+            "usedir2": "Left",
+            "zOrder": 76,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "traffic_cone"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -18,
+                "width": 19,
+                "height": 33
+            },
+            "position": {
+                "x": 29,
+                "y": 144
+            },
+            "usePosition": {
+                "x": 26,
+                "y": 15
+            },
+            "usepos2": [
+                69,
+                -14
+            ]
+        },
+        {
+            "name": "trafficCone2",
+            "kind": "Default",
+            "useDirection": "Front",
+            "usedir2": "Front",
+            "zOrder": 58,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "traffic_cone"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -15,
+                "width": 20,
+                "height": 30
+            },
+            "position": {
+                "x": 48,
+                "y": 170
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 0
+            },
+            "usepos2": [
+                11,
+                12
+            ]
+        },
+        {
+            "name": "trafficCone3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 92,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "traffic_cone"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -10,
+                "width": 20,
+                "height": 24
+            },
+            "position": {
+                "x": 2678,
+                "y": 137
+            },
+            "usePosition": {
+                "x": -2,
+                "y": 20
+            },
+            "usepos2": [
+                -3,
+                -31
+            ]
+        },
+        {
+            "name": "fireHydrant",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 89,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "red_hydrant"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "red_hydrant"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -13,
+                "y": -19,
+                "width": 23,
+                "height": 38
+            },
+            "position": {
+                "x": 1362,
+                "y": 134
+            },
+            "usePosition": {
+                "x": -4,
+                "y": 29
+            }
+        },
+        {
+            "name": "greenFireHydrant",
+            "kind": "Prop",
+            "zOrder": 89,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "green_hydrant"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1362,
+                "y": 133
+            }
+        },
+        {
+            "name": "fireHydrantWater",
+            "kind": "Prop",
+            "zOrder": 102,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "loop": 1,
+                    "name": "open",
+                    "frames": [
+                        "hydrant_water_off_15",
+                        "hydrant_water_off_16",
+                        "hydrant_water_off_17",
+                        "hydrant_water_off_18",
+                        "hydrant_water_off_17"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1656,
+                "y": 118
+            }
+        },
+        {
+            "name": "hydrantTube",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 88,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "vacuum_tube_off"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "vacuum_tube_on"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -19,
+                "width": 11,
+                "height": 15
+            },
+            "position": {
+                "x": 1362,
+                "y": 123
+            },
+            "usePosition": {
+                "x": -22,
+                "y": 31
+            }
+        },
+        {
+            "name": "wrench",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 83,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "wrench_off",
+                        "wrench_on"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -9,
+                "y": -6,
+                "width": 17,
+                "height": 11
+            },
+            "position": {
+                "x": 1308,
+                "y": 143
+            },
+            "usePosition": {
+                "x": -8,
+                "y": 23
+            }
+        },
+        {
+            "name": "toolbag",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 84,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "tool_bag"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -14,
+                "y": -11,
+                "width": 26,
+                "height": 20
+            },
+            "position": {
+                "x": 1298,
+                "y": 148
+            },
+            "usePosition": {
+                "x": -27,
+                "y": 6
+            }
+        },
+        {
+            "name": "cricketsArea1",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 51,
+            "hotspot": {
+                "x": -222,
+                "y": -24,
+                "width": 406,
+                "height": 43
+            },
+            "position": {
+                "x": 215,
+                "y": 189
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "cricketsArea2",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 56,
+            "hotspot": {
+                "x": -179,
+                "y": -5,
+                "width": 407,
+                "height": 25
+            },
+            "position": {
+                "x": 2832,
+                "y": 184
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "thimbleweedSignText",
+            "kind": "Prop",
+            "zOrder": 162,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "city_limit_sign_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1525,
+                "y": 120
+            }
+        },
+        {
+            "name": "willieSignText",
+            "kind": "Prop",
+            "zOrder": 162,
+            "position": {
+                "x": 1525,
+                "y": 120
+            }
+        },
+        {
+            "name": "fireHydrantTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 75,
+            "hotspot": {
+                "x": -1,
+                "y": -20,
+                "width": 69,
+                "height": 42
+            },
+            "position": {
+                "x": 1327,
+                "y": 165
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "gasOffTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 70,
+            "hotspot": {
+                "x": -280,
+                "y": -59,
+                "width": 1167,
+                "height": 81
+            },
+            "position": {
+                "x": 2338,
+                "y": 170
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "bulletHole",
+            "kind": "Prop",
+            "zOrder": 111,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "name": "here",
+                    "frames": [
+                        "bullet_hole"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 48,
+                "y": 104
+            }
+        },
+        {
+            "name": "bulletTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -1656,
+                "y": -121,
+                "width": 211,
+                "height": 296
+            },
+            "position": {
+                "x": 1598,
+                "y": 99
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "willieNewShop",
+            "kind": "Prop",
+            "zOrder": 95,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "new_willy"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 491,
+                "y": 86
+            }
+        },
+        {
+            "name": "willieTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -1231,
+                "y": -144,
+                "width": 357,
+                "height": 285
+            },
+            "position": {
+                "x": 1525,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "willieSpot1",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 496,
+                "y": 147
+            }
+        },
+        {
+            "name": "willieSpot2",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 781,
+                "y": 169
+            }
+        },
+        {
+            "name": "WillieMeetTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "hotspot": {
+                "x": -71,
+                "y": -72,
+                "width": 109,
+                "height": 114
+            },
+            "position": {
+                "x": 526,
+                "y": 175
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "willieTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 509,
+                "y": 171
+            }
+        },
+        {
+            "name": "willieWatchSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 144,
+            "hotspot": {
+                "x": -83,
+                "y": -27,
+                "width": 22,
+                "height": 37
+            },
+            "position": {
+                "x": 526,
+                "y": 96
+            },
+            "usePosition": {
+                "x": -74,
+                "y": 61
+            },
+            "usepos2": [
+                -72,
+                -97
+            ]
+        },
+        {
+            "name": "pillowStore",
+            "kind": "Prop",
+            "zOrder": 110,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "pillow_store_en"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 1653,
+                "y": 79
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 22,
+                "y": 78
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 82,
+                "y": 69
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 27,
+                "y": 19
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 94,
+                "y": 51
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 167,
+                "y": 11
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 116,
+                "y": 31
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 336,
+                "y": 58
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 409,
+                "y": 6
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 380,
+                "y": 39
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 362,
+                "y": 16
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 416,
+                "y": 31
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 206,
+                "y": 4
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star13",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 185,
+                "y": 6
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star14",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 261,
+                "y": 39
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star15",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 205,
+                "y": 56
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star16",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 264,
+                "y": 11
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star17",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 301,
+                "y": 27
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star18",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 404,
+                "y": 65
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star19",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 475,
+                "y": 62
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star20",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 480,
+                "y": 34
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star21",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 535,
+                "y": 70
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star22",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 624,
+                "y": 37
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star23",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 485,
+                "y": 73
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star24",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 636,
+                "y": 16
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star25",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 451,
+                "y": 8
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star26",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 643,
+                "y": 49
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star27",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 706,
+                "y": 8
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star28",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 599,
+                "y": 60
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star29",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 169,
+                "y": 34
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star30",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 34,
+                "y": 44
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star31",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 77,
+                "y": 46
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star32",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 97,
+                "y": 14
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star33",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 440,
+                "y": 47
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star34",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 469,
+                "y": 14
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star35",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 568,
+                "y": 9
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star36",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 860,
+                "y": 23
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star37",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 771,
+                "y": 54
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star38",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 600,
+                "y": 66
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star39",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 812,
+                "y": 5
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star40",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 923,
+                "y": 6
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star41",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1036,
+                "y": 9
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star42",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 538,
+                "y": 59
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star43",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 711,
+                "y": 30
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star44",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 805,
+                "y": 54
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star45",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 799,
+                "y": 27
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star46",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 778,
+                "y": 20
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star47",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 723,
+                "y": 51
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star48",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 872,
+                "y": 85
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star49",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1057,
+                "y": 28
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star50",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 944,
+                "y": 30
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star51",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1025,
+                "y": 22
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star52",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1061,
+                "y": 72
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star53",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 980,
+                "y": 43
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star54",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 817,
+                "y": 44
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star55",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 841,
+                "y": 39
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star56",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 891,
+                "y": 16
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star57",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 831,
+                "y": 11
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star58",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 866,
+                "y": 77
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star59",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 880,
+                "y": 43
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star60",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 890,
+                "y": 48
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star61",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 938,
+                "y": 57
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star62",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 770,
+                "y": 10
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star63",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 973,
+                "y": 73
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star64",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 827,
+                "y": 65
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star65",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 853,
+                "y": 74
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star66",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 721,
+                "y": 63
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 641,
+                "y": 24
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 31,
+                "y": 66
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 134,
+                "y": 55
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 56,
+                "y": 14
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 372,
+                "y": 71
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 413,
+                "y": 53
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 682,
+                "y": 51
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross3"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 877,
+                "y": 52
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1016,
+                "y": 10
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 747,
+                "y": 8
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross2"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 979,
+                "y": 57
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "star_cross2"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 1024,
+                "y": 83
+            }
+        },
+        {
+            "name": "streetLight1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 832,
+                "y": 156
+            }
+        },
+        {
+            "name": "streetLight2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 1327,
+                "y": 155
+            }
+        },
+        {
+            "name": "streetLight3",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 1752,
+                "y": 156
+            }
+        },
+        {
+            "name": "streetLight4",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 2171,
+                "y": 159
+            }
+        },
+        {
+            "name": "streetLight5",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 2586,
+                "y": 157
+            }
+        },
+        {
+            "name": "cityHallLight",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 1060,
+                "y": 61
+            }
+        },
+        {
+            "name": "bankLight",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 1976,
+                "y": 83
+            }
+        },
+        {
+            "name": "dinerLight",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 2472,
+                "y": 107
+            }
+        },
+        {
+            "name": "alleyLight",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 2305,
+                "y": 124
+            }
+        },
+        {
+            "name": "pillowBearsSign",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -14,
+                "y": -44,
+                "width": 86,
+                "height": 65
+            },
+            "position": {
+                "x": 1525,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 14,
+                "y": 36
+            },
+            "usepos2": [
+                24,
+                -51
+            ]
+        },
+        {
+            "name": "ransomePoster",
+            "kind": "Prop",
+            "zOrder": 121,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "thimbleConPoster"
+                    ]
+                },
+                {
+                    "name": "here",
+                    "frames": [
+                        "ransomePoster"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2311,
+                "y": 97
+            }
+        },
+        {
+            "name": "greenFireHydrantTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -217,
+                "y": -37,
+                "width": 190,
+                "height": 136
+            },
+            "position": {
+                "x": 1525,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        }
+    ],
+    "size": {
+        "x": 3050,
+        "y": 240
+    },
+    "scaling": [
+        {
+            "scaling": [
+                "1.0@151",
+                "0.8@140",
+                "0.60@130"
+            ]
+        },
+        {
+            "trigger": "scalingParkLeft",
+            "scaling": [
+                "1.0@151",
+                "0.7@140",
+                "0.60@130"
+            ]
+        },
+        {
+            "trigger": "scalingParkRight",
+            "scaling": [
+                "1.0@151",
+                "0.7@140",
+                "0.60@130"
+            ]
+        },
+        {
+            "trigger": "scalingCityHall",
+            "scaling": [
+                "1.0@151",
+                "0.7@140",
+                "0.65@125",
+                "0.50@122"
+            ]
+        },
+        {
+            "trigger": "scalingBank",
+            "scaling": [
+                "1.0@151",
+                ".80@122"
+            ]
+        }
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 45,
+                    "y": 158
+                },
+                {
+                    "x": 324,
+                    "y": 158
+                },
+                {
+                    "x": 337,
+                    "y": 154
+                },
+                {
+                    "x": 475,
+                    "y": 154
+                },
+                {
+                    "x": 479,
+                    "y": 146
+                },
+                {
+                    "x": 496,
+                    "y": 146
+                },
+                {
+                    "x": 508,
+                    "y": 154
+                },
+                {
+                    "x": 644,
+                    "y": 154
+                },
+                {
+                    "x": 650,
+                    "y": 145
+                },
+                {
+                    "x": 673,
+                    "y": 145
+                },
+                {
+                    "x": 680,
+                    "y": 154
+                },
+                {
+                    "x": 811,
+                    "y": 154
+                },
+                {
+                    "x": 822,
+                    "y": 152
+                },
+                {
+                    "x": 899,
+                    "y": 152
+                },
+                {
+                    "x": 896,
+                    "y": 145
+                },
+                {
+                    "x": 830,
+                    "y": 144
+                },
+                {
+                    "x": 827,
+                    "y": 139
+                },
+                {
+                    "x": 834,
+                    "y": 139
+                },
+                {
+                    "x": 892,
+                    "y": 140
+                },
+                {
+                    "x": 927,
+                    "y": 130
+                },
+                {
+                    "x": 835,
+                    "y": 129
+                },
+                {
+                    "x": 828,
+                    "y": 130
+                },
+                {
+                    "x": 831,
+                    "y": 122
+                },
+                {
+                    "x": 940,
+                    "y": 127
+                },
+                {
+                    "x": 933,
+                    "y": 132
+                },
+                {
+                    "x": 904,
+                    "y": 144
+                },
+                {
+                    "x": 917,
+                    "y": 146
+                },
+                {
+                    "x": 1010,
+                    "y": 146
+                },
+                {
+                    "x": 1017,
+                    "y": 142
+                },
+                {
+                    "x": 1041,
+                    "y": 139
+                },
+                {
+                    "x": 1053,
+                    "y": 121
+                },
+                {
+                    "x": 1064,
+                    "y": 121
+                },
+                {
+                    "x": 1071,
+                    "y": 139
+                },
+                {
+                    "x": 1108,
+                    "y": 139
+                },
+                {
+                    "x": 1125,
+                    "y": 132
+                },
+                {
+                    "x": 1151,
+                    "y": 130
+                },
+                {
+                    "x": 1301,
+                    "y": 130
+                },
+                {
+                    "x": 1299,
+                    "y": 136
+                },
+                {
+                    "x": 1134,
+                    "y": 136
+                },
+                {
+                    "x": 1119,
+                    "y": 137
+                },
+                {
+                    "x": 1101,
+                    "y": 143
+                },
+                {
+                    "x": 1104,
+                    "y": 145
+                },
+                {
+                    "x": 1250,
+                    "y": 147
+                },
+                {
+                    "x": 1333,
+                    "y": 147
+                },
+                {
+                    "x": 1339,
+                    "y": 148
+                },
+                {
+                    "x": 1347,
+                    "y": 149
+                },
+                {
+                    "x": 1354,
+                    "y": 161
+                },
+                {
+                    "x": 1357,
+                    "y": 166
+                },
+                {
+                    "x": 1377,
+                    "y": 166
+                },
+                {
+                    "x": 1472,
+                    "y": 153
+                },
+                {
+                    "x": 1485,
+                    "y": 153
+                },
+                {
+                    "x": 1491,
+                    "y": 156
+                },
+                {
+                    "x": 1601,
+                    "y": 156
+                },
+                {
+                    "x": 1611,
+                    "y": 153
+                },
+                {
+                    "x": 1670,
+                    "y": 153
+                },
+                {
+                    "x": 1681,
+                    "y": 154
+                },
+                {
+                    "x": 1891,
+                    "y": 154
+                },
+                {
+                    "x": 1903,
+                    "y": 153
+                },
+                {
+                    "x": 1970,
+                    "y": 153
+                },
+                {
+                    "x": 1972,
+                    "y": 124
+                },
+                {
+                    "x": 1981,
+                    "y": 124
+                },
+                {
+                    "x": 1986,
+                    "y": 153
+                },
+                {
+                    "x": 2311,
+                    "y": 153
+                },
+                {
+                    "x": 2284,
+                    "y": 131
+                },
+                {
+                    "x": 2306,
+                    "y": 131
+                },
+                {
+                    "x": 2330,
+                    "y": 142
+                },
+                {
+                    "x": 2359,
+                    "y": 142
+                },
+                {
+                    "x": 2368,
+                    "y": 143
+                },
+                {
+                    "x": 2384,
+                    "y": 143
+                },
+                {
+                    "x": 2395,
+                    "y": 141
+                },
+                {
+                    "x": 2421,
+                    "y": 141
+                },
+                {
+                    "x": 2430,
+                    "y": 143
+                },
+                {
+                    "x": 2438,
+                    "y": 144
+                },
+                {
+                    "x": 2450,
+                    "y": 142
+                },
+                {
+                    "x": 2468,
+                    "y": 142
+                },
+                {
+                    "x": 2494,
+                    "y": 150
+                },
+                {
+                    "x": 2627,
+                    "y": 150
+                },
+                {
+                    "x": 2667,
+                    "y": 156
+                },
+                {
+                    "x": 3145,
+                    "y": 155
+                },
+                {
+                    "x": 3168,
+                    "y": 171
+                },
+                {
+                    "x": 2657,
+                    "y": 171
+                },
+                {
+                    "x": 2658,
+                    "y": 163
+                },
+                {
+                    "x": 2658,
+                    "y": 155
+                },
+                {
+                    "x": 2634,
+                    "y": 155
+                },
+                {
+                    "x": 2634,
+                    "y": 163
+                },
+                {
+                    "x": 2633,
+                    "y": 171
+                },
+                {
+                    "x": 2598,
+                    "y": 171
+                },
+                {
+                    "x": 2599,
+                    "y": 163
+                },
+                {
+                    "x": 2599,
+                    "y": 157
+                },
+                {
+                    "x": 2569,
+                    "y": 157
+                },
+                {
+                    "x": 2569,
+                    "y": 163
+                },
+                {
+                    "x": 2570,
+                    "y": 171
+                },
+                {
+                    "x": 2188,
+                    "y": 171
+                },
+                {
+                    "x": 2188,
+                    "y": 164
+                },
+                {
+                    "x": 2188,
+                    "y": 157
+                },
+                {
+                    "x": 2154,
+                    "y": 157
+                },
+                {
+                    "x": 2154,
+                    "y": 164
+                },
+                {
+                    "x": 2154,
+                    "y": 171
+                },
+                {
+                    "x": 1769,
+                    "y": 171
+                },
+                {
+                    "x": 1769,
+                    "y": 164
+                },
+                {
+                    "x": 1769,
+                    "y": 157
+                },
+                {
+                    "x": 1733,
+                    "y": 157
+                },
+                {
+                    "x": 1731,
+                    "y": 164
+                },
+                {
+                    "x": 1731,
+                    "y": 171
+                },
+                {
+                    "x": 1348,
+                    "y": 171
+                },
+                {
+                    "x": 1346,
+                    "y": 163
+                },
+                {
+                    "x": 1345,
+                    "y": 154
+                },
+                {
+                    "x": 1281,
+                    "y": 154
+                },
+                {
+                    "x": 1286,
+                    "y": 163
+                },
+                {
+                    "x": 1308,
+                    "y": 163
+                },
+                {
+                    "x": 1308,
+                    "y": 171
+                },
+                {
+                    "x": 848,
+                    "y": 171
+                },
+                {
+                    "x": 845,
+                    "y": 164
+                },
+                {
+                    "x": 843,
+                    "y": 157
+                },
+                {
+                    "x": 818,
+                    "y": 157
+                },
+                {
+                    "x": 814,
+                    "y": 164
+                },
+                {
+                    "x": 811,
+                    "y": 171
+                },
+                {
+                    "x": 45,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 940,
+                    "y": 127
+                },
+                {
+                    "x": 990,
+                    "y": 126
+                },
+                {
+                    "x": 994,
+                    "y": 134
+                },
+                {
+                    "x": 1006,
+                    "y": 138
+                },
+                {
+                    "x": 1041,
+                    "y": 139
+                },
+                {
+                    "x": 1017,
+                    "y": 142
+                },
+                {
+                    "x": 997,
+                    "y": 141
+                },
+                {
+                    "x": 974,
+                    "y": 135
+                },
+                {
+                    "x": 933,
+                    "y": 132
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 828,
+                    "y": 130
+                },
+                {
+                    "x": 835,
+                    "y": 129
+                },
+                {
+                    "x": 834,
+                    "y": 139
+                },
+                {
+                    "x": 827,
+                    "y": 139
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 814,
+                    "y": 164
+                },
+                {
+                    "x": 845,
+                    "y": 164
+                },
+                {
+                    "x": 848,
+                    "y": 171
+                },
+                {
+                    "x": 811,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 1308,
+                    "y": 163
+                },
+                {
+                    "x": 1346,
+                    "y": 163
+                },
+                {
+                    "x": 1348,
+                    "y": 171
+                },
+                {
+                    "x": 1308,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 1731,
+                    "y": 164
+                },
+                {
+                    "x": 1769,
+                    "y": 164
+                },
+                {
+                    "x": 1769,
+                    "y": 171
+                },
+                {
+                    "x": 1731,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 2154,
+                    "y": 164
+                },
+                {
+                    "x": 2188,
+                    "y": 164
+                },
+                {
+                    "x": 2188,
+                    "y": 171
+                },
+                {
+                    "x": 2154,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 2569,
+                    "y": 163
+                },
+                {
+                    "x": 2599,
+                    "y": 163
+                },
+                {
+                    "x": 2598,
+                    "y": 171
+                },
+                {
+                    "x": 2570,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 2634,
+                    "y": 163
+                },
+                {
+                    "x": 2658,
+                    "y": 163
+                },
+                {
+                    "x": 2657,
+                    "y": 171
+                },
+                {
+                    "x": 2633,
+                    "y": 171
+                }
+            ]
+        },
+        {
+            "name": "hydrant",
+            "polygon": [
+                {
+                    "x": 1339,
+                    "y": 148
+                },
+                {
+                    "x": 1412,
+                    "y": 142
+                },
+                {
+                    "x": 1472,
+                    "y": 153
+                },
+                {
+                    "x": 1377,
+                    "y": 166
+                },
+                {
+                    "x": 1376,
+                    "y": 159
+                },
+                {
+                    "x": 1376,
+                    "y": 149
+                },
+                {
+                    "x": 1347,
+                    "y": 149
+                }
+            ]
+        },
+        {
+            "name": "hydrant_front",
+            "polygon": [
+                {
+                    "x": 1354,
+                    "y": 161
+                },
+                {
+                    "x": 1376,
+                    "y": 159
+                },
+                {
+                    "x": 1377,
+                    "y": 166
+                },
+                {
+                    "x": 1357,
+                    "y": 166
+                }
+            ]
+        }
+    ]
+}

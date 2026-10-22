@@ -1,0 +1,1132 @@
+{
+    "ambientLight": "#ccfae3ff",
+    "background": [
+        "background"
+    ],
+    "name": "QuickiePal",
+    "pixelScale": 3,
+    "sheet": "QuickiePal",
+    "layers": [
+        {
+            "name": [
+                "foreground_shelves"
+            ],
+            "parallax": 1,
+            "zOrder": -1
+        }
+    ],
+    "objects": [
+        {
+            "name": "quickiePalGreetingCard1",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "hotspot": {
+                "x": -8,
+                "y": -8,
+                "width": 12,
+                "height": 15
+            },
+            "position": {
+                "x": 153,
+                "y": 81
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 72
+            }
+        },
+        {
+            "name": "quickiePalGreetingCard2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "hotspot": {
+                "x": -8,
+                "y": -8,
+                "width": 13,
+                "height": 18
+            },
+            "position": {
+                "x": 167,
+                "y": 81
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 72
+            }
+        },
+        {
+            "name": "quickiePalGreetingCard3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "hotspot": {
+                "x": -7,
+                "y": -9,
+                "width": 14,
+                "height": 17
+            },
+            "position": {
+                "x": 150,
+                "y": 101
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 55
+            }
+        },
+        {
+            "name": "quickiePalGreetingCard4",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "greeting_card"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -8,
+                "width": 13,
+                "height": 16
+            },
+            "position": {
+                "x": 165,
+                "y": 101
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 53
+            }
+        },
+        {
+            "name": "quickiePalGreetingCard5",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "hotspot": {
+                "x": -9,
+                "y": 25,
+                "width": 14,
+                "height": 17
+            },
+            "position": {
+                "x": 153,
+                "y": 87
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 66
+            }
+        },
+        {
+            "name": "quickiePalGreetingCard6",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 107,
+            "hotspot": {
+                "x": -7,
+                "y": -10,
+                "width": 14,
+                "height": 18
+            },
+            "position": {
+                "x": 165,
+                "y": 121
+            },
+            "usePosition": {
+                "x": 3,
+                "y": 34
+            }
+        },
+        {
+            "name": "plant",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 92,
+            "animations": [
+                {
+                    "name": "stop_snapping",
+                    "frames": [
+                        "plant1"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "start_snapping",
+                    "frames": [
+                        "plant1",
+                        "plant2",
+                        "plant3",
+                        "plant2"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "plantgrow1",
+                        "plantgrow2",
+                        "plantgrow3",
+                        "plantgrow4",
+                        "plantgrow5"
+                    ]
+                },
+                {
+                    "name": "state5",
+                    "frames": [
+                        "plantgrow5"
+                    ]
+                },
+                {
+                    "name": "state6",
+                    "frames": [
+                        "big_plant1",
+                        "big_plant2",
+                        "big_plant3",
+                        "big_plant2",
+                        "plantgrow5"
+                    ]
+                },
+                {
+                    "name": "state7",
+                    "frames": [
+                        "plant_leonard1"
+                    ]
+                },
+                {
+                    "name": "state8",
+                    "frames": [
+                        "plant_leonard1",
+                        "plant_leonard2",
+                        "plant_leonard3",
+                        "plant_leonard2",
+                        "plant_leonard1"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -9,
+                "y": 16,
+                "width": 20,
+                "height": 25
+            },
+            "position": {
+                "x": 290,
+                "y": 69
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 80
+            }
+        },
+        {
+            "name": "quickiePalDoor",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 103,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "doors_opening3",
+                        "doors_opening2",
+                        "doors_opening1",
+                        "doors_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "doors_opening1",
+                        "doors_opening2",
+                        "doors_opening3",
+                        "doors_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -25,
+                "y": -51,
+                "width": 45,
+                "height": 101
+            },
+            "position": {
+                "x": 402,
+                "y": 107
+            },
+            "usePosition": {
+                "x": -14,
+                "y": 46
+            },
+            "usepos2": [
+                -112,
+                -55
+            ]
+        },
+        {
+            "name": "quickiePalVCR",
+            "kind": "Prop",
+            "zOrder": 103,
+            "position": {
+                "x": 318,
+                "y": 103
+            }
+        },
+        {
+            "name": "quickiePalCamera",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 91,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": [
+                        "camera"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -17,
+                "y": -14,
+                "width": 34,
+                "height": 27
+            },
+            "position": {
+                "x": 373,
+                "y": 42
+            },
+            "usePosition": {
+                "x": -36,
+                "y": 108
+            }
+        },
+        {
+            "name": "mailBox",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 103,
+            "hotspot": {
+                "x": -20,
+                "y": -18,
+                "width": 20,
+                "height": 26
+            },
+            "position": {
+                "x": 204,
+                "y": 135
+            },
+            "usePosition": {
+                "x": -12,
+                "y": 15
+            },
+            "usepos2": [
+                -10,
+                -29
+            ]
+        },
+        {
+            "name": "quickiePalLotto",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 103,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 23,
+                "height": 34
+            },
+            "position": {
+                "x": 216,
+                "y": 101
+            },
+            "usePosition": {
+                "x": -7,
+                "y": 49
+            },
+            "usepos2": [
+                -9,
+                -58
+            ]
+        },
+        {
+            "name": "quickiePalCounterMask",
+            "kind": "Prop",
+            "zOrder": 97,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "counter"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 259,
+                "y": 88
+            }
+        },
+        {
+            "name": "quickiePalNoteCards",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 118,
+            "hotspot": {
+                "x": -16,
+                "y": -16,
+                "width": 22,
+                "height": 18
+            },
+            "position": {
+                "x": 163,
+                "y": 70
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 84
+            }
+        },
+        {
+            "name": "leonardSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 243,
+                "y": 141
+            }
+        },
+        {
+            "name": "leonardSpot1",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 200,
+                "y": 141
+            }
+        },
+        {
+            "name": "leonardSpot2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 264,
+                "y": 141
+            }
+        },
+        {
+            "name": "leonardSpot3",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 308,
+                "y": 139
+            }
+        },
+        {
+            "name": "leonardSpot4",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 345,
+                "y": 140
+            }
+        },
+        {
+            "name": "leonardPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 270,
+                "y": 171
+            }
+        },
+        {
+            "name": "quickiePalLights",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "lights"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 216,
+                "y": 132
+            }
+        },
+        {
+            "name": "flickerLight",
+            "kind": "Prop",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "flicker_light_off"
+                    ]
+                },
+                {
+                    "name": "off",
+                    "frames": [
+                        "flicker_light_on"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 119
+            }
+        },
+        {
+            "name": "quickiePalMaps",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 118,
+            "hotspot": {
+                "x": 136,
+                "y": -33,
+                "width": 25,
+                "height": 28
+            },
+            "position": {
+                "x": 213,
+                "y": 122
+            },
+            "usePosition": {
+                "x": 155,
+                "y": 24
+            }
+        },
+        {
+            "name": "quickiePalMap1",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 97,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": [
+                        "map"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -3,
+                "width": 12,
+                "height": 7
+            },
+            "position": {
+                "x": 361,
+                "y": 99
+            },
+            "usePosition": {
+                "x": 5,
+                "y": 49
+            }
+        },
+        {
+            "name": "quickiePalMap2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 95,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": [
+                        "map"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -3,
+                "width": 12,
+                "height": 7
+            },
+            "position": {
+                "x": 364,
+                "y": 99
+            },
+            "usePosition": {
+                "x": 5,
+                "y": 49
+            }
+        },
+        {
+            "name": "quickiePalMap3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 95,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": [
+                        "map"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -3,
+                "width": 12,
+                "height": 7
+            },
+            "position": {
+                "x": 363,
+                "y": 105
+            },
+            "usePosition": {
+                "x": 4,
+                "y": 45
+            }
+        },
+        {
+            "name": "plantTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 118,
+            "hotspot": {
+                "x": 52,
+                "y": 21,
+                "width": 50,
+                "height": 18
+            },
+            "position": {
+                "x": 213,
+                "y": 122
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "leonardTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 223,
+                "y": 147
+            }
+        },
+        {
+            "layer": -1,
+            "name": "rat",
+            "kind": "Prop",
+            "zOrder": -10,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "gone",
+                    "frames": [
+                        "SleepingRat1",
+                        "SleepingRat2",
+                        "SleepingRat3",
+                        "SleepingRat4",
+                        "SleepingRat5",
+                        "SleepingRat6",
+                        "SleepingRat6",
+                        "SleepingRat6"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 286,
+                "y": 209
+            }
+        },
+        {
+            "name": "ratSpot1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 169,
+                "y": 233
+            }
+        },
+        {
+            "name": "ratSpot2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 299,
+                "y": 215
+            }
+        },
+        {
+            "name": "quickiePalStar1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 409,
+                "y": 68
+            }
+        },
+        {
+            "name": "quickiePalStar2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 392,
+                "y": 73
+            }
+        },
+        {
+            "name": "quickiePalStarB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 415,
+                "y": 74
+            }
+        },
+        {
+            "name": "quickiePalTextWelcome",
+            "kind": "Prop",
+            "zOrder": 95,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Welcome_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 120
+            }
+        },
+        {
+            "name": "quickiPalTextBottleRedeem",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 135,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Redeem_text_en"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": 9,
+                "y": -45,
+                "width": 47,
+                "height": 20
+            },
+            "position": {
+                "x": 214,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 36,
+                "y": 28
+            }
+        },
+        {
+            "name": "quickiePalTextMaps",
+            "kind": "Prop",
+            "zOrder": 96,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Maps_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 120
+            }
+        },
+        {
+            "name": "quickiePalTextMail",
+            "kind": "Prop",
+            "zOrder": 96,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Mail_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 120
+            }
+        },
+        {
+            "name": "quickiePalTextLotto",
+            "kind": "Prop",
+            "zOrder": 96,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Lotto_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 120
+            }
+        },
+        {
+            "name": "quickiePalTextNoteCard",
+            "kind": "Prop",
+            "zOrder": 96,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "Note_Card_text_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 214,
+                "y": 120
+            }
+        },
+        {
+            "name": "quickiePalFranklinPhoto",
+            "kind": "Prop",
+            "zOrder": -24,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "franklin_photo"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 22,
+                "y": 160
+            }
+        },
+        {
+            "name": "doorTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 120,
+            "hotspot": {
+                "x": 155,
+                "y": 19,
+                "width": 64,
+                "height": 23
+            },
+            "position": {
+                "x": 214,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "jumpSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 218,
+                "y": 157
+            }
+        },
+        {
+            "name": "tShirt",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": 120,
+                "y": -45,
+                "width": 19,
+                "height": 25
+            },
+            "position": {
+                "x": 214,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 133,
+                "y": 29
+            }
+        },
+        {
+            "name": "pillowBearBoxes",
+            "kind": "Default",
+            "useDirection": "Left",
+            "usedir2": "Left",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -187,
+                "y": -77,
+                "width": 53,
+                "height": 24
+            },
+            "position": {
+                "x": 214,
+                "y": 120
+            },
+            "usePosition": {
+                "x": -114,
+                "y": 27
+            },
+            "usepos2": [
+                -40,
+                -33
+            ]
+        },
+        {
+            "name": "ransomeCandyDisplay",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": 95,
+                "y": -27,
+                "width": 40,
+                "height": 22
+            },
+            "position": {
+                "x": 214,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 115,
+                "y": 31
+            },
+            "usepos2": [
+                119,
+                -48
+            ]
+        },
+        {
+            "name": "ransomeCandy",
+            "kind": "Prop",
+            "zOrder": 95,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "ransome_dispenser"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 317,
+                "y": 104
+            }
+        },
+        {
+            "layer": -1,
+            "name": "pillowBearComic",
+            "kind": "Prop",
+            "zOrder": -10,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "pillow_bear_comic"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 301,
+                "y": 219
+            }
+        },
+        {
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 409,
+                "y": 68
+            }
+        },
+        {
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 392,
+                "y": 73
+            }
+        },
+        {
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 415,
+                "y": 74
+            }
+        }
+    ],
+    "size": {
+        "x": 428,
+        "y": 240
+    },
+    "scaling": [
+        "1.2@172",
+        "1.0@141"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 82,
+                    "y": 146
+                },
+                {
+                    "x": 134,
+                    "y": 146
+                },
+                {
+                    "x": 142,
+                    "y": 149
+                },
+                {
+                    "x": 174,
+                    "y": 149
+                },
+                {
+                    "x": 183,
+                    "y": 146
+                },
+                {
+                    "x": 254,
+                    "y": 146
+                },
+                {
+                    "x": 261,
+                    "y": 148
+                },
+                {
+                    "x": 358,
+                    "y": 148
+                },
+                {
+                    "x": 362,
+                    "y": 145
+                },
+                {
+                    "x": 371,
+                    "y": 145
+                },
+                {
+                    "x": 415,
+                    "y": 161
+                },
+                {
+                    "x": 423,
+                    "y": 171
+                },
+                {
+                    "x": 5,
+                    "y": 171
+                },
+                {
+                    "x": 27,
+                    "y": 156
+                },
+                {
+                    "x": 49,
+                    "y": 156
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 193,
+                    "y": 138
+                },
+                {
+                    "x": 352,
+                    "y": 138
+                },
+                {
+                    "x": 352,
+                    "y": 143
+                },
+                {
+                    "x": 193,
+                    "y": 143
+                }
+            ]
+        }
+    ]
+}

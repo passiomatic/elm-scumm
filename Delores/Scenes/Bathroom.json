@@ -1,0 +1,795 @@
+{
+    "ambientLight": "#ffffffff",
+    "background": [
+        "background"
+    ],
+    "name": "Bathroom",
+    "pixelScale": 4,
+    "sheet": "Bathroom",
+    "layers": [
+        {
+            "name": [
+                "foreground_light"
+            ],
+            "parallax": 1,
+            "zOrder": -1
+        },
+        {
+            "name": [
+                "foreground_dim"
+            ],
+            "parallax": 1,
+            "zOrder": -2
+        },
+        {
+            "name": [
+                "foreground_dark"
+            ],
+            "parallax": 1,
+            "zOrder": -3
+        }
+    ],
+    "objects": [
+        {
+            "name": "bathroomDoor",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 100,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "door_opening",
+                        "door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "door_opening",
+                        "door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -18,
+                "y": -39,
+                "width": 36,
+                "height": 78
+            },
+            "position": {
+                "x": 102,
+                "y": 65
+            },
+            "usePosition": {
+                "x": -4,
+                "y": 42
+            },
+            "usepos2": [
+                -2,
+                -63
+            ]
+        },
+        {
+            "name": "sink",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 88,
+            "hotspot": {
+                "x": 4,
+                "y": -24,
+                "width": 36,
+                "height": 22
+            },
+            "position": {
+                "x": 160,
+                "y": 92
+            },
+            "usePosition": {
+                "x": 22,
+                "y": 19
+            }
+        },
+        {
+            "name": "quickieDryer",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 88,
+            "hotspot": {
+                "x": -39,
+                "y": -46,
+                "width": 28,
+                "height": 23
+            },
+            "position": {
+                "x": 169,
+                "y": 96
+            },
+            "usePosition": {
+                "x": -22,
+                "y": 14
+            }
+        },
+        {
+            "name": "mirror",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 88,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "mirror_frown"
+                    ]
+                },
+                {
+                    "name": "smile",
+                    "frames": [
+                        "null"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -24,
+                "y": -21,
+                "width": 34,
+                "height": 33
+            },
+            "position": {
+                "x": 191,
+                "y": 56
+            },
+            "usePosition": {
+                "x": -9,
+                "y": 55
+            },
+            "usepos2": [
+                -5,
+                -64
+            ]
+        },
+        {
+            "name": "toilet",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 64,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "toilet"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -32,
+                "y": -32,
+                "width": 50,
+                "height": 57
+            },
+            "position": {
+                "x": 258,
+                "y": 92
+            },
+            "usePosition": {
+                "x": -47,
+                "y": 29
+            },
+            "usepos2": [
+                -83,
+                -23
+            ]
+        },
+        {
+            "name": "toiletPaper",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 55,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "toilet_paper"
+                    ]
+                },
+                {
+                    "name": "under",
+                    "frames": [
+                        "toilet_paper"
+                    ]
+                },
+                {
+                    "name": "over",
+                    "frames": [
+                        "toilet_paper_over"
+                    ]
+                },
+                {
+                    "name": "under_spin",
+                    "frames": [
+                        "toilet_paper1",
+                        "toilet_paper2",
+                        "toilet_paper3",
+                        "toilet_paper4",
+                        "toilet_paper5",
+                        "toilet_paper3",
+                        "toilet_paper4",
+                        "toilet_paper5",
+                        "toilet_paper3",
+                        "toilet_paper4",
+                        "toilet_paper5",
+                        "toilet_paper3",
+                        "toilet_paper4",
+                        "toilet_paper5",
+                        "toilet_paper6",
+                        "toilet_paper7",
+                        "toilet_paper8",
+                        "toilet_paper9",
+                        "toilet_paper"
+                    ]
+                },
+                {
+                    "name": "over_spin",
+                    "frames": [
+                        "toilet_paper_over1",
+                        "toilet_paper_over2",
+                        "toilet_paper_over3",
+                        "toilet_paper_over4",
+                        "toilet_paper_over5",
+                        "toilet_paper_over3",
+                        "toilet_paper_over4",
+                        "toilet_paper_over5",
+                        "toilet_paper_over3",
+                        "toilet_paper_over4",
+                        "toilet_paper_over5",
+                        "toilet_paper_over3",
+                        "toilet_paper_over4",
+                        "toilet_paper_over5",
+                        "toilet_paper_over6",
+                        "toilet_paper_over7",
+                        "toilet_paper_over8",
+                        "toilet_paper_over9",
+                        "toilet_paper_over"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": 114,
+                "y": 3,
+                "width": 18,
+                "height": 20
+            },
+            "position": {
+                "x": 160,
+                "y": 90
+            },
+            "usePosition": {
+                "x": 104,
+                "y": 31
+            },
+            "usepos2": [
+                23,
+                -32
+            ]
+        },
+        {
+            "name": "trashCan",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Left",
+            "zOrder": 66,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "trashcan"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -2,
+                "y": -29,
+                "width": 21,
+                "height": 52
+            },
+            "position": {
+                "x": 54,
+                "y": 95
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 27
+            },
+            "usepos2": [
+                68,
+                -22
+            ]
+        },
+        {
+            "name": "quickiePalBathroomDime",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 102,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "dime"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 13,
+                "height": 10
+            },
+            "position": {
+                "x": 164,
+                "y": 124
+            },
+            "usePosition": {
+                "x": -17,
+                "y": 0
+            }
+        },
+        {
+            "name": "quickieToiletTubLit",
+            "kind": "Prop",
+            "zOrder": 61,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "toilet_tube_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 262,
+                "y": 53
+            }
+        },
+        {
+            "name": "light",
+            "kind": "Prop",
+            "zOrder": 51,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": [
+                        "lamp_off"
+                    ]
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "lamp_on"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 167,
+                "y": 68
+            }
+        },
+        {
+            "name": "lightswitch",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 76,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": []
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "switch_on"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -7,
+                "width": 13,
+                "height": 13
+            },
+            "position": {
+                "x": 76,
+                "y": 63
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 44
+            }
+        },
+        {
+            "name": "quickieSeatLiners",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 76,
+            "hotspot": {
+                "x": -21,
+                "y": -21,
+                "width": 19,
+                "height": 22
+            },
+            "position": {
+                "x": 281,
+                "y": 56
+            },
+            "usePosition": {
+                "x": -35,
+                "y": 50
+            }
+        },
+        {
+            "name": "toiletHandle",
+            "kind": "Default",
+            "useDirection": "Right",
+            "usedir2": "Right",
+            "zOrder": 60,
+            "hotspot": {
+                "x": 11,
+                "y": -11,
+                "width": 9,
+                "height": 8
+            },
+            "position": {
+                "x": 239,
+                "y": 77
+            },
+            "usePosition": {
+                "x": -7,
+                "y": 30
+            },
+            "usepos2": [
+                -48,
+                -34
+            ]
+        },
+        {
+            "name": "sinkFaucet",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 77,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": []
+                },
+                {
+                    "loop": 1,
+                    "name": "on",
+                    "frames": [
+                        "faucet_wayer_frame1",
+                        "faucet_water_frame2"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -12,
+                "y": -8,
+                "width": 24,
+                "height": 11
+            },
+            "position": {
+                "x": 182,
+                "y": 74
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 37
+            }
+        },
+        {
+            "name": "doorLightingOverlay",
+            "kind": "Prop",
+            "zOrder": 46,
+            "animations": [
+                {
+                    "name": "door_open",
+                    "frames": [
+                        "door_open_mask"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "toilet_on_mask"
+                    ]
+                },
+                {
+                    "name": "state3",
+                    "frames": [
+                        "toilet_on_door_open_mask"
+                    ]
+                },
+                {
+                    "name": "door_closed",
+                    "frames": [
+                        "door_closed_mask"
+                    ]
+                },
+                {
+                    "name": "lights_on",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 160,
+                "y": 90
+            }
+        },
+        {
+            "name": "quickiePalEyes",
+            "kind": "Prop",
+            "zOrder": 45,
+            "animations": [
+                {
+                    "name": "no_eyes",
+                    "frames": []
+                },
+                {
+                    "name": "eyes",
+                    "frames": [
+                        "eyes"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 238,
+                "y": 38
+            }
+        },
+        {
+            "name": "quickieToiletTube",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 71,
+            "hotspot": {
+                "x": 32,
+                "y": -52,
+                "width": 10,
+                "height": 13
+            },
+            "position": {
+                "x": 234,
+                "y": 100
+            },
+            "usePosition": {
+                "x": 20,
+                "y": 13
+            }
+        },
+        {
+            "name": "quickiePalBathroomStar1",
+            "kind": "Prop",
+            "zOrder": 101,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 98,
+                "y": 40
+            }
+        },
+        {
+            "name": "quickiePalBathroomGraffiti",
+            "kind": "Prop",
+            "zOrder": 177,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "graffiti"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": []
+                }
+            ],
+            "position": {
+                "x": 30,
+                "y": 51
+            }
+        },
+        {
+            "name": "quickiePalBathroomHintFlyer",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 74,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 16,
+                "height": 18
+            },
+            "position": {
+                "x": 157,
+                "y": 51
+            },
+            "usePosition": {
+                "x": -14,
+                "y": 60
+            }
+        },
+        {
+            "name": "screwdriver",
+            "kind": "Default",
+            "useDirection": "Left",
+            "usedir2": "Left",
+            "zOrder": 63,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "screwdriver"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -9,
+                "y": -5,
+                "width": 18,
+                "height": 11
+            },
+            "position": {
+                "x": 45,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 20,
+                "y": 3
+            },
+            "usepos2": [
+                81,
+                -1
+            ]
+        },
+        {
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 101,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 98,
+                "y": 40
+            }
+        }
+    ],
+    "size": {
+        "x": 320,
+        "y": 180
+    },
+    "scaling": [],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 70,
+                    "y": 106
+                },
+                {
+                    "x": 123,
+                    "y": 106
+                },
+                {
+                    "x": 128,
+                    "y": 110
+                },
+                {
+                    "x": 165,
+                    "y": 110
+                },
+                {
+                    "x": 165,
+                    "y": 117
+                },
+                {
+                    "x": 81,
+                    "y": 117
+                },
+                {
+                    "x": 86,
+                    "y": 111
+                },
+                {
+                    "x": 67,
+                    "y": 111
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 58,
+                    "y": 118
+                },
+                {
+                    "x": 81,
+                    "y": 117
+                },
+                {
+                    "x": 165,
+                    "y": 117
+                },
+                {
+                    "x": 227,
+                    "y": 119
+                },
+                {
+                    "x": 267,
+                    "y": 119
+                },
+                {
+                    "x": 275,
+                    "y": 128
+                },
+                {
+                    "x": 38,
+                    "y": 128
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 165,
+                    "y": 110
+                },
+                {
+                    "x": 213,
+                    "y": 110
+                },
+                {
+                    "x": 218,
+                    "y": 105
+                },
+                {
+                    "x": 249,
+                    "y": 105
+                },
+                {
+                    "x": 252,
+                    "y": 110
+                },
+                {
+                    "x": 224,
+                    "y": 110
+                },
+                {
+                    "x": 227,
+                    "y": 119
+                },
+                {
+                    "x": 165,
+                    "y": 117
+                }
+            ]
+        }
+    ]
+}

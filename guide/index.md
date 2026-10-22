@@ -1,0 +1,15 @@
+# Elm SCUMM integration guide
+
+Elm SCUMM is an engine for point-and-click adventure games, running in the browser. The engine draws the scenes, walks the characters, plays the sounds, and handles the player's clicks; the game itself (its characters, its scenes, its puzzles) is written as scripts in [Zak](https://passiomatic.github.io/elm-zak/), a small scripting language built for it.
+
+This guide is for writing a game on top of the engine. It assumes you know Zak itself: for the language and its standard library (`Array`, `String`, `Thread`, and the rest), see the [Zak language reference](https://passiomatic.github.io/elm-zak/).
+
+## Engine API
+
+The functions the engine gives game scripts, besides Zak's own standard library, and what it expects from the scripts in return:
+
+- [Actor](Actor.md) — characters and scene objects: placing, walking, talking, animating, and what the player can click
+- [Scene](Scene.md) — entering scenes, screen effects, lights, layers, walkboxes, and the threads a scene owns
+- [Thread](Thread.md) — the waits the engine adds to Zak's `Thread`: until an actor stops walking, talking, or animating
+- [Inventory](Inventory.md) — what the engine needs from a game to show its items: `Inventory.view(actor)`
+- [Input](Input.md) — the hooks the engine calls when the player points at, clicks, or drags a scene object, an actor, or an item

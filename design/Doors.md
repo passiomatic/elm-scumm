@@ -2,20 +2,20 @@
 
 How DeloresDev's doors work, what this engine ports, and what's still open. This is a working design log, like the other `design/` docs.
 
-**Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`): mainly `Helpers/SystemHelpers.dinky` (**SH**) and the room files; room data in `Wimpy/*.wimpy` (converted to `Game/Scenes/*.json`).
+**Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`): mainly `Helpers/SystemHelpers.dinky` (**SH**) and the room files; room data in `Wimpy/*.wimpy` (converted to `Delores/Scenes/*.json`).
 
 ## Current status
 
 | Piece | Where |
 |---|---|
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
-| Door behavior | `Game/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_scene_from_door` |
+| Door behavior | `Delores/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_scene_from_door` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
 | Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_scene_from_door`) |
 | Room threads | Leaving a room stops the threads the scene owns (`Engine.sceneThreadsOwner`, from `Scene.enter_from` and `Scene.runExit`), as TWP does; the door's verb belongs to the actor's action and carries on |
 | Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
-| State constants | `OPEN`, `CLOSED`, `GONE` in `Game/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
-| Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it. The camera snaps onto her, then follows (`Camera.at` + `Camera.follow`, as TWP's `follow` on a room change) (`Main.elm`, `ChangeScene`) |
+| State constants | `OPEN`, `CLOSED`, `GONE` in `Delores/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
+| Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it. The camera snaps onto her, then follows (`Camera.at` + `Camera.follow`, as TWP's `follow` on a room change) (`Main.elm`, `SceneEnterFrom`) |
 
 A door walks through this sequence:
 1. It starts **closed**, and its default verb is **open**. The hover text reads "Open door".
@@ -60,21 +60,28 @@ A door walks through this sequence:
 7. **Street exits go through `exit_scene_from_door` too.** The arrival exit is only set open if it's a door (`"verb_open" in to`, DeloresDev's `to_door?.verb_open` check), and it only closes behind if it autocloses. An exit states `default_verb = "verb_walk_to"` itself, standing in for `registerVerbs`.
 8. **`Actor.state` reads a stamped field.** Like `Actor.position`, it reflects a `set_state` from the next engine call on, not later in the same call. Doors only read it on later clicks and hovers.
 
+## Sliding doors
+
+DeloresDev's two Quickie Pal doors open by themselves: a door with `door_trigger = @doorTrigger` gets callbacks on that trigger from `_initObject` (`SystemHelpers.dinky:136-147`), which open the door when the selected actor walks in and close it when she walks out. Those callbacks call the door's ordinary `verb_open`/`verb_close`, so the door on the other side and the sliding sound follow too. TWP has no such thing: its sliding doors open with the Open verb (`openSlidingDoors`).
+
+Here a scene defines the trigger with `door_trigger(name, door)` (`SystemHelpers.zak`), `door` being a zero-argument function like `to_door`, and the trigger arms itself on entry like any trigger with `trigger_enter`/`trigger_leave`. DeloresDev's callbacks move `quickiePalDoor` by name, whichever door set them up; it works only because both doors have that name. Here each trigger moves its own door.
+
+Arriving through a sliding door, the actor lands inside its trigger: enter fires on the first frame (the door is already open), then the autoclose shuts it 0.1 s later while she still stands there. It opens again once she walks out and back in. DeloresDev arrives through the same `exitRoomFromDoor`, so it likely does the same; not checked against it.
+
 ## Leaving a scene stops its threads
 
 TWP's `exitRoom` stops every thread not started as global ("stop all local threads", `engines/twp/twp.cpp:1725`). A room's endless loops, like Alleyway's neon flicker, therefore end when you leave, and don't stack up on every visit.
 
 Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` and the loops it starts, so leaving the scene stops them: `Scene.enter_from` stops them right away, and `Scene.runExit` stops them again after the old scene's `exit`, so a thread started in `exit` dies too.
 
-**The door's own thread survives.** In DeloresDev, `exitRoomFromDoor` carries on after `enterRoom`, and its `startthread(autoclose)` outlives the room change. Here the door's verb belongs to the actor's action, not to the scene, so it carries on after `enter_from`, and the autoclose thread it starts is the action's too. A new click cancels the action, so a click within the autoclose's 0.1 s wait leaves the door open (accepted for now).
+**The door's own thread survives.** In DeloresDev, `exitRoomFromDoor` carries on after `enterRoom`, and its `startthread(autoclose)` outlives the room change. Here the door's verb belongs to the actor's action, not to the scene, so it carries on after `enter_from`, and the autoclose thread it starts is the action's too. A new click cancels the action, so a click within the autoclose's 0.1 s wait leaves the door open (accepted for now). `Scene.start_thread` can't give it to the new scene yet, since `Scene.current()` changes only once the game applies `enter_from` (`design/Cutscene.md`, "The door autoclose").
 
 ## Deferred
 
-- `no_animation` doorways, `door_trigger` sliding doors (QuickiePal), and `reach`.
+- `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Delores/SystemHelpers.zak`.)
 - Sounds: there's no audio engine.
-- **Saves don't keep object state** (`SaveGame.ActorState` has no `state`): a door left open comes back closed.
 - **The hover text isn't cleared on a room change**: the last sentence stays until the mouse moves (DeloresDev clears it through `_cancleAllHovers`).
-- `verb_ok_*` isn't checked on click yet (Verb phase 2), and no verb menu (`verb_use_text` "Enter"/"Leave").
+- `can_*` isn't checked on click yet (Verb phase 2), and no verb menu (`verb_use_text` "Enter"/"Leave").
 
 ## Don't port: likely DeloresDev bugs
 
@@ -84,4 +91,4 @@ Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` 
 ## Known issues found along the way
 
 - **MainStreet's walkboxes** seem to stop Delores short of the A Street exit when walking from the diner (reported, not investigated yet). The street exits were checked live by starting the game at the exit (a temporary `Boot.zak` change, reverted).
-- **Fixed: the camera's resting position after entering a room varied from one page load to the next.** The camera started at the room's left edge and slid towards the actor at a `dt`-dependent speed, stopping at slightly different spots. It now snaps onto the arriving actor and follows with TWP's margin rule, which doesn't depend on frame timing (`Engine.Camera`).
+- **Fixed: the camera's resting position after entering a room varied from one page load to the next.** The camera started at the room's left edge and slid towards the actor at a `dt`-dependent speed, stopping at slightly different spots. It now snaps onto the arriving actor and follows with TWP's rule (`Engine.Camera`): a margin she can't get past, and inside it an easing toward her that settles centered on her feet once she stops, so the resting spot doesn't depend on frame timing either. An earlier port of that rule kept only the margin, so the camera stopped wherever she left it; a DeloresDev screenshot of CityHall's upper floor, centered on her feet, showed the difference.

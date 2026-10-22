@@ -25,6 +25,15 @@ This makefile task will use the Elm compiler with full optmization to build a re
 
     make build-opt
 
+## Build the integration guide
+
+The integration guide, in `guide/`, documents the engine API for game scripts. It's built with [MkDocs][m]: install it once in a virtual environment, then build the guide into `build/guide`:
+
+    python3 -m venv .venv
+    .venv/bin/pip install -r requirements.txt
+    make guide
+
 
 [1]: https://lydell.github.io/elm-watch/
 [s]: https://en.wikipedia.org/wiki/SCUMM
+[m]: https://www.mkdocs.org/

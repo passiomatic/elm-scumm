@@ -3,6 +3,8 @@ module Engine.Camera exposing
     , at
     , follow
     , init
+    , screenHeight
+    , screenWidth
     , translation
     , update
     )
@@ -28,6 +30,46 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 
 
+{-| The game's screen in real pixels: DeloresDev's own window, 1280x720
+(16:9). Fixed, like the real game's: the WebGL canvas is always this
+size, whatever the browser window's.
+-}
+screenWidth : Float
+screenWidth =
+    1280
+
+
+screenHeight : Float
+screenHeight =
+    720
+
+
+{-| How fast a following camera eases toward the actor's feet (`update`):
+each second it covers this many times the remaining distance, so the gap
+shrinks to about a third every 0.26 s. Measured from a recording of
+DeloresDev's MainStreet (2026-10-16, `camera-run.mp4`): after each of three
+stops, the gap shrank at 3.92, 3.75 and 3.81 per second. 3.85 is also what
+moving 1/16 of the gap per 60 fps frame gives, which DeloresDev may well
+do. TWP's (`Camera::update`) is 1 per second, about four times slower.
+-}
+followRate : Float
+followRate =
+    3.85
+
+
+{-| How close, in scene pixels, a following camera's center has to come to
+the actor's feet, on an axis, to stop easing toward them (`update`). TWP's
+camera never stops: it keeps creeping by ever smaller steps, which shows
+as the odd one-pixel shift long after she stopped. DeloresDev's does stop:
+in the recording (`followRate`), it holds still within a second of each
+stop. 1 px is what TWP's own `Camera::update` counts as having reached an
+actor (`fabs(pos - x) < 1`).
+-}
+settleDistance : Float
+settleDistance =
+    1
+
+
 type alias Camera =
     { width : Float
     , height : Float
@@ -43,17 +85,26 @@ type Mode
     | WithPosition Vec2
 
 
-{-| A camera of `width`x`height` (scene-space pixels) over a scene of
-`sceneWidth`x`sceneHeight`, parked at the scene's center.
+{-| The camera over `scene`, drawn at its `pixelScale`: the screen
+divided by the scale, in scene pixels. Every scene is authored so that its
+full height fits (`size.y * pixelScale` is 720); a wider one pans
+horizontally, a narrower one just fits. Parked at the scene's center.
 -}
-init : Float -> Float -> Float -> Float -> Camera
-init width height sceneWidth sceneHeight =
+init : { scene | pixelScale : Int, size : Vec2 } -> Camera
+init { pixelScale, size } =
+    let
+        width =
+            screenWidth / toFloat pixelScale
+
+        height =
+            screenHeight / toFloat pixelScale
+    in
     { width = width
     , height = height
-    , maxDeltaX = maxDelta sceneWidth width
-    , maxDeltaY = maxDelta sceneHeight height
-    , center = vec2 (sceneWidth / 2) (sceneHeight / 2)
-    , mode = WithPosition (vec2 (sceneWidth / 2) (sceneHeight / 2))
+    , maxDeltaX = maxDelta size.x width
+    , maxDeltaY = maxDelta size.y height
+    , center = vec2 (size.x / 2) (size.y / 2)
+    , mode = WithPosition (vec2 (size.x / 2) (size.y / 2))
     }
         |> clampCenter
 
@@ -90,11 +141,16 @@ follow actorId camera =
 {-| Moves the camera for this frame.
 
   - `WithPosition`: it stays at its point.
-  - `Follow`: TWP's rule (`Camera::update`, `engines/twp/camera.cpp`). The
-    actor's feet may move within a margin of 1/6 of the camera around its
-    center; once they cross it, the center moves so they sit exactly on the
-    margin. So the camera keeps up without lagging behind, and where it
-    comes to rest doesn't depend on frame timing.
+  - `Follow`: TWP's rule (`Camera::update`, `engines/twp/camera.cpp`), on
+    each axis. Once the actor's feet cross a margin of 1/6 of the camera
+    around its center, the center moves so they sit exactly on the margin,
+    so the camera never lags further behind. Inside the margin it eases
+    toward them, by their distance times `followRate` times `dt`
+    (seconds) each frame, never past them, so once she stops, the camera
+    settles centered on her feet (unless the scene's edge stops it). It
+    stops for good once within `settleDistance`, as DeloresDev's does. DeloresDev does the same: on CityHall's upper floor its camera
+    sits centered on Delores's feet, at y 154.7 for feet at 154 (measured
+    from a DeloresDev screenshot, 2026-10-16).
 
 `actorSize` resolves an actor's own rendered costume size (pixels), needed
 for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
@@ -102,13 +158,13 @@ for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
 know about costume assets/`PlayingModel` at all.
 
 -}
-update : (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
-update actorSize ({ camera, actors } as model) =
+update : Float -> (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
+update dt actorSize ({ camera, actors } as model) =
     case camera.mode of
         Follow actorId ->
             case Actor.get actorId actors of
                 Just actor ->
-                    { model | camera = track (Actor.absAnchor (actorSize actor) actor) camera }
+                    { model | camera = track dt (Actor.absAnchor (actorSize actor) actor) camera }
 
                 Nothing ->
                     -- Do not move camera at all
@@ -118,11 +174,11 @@ update actorSize ({ camera, actors } as model) =
             model
 
 
-{-| The center after following `target` (the actor's feet) for one frame --
-see `update`.
+{-| The center after following `target` (the actor's feet) for one frame
+of `dt` seconds -- see `update`.
 -}
-track : Vec2 -> Camera -> Camera
-track target ({ center, width, height } as camera) =
+track : Float -> Vec2 -> Camera -> Camera
+track dt target ({ center, width, height } as camera) =
     let
         marginX =
             width / 6
@@ -138,7 +194,21 @@ track target ({ center, width, height } as camera) =
                 position + margin
 
             else
-                centerValue
+                let
+                    distance =
+                        position - centerValue
+
+                    step =
+                        distance * followRate * dt
+                in
+                if abs distance < settleDistance then
+                    centerValue
+
+                else if distance > 0 then
+                    centerValue + min step distance
+
+                else
+                    centerValue + max step distance
     in
     clampCenter { camera | center = vec2 (axis target.x center.x marginX) (axis target.y center.y marginY) }
 

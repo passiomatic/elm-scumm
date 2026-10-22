@@ -3,15 +3,13 @@ module Engine.Boot exposing
     , bootFile
     , natives
     , run
-    , seedSceneData
-    , seedScenes
     )
 
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
 caller (see `Main.elm`'s `LoadingModel.sources`/`Engine.Assets.fetchText`,
 built from `Manifest.sources`) once, at boot, into one shared world. What
-it defines reaches the game as it's defined (`Engine.Natives.System`'s
-`_create_actor` and `_attach_scene`).
+it defines reaches the game as it's defined (`Actor.define` and
+`Scene.define`).
 
 **Load order lives in the scripts themselves, not an Elm list.** Real
 DeloresDev doesn't hardcode load order either: `Boot.dinky` declares its
@@ -43,18 +41,15 @@ call now happens from *inside* `main()`, not at `include` time -- each
 deliberate order, matching real `DefineActors.dinky`'s own
 "`DEFINE_ACTOR` calls live inside `defineAllActors()`, not at the top of
 the file" shape. `define_actor`/`define_scene` bind their own result into
-the shared world frame themselves (`_create_actor`, `_register_global`) --
+the shared world frame themselves (`Actor.define`, `Scene.define`) --
 the only reason a name defined *inside* one of these functions is still
 resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 -}
 
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor exposing (Actor)
-import Engine.Scene exposing (Scene)
-import List.Zipper as Zipper exposing (Zipper)
-import Zak exposing (Value, World)
+import Engine
+import Zak exposing (World)
 
 
 {-| The one file `run` actually runs via `runIncremental` --
@@ -141,57 +136,3 @@ run sourceTexts state =
             Zak.run bootSource state
                 |> Result.mapError ScriptError
                 |> Result.andThen (\( _, state1 ) -> callMain state1)
-
-
-{-| Seeds the global `_scenes` table the scripts read their engine ids
-from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
-one entry per scene, from the scenes' ids and their object actors. Must run
-before `run`: `define_scene` (Delores/SystemHelpers.zak) stamps
-the scene's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
-TWP's `defineRoom` does the same when a scene is defined.
--}
-seedScenes : Zipper Scene -> Dict ActorId Actor -> World game -> World game
-seedScenes scenes actors =
-    let
-        objectsIn scene =
-            actors
-                |> Dict.values
-                |> List.filter (\actor -> actor.sceneId == Just scene.id)
-                |> List.map (\actor -> ( actor.name, actor.id ))
-    in
-    scenes
-        |> Zipper.toList
-        |> List.map (\scene -> { name = scene.name, id = scene.id, objects = objectsIn scene })
-        |> seedSceneData
-
-
-{-| `seedScenes`' plain-data half: the `_scenes` table from each scene's name,
-id and `(name, id)` objects. Tests seed scenes with it directly.
--}
-seedSceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World game -> World game
-seedSceneData scenes state =
-    let
-        ( sceneEntries, state1 ) =
-            List.foldl
-                (\scene ( entries, st ) ->
-                    let
-                        ( objectsValue, st1 ) =
-                            table (List.map (Tuple.mapSecond Engine.idValue) scene.objects) st
-
-                        ( sceneValue, st2 ) =
-                            table [ ( "id", Engine.idValue scene.id ), ( "objects", objectsValue ) ] st1
-                    in
-                    ( ( scene.name, sceneValue ) :: entries, st2 )
-                )
-                ( [], state )
-                scenes
-
-        ( scenesValue, state2 ) =
-            table sceneEntries state1
-    in
-    Zak.setGlobal "_scenes" scenesValue state2
-
-
-table : List ( String, Value ) -> World game -> ( Value, World game )
-table entries state =
-    Zak.newTable entries state

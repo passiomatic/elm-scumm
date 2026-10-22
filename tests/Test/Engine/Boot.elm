@@ -141,7 +141,7 @@ scene's own other fields).
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources))
     in
     bootInto testSources actors dinerScenes state
 
@@ -354,7 +354,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -387,8 +387,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" )
-                            , ( 3002, Actor.make 3002 "daveSpot1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
+                            , ( 3002, Actor.make 3002 "daveSpot1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -419,8 +419,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3001, Actor.make 3001 "radio" )
-                            , ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3001, Actor.make 3001 "radio" |> Actor.setScene 3 )
+                            , ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -488,7 +488,7 @@ suite =
                             ]
 
                     state =
-                        Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
@@ -570,7 +570,7 @@ suite =
                             )
 
                     state =
-                        (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                     scenes =
                         dinerScenes
@@ -612,7 +612,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes
@@ -627,7 +627,7 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives Dict.empty))
 
                         scenes =
                             dinerScenes
@@ -645,7 +645,7 @@ suite =
                                 """
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes
@@ -671,7 +671,7 @@ suite =
                                 """
 
                         state =
-                            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+                            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
                     in
                     case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
@@ -703,7 +703,7 @@ suite =
                                 )
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes

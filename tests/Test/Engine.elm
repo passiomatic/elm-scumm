@@ -12,6 +12,7 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 
 
 {-| A fresh world seeded with `Engine.Natives.System.natives` (`_create_actor`/
@@ -27,7 +28,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives))
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -64,8 +65,8 @@ suite =
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives)
-                        |> DefineHelpersFixture.seedScenes
+                    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
+                       
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
                                 Zak.run

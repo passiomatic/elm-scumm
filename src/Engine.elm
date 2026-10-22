@@ -46,7 +46,7 @@ type alias ActorId =
     Int
 
 
-{-| Characters (`define_actor`, allocated by `_create_actor`): 1000–2999.
+{-| Characters (`define_actor`, allocated by `Actor.define`): 1000–2999.
 -}
 firstCharacterId : ActorId
 firstCharacterId =
@@ -145,7 +145,7 @@ isInputLocked =
 
 
 {-| The engine id stamped onto a table as `_id` -- an actor's or an
-object's (stamped by `_create_actor` and `define_scene`). Leading
+object's (stamped by `Actor.define` and `Scene.define`). Leading
 underscore so it doesn't collide with a game-authored `id` field.
 `Nothing` if `value` isn't a table, or has no numeric `_id`.
 -}

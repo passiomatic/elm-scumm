@@ -9,11 +9,10 @@
 #  load it through, matching how the real reference keeps this as ordinary
 #  script content rather than baking it into the engine.
 #
-#  `define_actor` calls the one thing that genuinely can't be Zak:
-#  `_create_actor` (`Engine.Natives.System`), which puts the character in the
-#  game at once, stamps its `_id`, and makes `name` resolvable as a bare
-#  global everywhere else -- so the setters `define_actor` calls next act on
-#  it. Real
+#  `define_actor` builds on `Actor.define` (`Engine.Natives.Actor`), which
+#  puts the character in the game at once, stamps its `_id`, and makes
+#  `name` resolvable as a bare global everywhere else -- so the setters
+#  `define_actor` calls next act on it. Real
 #  DeloresDev source settles that actor *definition* and *creation* are the
 #  same script-level act (`_defineActor` itself calls a real engine native,
 #  `createActor(name, actor, actor?.default_costume)`, right there in the
@@ -62,7 +61,7 @@ let define_actor = function(name, table):
         return nil
     end)
     _check_verbs(actor, name)
-    _create_actor(name, actor)
+    Actor.define(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
     # point(18,70))`) is authored in ITS OWN engine's convention: actor

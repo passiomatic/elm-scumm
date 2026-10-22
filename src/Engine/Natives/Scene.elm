@@ -10,8 +10,9 @@ A scene argument must be a scene the game has (`Shared.gameScene`).
 
 import Color.Extra
 import Dict
-import Engine exposing (ActorId)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation
 import Engine.Camera as Camera
 import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
@@ -28,7 +29,8 @@ natives : List ( String, Zak.Native Game )
 natives =
     [ ( "Scene"
       , Zak.nativeTable
-            [ ( "enter_from", Zak.nativeFunction enterFrom )
+            [ ( "define", Zak.nativeFunction define )
+            , ( "enter_from", Zak.nativeFunction enterFrom )
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
@@ -78,6 +80,174 @@ updateScenes f =
 startFx : SceneFx -> World Game -> World Game
 startFx fx =
     Zak.updateGame (\game -> { game | fx = fx })
+
+
+{-| `Scene.define(name, table)`, the engine's half of TWP's `defineRoom`:
+the scene named `name` takes `table` as its own. Gives the table back.
+
+The scene itself, with its objects, comes from its file and is in the game
+before any script runs; this gives it its script side:
+
+  - the table gets the scene's id (`_id`);
+  - each object table among its fields (one with a `_key`) gets its
+    object's id (`_id`) and the scene's (`_scene_id`), and becomes the
+    object's own, in the state its `initial_state` gives;
+  - each object of the scene the table doesn't define gets a table of its
+    own, `{ _key, _id, _scene_id }`, and can't be clicked, so scripts
+    still reach it as `Diner.star1`;
+  - `name` becomes a global.
+
+A scene the game has no file for, or an object table its scene has no
+object for, is only warned about, as is an `initial_state` its art has no
+animation for.
+-}
+define : List Value -> World Game -> Result Problem ( Value, World Game )
+define args world =
+    case args of
+        [ String name, (Table _) as table ] ->
+            let
+                defined =
+                    case Zipper.toList (Zak.game world).scenes |> List.filter (\scene -> scene.name == name) |> List.head of
+                        Just scene ->
+                            defineScene scene table world
+
+                        Nothing ->
+                            Zak.log LogWarning (name ++ " has no scene data") world
+            in
+            Ok ( table, Zak.setGlobal name table defined )
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `define`'s work on a scene the game has: ids stamped, objects the
+table doesn't define added, then everything attached.
+-}
+defineScene : Scene -> Value -> World Game -> World Game
+defineScene scene table world =
+    let
+        objects =
+            Actor.actorsInScene (Just scene.id) (Zak.game world).actors
+                |> List.filter (.id >> Engine.isObject)
+
+        fields =
+            Zak.fields table world |> Maybe.withDefault Dict.empty
+
+        stamp _ value w =
+            case Zak.getField "_key" value w of
+                Just (String key) ->
+                    case List.filter (\object -> object.name == key) objects |> List.head of
+                        Just object ->
+                            w
+                                |> Zak.setField "_id" (Engine.idValue object.id) value
+                                |> Zak.setField "_scene_id" (Engine.idValue scene.id) value
+
+                        Nothing ->
+                            Zak.log LogWarning (scene.name ++ "." ++ key ++ " has no object in the scene data") w
+
+                _ ->
+                    w
+
+        addUndefined object w =
+            if Dict.member object.name fields then
+                w
+
+            else
+                let
+                    ( placeholder, w1 ) =
+                        Zak.newTable
+                            [ ( "_key", String object.name )
+                            , ( "_id", Engine.idValue object.id )
+                            , ( "_scene_id", Engine.idValue scene.id )
+                            ]
+                            w
+                in
+                w1
+                    |> Zak.setField object.name placeholder table
+                    |> Zak.updateGame (Game.updateActor object.id (Actor.setInteractive False))
+    in
+    world
+        |> Zak.setField "_id" (Engine.idValue scene.id) table
+        |> (\w -> Dict.foldl stamp w fields)
+        |> (\w -> List.foldl addUndefined w objects)
+        |> attach scene.id table
+
+
+{-| Makes `table` the scene's own, and each object table among its fields
+(the ones stamped with this scene's `_scene_id`) its object's own.
+-}
+attach : SceneId -> Value -> World Game -> World Game
+attach sceneId table world =
+    let
+        objects =
+            Zak.fields table world
+                |> Maybe.withDefault Dict.empty
+                |> Dict.values
+                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
+
+        attachObject value w =
+            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.actor id (Zak.game w)) of
+                Just actor ->
+                    let
+                        ( attached, warning ) =
+                            actor
+                                |> Actor.setZakBehavior value
+                                |> initialState w value (Zak.game w).scenes
+                    in
+                    w
+                        |> Zak.updateGame (\game -> { game | actors = Dict.insert attached.id attached game.actors })
+                        |> (warning |> Maybe.map (Zak.log LogWarning) |> Maybe.withDefault identity)
+
+                Nothing ->
+                    w
+    in
+    List.foldl attachObject world objects
+        |> Zak.updateGame
+            (\game ->
+                { game
+                    | scenes =
+                        Zipper.map
+                            (\scene ->
+                                if scene.id == sceneId then
+                                    Scene.setZakBehavior table scene
+
+                                else
+                                    scene
+                            )
+                            game.scenes
+                }
+            )
+
+
+{-| A definition's authored `initial_state = "..."`: the object starts in
+that state instead of on its `"default"` animation, at rest
+(`Engine.Animation.resting`): settled on its last frame, as
+`Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
+to loop (the Diner's hot dogs). With a warning when its art has no such
+animation (`Actor.stateWarning`).
+-}
+initialState : World Game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
+initialState world value scenes actor =
+    case Zak.getField "initial_state" value world of
+        Just (String name) ->
+            let
+                playback =
+                    Animation.resting name (Actor.objectAnimations scenes actor)
+                        |> Maybe.map .playback
+                        |> Maybe.withDefault Animation.Settled
+            in
+            ( Actor.setState name playback actor
+            , Actor.stateWarning scenes name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+            )
+
+        _ ->
+            ( actor, Nothing )
 
 
 {-| `Scene.enter_from(door)`: the selected actor (`Actor.select`) goes

@@ -1,10 +1,32 @@
 # Scene
 
-A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table `define_scene` gives back, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](Actor.md) functions.
+A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table given to `Scene.define`, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](Actor.md) functions.
 
 Like the `Actor` functions, most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A screen effect plays on its own while the script carries on; wait out its duration with `Thread.wait_for` when the script should wait for it.
 
 A **color** is a `"#rrggbb"` or `"#rrggbbaa"` string, the way an actor's `talk_color` is written. Passing the wrong kind of value is a runtime error.
+
+## Scene.define(name, table)
+
+Gives the scene named `name` its table, and gives `table` back. The scene itself, with its objects, comes from its data file and is in the game before any script runs; this gives it its script side:
+
+- `table` gets the scene's id (`_id`), and `name` becomes a global;
+- each object table among its fields (one with a `_key` naming an object of the scene) gets the object's id (`_id`) and the scene's (`_scene_id`); its `initial_state`, if any, is the state the object starts in;
+- each object of the scene that `table` doesn't have gets a table of its own, so scripts still reach it (`Kitchen.stove`), and can't be clicked.
+
+A scene with no data file, or an object the scene doesn't have, is warned about.
+
+```
+Scene.define("Kitchen", {
+    radio = { _key = "radio", initial_state = "off" },
+    enter = function(self, from_door):
+        Actor.say_line(Cook, "Welcome back.")
+        return nil
+    end
+})
+```
+
+A game usually wraps this in a helper of its own, as Delores's `define_scene` does with `define_object` for each object.
 
 ## Scene.enter_from(door)
 
@@ -20,7 +42,7 @@ Scene.enter_from(Lobby.kitchenDoor)
 
 ## Scene.current()
 
-The scene the player is in, as the table `define_scene` gave back. In a scene's `enter` hook, it's that scene already. Only meaningful once the game has entered its first scene.
+The scene the player is in, as the table given to `Scene.define`. In a scene's `enter` hook, it's that scene already. Only meaningful once the game has entered its first scene.
 
 ```
 if Scene.current() == Kitchen:

@@ -538,8 +538,8 @@ walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
 but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
 sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
 in the game *before* the boot scripts run, `define_scene` attaches each
-`define_object` it holds to its object by id (`Engine.Natives.System`'s
-`_attach_scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
+`define_object` it holds to its object by id (`Scene.define`,
+`Engine.Natives.Scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 
 Allocates the objects' ids: `nextId` onward, in file order, returning the

@@ -128,7 +128,6 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
   - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
   - Breadth-first gives each table its shortest path, so an actor is written at `Delores` and an object at `Diner.door`, not somewhere deep inside the inventory.
 - **`_id`, `_key` and `_scene_id`** are skipped: they're stamped by the engine and always come from the boot. Other `_` fields are saved, because in Zak `_` means "private to the game" (`_inventory`, `_once_checks`), not "owned by the engine" as in TWP.
-- **The engine-seeded `_scenes` global** is skipped.
 
 **Loading** runs in two passes over the freshly booted world.
 

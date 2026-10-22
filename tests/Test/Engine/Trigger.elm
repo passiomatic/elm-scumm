@@ -5,7 +5,7 @@ module Test.Engine.Trigger exposing (suite)
 dispatch (`_on_trigger`, `Delores/SystemHelpers.zak`).
 
 The scene is a small stand-in for MainStreet, with the object ids
-`DefineHelpersFixture.seedScenes` gives it, and the player in it:
+`DefineHelpersFixture.testGame` gives it, and the player in it:
   - `fireHydrantTrigger` (3200): a trigger with `trigger_enter` and `once`;
   - `gasOffTrigger` (3201): a trigger with `trigger_leave`;
   - `cricketsArea1` (3202): a trigger with no code;
@@ -77,7 +77,7 @@ world =
     let
         loaded =
             Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
-                |> DefineHelpersFixture.seedScenes
+               
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId
     in

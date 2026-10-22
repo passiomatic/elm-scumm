@@ -13,6 +13,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.System as SystemNatives
 import Engine.Natives.Thread as ThreadNatives
@@ -36,8 +37,8 @@ carrying a game with one placeholder scene and no actors yet.
 freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.testGame
-        (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
-        |> DefineHelpersFixture.seedScenes
+        (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
+       
 
 
 {-| A fresh world seeded with both `Engine.Natives.System.natives` (`_create_actor`/

@@ -49,7 +49,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives)
+    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
@@ -111,7 +111,7 @@ runWithNatives natives source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame natives
-                |> DefineHelpersFixture.seedScenes
+               
                 |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundTable = Just sounds })
 
         state1 =

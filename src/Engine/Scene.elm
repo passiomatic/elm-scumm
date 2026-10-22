@@ -144,8 +144,8 @@ to decode from directly.
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
 instead of a separate bridge type — `define_scene` then attaches each
-`define_object` it holds to its object by id (`Engine.Natives.System`'s
-`_attach_scene`).
+`define_object` it holds to its object by id (`Scene.define`,
+`Engine.Natives.Scene`).
 
 -}
 
@@ -432,7 +432,7 @@ they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(`Engine.Natives.System`'s `_attach_scene`).
+(`Scene.define`, `Engine.Natives.Scene`).
 -}
 codec : Codec Scene
 codec =
@@ -603,7 +603,7 @@ isVoid scene =
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
-stays `Nothing` until `setZakBehavior` (`_attach_scene`, matching a
+stays `Nothing` until `setZakBehavior` (`Scene.define`, matching a
 `define_scene` table by id) sets it -- the decoder
 (`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).

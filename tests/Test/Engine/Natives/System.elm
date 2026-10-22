@@ -5,6 +5,7 @@ import Engine
 import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.System as SystemNatives
 import Engine.Scene as Scene
 import Expect
@@ -32,7 +33,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives) |> DefineHelpersFixture.seedScenes
+            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -259,18 +260,22 @@ suite =
                         })
                         """
                         |> Expect.equal (Err (TypeError { expected = "Number", got = String "nope" }))
+            , test "Actor.define with a name that isn't a string is a TypeError" <|
+                \_ ->
+                    run "return Actor.define(1, {})"
+                        |> Expect.equal (Err (TypeError { expected = "String", got = Number 1 }))
             , test "define_actor is not part of the language's own stdlib -- absent unless included (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
                     (Zak.init () [] |> Zak.run "return define_actor(\"Taylor\", { health = 100 })" |> Result.map Tuple.first)
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_actor"))
             ]
-        , describe "define_scene -- currently a stub, exactly define_actor's shape" <|
-            [ test "stamps the scene's engine id from the scene data (_scenes) as _id" <|
+        , describe "define_scene, on Scene.define" <|
+            [ test "stamps the scene's engine id as _id" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
                         |> Expect.equal (Ok (Number 2))
-            , test "stamps each nested object's id and its scene's id from the scene data, keeping its name as _key" <|
+            , test "stamps each nested object's id and its scene's id, keeping its name as _key" <|
                 \_ ->
                     run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._scene_id, d.radio._key])"
                         |> Expect.equal (Ok (String "3001 3 radio"))
@@ -316,10 +321,10 @@ suite =
                 \_ ->
                     run "return define_scene(\"Bank\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
-            , test "a non-table second argument is a NotATable, same as define_actor -- nothing bespoke" <|
+            , test "a non-table second argument is Scene.define's TypeError" <|
                 \_ ->
                     run "return define_scene(\"Bank\", 1)"
-                        |> Expect.equal (Err (NotATable (Number 1) "_id"))
+                        |> Expect.equal (Err (TypeError { expected = "a table", got = Number 1 }))
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
                     (Zak.init () [] |> Zak.run "return define_scene(\"Bank\", { music_pool = \"town\" })" |> Result.map Tuple.first)
@@ -386,14 +391,14 @@ suite =
                     ( saidAfter 1, saidAfter 2 )
                         |> Expect.equal ( Ok (Just [ "A", "B" ]), Ok (Just [ "A" ]) )
             ]
-        , describe "_attach_scene, from define_scene" <|
+        , describe "Scene.define, from define_scene" <|
             let
                 diner =
                     Scene.make "Diner"
 
                 defined =
                     worldWithDefineHelpers
-                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make 3001 "radio") g.actors })
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make 3001 "radio" |> Actor.setScene 3) g.actors })
                         |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
                         |> Result.mapError Zak.errorProblem
             in

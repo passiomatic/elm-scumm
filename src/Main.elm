@@ -339,8 +339,8 @@ fully `Loaded`.
 
 No save data is fetched at boot -- `Actor.objectActors` (scene
 geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
-scripted actors like Delores/Coroner -- see `Engine.Natives.System`'s
-`_create_actor`) together build every actor
+scripted actors like Delores/Coroner -- see `Actor.define`,
+`Engine.Natives.Actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
 at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
 (`design/Save Games.md`).
@@ -1331,7 +1331,6 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                             | soundAssets = loading.soundAssets
                             , world =
                                 reseedWorld (Time.posixToMillis time) model.world
-                                    |> Boot.seedScenes (game model).scenes allObjectActors
                                     |> Zak.updateGame
                                         (\g ->
                                             { g

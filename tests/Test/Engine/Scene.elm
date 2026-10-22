@@ -263,7 +263,7 @@ runPrepared prepare source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
-                |> DefineHelpersFixture.seedScenes
+               
 
         state1 =
             DefineHelpersFixture.loadHelpers state0 |> prepare
@@ -1135,6 +1135,52 @@ suite =
                 \_ ->
                     runPrepared beforeAnyScene "return Scene.current()"
                         |> Expect.equal (Err (Problem "Scene.current: no scene has been entered yet"))
+            ]
+        , describe "Scene.define(name, table) -- the engine's half of TWP's defineRoom" <|
+            [ test "gives the table the scene's id, its objects' tables their ids, and binds the name as a global" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        let setup = function():
+                            Scene.define("Diner", { radio = { _key = "radio" } })
+                            return nil
+                        end
+                        setup()
+                        return String.format("%d %d %d", [Diner._id, Diner.radio._id, Diner.radio._scene_id])
+                        """
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "3 3001 3"))
+            , test "an object of the scene the table doesn't define gets a table of its own, and can't be clicked" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        let diner = Scene.define("Diner", {})
+                        return String.format("%s %d %d", [diner.daveSpot1._key, diner.daveSpot1._id, diner.daveSpot1._scene_id])
+                        """
+                        |> Result.map
+                            (\( value, state ) ->
+                                ( value, Game.actor 3002 (Zak.game state) |> Maybe.map .interactive )
+                            )
+                        |> Expect.equal (Ok ( String "daveSpot1 3002 3", Just False ))
+            , test "a scene the game has no file for, and an object its scene doesn't have, are warned about; the name is bound all the same" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        Scene.define("Nowhere", { x = 1 })
+                        Scene.define("Diner", { ghost = { _key = "ghost" } })
+                        return Nowhere.x
+                        """
+                        |> Result.map (\( value, state ) -> ( value, warnings state ))
+                        |> Expect.equal (Ok ( Number 1, [ "Nowhere has no scene data", "Diner.ghost has no object in the scene data" ] ))
+            , test "a name that isn't a string, or a table that isn't a table, is a TypeError" <|
+                \_ ->
+                    ( runWithStateResult "return Scene.define(1, {})" |> Result.map Tuple.first
+                    , runWithStateResult "return Scene.define(\"Diner\", 1)" |> Result.map Tuple.first
+                    )
+                        |> Expect.equal
+                            ( Err (TypeError { expected = "String", got = Number 1 })
+                            , Err (TypeError { expected = "a table", got = Number 1 })
+                            )
             ]
         , describe "Scene.enter_from(door) -- the scene change, before the script's next line" <|
             [ test "the selected actor stands at the door's use position in its scene, facing away from it; the scene is current and the camera follows her" <|

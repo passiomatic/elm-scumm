@@ -2,7 +2,7 @@
 #
 #  Tentative: Diner becomes the game's new startup scene, wiring a real
 #  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
-#  with Zak-defined scene behavior (this file), via define_scene's _attach_scene
+#  with Zak-defined scene behavior (this file), via define_scene's Scene.define
 #  and Scene.runEnter/runExit.
 #
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
@@ -72,7 +72,7 @@
 # its `Actor.place_at` calls below can resolve them -- `main()`'s own
 # order (`define_all_actors()` before `defineDiner()`) guarantees that.
 # `define_scene` registering its own result as a global
-# (`_register_global`) is what makes `Diner` still
+# (`Scene.define`) is what makes `Diner` still
 # resolvable everywhere else despite being defined from inside this
 # function -- ordinary Zak `let` alone couldn't. Body left at its
 # original indentation (not re-indented one level deeper) -- a purely

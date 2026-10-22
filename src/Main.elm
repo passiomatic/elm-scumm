@@ -133,7 +133,7 @@ type alias PlayingModel =
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
     -- scenes themselves are the game's (`Engine.Script`). `costumes` is keyed by
     -- costume name (e.g. `"DeloresAnimation"`), but
-    -- `spriteSheets`/`glTextures` are keyed by *sheet name*
+    -- `spriteSheets`/`textures` are keyed by *sheet name*
     -- (`Scene.sheet` / `Costume.sheet`)
     -- and shared between the two: a `SpriteSheet`/`Texture` is
     -- identified by its own sheet, not by whichever scene or costume
@@ -143,7 +143,7 @@ type alias PlayingModel =
     -- lookup (`Assets.map2`) instead of storing them pre-joined.
     , costumes : Dict String (LoadStatus Costume)
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
-    , glTextures : Dict String (LoadStatus GLTexture.Texture)
+    , textures : Dict String (LoadStatus GLTexture.Texture)
 
     -- Every scene's layer meshes, built once in `initPlaying` (see
     -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
@@ -192,7 +192,7 @@ sceneAssetsFor scene model =
             SceneAssets scene spriteSheet texture (Dict.get scene.name model.sceneLayerMeshes |> Maybe.withDefault [])
         )
         (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-        (Dict.get scene.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
+        (Dict.get scene.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
 
 
 {-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
@@ -211,7 +211,7 @@ loadedSceneAssets scene model =
 
 
 {-| Same shape as `sceneAssetsFor`, one level out: a costume names its
-`sheet`, looked up in the same sheet-keyed `spriteSheets`/`glTextures`
+`sheet`, looked up in the same sheet-keyed `spriteSheets`/`textures`
 dicts a `Scene` looks its own sheet up in, per this module's own "share
 the SpriteSheet/Texture dicts" design.
 -}
@@ -221,7 +221,7 @@ costumeAssetsFor name model =
         Assets.Loaded costume ->
             Assets.map2 (Actor.CostumeAssets costume.animations)
                 (Dict.get costume.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-                (Dict.get costume.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
+                (Dict.get costume.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
 
         Assets.NotAsked ->
             Assets.NotAsked
@@ -302,7 +302,7 @@ updateActor id fn actors =
 
 
 
--- Every rendering asset (`spriteSheets`/`glTextures`/
+-- Every rendering asset (`spriteSheets`/`textures`/
 -- `costumes`, and the scenes themselves) is loaded upfront, in full, before `Playing` is
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
@@ -474,7 +474,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     -- + `Assets.map2` lookups don't need their own shape.
     , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
     , costumes = Dict.map (\_ costume -> Assets.Loaded costume) costumes
-    , glTextures = Dict.map (\_ texture -> Assets.Loaded texture) textures
+    , textures = Dict.map (\_ texture -> Assets.Loaded texture) textures
     , sceneLayerMeshes =
         Dict.foldl
             (\sceneId scene meshes ->
@@ -997,7 +997,7 @@ leftClick table model =
 -}
 inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, GLTexture.Texture )
 inventoryAssets model =
-    case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.glTextures ) of
+    case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.textures ) of
         ( Just (Assets.Loaded sheet), Just (Assets.Loaded texture) ) ->
             Just ( sheet, texture )
 

@@ -1,14 +1,15 @@
 module Engine.Script.Thread exposing (natives)
 
 {-| What the engine adds to Zak's own `Thread`, next to `Thread.wait_for`:
-waits on what only the engine knows. What waits is the thread, not the
-actor, so they're `Thread.*`.
+waits on what only the engine knows, and `Thread.with_input_off`. What
+waits is the thread, not the actor, so they're `Thread.*`.
 -}
 
+import Engine
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Motor as Motor
 import Engine.Script as Script exposing (Game)
-import Zak exposing (Problem(..))
+import Zak exposing (Problem(..), Value, World)
 
 
 natives : List ( String, Zak.Native Game )
@@ -18,6 +19,7 @@ natives =
             [ ( "wait_while_walking", waitWhile Motor.isWalking )
             , ( "wait_while_talking", waitWhile Motor.isTalking )
             , ( "wait_while_animating", waitWhile Actor.isAnimating )
+            , ( "with_input_off", Zak.nativeWaitingFunction withInputOff )
             ]
       )
     ]
@@ -53,3 +55,31 @@ waitWhile isBusy =
                 _ ->
                     Err (WrongArgCount { expected = 1, got = List.length args })
         )
+
+
+{-| `Thread.with_input_off(body)`, DeloresDev's `inputOff(code)`
+(`SystemHelpers.dinky:738-748`): turns the player's input off, runs
+`body`, and turns it back on, for a short sequence the player mustn't
+interrupt (the Alleyway valve). It can't be skipped. The caller waits for
+`body` to end, so it has to be a thread, as every script entry point is.
+
+`body` runs as a thread of `Engine.inputOffThreadsOwner`, and input is off
+while that owner has threads (`Engine.isInputLocked`): the threads `body`
+starts keep it off too. The caller waits for `body`'s own thread, as
+`breakwhilerunning(startthread(code))` does, rather than for the owner to
+have no threads: a nested block would otherwise wait for the outer one,
+which is waiting for it. As with any wait, the caller carries on a frame
+after `body` ends at the earliest; input is back on as soon as it does.
+An error in `body` before its first wait is the caller's.
+
+-}
+withInputOff : List Value -> World Game -> Result Problem ( World Game -> Bool, World Game )
+withInputOff args world =
+    case args of
+        [ body ] ->
+            Zak.startThread Engine.inputOffThreadsOwner body [] world
+                |> Result.map (\( id, started ) -> ( Zak.isThreadRunning id, started ))
+                |> Result.mapError Zak.errorProblem
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })

@@ -2,10 +2,9 @@ module Engine.Script.System exposing (natives)
 
 {-| The engine's global natives, as TWP's `syslib.cpp`: `time()`, and the
 semi-private ones `Game/ActorHelpers.zak` and `Game/SystemHelpers.zak`
-build on (`_create_actor`, `_attach_scene`, `_register_global`,
-`_start_input_off`). A leading underscore marks a name scripts aren't
-meant to call themselves: `define_actor`, `define_scene` and
-`Thread.with_input_off` are the entry points.
+build on (`_create_actor`, `_attach_scene`, `_register_global`). A
+leading underscore marks a name scripts aren't meant to call themselves:
+`define_actor` and `define_scene` are the entry points.
 
 A definition reaches the game the moment it's made, as TWP's
 `createActor` and `defineRoom` do: a character is in the game as soon as
@@ -35,7 +34,6 @@ natives =
     -- default (a world with no scenes loaded, as in the tests); the
     -- game seeds the real one over it (`Engine.Boot.seedScenes`).
     , ( "_scenes", Zak.nativeExpression "{}" )
-    , ( "_start_input_off", Zak.nativeFunction startInputOff )
     , ( "time", Zak.nativeFunction time )
     ]
 
@@ -55,22 +53,6 @@ time args world =
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
-
-
-{-| `_start_input_off(body)`: starts `body` as a thread owned by
-`Engine.inputOffThreadsOwner`, so the player's input is off while it runs
-(`Engine.isInputLocked`), and gives back its id. `Thread.with_input_off`
-(`Game/SystemHelpers.zak`) joins it.
--}
-startInputOff : List Value -> World Game -> Result Problem ( Value, World Game )
-startInputOff args world =
-    case args of
-        [ body ] ->
-            Zak.startThread Engine.inputOffThreadsOwner body [] world
-                |> Result.mapError Zak.errorProblem
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `_create_actor(name, table)`, TWP's `createActor`: puts a new

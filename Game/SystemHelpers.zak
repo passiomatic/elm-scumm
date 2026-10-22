@@ -406,30 +406,6 @@ end
 
 # ----------------------------------------------------------------------------
 #
-#  Real `inputOff(code)` (`SystemHelpers.dinky:738-748`): turns the
-#  player's input off, runs `body`, and turns it back on, for a short
-#  sequence the player mustn't interrupt (the Alleyway valve). It can't be
-#  skipped. The caller waits for `body` to end, so it has to be a thread,
-#  as every script entry point is.
-#
-#  `_start_input_off` (`Engine.Script.System`) starts `body` as a thread of the
-#  engine's input-off owner, and input is off while that owner has threads
-#  (`Engine.isInputLocked`): the threads `body` starts keep it off too.
-#  The caller joins `body`'s own thread, as `breakwhilerunning(startthread
-#  (code))` does, rather than waiting for the owner to have no threads: a
-#  nested block would otherwise wait for the outer one, which is waiting
-#  for it. `Thread.join` waits at least one tick, so the caller carries on
-#  a frame or two after `body` ends; input is back on as soon as it does.
-#
-# ----------------------------------------------------------------------------
-
-Thread.with_input_off = function(body):
-    Thread.join(_start_input_off(body))
-    return nil
-end
-
-# ----------------------------------------------------------------------------
-#
 #  Real `ONCE(thing)` (`Defines.dinky:47`, `_once` in
 #  `SystemHelpers.dinky:1173-1178`): `thing` the first time, `default`
 #  every time after, so `Actor.say_line(Delores, "A", once(key, "B"))`

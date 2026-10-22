@@ -184,6 +184,10 @@ Both repos stay on `twp` together while the work goes on: elm-adventure builds f
 
 `Thread.with_input_off` and cutscenes (`design/Cutscene.md`, phase 4, steps 3-4), rebuilt on the new model. Then both `twp` branches merge back, once the game plays through every ported puzzle (`design/Puzzle Dependencies.md`) and the tests pass.
 
+1. **`Thread.with_input_off` in Elm.** Done (2026-10-22): a waiting native in `Engine.Script.Thread` starts `body` under `Engine.inputOffThreadsOwner` and waits while that thread runs, through elm-zak's new `Zak.isThreadRunning` (`4d59f23`), the pressure point below. `_start_input_off` and the Zak half in `SystemHelpers.zak` went; the tests moved to `Test.Engine.Script.Thread`.
+2. **Cutscenes** (planned 2026-10-22). `Cutscene.run(body [, on_skip])` starts `body` under a cutscene owner and waits while that owner has threads, sharing its start-and-wait with `with_input_off`; a nested `run` is an error. Running is derived from the threads, as the input lock is, so the game holds only `on_skip` (`Game.cutsceneOnSkip`). `Cutscene.skip()` and ESC skip at once: the cutscene's threads stop, `on_skip` starts under the same owner, and the field is cleared, so a second skip is ignored; without `on_skip` there's no skip. The input lock covers the cutscene owner, and the inventory row is hidden. First use: the dance (`Diner.deloresDance`).
+3. **Merge**, on the user's go-ahead.
+
 ### The pressure point
 
 A wait whose predicate only gets the `game` can't ask about threads, and that's what the input lock needs: is this block of code still running? Either the predicate gets the whole `World game`, and a public `Zak.isThreadRunning` makes sense and stays general; or the engine tracks the thread in its game, duplicating what Zak already knows. The first is the better fit, to be decided in Phase A, step 3.

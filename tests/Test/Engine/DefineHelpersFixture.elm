@@ -566,11 +566,6 @@ systemHelpersSource =
         return nil
     end
 
-    Thread.with_input_off = function(body):
-        Thread.join(_start_input_off(body))
-        return nil
-    end
-
     let _once_checks = {}
 
     let once = function(key, thing, default = nil):

@@ -50,7 +50,7 @@ import Random
 import Task
 import Time exposing (Posix)
 import WebGL
-import WebGL.Texture as GLTexture
+import WebGL.Texture as Texture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
 
@@ -143,7 +143,7 @@ type alias PlayingModel =
     -- lookup (`Assets.map2`) instead of storing them pre-joined.
     , costumes : Dict String (LoadStatus Costume)
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
-    , textures : Dict String (LoadStatus GLTexture.Texture)
+    , textures : Dict String (LoadStatus Texture.Texture)
 
     -- Every scene's layer meshes, built once in `initPlaying` (see
     -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
@@ -175,7 +175,7 @@ scene's own layers (`sceneLayerMeshes`).
 type alias SceneAssets =
     { scene : Scene
     , spriteSheet : SpriteSheet
-    , texture : GLTexture.Texture
+    , texture : Texture.Texture
     , layerMeshes : List Scene.LayerMesh
     }
 
@@ -352,7 +352,7 @@ type alias LoadingModel =
     , sources : Dict String (LoadStatus String)
     , scenes : Dict String (LoadStatus Scene)
     , spriteSheetData : Dict String (LoadStatus SpriteSheet)
-    , textures : Dict String (LoadStatus GLTexture.Texture)
+    , textures : Dict String (LoadStatus Texture.Texture)
     , costumes : Dict String (LoadStatus Costume)
     , soundAssets : SoundAssets
     }
@@ -442,7 +442,7 @@ costumeSizes spriteSheets costumes =
         costumes
 
 
-initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
+initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
         -- Its sounds' seed and its time are set for real in
@@ -502,7 +502,7 @@ type Msg
     | SourceReceived String (Result Http.Error String)
     | SceneReceived String (Result Http.Error Scene)
     | SpriteSheetDataReceived String (Result Http.Error SpriteSheet)
-    | TextureReceived String (Result GLTexture.Error GLTexture.Texture)
+    | TextureReceived String (Result Texture.Error Texture.Texture)
     | CostumeReceived String (Result Http.Error Costume)
     | SoundTableReceived (Result Http.Error SoundTable)
     | SoundReceived String (Result Audio.LoadError Audio.Source)
@@ -995,7 +995,7 @@ leftClick table model =
 {-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
 `Game/SpriteSheets/Inventory.*`), once both have loaded.
 -}
-inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, GLTexture.Texture )
+inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, Texture.Texture )
 inventoryAssets model =
     case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.textures ) of
         ( Just (Assets.Loaded sheet), Just (Assets.Loaded texture) ) ->
@@ -1293,7 +1293,7 @@ whole reason this can happen in one step, unlike the old
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
-startPlaying : Posix -> LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
+startPlaying : Posix -> LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
 startPlaying time loading sourceTexts loadedScenes spriteSheetData textures costumes =
     let
         -- Scenes get their engine ids here: from `Engine.firstSceneId`, in

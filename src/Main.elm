@@ -91,16 +91,6 @@ verbMenuSound =
     "event:/ui/open_verb_menu"
 
 
-{-| The camera window in scene-space pixels: the screen divided by the
-scene's own `pixelScale`. Every scene is authored so that its full height
-fits (`size.y * pixelScale` is 720); a scene wider than the camera window
-pans horizontally (`Camera`), a narrower one just fits.
--}
-cameraSize : Float -> ( Float, Float )
-cameraSize scaling =
-    ( Camera.screenWidth / scaling, Camera.screenHeight / scaling )
-
-
 type alias PlayingModel =
     { -- The text following the mouse over an object, while there is one.
       hoverText : Maybe HoverText
@@ -451,15 +441,12 @@ costumeSizes spriteSheets costumes =
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
-        -- A placeholder camera only: the first `Scene.enter_from` (from
-        -- the boot scripts, run in `startPlaying`) builds the real one.
-        ( width, height ) =
-            cameraSize defaultSceneScaling
-
         -- Its sounds' seed and its time are set for real in
-        -- `startPlaying`.
+        -- `startPlaying`. The camera is over the void scene the game
+        -- starts in: the first `Scene.enter_from` (from the boot scripts,
+        -- run in `startPlaying`) builds the real one.
         initialGame =
-            Script.init (buildScenes scenes) (Camera.init width height width height) (costumeSizes spriteSheetData costumes)
+            Script.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
@@ -2164,12 +2151,16 @@ sceneView model =
         -- The fixed screen (`Camera.screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
         -- this wrapper's own CSS box. `width`/`height` are the camera
-        -- window in scene-space pixels, at the current scene's own scale.
+        -- window in scene-space pixels, at the current scene's own scale
+        -- (`Camera.init`).
         scaling =
             sceneScalingFor maybeSceneAssets
 
-        ( width, height ) =
-            cameraSize scaling
+        width =
+            (game model).camera.width
+
+        height =
+            (game model).camera.height
 
         physicalWidth =
             round Camera.screenWidth

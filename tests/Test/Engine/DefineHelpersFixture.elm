@@ -43,6 +43,7 @@ Zak code (not their comments).
 -}
 
 
+import AltMath.Vector2 exposing (vec2)
 import Dict
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor
@@ -72,7 +73,7 @@ testGame =
             { made | id = data.id }
 
         game =
-            Script.init (scenes (List.map scene sceneData)) (Camera.init 320 180 320 180) Dict.empty
+            Script.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
         objects =
             sceneData

@@ -1165,7 +1165,7 @@ suite =
                                 in
                                 ( Script.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
                                 , bank.id
-                                , game.camera == (Camera.forScene bank.pixelScale bank.size |> Camera.at (vec2 120 60) |> Camera.follow 1000)
+                                , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )
                             )
                         |> Expect.equal (Ok ( Just ( Just 2, vec2 120 60, Right ), 2, True ))

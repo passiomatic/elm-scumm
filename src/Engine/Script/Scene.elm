@@ -189,7 +189,7 @@ changeScene actorId door sceneId world =
                                 | scenes = scenes
                                 , actors = actors
                                 , camera =
-                                    Camera.forScene scene.pixelScale scene.size
+                                    Camera.init scene
                                         |> Camera.at arrival.position
                                         |> Camera.follow actorId
                                 , triggers = Trigger.arm exited scene actors

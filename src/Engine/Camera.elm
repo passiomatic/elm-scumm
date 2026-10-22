@@ -2,7 +2,6 @@ module Engine.Camera exposing
     ( Camera
     , at
     , follow
-    , forScene
     , init
     , screenHeight
     , screenWidth
@@ -86,27 +85,26 @@ type Mode
     | WithPosition Vec2
 
 
-{-| The camera over a scene of `size` drawn at `pixelScale`: the screen
+{-| The camera over `scene`, drawn at its `pixelScale`: the screen
 divided by the scale, in scene pixels. Every scene is authored so that its
 full height fits (`size.y * pixelScale` is 720); a wider one pans
 horizontally, a narrower one just fits. Parked at the scene's center.
 -}
-forScene : Int -> Vec2 -> Camera
-forScene pixelScale size =
-    init (screenWidth / toFloat pixelScale) (screenHeight / toFloat pixelScale) size.x size.y
+init : { scene | pixelScale : Int, size : Vec2 } -> Camera
+init { pixelScale, size } =
+    let
+        width =
+            screenWidth / toFloat pixelScale
 
-
-{-| A camera of `width`x`height` (scene-space pixels) over a scene of
-`sceneWidth`x`sceneHeight`, parked at the scene's center.
--}
-init : Float -> Float -> Float -> Float -> Camera
-init width height sceneWidth sceneHeight =
+        height =
+            screenHeight / toFloat pixelScale
+    in
     { width = width
     , height = height
-    , maxDeltaX = maxDelta sceneWidth width
-    , maxDeltaY = maxDelta sceneHeight height
-    , center = vec2 (sceneWidth / 2) (sceneHeight / 2)
-    , mode = WithPosition (vec2 (sceneWidth / 2) (sceneHeight / 2))
+    , maxDeltaX = maxDelta size.x width
+    , maxDeltaY = maxDelta size.y height
+    , center = vec2 (size.x / 2) (size.y / 2)
+    , mode = WithPosition (vec2 (size.x / 2) (size.y / 2))
     }
         |> clampCenter
 

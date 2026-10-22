@@ -34,8 +34,8 @@ line's color (`Engine.Actor.talkColor`, from its Zak table, then `say`).
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
+import Ease exposing (Easing)
 import Engine.Animation as Animation
-import Engine.Curve as Curve exposing (Curve)
 import Engine.Direction exposing (Direction)
 
 
@@ -127,15 +127,15 @@ type alias Talking =
 
 
 {-| A slide of the actor's offset (`slide`), from where it was when the
-slide started to `to`, over `duration` seconds along `curve`; `elapsed`
-seconds of it have gone by.
+slide started to `to`, over `duration` seconds, spread out by `ease`;
+`elapsed` seconds of it have gone by.
 -}
 type alias Sliding =
     { from : Vec2
     , to : Vec2
     , duration : Float
     , elapsed : Float
-    , curve : Curve
+    , ease : Easing
     }
 
 
@@ -492,20 +492,21 @@ setOffset offset actor =
 
 
 {-| Slides the actor's offset from where it is now to `offset`, over
-`duration` seconds along `curve` (`Actor.set_offset` with a time), TWP's
-`OffsetTo`. It replaces a slide under way, starting from where that one
+`duration` seconds (`Actor.set_offset` with a time), TWP's `OffsetTo`.
+`ease` spreads it out: how far along the slide is, from 0 to 1, at each
+part of its time, also from 0 to 1 (`Ease.linear`, `Ease.inQuart`, ...). It replaces a slide under way, starting from where that one
 had got to. A `duration` of 0 or less is `setOffset`.
 -}
-slide : Vec2 -> Float -> Curve -> Slider a -> Slider a
-slide offset duration curve actor =
+slide : Vec2 -> Float -> Easing -> Slider a -> Slider a
+slide offset duration ease actor =
     if duration <= 0 then
         setOffset offset actor
 
     else
-        setSliding (Just { from = actor.offset, to = offset, duration = duration, elapsed = 0, curve = curve }) actor
+        setSliding (Just { from = actor.offset, to = offset, duration = duration, elapsed = 0, ease = ease }) actor
 
 
-{-| One frame of a slide: the offset goes `Curve.ease` of the way from
+{-| One frame of a slide: the offset goes `ease` of the way from
 `from` to `to`, by how much of the time has gone by. On the last frame it
 lands exactly on `to` and the slide ends, whatever the frame rate.
 -}
@@ -523,7 +524,7 @@ updateSliding dt actor =
             else
                 let
                     along =
-                        Curve.ease data.curve (elapsed / data.duration)
+                        data.ease (elapsed / data.duration)
                 in
                 { actor | offset = Vector2.add data.from (Vector2.scale along (Vector2.sub data.to data.from)) }
                     |> setSliding (Just { data | elapsed = elapsed })

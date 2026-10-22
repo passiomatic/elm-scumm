@@ -443,6 +443,15 @@ suite =
                         |> Result.withDefault Nothing
                         |> Maybe.withDefault 0
                         |> Expect.within (Expect.Absolute 0.001) 0.5
+            , test "each curve has its shape: a quarter of the time in, linear is a quarter of the way, ease in t⁴, ease out 1 − (1 − t)⁴, ease in-out 8t⁴" <|
+                \_ ->
+                    [ "LINEAR", "EASE_IN", "EASE_OUT", "EASE_INOUT" ]
+                        |> List.map
+                            (\curve ->
+                                objectAfter 3002 ("let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nActor.set_offset(door, { x = 100, y = 0 }, 1, " ++ curve ++ ")")
+                                    |> Result.map (Maybe.map (\door -> (Motor.update 0.25 door |> Tuple.second).offset.x))
+                            )
+                        |> Expect.equal (List.map (Just >> Ok) [ 25, 100 * 0.25 ^ 4, 100 * (1 - 0.75 ^ 4), 100 * 8 * 0.25 ^ 4 ])
             , test "a negative time is a Problem" <|
                 \_ ->
                     case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, -1)" of

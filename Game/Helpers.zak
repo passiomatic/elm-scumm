@@ -40,7 +40,7 @@ const HERE = "here"
 
 # How a slide is spread over its time (`Actor.set_offset` with a time):
 # even, slow to start, slow to end, or both. DeloresDev's interpolation
-# constants; the engine reads these names (`Engine.Curve`).
+# constants; the engine reads these names (`Engine.Natives.Actor`).
 const LINEAR = "linear"
 const EASE_IN = "ease_in"
 const EASE_OUT = "ease_out"

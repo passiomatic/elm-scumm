@@ -4,11 +4,11 @@ import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
+import Ease
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Camera as Camera
-import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
@@ -996,7 +996,7 @@ offsetSuite =
         , test "placing into another scene also stops a slide under way" <|
             \_ ->
                 Actor.setScene 3 fireball
-                    |> Motor.slide (vec2 -58 0) 1 Curve.Linear
+                    |> Motor.slide (vec2 -58 0) 1 Ease.linear
                     |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4
                     |> Motor.update 0.5
                     |> Tuple.second

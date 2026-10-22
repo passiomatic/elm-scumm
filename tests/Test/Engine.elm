@@ -5,7 +5,6 @@ import Engine
 import Engine.Game exposing (Game)
 import Test.Engine.GameState exposing (logged)
 import Engine.Actor as Actor
-import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives.System as SystemNatives
 import Expect

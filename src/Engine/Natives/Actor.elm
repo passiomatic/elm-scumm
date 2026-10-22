@@ -12,10 +12,10 @@ game has (`Shared.gameActor`).
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict
+import Ease exposing (Easing)
 import Engine exposing (SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
-import Engine.Curve as Curve
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
@@ -517,7 +517,7 @@ its use position by `{ x, y }` from its position, which itself stays put
 With no `time` (or 0) the shift is at once, and stops a slide under way.
 With a `time` in seconds, the offset slides there from wherever it is,
 along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
-(`Game/Helpers.zak`, `Engine.Curve`), `Engine.Motor.slide`. It doesn't
+(`Game/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
 -}
@@ -525,19 +525,19 @@ setOffset : List Value -> World Game -> Result Problem ( Value, World Game )
 setOffset args world =
     case args of
         [ objectValue, pointValue ] ->
-            offsetBy world objectValue pointValue 0 Curve.Linear
+            offsetBy world objectValue pointValue 0 Ease.linear
 
         [ objectValue, pointValue, timeValue ] ->
-            setOffset [ objectValue, pointValue, timeValue, String (Curve.toName Curve.Linear) ] world
+            setOffset [ objectValue, pointValue, timeValue, String "linear" ] world
 
         [ objectValue, pointValue, Number time, String curveName ] ->
             if time < 0 then
                 Err (Problem ("Actor.set_offset: a negative time: " ++ String.fromFloat time))
 
             else
-                case Curve.fromName curveName of
-                    Just curve ->
-                        offsetBy world objectValue pointValue time curve
+                case easing curveName of
+                    Just ease ->
+                        offsetBy world objectValue pointValue time ease
 
                     Nothing ->
                         Err (Problem ("Actor.set_offset: not a curve: \"" ++ curveName ++ "\" (use LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)"))
@@ -552,14 +552,57 @@ setOffset args world =
             Err (WrongArgCount { expected = 4, got = List.length args })
 
 
-offsetBy : World Game -> Value -> Value -> Float -> Curve.Curve -> Result Problem ( Value, World Game )
-offsetBy world objectValue pointValue time curve =
+{-| A slide's curve from its name in scripts (`LINEAR`, `EASE_IN`,
+`EASE_OUT`, `EASE_INOUT` in `Game/Helpers.zak`), or `Nothing` for any
+other name. These are DeloresDev's interpolation constants
+(`Defines.dinky`):
+
+  - `LINEAR`: `t`;
+  - `EASE_IN`: `t⁴`, slow to start;
+  - `EASE_OUT`: `1 − (1 − t)⁴`, slow to end;
+  - `EASE_INOUT`: `8t⁴` for the first half, mirrored for the second.
+
+DeloresDev defines six curves, and its scripts use four of them:
+`EASE_OUT` (15 times: the inventory's slide-in, the ending), `LINEAR` (7:
+the BookStore's rats, the stars' twinkling, the credits), `EASE_IN` (5:
+the jail door, the ending) and `EASE_INOUT` (2: the BookStore's ladders).
+Left out:
+
+  - `SLOW_EASE_IN` and `SLOW_EASE_OUT`: no script uses them, and in TWP
+    they're the same functions as `EASE_IN` and `EASE_OUT` (`easing.h`);
+  - the `SWING`, `LOOPING` and `STOP_LOOPING` flags combined with a
+    curve: no script uses them on a curve.
+
+The shapes are TWP's (`engines/twp/easing.h`), since DeloresDev's engine
+isn't public: quartic, which `elm-community/easing-functions` has exactly.
+-}
+easing : String -> Maybe Easing
+easing name =
+    case name of
+        "linear" ->
+            Just Ease.linear
+
+        "ease_in" ->
+            Just Ease.inQuart
+
+        "ease_out" ->
+            Just Ease.outQuart
+
+        "ease_inout" ->
+            Just Ease.inOutQuart
+
+        _ ->
+            Nothing
+
+
+offsetBy : World Game -> Value -> Value -> Float -> Easing -> Result Problem ( Value, World Game )
+offsetBy world objectValue pointValue time ease =
     actOn world
         objectValue
         (\object ->
             pointArg world pointValue
                 |> Result.fromMaybe (TypeError { expected = "an { x, y } offset", got = pointValue })
-                |> Result.map (\offset -> update object (Motor.slide offset time curve) world)
+                |> Result.map (\offset -> update object (Motor.slide offset time ease) world)
         )
 
 

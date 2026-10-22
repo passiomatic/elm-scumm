@@ -62,7 +62,6 @@ import Color.Extra
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
-import Engine.Curve as Curve
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding

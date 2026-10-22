@@ -3,11 +3,9 @@ port module Main exposing (main)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Audio exposing (Audio)
-import Browser
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Duration
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Costume)
@@ -33,7 +31,6 @@ import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
-import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
 import Html.Attributes as A

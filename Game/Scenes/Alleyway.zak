@@ -41,11 +41,11 @@ let defineAlleyway = function():
                 while true:
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
-                    Scene.enable_light(Scene.current(), 1, true)
+                    Scene.enable_light(Scene.current(), 1)
                     Sound.play_at(Sounds.flicker_fluorescent, neon)
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
-                    Scene.enable_light(Scene.current(), 1, false)
+                    Scene.disable_light(Scene.current(), 1)
                 end
                 return nil
             end)

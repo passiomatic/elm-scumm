@@ -1,7 +1,7 @@
 module Test.Engine.Trigger exposing (suite)
 
 {-| Triggers (`design/Triggers.md`): arming and crossing detection
-(`Engine.Trigger`), the `Scene.enable_trigger` native, and the Zak-side
+(`Engine.Trigger`), the `Scene.disable_trigger` native, and the Zak-side
 dispatch (`_on_trigger`, `Game/SystemHelpers.zak`).
 
 The scene is a small stand-in for MainStreet, with the object ids
@@ -248,29 +248,30 @@ suite =
                     walk [ vec2 100 100 ] Trigger.none
                         |> Expect.equal [ [] ]
             ]
-        , describe "Scene.enable_trigger(trigger, on)"
-            [ test "false disables it in the game at once" <|
+        , describe "Scene.disable_trigger(trigger)"
+            [ test "disables it in the game at once" <|
                 \_ ->
-                    afterRun "Scene.enable_trigger(MainStreet.gasOffTrigger, false)"
+                    afterRun "Scene.disable_trigger(MainStreet.gasOffTrigger)"
                         |> Expect.equal (Ok ( [ 3200 ], [] ))
-            , test "true is an error: re-enabling isn't decided yet" <|
+            , test "it takes the trigger only" <|
                 \_ ->
-                    run "Scene.enable_trigger(MainStreet.gasOffTrigger, true)"
-                        |> Expect.err
+                    run "Scene.disable_trigger(MainStreet.gasOffTrigger, false)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
             , test "something that isn't an object is an error" <|
                 \_ ->
-                    run "Scene.enable_trigger(42, false)"
+                    run "Scene.disable_trigger(42)"
                         |> Expect.err
             , test "an object the game doesn't have is an error" <|
                 \_ ->
-                    run "Scene.enable_trigger({ _id = 3999 }, false)"
+                    run "Scene.disable_trigger({ _id = 3999 })"
                         |> Result.map Tuple.first
                         |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
             ]
         , describe "Entering a scene (Scene.enter_from)"
             [ test "arms its triggers before its enter: one enter disables stays disabled" <|
                 \_ ->
-                    Zak.run "MainStreet.enter = function(self, from_door):\n    Scene.enable_trigger(MainStreet.gasOffTrigger, false)\n    return nil\nend\nActor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)" inDiner
+                    Zak.run "MainStreet.enter = function(self, from_door):\n    Scene.disable_trigger(MainStreet.gasOffTrigger)\n    return nil\nend\nActor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)" inDiner
                         |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
                         |> Expect.equal (Ok [ 3200 ])
             ]

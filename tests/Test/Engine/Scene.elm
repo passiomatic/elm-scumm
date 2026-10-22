@@ -1478,27 +1478,27 @@ suite =
                     runWithStateResult "return Scene.set_ambient_light(\"#97b3a5\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Scene.enable_light(scene, id, on) -- switches one of the scene's lights in the game" <|
+        , describe "Scene.set_light_enabled(scene, id, enabled) -- switches one of the scene's lights in the game" <|
             [ test "the light with that id turns off" <|
                 \_ ->
-                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 2, false)\nreturn nil"
+                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.set_light_enabled(diner, 2, false)\nreturn nil"
                         |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .lights >> List.map .on))
                         |> Expect.equal (Ok (Just [ False ]))
             , test "an id the scene has no light for changes nothing" <|
                 \_ ->
-                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 5, false)\nreturn nil"
+                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.set_light_enabled(diner, 5, false)\nreturn nil"
                         |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .lights >> List.map .on))
                         |> Expect.equal (Ok (Just [ True ]))
             , test "an object of the scene isn't a scene: an error" <|
                 \_ ->
-                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner.radio, 2, true)"
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_light_enabled(diner.radio, 2, true)"
                         |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a fractional or negative id is a Problem" <|
                 \_ ->
                     [ "1.5", "-1" ]
                         |> List.map
                             (\id ->
-                                case runWithStateResult ("let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, " ++ id ++ ", true)") of
+                                case runWithStateResult ("let diner = define_scene(\"Diner\", {})\nreturn Scene.set_light_enabled(diner, " ++ id ++ ", true)") of
                                     Err (Problem _) ->
                                         True
 
@@ -1508,7 +1508,7 @@ suite =
                         |> Expect.equal [ True, True ]
             , test "a non-number id is a TypeError" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, \"2\", true)" of
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_light_enabled(diner, \"2\", true)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "a light id (a number)" expected
 
@@ -1516,7 +1516,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "a non-boolean state is a TypeError" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, 2, 1)" of
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_light_enabled(diner, 2, 1)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "a boolean" expected
 
@@ -1524,8 +1524,27 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithStateResult "return Scene.enable_light(2, true)"
+                    runWithStateResult "return Scene.set_light_enabled(2, true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "Scene.enable_light(scene, id) / Scene.disable_light(scene, id)" <|
+            [ test "disable_light turns the light off, enable_light back on" <|
+                \_ ->
+                    [ "Scene.disable_light(diner, 2)", "Scene.disable_light(diner, 2)\nScene.enable_light(diner, 2)" ]
+                        |> List.map
+                            (\calls ->
+                                runPrepared withLamp ("let diner = define_scene(\"Diner\", {})\n" ++ calls ++ "\nreturn nil")
+                                    |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .lights >> List.map .on))
+                            )
+                        |> Expect.equal [ Ok (Just [ False ]), Ok (Just [ True ]) ]
+            , test "an error names the function called" <|
+                \_ ->
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.disable_light(diner, 1.5)"
+                        |> Expect.equal (Err (Problem "Scene.disable_light: not a light id: 1.5"))
+            , test "they take the scene and the id only" <|
+                \_ ->
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, 2, true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "Scene.set_layer_visible(scene, layer, visible) -- shows or hides one of the scene's layers in the game" <|
             [ test "the layer is hidden, with a warning for a layer number the scene has none for" <|
@@ -1565,6 +1584,24 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.set_layer_visible(-1, true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "Scene.show_layer(scene, layer) / Scene.hide_layer(scene, layer)" <|
+            [ test "hide_layer hides the layer, show_layer shows it again; the warning names the function called" <|
+                \_ ->
+                    [ "Scene.hide_layer(diner, -1)", "Scene.hide_layer(diner, -1)\nScene.show_layer(diner, -1)" ]
+                        |> List.map
+                            (\calls ->
+                                runWithStateResult ("let diner = define_scene(\"Diner\", {})\n" ++ calls ++ "\nreturn nil")
+                                    |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenLayers >> Set.toList), List.take 1 (warnings state) ))
+                            )
+                        |> Expect.equal
+                            [ Ok ( Just [ -1 ], [ "Scene.hide_layer: Diner has no layer -1 (its layers: 0)" ] )
+                            , Ok ( Just [], [ "Scene.hide_layer: Diner has no layer -1 (its layers: 0)" ] )
+                            ]
+            , test "they take the scene and the layer only" <|
+                \_ ->
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.hide_layer(diner, -1, false)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "setLayerVisible / layerWarning / shownLayerMeshes"
             (let
@@ -1648,6 +1685,24 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.set_walkbox_visible(\"jail_door\", true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "Scene.show_walkbox(scene, name) / Scene.hide_walkbox(scene, name)" <|
+            [ test "hide_walkbox hides the walkbox, show_walkbox shows it again; the warning names the function called" <|
+                \_ ->
+                    [ "Scene.hide_walkbox(diner, \"jail_door\")", "Scene.hide_walkbox(diner, \"jail_door\")\nScene.show_walkbox(diner, \"jail_door\")" ]
+                        |> List.map
+                            (\calls ->
+                                runWithStateResult ("let diner = define_scene(\"Diner\", {})\n" ++ calls ++ "\nreturn nil")
+                                    |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenWalkboxes >> Set.toList), List.take 1 (warnings state) ))
+                            )
+                        |> Expect.equal
+                            [ Ok ( Just [ "jail_door" ], [ "Scene.hide_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
+                            , Ok ( Just [], [ "Scene.hide_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
+                            ]
+            , test "they take the scene and the name only" <|
+                \_ ->
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.show_walkbox(diner, \"jail_door\", true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "setWalkboxVisible / walkboxWarning"
             (let

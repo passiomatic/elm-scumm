@@ -85,11 +85,11 @@ let defineQuickiePalOutside = function():
                 while true:
                     Thread.wait_for(0.3)
                     Actor.set_state(sign, ON)
-                    Scene.enable_light(Scene.current(), 3, true)
+                    Scene.enable_light(Scene.current(), 3)
                     Sound.play_at(Sounds.neon_light2, sound_spot)
                     Thread.wait_for(1.5)
                     Actor.set_state(sign, OFF)
-                    Scene.enable_light(Scene.current(), 3, false)
+                    Scene.disable_light(Scene.current(), 3)
                 end
                 return nil
             end)

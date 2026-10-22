@@ -98,12 +98,12 @@ let defineCoronersOffice = function():
                     Thread.wait_for(Random.number(0.05, 0.1))
                     Actor.set_state(light, ON)
                     Actor.set_state(gurney, ON)
-                    Scene.enable_light(Scene.current(), 0, true)
+                    Scene.enable_light(Scene.current(), 0)
                     Sound.play_at(Sounds.flicker_fluorescent_quick, light)
                     Thread.wait_for(Random.number(1.0, 8.0))
                     Actor.set_state(light, OFF)
                     Actor.set_state(gurney, OFF)
-                    Scene.enable_light(Scene.current(), 0, false)
+                    Scene.disable_light(Scene.current(), 0)
                 end
                 return nil
             end)

@@ -31,11 +31,17 @@ natives =
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
-            , ( "enable_trigger", Zak.nativeFunction enableTrigger )
+            , ( "disable_trigger", Zak.nativeFunction disableTrigger )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
-            , ( "enable_light", Zak.nativeFunction enableLight )
-            , ( "set_layer_visible", Zak.nativeFunction setLayerVisible )
-            , ( "set_walkbox_visible", Zak.nativeFunction setWalkboxVisible )
+            , ( "set_light_enabled", Zak.nativeFunction (setLightEnabled "Scene.set_light_enabled") )
+            , ( "enable_light", Zak.nativeFunction (withValue 2 True (setLightEnabled "Scene.enable_light")) )
+            , ( "disable_light", Zak.nativeFunction (withValue 2 False (setLightEnabled "Scene.disable_light")) )
+            , ( "set_layer_visible", Zak.nativeFunction (setLayerVisible "Scene.set_layer_visible") )
+            , ( "show_layer", Zak.nativeFunction (withValue 2 True (setLayerVisible "Scene.show_layer")) )
+            , ( "hide_layer", Zak.nativeFunction (withValue 2 False (setLayerVisible "Scene.hide_layer")) )
+            , ( "set_walkbox_visible", Zak.nativeFunction (setWalkboxVisible "Scene.set_walkbox_visible") )
+            , ( "show_walkbox", Zak.nativeFunction (withValue 2 True (setWalkboxVisible "Scene.show_walkbox")) )
+            , ( "hide_walkbox", Zak.nativeFunction (withValue 2 False (setWalkboxVisible "Scene.hide_walkbox")) )
             , ( "start_thread", Zak.nativeFunction startThread )
             ]
       )
@@ -299,35 +305,28 @@ flash args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
-`false` stops `trigger` reporting until the scene is entered again
+{-| `Scene.disable_trigger(trigger)`, DeloresDev's `enableTrigger(trigger,
+NO)`: stops `trigger` reporting until the scene is entered again
 (`Engine.Trigger.disable`). `_on_trigger` uses it for a `once` trigger.
 A trigger of a scene the player isn't in isn't armed, so it changes
 nothing.
 
-`true` is an error for now: whether turning a trigger back on resets it to
-"outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
-ported scene needs it.
+There's no `enable_trigger` yet: whether turning a trigger back on resets
+it to "outside" is still undecided (`design/Triggers.md`, "Decisions"),
+and no ported scene needs it.
 -}
-enableTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
-enableTrigger args world =
+disableTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
+disableTrigger args world =
     case args of
-        [ triggerValue, Bool on ] ->
+        [ triggerValue ] ->
             Script.gameActor world triggerValue
-                |> Result.andThen
+                |> Result.map
                     (\trigger ->
-                        if on then
-                            Err (Problem "Scene.enable_trigger: turning a trigger back on isn't supported yet")
-
-                        else
-                            Ok ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
+                        ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
                     )
 
-        [ _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.set_ambient_light(scene, color)`: DeloresDev's
@@ -362,23 +361,25 @@ setAmbientLight args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Scene.enable_light(scene, id, on)`: DeloresDev's `roomLightEnable(id,
-state)`, which turns the light `id` from the scene's file on or off
-(`Scene.enableLight`).
+{-| `Scene.set_light_enabled(scene, id, enabled)`, and
+`Scene.enable_light(scene, id)` and `Scene.disable_light(scene, id)` with
+`enabled` fixed: DeloresDev's `roomLightEnable(id, state)`, which turns
+the light `id` from the scene's file on or off (`Scene.enableLight`).
+`native` is the name the script called, for its errors.
 
 The scene is named, as in `Scene.set_ambient_light`; DeloresDev's form
 always acts on the current scene. An `id` the scene has no light for
 changes nothing.
 -}
-enableLight : List Value -> World Game -> Result Problem ( Value, World Game )
-enableLight args world =
+setLightEnabled : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+setLightEnabled native args world =
     case args of
         [ sceneValue, Number lightId, Bool on ] ->
             Script.gameScene world sceneValue
                 |> Result.andThen
                     (\scene ->
                         if lightId < 0 || lightId /= toFloat (round lightId) then
-                            Err (Problem ("Scene.enable_light: not a light id: " ++ String.fromFloat lightId))
+                            Err (Problem (native ++ ": not a light id: " ++ String.fromFloat lightId))
 
                         else
                             Ok ( Nil, updateScenes (Scene.enableLight scene.id (round lightId) on) world )
@@ -394,30 +395,33 @@ enableLight args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Scene.set_layer_visible(scene, layer, visible)`: DeloresDev's
-`roomLayer(room, layer, state)`, TWP's too, which shows or hides one of
-the scene's layers (`Scene.setLayerVisible`). `layer` is its number in the
+{-| `Scene.set_layer_visible(scene, layer, visible)`, and
+`Scene.show_layer(scene, layer)` and `Scene.hide_layer(scene, layer)`
+with `visible` fixed: DeloresDev's `roomLayer(room, layer, state)`, TWP's
+too, which shows or hides one of the scene's layers
+(`Scene.setLayerVisible`). `native` is the name the script called, for
+its errors and warnings. `layer` is its number in the
 scene's file (`LayerEntry.zOrder`, DeloresDev's `zsort`), as in both
 engines: the Bathroom swaps its foreground art with its lighting,
-`Scene.set_layer_visible(Bathroom, -1, true)`.
+`Scene.show_layer(Bathroom, -1)`.
 
 A number the scene has no layer for is most likely a typo: a console
 warning (`Scene.layerWarning`).
 -}
-setLayerVisible : List Value -> World Game -> Result Problem ( Value, World Game )
-setLayerVisible args world =
+setLayerVisible : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisible native args world =
     case args of
         [ sceneValue, Number layer, Bool visible ] ->
             Script.gameScene world sceneValue
                 |> Result.andThen
                     (\scene ->
                         if layer /= toFloat (round layer) then
-                            Err (Problem ("Scene.set_layer_visible: not a layer number: " ++ String.fromFloat layer))
+                            Err (Problem (native ++ ": not a layer number: " ++ String.fromFloat layer))
 
                         else
                             world
                                 |> updateScenes (Scene.setLayerVisible scene.id (round layer) visible)
-                                |> warn "Scene.set_layer_visible" (Scene.layerWarning (round layer) scene)
+                                |> warn native (Scene.layerWarning (round layer) scene)
                                 |> Tuple.pair Nil
                                 |> Ok
                     )
@@ -432,20 +436,23 @@ setLayerVisible args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Scene.set_walkbox_visible(scene, name, visible)`: DeloresDev's
-`walkboxHidden(name, state)`, TWP's too, with the scene named and the
-state turned around, as `Scene.set_layer_visible` (`Scene.setWalkboxVisible`).
+{-| `Scene.set_walkbox_visible(scene, name, visible)`, and
+`Scene.show_walkbox(scene, name)` and `Scene.hide_walkbox(scene, name)`
+with `visible` fixed: DeloresDev's `walkboxHidden(name, state)`, TWP's
+too, with the scene named and the state turned around, as
+`Scene.set_layer_visible` (`Scene.setWalkboxVisible`). `native` is the
+name the script called, for its warnings.
 A hidden walkbox can't be walked into, nor can the walkboxes that only
 connect through it: the SheriffsOffice hides the small `jail_door`
 walkbox while the jail door is shut,
-`Scene.set_walkbox_visible(SheriffsOffice, "jail_door", false)`.
+`Scene.hide_walkbox(SheriffsOffice, "jail_door")`.
 
 DeloresDev's returns how many walkboxes changed, which no script reads;
 this returns nil. A name the scene has no walkbox for is a console
 warning, as a layer number is (`Scene.walkboxWarning`).
 -}
-setWalkboxVisible : List Value -> World Game -> Result Problem ( Value, World Game )
-setWalkboxVisible args world =
+setWalkboxVisible : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+setWalkboxVisible native args world =
     case args of
         [ sceneValue, String name, Bool visible ] ->
             Script.gameScene world sceneValue
@@ -453,7 +460,7 @@ setWalkboxVisible args world =
                     (\scene ->
                         world
                             |> updateScenes (Scene.setWalkboxVisible scene.id name visible)
-                            |> warn "Scene.set_walkbox_visible" (Scene.walkboxWarning name scene)
+                            |> warn native (Scene.walkboxWarning name scene)
                             |> Tuple.pair Nil
                     )
 
@@ -465,6 +472,19 @@ setWalkboxVisible args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| A setter with its last argument, `value`, fixed: `Scene.show_layer`
+is `Scene.set_layer_visible` with `true`. It takes the `arity` arguments
+before it.
+-}
+withValue : Int -> Bool -> (List Value -> World Game -> Result Problem ( Value, World Game )) -> List Value -> World Game -> Result Problem ( Value, World Game )
+withValue arity value setter args world =
+    if List.length args == arity then
+        setter (args ++ [ Bool value ]) world
+
+    else
+        Err (WrongArgCount { expected = arity, got = List.length args })
 
 
 {-| `world` with `warning`, if any, logged as `native`'s.

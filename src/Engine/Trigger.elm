@@ -74,7 +74,7 @@ arm world scene actors =
 
 
 {-| Stops a trigger reporting anything, until the scene is entered again
-(`Scene.enable_trigger(trigger, false)`).
+(`Scene.disable_trigger(trigger)`).
 -}
 disable : ActorId -> Triggers -> Triggers
 disable id (Triggers armed) =

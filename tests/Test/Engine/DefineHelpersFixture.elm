@@ -990,7 +990,7 @@ systemHelpersSource =
 
     let _on_trigger = function(trigger, actor, entered):
         if "once" in trigger:
-            Scene.enable_trigger(trigger, false)
+            Scene.disable_trigger(trigger)
         end
         let callback = Table.get_default(trigger, "trigger_leave", nil)
         if entered:

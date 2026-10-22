@@ -81,34 +81,82 @@ Sets `scene`'s ambient light: the color its lit actors are tinted with wherever 
 Scene.set_ambient_light(Cellar, "#40405aff")   # the power went out
 ```
 
-## Scene.enable_light(scene, id, on)
+## Scene.enable_light(scene, id)
 
-Turns the light numbered `id` in `scene`'s data file on or off. A light that's off doesn't tint anything. An `id` the scene has no light for changes nothing.
+Turns on the light numbered `id` in `scene`'s data file. An `id` the scene has no light for changes nothing.
 
 ```
-Scene.enable_light(Scene.current(), 0, false)
+Scene.enable_light(Scene.current(), 0)
+```
+
+## Scene.disable_light(scene, id)
+
+Turns off the light numbered `id` in `scene`'s data file. A light that's off doesn't tint anything.
+
+```
+Scene.disable_light(Scene.current(), 0)
+```
+
+## Scene.set_light_enabled(scene, id, enabled)
+
+Turns the light numbered `id` in `scene`'s data file on or off.
+
+```
+Scene.set_light_enabled(Scene.current(), 0, power_on)
+```
+
+## Scene.show_layer(scene, layer)
+
+Shows one of `scene`'s layers, by its number in the scene's data file (the one that orders the layers). A number the scene has no layer for changes nothing, with a warning in the browser console.
+
+```
+Scene.show_layer(Cellar, -1)
+```
+
+## Scene.hide_layer(scene, layer)
+
+Hides one of `scene`'s layers, by its number in the scene's data file.
+
+```
+Scene.hide_layer(Cellar, -1)
 ```
 
 ## Scene.set_layer_visible(scene, layer, visible)
 
-Shows or hides one of `scene`'s layers, by its number in the scene's data file (the one that orders the layers). A number the scene has no layer for changes nothing, with a warning in the browser console.
+Shows or hides one of `scene`'s layers, by its number in the scene's data file.
 
 ```
-Scene.set_layer_visible(Cellar, -1, true)
+Scene.set_layer_visible(Cellar, -1, lamp_on)
+```
+
+## Scene.show_walkbox(scene, name)
+
+Turns on `scene`'s walkbox called `name`, so actors can walk into it again. A name the scene has no walkbox for changes nothing, with a warning in the browser console.
+
+```
+Scene.show_walkbox(Jail, "cell_door")   # the cell door is open
+```
+
+## Scene.hide_walkbox(scene, name)
+
+Turns off `scene`'s walkbox called `name`. No actor can walk into a hidden walkbox, nor reach the walkboxes that only connect through it.
+
+```
+Scene.hide_walkbox(Jail, "cell_door")   # the cell door is shut
 ```
 
 ## Scene.set_walkbox_visible(scene, name, visible)
 
-Turns `scene`'s walkbox called `name` on or off. No actor can walk into a hidden walkbox, nor reach the walkboxes that only connect through it. A name the scene has no walkbox for changes nothing, with a warning in the browser console.
+Turns `scene`'s walkbox called `name` on or off.
 
 ```
-Scene.set_walkbox_visible(Jail, "cell_door", false)   # the cell door is shut
+Scene.set_walkbox_visible(Jail, "cell_door", door_open)
 ```
 
-## Scene.enable_trigger(trigger, on)
+## Scene.disable_trigger(trigger)
 
-With `false`, turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again. Turning a trigger back on, with `true`, isn't supported yet, and is an error.
+Turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again.
 
 ```
-Scene.enable_trigger(Lobby.doormat, false)
+Scene.disable_trigger(Lobby.doormat)
 ```

@@ -103,10 +103,10 @@ let defineAStreet = function():
             Thread.start(function():
                 while true:
                     Actor.set_state(sign, ON)
-                    Scene.enable_light(Scene.current(), 1, true)
+                    Scene.enable_light(Scene.current(), 1)
                     Thread.wait_for(0.5)
                     Actor.set_state(sign, OFF)
-                    Scene.enable_light(Scene.current(), 1, false)
+                    Scene.disable_light(Scene.current(), 1)
                     Thread.wait_for(0.5)
                 end
                 return nil
@@ -159,7 +159,7 @@ let defineAStreet = function():
                 # light on once it burns; it isn't ported as a hook, and this
                 # is the only place it starts burning.
                 Sound.play_at(Sounds.trash_fire, self.trashcan)
-                Scene.enable_light(Scene.current(), 0, true)
+                Scene.enable_light(Scene.current(), 0)
                 Actor.place_at(Peter, AStreet, self.PeterSpot)
                 Actor.lock_facing(Peter, LEFT)
                 Actor.play_animation(Peter, "sit")
@@ -177,7 +177,7 @@ let defineAStreet = function():
                 Actor.set_state(self.leatherChair, GONE)
                 Actor.set_state(self.trashcan, GONE)
                 Actor.set_state(self.trashcanFire, GONE)
-                Scene.enable_light(Scene.current(), 0, false)
+                Scene.disable_light(Scene.current(), 0)
             end
 
             # objectUseLighting(leatherChair, YES) -- not ported: lighting can't be switched per object yet

@@ -71,16 +71,16 @@ let defineBathroom = function():
         # never sets `light` back off, so its art stays lit once the
         # lights have been on.
         adjust_lights = function(self):
-            Scene.set_layer_visible(self, -1, false)
-            Scene.set_layer_visible(self, -2, false)
-            Scene.set_layer_visible(self, -3, false)
+            Scene.hide_layer(self, -1)
+            Scene.hide_layer(self, -2)
+            Scene.hide_layer(self, -3)
             self.mirror.default_verb = "verb_look_at"
             self.lights_on = false
             Scene.set_ambient_light(self, "#dafecb")
             if Actor.state(self.lightswitch) == ON:
                 Actor.set_state(self.doorLightingOverlay, "lights_on")
                 Actor.set_state(self.light, ON)
-                Scene.set_layer_visible(self, -1, true)
+                Scene.show_layer(self, -1)
                 self.lights_on = true
                 Scene.set_ambient_light(self, "#dafecb")
                 self.mirror.default_verb = "verb_look_in"
@@ -89,7 +89,7 @@ let defineBathroom = function():
                 end
             else if Actor.state(self.bathroomDoor) == OPEN:
                 Actor.set_state(self.doorLightingOverlay, "door_open")
-                Scene.set_layer_visible(self, -2, true)
+                Scene.show_layer(self, -2)
                 Scene.set_ambient_light(self, "#101010")
                 if Scene.current() == self:
                     play_room_music(Sounds.bathroom_music)

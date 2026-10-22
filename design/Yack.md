@@ -306,4 +306,7 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
   * Code blocks run as awaited Zak threads.
   * A working `waitfor`.
 * **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`.
+* **Save games** (`design/Save Games.md`, "Yacks"): the once-flags must be saved, except `temponce`.
+  * They're typed engine state, not a Zak global.
+  * Their key must not be the source line, which shifts with every edit. Proposed: dialog name, text id (`SAY(12006, …)`), mode and actor, with label plus position for a choice that has no text id.
 * **Before designing the runtime:** open questions 1 and 2 need an answer, ideally by testing the real DeloresDev app.

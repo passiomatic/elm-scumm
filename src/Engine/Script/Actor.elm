@@ -42,11 +42,14 @@ natives =
                    , ( "unlock_facing", Zak.nativeFunction unlockFacing )
                    , ( "set_use_position", Zak.nativeFunction setUsePosition )
                    , ( "set_hotspot", Zak.nativeFunction setHotspot )
-                   , ( "hide_layer", Zak.nativeFunction (setLayerVisible False) )
-                   , ( "show_layer", Zak.nativeFunction (setLayerVisible True) )
+                   , ( "set_layer_visible", Zak.nativeFunction setLayerVisible )
+                   , ( "show_layer", Zak.nativeFunction (setLayerVisibleTo True) )
+                   , ( "hide_layer", Zak.nativeFunction (setLayerVisibleTo False) )
                    , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSet )
                    , ( "set_interactive", Zak.nativeFunction setInteractive )
                    , ( "set_visible", Zak.nativeFunction setVisible )
+                   , ( "show", Zak.nativeFunction (setVisibleTo True) )
+                   , ( "hide", Zak.nativeFunction (setVisibleTo False) )
                    , ( "set_offset", Zak.nativeFunction setOffset )
                    , ( "select", Zak.nativeFunction select )
                    , ( "current", Zak.nativeFunction current )
@@ -392,25 +395,15 @@ setHotspot args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Actor.hide_layer(actor, layer, state=true)` / `Actor.show_layer(actor,
-layer, state=true)`, DeloresDev's `actorHideLayer`/`actorShowLayer`: one
-"set this layer's visibility" primitive under two names, as
-`IdleHelpers.dinky`'s `actorEyesLook` shows, flipping the same boolean on
-`actorShowLayer(actor, layer, state)`. `whenStateTrue` is what
-`state = true` (the default) means for each: visible for `show_layer`,
-hidden for `hide_layer`; `state = false` inverts it.
+{-| `Actor.set_layer_visible(actor, layer, visible)`: shows or hides one
+of the actor's costume layers, such as its eyes or a hat
+(`Actor.setLayerVisible`).
 -}
-setLayerVisible : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
-setLayerVisible whenStateTrue args world =
+setLayerVisible : List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisible args world =
     case args of
-        [ actorValue, String layer ] ->
-            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer whenStateTrue) world))
-
-        [ actorValue, String layer, Bool stateArg ] ->
-            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer (stateArg == whenStateTrue)) world))
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
+        [ actorValue, String layer, Bool visible ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer visible) world))
 
         [ _, String _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
@@ -420,6 +413,23 @@ setLayerVisible whenStateTrue args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.show_layer(actor, layer)` and `Actor.hide_layer(actor, layer)`,
+DeloresDev's `actorShowLayer` and `actorHideLayer`: `set_layer_visible`
+with `visible` fixed.
+-}
+setLayerVisibleTo : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisibleTo visible args world =
+    case args of
+        [ actorValue, String layer ] ->
+            actOn world actorValue (\actor -> Ok (update actor (Actor.setLayerVisible layer visible) world))
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.use_walkbox_set(actor, useWalkboxes)`, DeloresDev's
@@ -483,6 +493,19 @@ setVisible args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.show(object)` and `Actor.hide(object)`: `set_visible` with
+`visible` fixed.
+-}
+setVisibleTo : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
+setVisibleTo visible args world =
+    case args of
+        [ objectValue ] ->
+            actOn world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR)`,

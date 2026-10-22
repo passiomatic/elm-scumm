@@ -373,6 +373,27 @@ suite =
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_visible(door)"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
+        , describe "Actor.show(object) / Actor.hide(object)" <|
+            [ test "hide hides the object, show shows it again" <|
+                \_ ->
+                    [ objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.hide(door)"
+                    , objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.hide(door)\nActor.show(door)"
+                    ]
+                        |> List.map (Result.map (Maybe.map .visible))
+                        |> Expect.equal [ Ok (Just False), Ok (Just True) ]
+            , test "an object the game doesn't have is an error" <|
+                \_ ->
+                    case runWithState "return Actor.hide({ name = \"door\" })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "they take the object only" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.show(door, true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
+            ]
         , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
             [ test "makes the object untouchable at once" <|
                 \_ ->
@@ -816,32 +837,25 @@ suite =
                     runWithState "return Actor.set_hotspot({ x = -18, y = 0 }, { x = 18, y = 70 })"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , describe "Actor.hide_layer(actor, layer, state=true) / Actor.show_layer(actor, layer, state=true) -- the same underlying \"set this layer's visibility\" primitive under two names, evidenced by IdleHelpers.dinky's actorEyesLook toggling eyes_left/eyes_right on the same call shape" <|
-            [ test "hide_layer(actor, layer), 2-arg default, hides" <|
+        , describe "Actor.set_layer_visible(actor, layer, visible) / Actor.show_layer(actor, layer) / Actor.hide_layer(actor, layer)" <|
+            [ test "set_layer_visible hides and shows" <|
+                \_ ->
+                    [ taylorAfter "Actor.set_layer_visible(taylor, \"head1\", false)"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
+                    , taylorAfter "Actor.set_layer_visible(taylor, \"pirate_hat\", true)"
+                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                    ]
+                        |> Expect.equal [ Ok (Just True), Ok (Just False) ]
+            , test "hide_layer hides" <|
                 \_ ->
                     taylorAfter "Actor.hide_layer(taylor, \"head1\")"
                         |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
                         |> Expect.equal (Ok (Just True))
-            , test "show_layer(actor, layer), 2-arg default, shows" <|
+            , test "show_layer shows" <|
                 \_ ->
                     taylorAfter "Actor.show_layer(taylor, \"pirate_hat\")"
                         |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
                         |> Expect.equal (Ok (Just False))
-            , test "hide_layer(actor, layer, true) hides -- same as omitting state" <|
-                \_ ->
-                    taylorAfter "Actor.hide_layer(taylor, \"head1\", true)"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
-                        |> Expect.equal (Ok (Just True))
-            , test "hide_layer(actor, layer, false) inverts -- shows" <|
-                \_ ->
-                    taylorAfter "Actor.hide_layer(taylor, \"pirate_hat\", false)"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
-                        |> Expect.equal (Ok (Just False))
-            , test "show_layer(actor, layer, false) inverts -- hides" <|
-                \_ ->
-                    taylorAfter "Actor.show_layer(taylor, \"head1\", false)"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
-                        |> Expect.equal (Ok (Just True))
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
                     case runWithState "return Actor.hide_layer({ health = 100 }, \"pirate_hat\")" of
@@ -850,9 +864,9 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a non-Bool third argument is a TypeError (show_layer)" <|
+            , test "a non-Bool third argument is a TypeError (set_layer_visible)" <|
                 \_ ->
-                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.show_layer(taylor, \"pirate_hat\", 1)" of
+                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_layer_visible(taylor, \"pirate_hat\", 1)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "Bool" expected
 
@@ -866,12 +880,16 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "wrong argument count (show_layer)" <|
+            , test "show_layer and hide_layer take no third argument" <|
                 \_ ->
-                    runWithState "return Actor.show_layer(\"pirate_hat\")"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.hide_layer(taylor, \"head1\", false)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
+            , test "wrong argument count (set_layer_visible)" <|
+                \_ ->
+                    runWithState "return Actor.set_layer_visible(\"pirate_hat\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 1 }))
             ]
-        , describe "Actor.setLayerVisible (backs hide_layer/show_layer)" <|
+        , describe "Actor.setLayerVisible (backs set_layer_visible, show_layer, hide_layer)" <|
             [ test "visible = False adds the layer to hiddenLayers" <|
                 \_ ->
                     Actor.make 1000 "Taylor"

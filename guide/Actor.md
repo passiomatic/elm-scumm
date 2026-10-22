@@ -217,21 +217,28 @@ Thread.wait_for(3)
 Actor.set_costume(Hero, "HeroAnimation")
 ```
 
-## Actor.hide_layer(actor, layer, hidden = true)
+## Actor.hide_layer(actor, layer)
 
-Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads). With `false`, shows it instead.
+Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads).
 
 ```
 Actor.hide_layer(Hero, "hat")
 ```
 
-## Actor.show_layer(actor, layer, shown = true)
+## Actor.show_layer(actor, layer)
 
-Shows the layer called `layer` in `actor`'s costume. With `false`, hides it instead.
+Shows the layer called `layer` in `actor`'s costume.
 
 ```
-let wearing_hat = true
-Actor.show_layer(Hero, "hat", wearing_hat)
+Actor.show_layer(Hero, "hat")
+```
+
+## Actor.set_layer_visible(actor, layer, visible)
+
+Shows or hides the layer called `layer` in `actor`'s costume.
+
+```
+Actor.set_layer_visible(Hero, "hat", wearing_hat)
 ```
 
 ## Actor.set_state(object, state, instant = false)
@@ -273,12 +280,28 @@ if not Actor.is_interactive(Kitchen.knife):
 end
 ```
 
-## Actor.set_visible(object, visible)
+## Actor.hide(object)
 
-Shows or hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
+Hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
 
 ```
-Actor.set_visible(Lobby.poster, false)
+Actor.hide(Lobby.poster)
+```
+
+## Actor.show(object)
+
+Shows `object` again.
+
+```
+Actor.show(Lobby.poster)
+```
+
+## Actor.set_visible(object, visible)
+
+Shows or hides `object`, as `Actor.show` and `Actor.hide` do.
+
+```
+Actor.set_visible(Lobby.poster, Random.pick([true, false]))
 ```
 
 ## Actor.set_offset(object, offset, time = 0, curve = "linear")

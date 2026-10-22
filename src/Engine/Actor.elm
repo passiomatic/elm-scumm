@@ -201,9 +201,10 @@ type alias Actor =
     , interactive : Bool
 
     {- Whether the actor is drawn, TWP's node visibility (`setVisible`), set
-       by `Actor.set_visible`. An actor that isn't visible can't be touched
-       either (`findAt`), whatever `interactive` says, as in TWP, where
-       `isTouchable` is false for an invisible node.
+       by `Actor.hide`, `Actor.show` and `Actor.set_visible`. An actor that
+       isn't visible can't be touched either (`findAt`), whatever
+       `interactive` says, as in TWP, where `isTouchable` is false for an
+       invisible node.
     -}
     , visible : Bool
     , sceneId : Maybe SceneId
@@ -272,8 +273,8 @@ type alias Actor =
        own default (`Set.empty`) would draw every layer at once if nothing
        ever populated this -- `define_actor`'s own Zak source is what
        actually keeps that from happening for a real, costumed actor. Set
-       by `Actor.hide_layer`/`Actor.show_layer` (`Engine.Actor.
-       setLayerVisible`).
+       by `Actor.hide_layer`, `Actor.show_layer` and
+       `Actor.set_layer_visible` (`Engine.Actor.setLayerVisible`).
     -}
     , hiddenLayers : Set String
 
@@ -383,12 +384,9 @@ setHotspot rect actor =
     { actor | hotspot = rect }
 
 
-{-| Backs `Actor.hide_layer`/`Actor.show_layer` -- `visible = False` hides
-`layer` (adds it to `hiddenLayers`), `visible = True` shows it (removes
-it). The one real primitive both natives share (`Engine.Actor.natives`'
-own doc), matching real DeloresDev evidence that `actorHideLayer`/
-`actorShowLayer(actor,layer[,state=true])` are the same underlying
-operation under two names.
+{-| Backs `Actor.set_layer_visible`, `Actor.show_layer` and
+`Actor.hide_layer`: `visible = False` hides `layer` (adds it to
+`hiddenLayers`), `visible = True` shows it (removes it).
 -}
 setLayerVisible : String -> Bool -> Actor -> Actor
 setLayerVisible layer visible actor =

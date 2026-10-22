@@ -167,7 +167,7 @@ let defineAlleyway = function():
                     pickup_object(Items.thimbleconPoster)
                     Actor.set_interactive(Alleyway.coveredRansomePoster, false)
                     Actor.set_state(self, "off")
-                    Actor.set_visible(self, false)
+                    Actor.hide(self)
                     Actor.say_line(Delores, "Hi Ransome!")
                     Alleyway.RansomePoster.name = "Ransome the Clown poster"
                 end

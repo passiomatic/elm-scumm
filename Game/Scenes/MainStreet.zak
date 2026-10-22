@@ -55,7 +55,7 @@ let defineMainStreet = function():
             self.flicker_neon_light(self)
             self.flash_diner_sign(self)
             # The green hydrant only shows up in its flashback.
-            Actor.set_visible(self.greenFireHydrant, false)
+            Actor.hide(self.greenFireHydrant)
             # The real fireHydrant's own `enter()`: its water drips while
             # it leaks, and you hear it. Objects get no `enter` call here,
             # so the scene's does it.
@@ -188,9 +188,9 @@ let defineMainStreet = function():
                         Actor.set_visible(green, Random.pick([true, false]))
                         Thread.wait_for(0.1)
                     end
-                    Actor.set_visible(hydrant, true)
-                    Actor.set_visible(water, true)
-                    Actor.set_visible(green, false)
+                    Actor.show(hydrant)
+                    Actor.show(water)
+                    Actor.hide(green)
                     return nil
                 end)
                 return nil

@@ -373,9 +373,9 @@ let defineAStreet = function():
                         Actor.set_state(willie, Random.pick([HERE, GONE]))
                         Thread.wait_for(0.1)
                     end
-                    Actor.set_visible(Lenore, true)
-                    Actor.set_visible(Peter, true)
-                    Actor.set_visible(Chuckie, true)
+                    Actor.show(Lenore)
+                    Actor.show(Peter)
+                    Actor.show(Chuckie)
                     Actor.set_state(chair, HERE)
                     Actor.set_state(willie, GONE)
                     return nil

@@ -22,6 +22,13 @@
     // (Misc/elm-audio.js).
     startAudio(app);
 
+    // Main.elm's showModal: opens a <dialog> (the options) as a modal, which
+    // Elm can't do itself. The dialog closes on its own.
+    app.ports.showModal.subscribe(function (id) {
+      var dialog = document.getElementById(id);
+      if (dialog && !dialog.open) dialog.showModal();
+    });
+
     // Zak's Debug.log* output plus the engine's own script errors (see
     // Main.elm's withConsoleLogs). One port call carries the whole ordered
     // list, iterated here in order (see Main.elm's logToConsole doc).

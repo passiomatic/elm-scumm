@@ -14,6 +14,7 @@ module Engine.Sound exposing
     , init
     , isGroupPaused
     , isPlaying
+    , mixVolume
     , nextHandle
     , pauseGroup
     , play
@@ -90,8 +91,8 @@ silentBeyond =
 covers everything else (decided 2026-10-14). The FMOD project leaves the
 music bus at 0 dB, and DeloresDev's own default is inside its engine. The
 `paused` group follows it, as DeloresDev's options keep `paused` at the
-music's volume (`Options.dinky:298-299`). An options slider would
-replace this (`setMixVolume`).
+music's volume (`Options.dinky:298-299`). The player changes both in the
+options dialog (`Engine.Ui.Options`).
 -}
 defaultMusicVolume : Float
 defaultMusicVolume =
@@ -417,6 +418,11 @@ updatePlaying handle f (Sounds sounds) =
 setMixVolume : Group -> Float -> Sounds -> Sounds
 setMixVolume group volume =
     updateVolumes (\volumes -> { volumes | mix = setGroup group (max 0 volume) volumes.mix })
+
+
+mixVolume : Group -> Sounds -> Float
+mixVolume group (Sounds sounds) =
+    getGroup group sounds.volumes.mix
 
 
 {-| A group's runtime volume, a script's temporary change on top of the

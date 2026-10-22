@@ -32,6 +32,7 @@ import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
+import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
@@ -112,8 +113,12 @@ type alias PlayingModel =
     , consoleLogs : List ( LogLevel, String )
 
     -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
-    -- key toggles it (`debugToggleKey`).
+    -- key toggles it (`shortcutKey`).
     , showDebugOverlay : Bool
+
+    -- Whether the options dialog (`Engine.Ui.Options`) is open: the `o`
+    -- key opens it (`shortcutKey`), and it tells when it closes.
+    , optionsOpen : Bool
 
     -- The scripts' world, which carries the game they act on: the
     -- actors, the scenes, the camera, the sounds playing (`Engine.Script`,
@@ -457,6 +462,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     , drag = Drag.none
     , consoleLogs = []
     , showDebugOverlay = False
+    , optionsOpen = False
     , world = world
     , soundAssets = { table = Assets.NotAsked, files = Dict.empty }
 
@@ -502,6 +508,9 @@ type Msg
     | SoundReceived String (Result Audio.LoadError Audio.Source)
     | ReadyToPlay Posix
     | DebugOverlayToggled
+    | OptionsOpened
+    | OptionsClosed
+    | OptionsChanged Options.Msg
 
 
 {-| Every console line goes out as *one* ordered list per call, not
@@ -520,6 +529,12 @@ port audioPortToJS : Encode.Value -> Cmd msg
 
 
 port audioPortFromJS : (Decode.Value -> msg) -> Sub msg
+
+
+{-| Opens a `<dialog>`, by its id, as a modal (`showModal()`), which Elm
+can't call itself: `game.html` subscribes.
+-}
+port showModal : String -> Cmd msg
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -1564,6 +1579,15 @@ playingUpdate msg model =
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
+        OptionsOpened ->
+            ( { model | optionsOpen = True }, showModal Options.dialogId )
+
+        OptionsClosed ->
+            ( { model | optionsOpen = False }, Cmd.none )
+
+        OptionsChanged optionsMsg ->
+            ( updateGame (\g -> { g | sounds = Options.update optionsMsg g.sounds }) model, Cmd.none )
+
         SoundReceived file result ->
             let
                 ( sounds, warning ) =
@@ -2001,6 +2025,7 @@ playingView model =
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
+        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed } (game model).sounds
         ]
 
 
@@ -2319,12 +2344,13 @@ viewSayLines model =
         (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)
 
 
-{-| The debug keys, each only on its own, so a held key doesn't repeat
+{-| The game's keys, each only on its own, so a held key doesn't repeat
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
-toggles the debug overlay (`Engine.Ui.DebugOverlay`).
+toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
+options dialog (`Engine.Ui.Options`).
 -}
-debugKey : Decode.Decoder Msg
-debugKey =
+shortcutKey : Decode.Decoder Msg
+shortcutKey =
     Decode.map5
         (\key repeat ctrl meta alt ->
             if repeat || ctrl || meta || alt then
@@ -2334,6 +2360,9 @@ debugKey =
                 case key of
                     "d" ->
                         Just DebugOverlayToggled
+
+                    "o" ->
+                        Just OptionsOpened
 
                     _ ->
                         Nothing
@@ -2350,7 +2379,7 @@ debugKey =
                         Decode.succeed msg
 
                     Nothing ->
-                        Decode.fail "not a debug key"
+                        Decode.fail "not a shortcut key"
             )
 
 
@@ -2398,10 +2427,16 @@ cameraDistance model actorId =
 subscriptions : Model -> Sub Msg
 subscriptions model =
     case model of
-        Playing _ ->
+        Playing playing ->
             Sub.batch
                 [ E.onAnimationFrame AnimationFrame
-                , E.onKeyDown debugKey
+
+                -- The open options dialog has the keys to itself.
+                , if playing.optionsOpen then
+                    Sub.none
+
+                  else
+                    E.onKeyDown shortcutKey
                 ]
 
         Loading _ ->

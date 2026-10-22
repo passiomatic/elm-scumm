@@ -99,7 +99,9 @@ It all happens before the script's next line, as in TWP's `enterRoom`
     `enter`, as DeloresDev arms them: an `enter` that disables one wins.
     The old scene's go without a leave, as in TWP;
   - the new scene's `enter` starts, as a thread the scene owns
-    (`Scene.runEnter`).
+    (`Scene.runEnter`), then each of its characters enters, in id order,
+    and starts blinking (`Actor.runEnter`), as DeloresDev's
+    `_enterActor` runs after the room's `enter`.
 
 An error in `exit` or `enter` is logged, and the change goes on. Nobody
 selected, or a door the game doesn't have or that's in no scene, is an
@@ -198,7 +200,9 @@ changeScene actorId door sceneId world =
                         )
                         exited
             in
-            Scene.runEnter scene entering
+            List.foldl (Actor.runEnter sceneId)
+                (Scene.runEnter scene entering)
+                (Actor.actorsInScene (Just sceneId) actors)
 
         Nothing ->
             exited

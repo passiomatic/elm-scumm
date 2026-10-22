@@ -151,7 +151,55 @@ suite =
                 \_ ->
                     runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
                         |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
-                        |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
+                        |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "blink", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
+            , test "start_blinking shows blink once in 3 to 4 seconds, for a quarter of a second; starting it again leaves one loop" <|
+                \_ ->
+                    let
+                        blinking world =
+                            Game.actor 1000 (Zak.game world)
+                                |> Maybe.map (\actor -> not (Set.member "blink" actor.hiddenLayers))
+                                |> Maybe.withDefault False
+
+                        -- The times, in steps of 0.05 s, the blink is shown.
+                        shownAt world =
+                            List.range 1 90
+                                |> List.foldl
+                                    (\step ( w, shown ) ->
+                                        let
+                                            ( _, next ) =
+                                                Zak.tick 0.05 w
+                                        in
+                                        ( next
+                                        , if blinking next then
+                                            shown ++ [ toFloat step * 0.05 ]
+
+                                          else
+                                            shown
+                                        )
+                                    )
+                                    ( world, [] )
+                                |> Tuple.second
+                    in
+                    case runWithState "let a = define_actor(\"Taylor\", {})\nActor.show_layer(a, \"blink\")\nstart_blinking(a)\nstart_blinking(a)\nreturn nil" of
+                        Ok ( _, world ) ->
+                            let
+                                shown =
+                                    shownAt world
+
+                                first =
+                                    List.head shown |> Maybe.withDefault 0
+                            in
+                            Expect.all
+                                [ \_ -> Expect.equal ( False, 1 ) ( blinking world, Zak.threadCount world )
+                                , \_ -> Expect.atLeast 3 first
+                                , \_ -> Expect.atMost 4.05 first
+                                , \_ -> Expect.equal True (List.length shown >= 4 && List.length shown <= 6)
+                                , \_ -> Expect.within (Expect.Absolute 0.3) first (List.reverse shown |> List.head |> Maybe.withDefault 0)
+                                ]
+                                ()
+
+                        Err problem ->
+                            Expect.fail (Debug.toString problem)
             , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talk_color" <|
                 \_ ->
                     runWithState

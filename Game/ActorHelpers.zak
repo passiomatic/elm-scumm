@@ -33,6 +33,7 @@ let _base_actor = {
         Actor.hide_layer(self, "foil_hat")
         Actor.hide_layer(self, "pirate_hat")
         Actor.hide_layer(self, "splash")
+        Actor.hide_layer(self, "blink")
         Actor.hide_layer(self, "eyes_left")
         Actor.hide_layer(self, "eyes_right")
         Actor.show_layer(self, "head1")
@@ -89,4 +90,36 @@ let define_actor = function(name, table):
         actor.init(actor)
     end
     return actor
+end
+
+# Real `startBlinking`/`stopBlinking`/`watchBlink`
+# (`ActorHelpers.dinky:122-139`): every 3 to 4 seconds the actor's `blink`
+# layer shows for a quarter of a second. Only animations drawn with a
+# `blink` layer blink (standing, reaching...); walking has none. Each
+# actor waits its own random times, so actors blink apart, where the
+# shipped game blinks them all at once.
+#
+# Started again on every scene entry (`_on_enter_actor`), so the previous
+# loop stops first: one loop per actor.
+let stop_blinking = function(actor):
+    if "_blink_thread" in actor:
+        Thread.stop(actor._blink_thread)
+        Table.remove(actor, "_blink_thread")
+    end
+    return nil
+end
+
+let start_blinking = function(actor):
+    stop_blinking(actor)
+    actor._blink_thread = Thread.start(function():
+        Actor.hide_layer(actor, "blink")
+        while true:
+            Thread.wait_for(Random.number(3.0, 4.0))
+            Actor.show_layer(actor, "blink")
+            Thread.wait_for(0.25)
+            Actor.hide_layer(actor, "blink")
+        end
+        return nil
+    end)
+    return nil
 end

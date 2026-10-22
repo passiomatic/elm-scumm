@@ -18,6 +18,7 @@ module Engine.Actor exposing
     , placeIntoScene
     , renderScale
     , resolveUsePlace
+    , runEnter
     , talkColor
     , setDirection
     , setFacingLock
@@ -108,38 +109,6 @@ defaultAnchor =
 approachDistance : Vec2
 approachDistance =
     vec2 30 15
-
-
-{-| The one additional layer composited on top of the base head layer
-(`head1`) --
-DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
-scripted layer-visibility toggle, not baked into any animation's frame
-data). **Not universal** -- checked directly against
-`Costumes/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
-absent for `stand_back` (no eyes visible from behind) and every `walk_*`
-(never authored for walking) -- where it doesn't exist there's simply
-no such layer to draw.
--}
-blinkLayerName : String
-blinkLayerName =
-    "blink"
-
-
-{-| How often a blink starts, and how long the closed-eyes frame stays
-up -- picked, not measured: no real timing data exists for this (it's a
-runtime script behavior in the original engine, not animation data).
-Both are plain milliseconds so `isBlinking` can stay a pure function of
-the wall clock, as frames are (`Engine.Animation.frameAt`) -- no
-stored timer, no `Msg`, no subscription.
--}
-blinkPeriodMs : Int
-blinkPeriodMs =
-    4000
-
-
-blinkDurationMs : Int
-blinkDurationMs =
-    120
 
 
 {-| A character's alternative heads, one mouth shape each: DeloresDev's
@@ -426,6 +395,31 @@ pop-up, and a left click just gets "Nothing happens."
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =
     { actor | zakBehavior = Just value }
+
+
+{-| A character entering the scene `sceneId`, the current one: calls the
+Zak global `_on_enter_actor(self)` (`Game/SystemHelpers.zak`, DeloresDev's
+`_enterActor`), which starts its blinking. It runs as a thread the scene
+owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
+is left, and starts again on the next entry. Objects belong to their
+scene and don't enter, and an actor with no Zak table changes nothing.
+
+`Scene.enter_from` calls it for each character in the scene it enters,
+`Actor.place_at` for one put into the current scene from elsewhere. An
+error is logged, and the world is left as it was.
+-}
+runEnter : SceneId -> Actor -> World game -> World game
+runEnter sceneId actor world =
+    case actor.zakBehavior of
+        Just selfValue ->
+            if Engine.isCharacter actor.id then
+                Engine.startGlobalThread (Engine.sceneThreadsOwner sceneId) "_on_enter_actor" [ selfValue ] world
+
+            else
+                world
+
+        Nothing ->
+            world
 
 
 {-| Replaces what the actor shows. A name its art doesn't have draws
@@ -831,16 +825,6 @@ setZOrder zOrder actor =
     { actor | zOrder = zOrder }
 
 
-{-| Whether the wall clock currently falls inside a blink's brief
-"eyes closed" window -- a pure, stateless read of the current time, not a
-stored per-actor timer. Deliberately not randomized and not gated on
-`isTalking` -- both real refinements, both separate, later work.
--}
-isBlinking : Posix -> Bool
-isBlinking time =
-    modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
-
-
 {-| The head layer a talking actor shows at `time`, out of `layerNames`
 (the current animation's): one of `talkingHeads`, picked again every
 `mouthBeatMs`, or `head1` when the animation doesn't have the one
@@ -969,10 +953,9 @@ paired with each one's own original index (needed for z-order --
 `toEntity` -- and stable regardless of how many layers end up
 filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
-exist -- with one surviving special case: `blinkLayerName` additionally
-needs its own existing timing gate (a real, scripted idle behavior in
-DeloresDev, `watchBlink` -- not something author-controlled visibility
-alone should govern). And while the actor talks, the mouth: of the
+exist, the `blink` layer included, which the scripts show and hide
+(`start_blinking`, `Game/ActorHelpers.zak`). And while the actor talks,
+the mouth: of the
 head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
 `hiddenLayers` says, since the scripts hide every head but `head1`.
 Unless the scripts hid `head1` itself: that actor rests on another head
@@ -988,7 +971,6 @@ visibleLayers time actor layers =
     let
         shownByScripts layer =
             not (Set.member layer.name actor.hiddenLayers)
-                && (layer.name /= blinkLayerName || (isBlinking time && Maybe.map .name actor.animation == Just "stand"))
 
         draws =
             if Motor.isTalking actor && not (Set.member (Tuple.first talkingHeads) actor.hiddenLayers) then
@@ -1045,7 +1027,7 @@ renderScale scale actor =
   - `actor.animation` is looked up in `costumeAssets.animations` for the
     direction the actor is shown facing (`Engine.Animation.resolve`);
   - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
-    `actor.hiddenLayers`, the blink) is a sprite of its current frame
+    `actor.hiddenLayers`, the talking head) is a sprite of its current frame
     (`Engine.Animation.frameAt`), at `actor.zOrder + index`, moved by the
     frame's own offset (`Engine.Animation.offsetAt`);
   - every sprite shares the same placement: mirrored when the actor faces

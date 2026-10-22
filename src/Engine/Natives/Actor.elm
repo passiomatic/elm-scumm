@@ -21,6 +21,7 @@ import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
 import Engine.Rect as Rect
+import List.Zipper as Zipper
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -759,7 +760,8 @@ stopWalking args world =
 
 {-| `Actor.place_at(actor, scene, target)`, DeloresDev's
 `actorAt(actor, room, pos|object|actor)`: puts `actor` into `scene`, and
-stops it walking.
+stops it walking. A character put into the current scene from elsewhere
+enters it (`enterIfArriving`).
 
   - `target` an object, a spot or another actor (any table with an `_id`,
     one the game has): at its use position, facing its use direction
@@ -790,12 +792,26 @@ placeAt args world =
                                                         |> Actor.placeIntoScene (Game.actorSize world placed) spot (Maybe.withDefault placed.direction turn) sceneId
                                                 )
                                                 world
+                                                |> enterIfArriving subject sceneId
                                         )
                             )
                 )
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `place_at`'s actor entering the current scene from elsewhere
+(`Actor.runEnter`), as DeloresDev's `actorAt` runs `_enterActor` for an
+actor put into the current room. Moving within a scene isn't entering it.
+-}
+enterIfArriving : Actor -> SceneId -> World Game -> World Game
+enterIfArriving subject sceneId world =
+    if subject.sceneId /= Just sceneId && (Zipper.current (Zak.game world).scenes).id == sceneId then
+        Actor.runEnter sceneId subject world
+
+    else
+        world
 
 
 {-| Where `place_at` puts the actor for `value`, and which way it then

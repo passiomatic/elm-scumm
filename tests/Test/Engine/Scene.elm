@@ -1193,6 +1193,35 @@ suite =
                         """
                         |> Result.map (\( isBank, state ) -> ( isBank, logged LogPrint state ))
                         |> Expect.equal (Ok ( Bool True, [ "exit", "enter true" ] ))
+            , test "each character in the new scene enters it and starts blinking, after its enter; one elsewhere doesn't" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let bank = define_scene("Bank", { radio = define_object("radio", {}) })
+                        let hero = define_actor("Delores", {})
+                        let willie = define_actor("Willie", {})
+                        let sandy = define_actor("Sandy", {})
+                        Actor.place_at(willie, bank, { x = 10, y = 10 })
+                        let before = "_blink_thread" in willie
+                        Actor.select(hero)
+                        Scene.enter_from(bank.radio)
+                        return String.format("%s %s %s %s", [String.from(before), String.from("_blink_thread" in hero), String.from("_blink_thread" in willie), String.from("_blink_thread" in sandy)])
+                        """
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "false true true false"))
+            , test "Actor.place_at into the current scene from elsewhere starts the actor blinking; moving within it doesn't start it again" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {})
+                        let willie = define_actor("Willie", {})
+                        Actor.place_at(willie, diner, { x = 10, y = 10 })
+                        let first = willie._blink_thread
+                        Actor.place_at(willie, diner, { x = 20, y = 10 })
+                        return first == willie._blink_thread
+                        """
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Bool True))
             , test "an error in exit is logged, and the change goes on" <|
                 \_ ->
                     runPrepared (DefineHelpersFixture.inScene 3)
@@ -1254,8 +1283,10 @@ suite =
                                 ( _, finished ) =
                                     Zak.tick 10 world
                             in
+                            -- Left: the action's thread, and Delores's blinking, which
+                            -- the new scene owns.
                             ( Zak.threadCount world, Zak.fields ran finished )
-                                |> Expect.equal ( 1, Just (Dict.fromList [ ( "scene", Bool False ), ( "action", Bool True ) ]) )
+                                |> Expect.equal ( 2, Just (Dict.fromList [ ( "scene", Bool False ), ( "action", Bool True ) ]) )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

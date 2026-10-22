@@ -1169,6 +1169,16 @@ let _on_enter_scene = function(scene, from_door):
     return nil
 end
 
+# ENGINE-CALLED -- for each character in a scene when it's entered (after
+# `_on_enter_scene`), and for one placed into the current scene later
+# (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
+# (`SystemHelpers.dinky:467-474`), minus its idles and `enter()`: the
+# actor starts blinking (`start_blinking`, ActorHelpers.zak).
+let _on_enter_actor = function(actor):
+    start_blinking(actor)
+    return nil
+end
+
 # ENGINE-CALLED -- Main.elm invokes this (`callZak
 # "_on_animation_trigger" [...]`) when an actor's animation reaches a
 # frame with a trigger (`Engine.Animation.triggersReached`). Real

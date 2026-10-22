@@ -928,31 +928,7 @@ suite =
                     Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
-            , test "every non-blink layer needs only the hiddenLayers check, no timing gate" <|
-                \_ ->
-                    let
-                        actor =
-                            Actor.make 1000 "Taylor"
-
-                        layers =
-                            [ testLayer "body", testLayer "head1" ]
-                    in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
-                        |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body", "head1" ]
-            , test "blink is excluded even when not hidden, if its own timing gate says no (actor is walking)" <|
-                \_ ->
-                    let
-                        actor =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10) Nothing
-
-                        layers =
-                            [ testLayer "body", testLayer "blink" ]
-                    in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
-                        |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body" ]
-            , test "blink is excluded while the actor shows anything but stand (a played gesture)" <|
+            , test "blink is a plain layer: drawn unless hidden, whatever the actor does (the scripts toggle it, start_blinking)" <|
                 \_ ->
                     let
                         actor =
@@ -961,9 +937,12 @@ suite =
                         layers =
                             [ testLayer "body", testLayer "blink" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
+                    ( Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
-                        |> Expect.equal [ "body" ]
+                    , Actor.visibleLayers (Time.millisToPosix 0) (Actor.setLayerVisible "blink" False actor) layers
+                        |> List.map (\( _, layer ) -> layer.name)
+                    )
+                        |> Expect.equal ( [ "body", "blink" ], [ "body" ] )
             , test "original list index is preserved through filtering, not the post-filter position" <|
                 \_ ->
                     let

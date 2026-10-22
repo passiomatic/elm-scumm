@@ -178,6 +178,7 @@ actorHelpersSource =
             Actor.hide_layer(self, "foil_hat")
             Actor.hide_layer(self, "pirate_hat")
             Actor.hide_layer(self, "splash")
+            Actor.hide_layer(self, "blink")
             Actor.hide_layer(self, "eyes_left")
             Actor.hide_layer(self, "eyes_right")
             Actor.show_layer(self, "head1")
@@ -211,6 +212,29 @@ actorHelpersSource =
             actor.init(actor)
         end
         return actor
+    end
+
+    let stop_blinking = function(actor):
+        if "_blink_thread" in actor:
+            Thread.stop(actor._blink_thread)
+            Table.remove(actor, "_blink_thread")
+        end
+        return nil
+    end
+
+    let start_blinking = function(actor):
+        stop_blinking(actor)
+        actor._blink_thread = Thread.start(function():
+            Actor.hide_layer(actor, "blink")
+            while true:
+                Thread.wait_for(Random.number(3.0, 4.0))
+                Actor.show_layer(actor, "blink")
+                Thread.wait_for(0.25)
+                Actor.hide_layer(actor, "blink")
+            end
+            return nil
+        end)
+        return nil
     end
     """
 
@@ -1018,6 +1042,11 @@ systemHelpersSource =
         if enter != nil:
             enter(scene, from_door)
         end
+        return nil
+    end
+
+    let _on_enter_actor = function(actor):
+        start_blinking(actor)
         return nil
     end
 

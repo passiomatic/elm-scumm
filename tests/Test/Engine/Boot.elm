@@ -295,7 +295,7 @@ suite =
                             |> Expect.equal
                                 (Just
                                     (Set.fromList
-                                        [ "foil_hat", "pirate_hat", "splash", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ]
+                                        [ "foil_hat", "pirate_hat", "splash", "blink", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ]
                                     )
                                 )
 

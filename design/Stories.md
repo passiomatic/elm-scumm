@@ -93,8 +93,8 @@ Most puzzles exist to make a story's subject photographable.
 - **Items:** the bottle is "trash" too.
 - **Characters:** Lenore's photo name; Chuckie refuses a photo until he gets a present (his own `verb_take_photo`).
 - **Two-object verbs,** two fixes to match DeloresDev, both needed by Chuckie:
-  - `_drag_sentence`: the label comes from the noun whose `verb_ok_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
-  - `_call_verb`: `noun1` runs a two-object verb when it has no `verb_ok_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `verb_ok_*`.
+  - `_drag_sentence`: the label comes from the noun whose `can_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
+  - `_call_verb`: `noun1` runs a two-object verb when it has no `can_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `can_*`.
 
 ### Divergences, deliberate
 - **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.

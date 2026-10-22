@@ -545,13 +545,13 @@ let defineSheriffsOffice = function():
                 end
                 return nil
             end,
-            verb_ok_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
+            can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
             verb_turn_on = function(self):
                 Actor.set_state(self, ON)
                 self.state_change(self)
                 return nil
             end,
-            verb_ok_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
+            can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
             verb_turn_off = function(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
@@ -650,7 +650,7 @@ let defineSheriffsOffice = function():
                 return nil
             end,
 
-            verb_ok_open = function(self, noun2 = nil): return not self.open end,
+            can_open = function(self, noun2 = nil): return not self.open end,
             verb_open = function(self):
                 if not self.open:
                     Sound.play(Sounds.jiggle_jail)
@@ -666,7 +666,7 @@ let defineSheriffsOffice = function():
 
             # The scene runs the slides (`Scene.start_thread`), so a click
             # during one doesn't stop it halfway.
-            verb_ok_close = function(self, noun2 = nil): return self.open end,
+            can_close = function(self, noun2 = nil): return self.open end,
             verb_close = function(self):
                 if self.open:
                     let door = self
@@ -678,7 +678,7 @@ let defineSheriffsOffice = function():
                 return nil
             end,
 
-            verb_ok_unlock_with = function(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
+            can_unlock_with = function(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
             verb_unlock_with = function(self, noun2):
                 if Actor.is_interactive(SheriffsOffice.sheriffCoroner):
                     Actor.say_line(Delores, "I don't want to let him out while they are so upset.")

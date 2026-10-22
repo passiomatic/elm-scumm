@@ -253,7 +253,7 @@ let Diner = define_scene("Diner", {
         # ported as-is -- fully self-contained (only reads this object's own
         # `state`), unlike `empty`'s VERB_OK (needs Items.glass, still
         # out of scope -- see this file's own header). Not consumed by
-        # anything yet: `_call_verb` doesn't check `verb_ok_*` today, and
+        # anything yet: `_call_verb` doesn't check `can_*` today, and
         # neither does real `_callVerb`'s own no-noun2 path -- see
         # `design/Engine Implementation.md`'s "Verbs" section, "VERB_OK: two
         # deferred consumers, one settled naming/porting decision", for the
@@ -261,7 +261,7 @@ let Diner = define_scene("Diner", {
         # arbitration) this field is waiting on. Present as real, working,
         # inert data -- exactly matching the real game's own field, which
         # sits unused the same way until those exist.
-        verb_ok_dance = function(self, noun2):
+        can_dance = function(self, noun2):
             return Actor.state(self) == ON
         end,
 

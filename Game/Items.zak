@@ -75,7 +75,7 @@ const Items = {
         end,
 
         # Real `VERB_OK(takephoto)`: anything without `no_photo`.
-        verb_ok_take_photo = function(self, subject):
+        can_take_photo = function(self, subject):
             return not ("no_photo" in subject)
         end,
 
@@ -261,7 +261,7 @@ const Items = {
         end,
 
         # Real `VERB_OK(toss)`: into anything `is_trash`.
-        verb_ok_toss = function(self, noun2 = nil):
+        can_toss = function(self, noun2 = nil):
             if noun2 == nil:
                 return false
             end
@@ -342,7 +342,7 @@ const Items = {
             return nil
         end,
 
-        verb_ok_drink = function(self, noun2 = nil):
+        can_drink = function(self, noun2 = nil):
             return self.filled_with != nil and not Table.get_default(Actor.current(), "on_ladder", false)
         end,
 
@@ -450,7 +450,7 @@ const Items = {
             Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
             return nil
         end,
-        verb_ok_eat = function(self, noun2 = nil):
+        can_eat = function(self, noun2 = nil):
             return self.eaten < 2 and not Table.get_default(Actor.current(), "on_ladder", false)
         end,
         verb_eat = function(self):

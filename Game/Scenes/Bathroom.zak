@@ -192,7 +192,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
                 Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
@@ -217,7 +217,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
                 Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
@@ -245,7 +245,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_turn_on = function(self, noun2 = nil):
+            can_turn_on = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == OFF and Bathroom.lights_on
             end,
             # The real `VERB_PRE(turn_on)` says the broken line instead of
@@ -258,21 +258,21 @@ let defineBathroom = function():
                 Bathroom.sinkFaucet.verb_turn_on(Bathroom.sinkFaucet)
                 return nil
             end,
-            verb_ok_turn_off = function(self, noun2 = nil):
+            can_turn_off = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on
             end,
             verb_turn_off = function(self):
                 Bathroom.sinkFaucet.verb_turn_off(Bathroom.sinkFaucet)
                 return nil
             end,
-            verb_ok_repair = function(self, noun2 = nil):
+            can_repair = function(self, noun2 = nil):
                 return Bathroom.sinkFaucet.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
             verb_repair = function(self, noun2):
                 Bathroom.sinkFaucet.verb_repair(Bathroom.sinkFaucet, noun2)
                 return nil
             end,
-            verb_ok_fill = function(self, noun2 = nil):
+            can_fill = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
             verb_fill = function(self, noun2):
@@ -281,7 +281,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_empty = function(self, noun2 = nil):
+            can_empty = function(self, noun2 = nil):
                 return Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with != nil
             end,
             verb_empty = function(self, noun2):
@@ -315,7 +315,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF and Bathroom.lights_on end,
+            can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF and Bathroom.lights_on end,
             # The real `VERB_PRE(turn_on)` says the broken line instead.
             verb_turn_on = function(self):
                 if self.broken:
@@ -326,7 +326,7 @@ let defineBathroom = function():
                 self.state_change(self)
                 return nil
             end,
-            verb_ok_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON and Bathroom.lights_on end,
+            can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON and Bathroom.lights_on end,
             verb_turn_off = function(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
@@ -370,7 +370,7 @@ let defineBathroom = function():
                 return nil
             end,
 
-            verb_ok_repair = function(self, noun2 = nil):
+            can_repair = function(self, noun2 = nil):
                 return self.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
             verb_repair = function(self, noun2):
@@ -389,7 +389,7 @@ let defineBathroom = function():
                 return nil
             end,
 
-            verb_ok_fill = function(self, noun2 = nil):
+            can_fill = function(self, noun2 = nil):
                 return Actor.state(self) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
             verb_fill = function(self, noun2):
@@ -450,7 +450,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_flip = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_flip = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flip = function(self):
                 let paper = self
                 Thread.with_input_off(function():
@@ -473,7 +473,7 @@ let defineBathroom = function():
                 end)
                 return nil
             end,
-            verb_ok_spin = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_spin = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_spin = function(self):
                 let paper = self
                 Thread.with_input_off(function():
@@ -508,7 +508,7 @@ let defineBathroom = function():
                 end
                 return nil
             end,
-            verb_ok_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_pick_up = function(self):
                 if Bathroom.lights_on:
                     pickup_object(Items.screwdriver)
@@ -526,12 +526,12 @@ let defineBathroom = function():
             name = lit_name("mirror"),
             for_story = "selfie",
             photo_name = "me",
-            verb_ok_look_at = function(self, noun2 = nil): return not Bathroom.lights_on end,
+            can_look_at = function(self, noun2 = nil): return not Bathroom.lights_on end,
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "It's too dark to see.")
                 return nil
             end,
-            verb_ok_look_in = function(self, noun2 = nil): return Bathroom.lights_on end,
+            can_look_in = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_look_in = function(self):
                 Actor.say_line(Actor.current(), "I can see myself through the grime.")
                 return nil

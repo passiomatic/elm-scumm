@@ -209,7 +209,7 @@ let defineQuickiePal = function():
                 Actor.say_line(Delores, "Yikes!")
                 return nil
             end,
-            verb_ok_empty = function(self, noun2 = nil):
+            can_empty = function(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with != nil and not self.poisoned
             end,
             verb_empty = function(self, noun2):
@@ -284,7 +284,7 @@ let defineQuickiePal = function():
                 end)
                 return nil
             end,
-            verb_ok_take = function(self, noun2 = nil):
+            can_take = function(self, noun2 = nil):
                 return self.looked_at
             end,
             verb_take = function(self):

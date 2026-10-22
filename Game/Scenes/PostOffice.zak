@@ -141,7 +141,7 @@ let definePostOffice = function():
                 self.tried_to_open = true
                 return nil
             end,
-            verb_ok_unlock = function(self, noun2 = nil):
+            can_unlock = function(self, noun2 = nil):
                 return self.tried_to_open
             end,
             verb_unlock = function(self):
@@ -175,7 +175,7 @@ let definePostOffice = function():
             bad_story = ["vandalism", "The mailbox damage is really minor. Not good enough for the photo."],
             photo_reach = REACH_HIGH,
 
-            verb_ok_look_in = function(self, noun2 = nil):
+            can_look_in = function(self, noun2 = nil):
                 return self.broken
             end,
             verb_look_in = function(self):
@@ -192,7 +192,7 @@ let definePostOffice = function():
                 return nil
             end,
 
-            verb_ok_vandalize_with = function(self, noun2 = nil):
+            can_vandalize_with = function(self, noun2 = nil):
                 return not self.broken and noun2 == Items.screwdriver
             end,
             verb_vandalize_with = function(self, noun2):

@@ -175,7 +175,7 @@ let defineAlleyway = function():
             end,
             # Real `VERB_OK(dissolve)`/`VERB(dissolve)`: the polluted water
             # from Main Street's hydrant loosens the glue.
-            verb_ok_dissolve = function(self, noun2 = nil):
+            can_dissolve = function(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with != nil
             end,
             verb_dissolve = function(self, noun2):

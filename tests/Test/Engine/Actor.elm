@@ -573,7 +573,7 @@ suite =
                         |> Expect.equal (Ok (String "closed"))
             , test "a no_animation door starts in its default state, defaults to use, and can't be opened or closed" <|
                 \_ ->
-                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nd._id = 3002\nreturn String.format(\"%s %s %s %s\", [d.initial_state, d.default_verb, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_use(d))])"
+                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nd._id = 3002\nreturn String.format(\"%s %s %s %s\", [d.initial_state, d.default_verb, String.from(d.can_open(d)), String.from(d.can_use(d))])"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "default verb_use false true"))
             , test "opening an already open door changes nothing" <|
@@ -599,9 +599,9 @@ suite =
                     run "doors.street.door_sound = { open = \"event:/sliding_open\", close = \"event:/sliding_close\" }\ndoors.street.verb_open(doors.street)\ndoors.street.verb_close(doors.street)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal (Ok [ "event:/sliding_open", "event:/sliding_close" ])
-            , test "the verb_ok checks follow the door's state" <|
+            , test "the can_* checks follow the door's state" <|
                 \_ ->
-                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])"
+                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])"
                         |> Expect.equal (Ok (String "true false false / false true true"))
             , test "using a closed door does nothing" <|
                 \_ ->
@@ -1439,12 +1439,12 @@ suite =
                         return _create_hover_name(dave)
                         """
                         |> Expect.equal (Ok Nil)
-            , test "verb_ok_<verb> saying no -> nil" <|
+            , test "can_<verb> saying no -> nil" <|
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use",
                             verb_use = function(self): return nil end,
-                            verb_ok_use = function(self, noun2): return false end }
+                            can_use = function(self, noun2): return false end }
                         return _create_hover_name(radio)
                         """
                         |> Expect.equal (Ok Nil)
@@ -1513,9 +1513,9 @@ suite =
                 \_ ->
                     defaultVerb "{ default_verb = \"verb_talk_to\" }"
                         |> Expect.equal (Ok Nil)
-            , test "verb_ok_<verb> saying no -> nil" <|
+            , test "can_<verb> saying no -> nil" <|
                 \_ ->
-                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", verb_ok_look_at = function(self, noun2): return false end }")
+                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
         , describe "_verbs_for(object) (Game/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
@@ -1537,9 +1537,9 @@ suite =
                 \_ ->
                     rows ("{ " ++ verb "verb_pick_up" ++ ", " ++ verb "verb_look_at" ++ ", " ++ verb "verb_walk_to" ++ " }")
                         |> Expect.equal (Ok (String "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
-            , test "a verb_ok_<verb> saying no leaves that verb out" <|
+            , test "a can_<verb> saying no leaves that verb out" <|
                 \_ ->
-                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", verb_ok_open = function(self, noun2): return false end }")
+                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = function(self, noun2): return false end }")
                         |> Expect.equal (Ok (String "|verb_close=Close"))
             , test "two-noun verbs (verb_use_with_list) are never listed" <|
                 \_ ->

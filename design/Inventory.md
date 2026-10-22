@@ -41,7 +41,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
   - DRAG starts `dragInventory`, and DROP runs the matched sentence.
 - **Two-object verbs work only by drag-and-drop** (`dragInventory`, UI:204-270):
   - drop targets are another item (`findButtonAt`) or a room object/actor (`findActorObjectAt`);
-  - verbs are tried in `verb_usewith_list` order, on the target first, then on the item, and each needs a `verb_ok` accepting the other noun;
+  - verbs are tried in `verb_usewith_list` order, on the target first, then on the item, and each needs a `can_*` accepting the other noun;
   - the label comes from the verb's `$NOUN1$/$NOUN2$` template.
 - Sounds: pickup, open and close.
 
@@ -63,7 +63,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
    - the reach animation (`_reach_for` in `_call_verb`, see `design/Verb System.md`);
    - `Items.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Items.bottle)` plus `"gone"`).
    - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
-3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `verb_ok` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
+3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `can_*` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
 
 Later: the `i` toggle and slide-in, with their open and close sounds. Pickups play their sound since the sound work's phase 6 (`design/Sounds.md`), silent at boot.
 
@@ -72,7 +72,7 @@ Later: the `i` toggle and slide-in, with their open and close sounds. Pickups pl
 - `setdelegate(this, base_inventory)` in `_defineInventory` sets the delegate on the wrong table (IH:32).
 - No duplicate check in `_addInventory` (IH:82). Ours skips duplicates.
 - A **stale drop target**: moving straight from a valid target onto an adjacent invalid one and dropping runs the sentence against the first, because the drag state is only reset when there's no target at all (UI:261-268).
-- Drag requires a `verb_ok`, while click dispatch doesn't (UI:231,240 vs SH:801).
+- Drag requires a `can_*`, while click dispatch doesn't (UI:231,240 vs SH:801).
 - Emptying the inventory leaves stale icons on screen (UI:95-99).
 - The wrap check uses the item just placed, not the next one (UI:137). `Engine.Ui.Inventory.layout` checks the next icon's width.
 - Inventory left-click skips the OK check that room clicks apply (UI:159-162); see `design/Verb System.md`.

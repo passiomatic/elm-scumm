@@ -212,7 +212,7 @@ let defineMainStreet = function():
             ],
             smell_count = 0,
             isWaterSource = true,
-            verb_ok_fill = function(self, noun2 = nil):
+            can_fill = function(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with == nil and self.isWaterSource
             end,
             verb_fill = function(self, noun2):

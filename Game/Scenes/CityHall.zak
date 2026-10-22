@@ -57,7 +57,7 @@ let defineCityHall = function():
                 Actor.say_line(Delores, "It's been shut off.", once("CityHall.waterFountain.look_at", "Even if it was working, I wouldn't drink from it."))
                 return nil
             end,
-            verb_ok_fill = function(self, noun2 = nil):
+            can_fill = function(self, noun2 = nil):
                 return noun2 == Items.glass
             end,
             verb_fill = function(self, noun2):

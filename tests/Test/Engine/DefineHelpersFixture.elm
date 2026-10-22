@@ -475,9 +475,9 @@ systemHelpersSource =
             end
             return nil
         end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
 
     let _base_drawer = {
@@ -504,10 +504,10 @@ systemHelpersSource =
             Actor.say_line(Actor.current(), "It's just a drawer.")
             return nil
         end,
-        verb_ok_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        verb_ok_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+        can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
     }
 
     let _drawer_default_verb = function(drawer, verb):
@@ -762,14 +762,14 @@ systemHelpersSource =
     let _check_verbs = function(object, label):
         let verbs = []
         Table.each(object, function(key, value):
-            if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
-                return nil
-            end
-            if String.starts_with(key, "verb_ok_"):
-                let verb = String.format("verb_%s", [String.slice(key, 8)])
+            if String.starts_with(key, "can_"):
+                let verb = String.format("verb_%s", [String.slice(key, 4)])
                 if not (verb in master_verb_list):
                     Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
                 end
+                return nil
+            end
+            if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
                 return nil
             end
             if not (key in master_verb_list):
@@ -799,16 +799,16 @@ systemHelpersSource =
         return nil
     end
 
-    let _verb_ok = function(object, verb, other = nil):
+    let _can = function(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb, nil)):
             return false
         end
-        let ok = _verb_ok_function(object, verb)
+        let ok = _can_function(object, verb)
         return ok == nil or ok(object, other)
     end
 
-    let _verb_ok_function = function(object, verb):
-        return Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+    let _can_function = function(object, verb):
+        return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]), nil)
     end
 
     let _default_verb = function(object):
@@ -820,7 +820,7 @@ systemHelpersSource =
                 end
             end
         end
-        if verb == nil or not _verb_ok(object, verb):
+        if verb == nil or not _can(object, verb):
             return nil
         end
         return verb
@@ -857,7 +857,7 @@ systemHelpersSource =
     let _verbs_for = function(object):
         let rows = []
         for verb in master_verb_list:
-            if not Array.contains(verb_use_with_list, verb) and _verb_ok(object, verb):
+            if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
                 let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
                 let label = Table.get_default(master_verb_names, verb, "")
                 if text != nil:
@@ -874,11 +874,11 @@ systemHelpersSource =
         return nil
     end
 
-    let _use_with_ok = function(owner, verb, other):
+    let _can_use_with = function(owner, verb, other):
         if not is_function(Table.get_default(owner, verb, nil)):
             return false
         end
-        let ok = _verb_ok_function(owner, verb)
+        let ok = _can_function(owner, verb)
         return ok != nil and ok(owner, other)
     end
 
@@ -890,10 +890,10 @@ systemHelpersSource =
     let _drag_sentence = function(item, target):
         for verb in verb_use_with_list:
             let sentence = nil
-            if _use_with_ok(target, verb, item):
+            if _can_use_with(target, verb, item):
                 sentence = _use_with_sentence(verb, target, item)
             else:
-                if _use_with_ok(item, verb, target):
+                if _can_use_with(item, verb, target):
                     sentence = _use_with_sentence(verb, item, target)
                 end
             end
@@ -1022,7 +1022,7 @@ systemHelpersSource =
     end
 
     let _call_verb = function(actor, noun1, verb, noun2):
-        if noun2 != nil and not _verb_ok(noun1, verb, noun2):
+        if noun2 != nil and not _can(noun1, verb, noun2):
             return nil
         end
         _reach_for(actor, verb, noun1, noun2)

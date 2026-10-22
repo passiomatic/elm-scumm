@@ -186,10 +186,10 @@ checkVerbsSuite =
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
                     |> Expect.equal [ "Thing: verb verb_lookat isn't in master_verb_list" ]
-        , test "a verb_ok_* guarding a verb missing from master_verb_list is flagged" <|
+        , test "a can_* guarding a verb missing from master_verb_list is flagged" <|
             \_ ->
-                checkVerbs "{ verb_look_at = function(self): return nil end, verb_ok_pickup = function(self, noun2 = nil): return true end }"
-                    |> Expect.equal [ "Thing: verb_ok_pickup guards verb_pickup, which isn't in master_verb_list" ]
+                checkVerbs "{ verb_look_at = function(self): return nil end, can_pickup = function(self, noun2 = nil): return true end }"
+                    |> Expect.equal [ "Thing: can_pickup guards verb_pickup, which isn't in master_verb_list" ]
         , test "verbs, but no default_verb and none of DEFAULT_VERB_CHAIN" <|
             \_ ->
                 checkVerbs "{ verb_kick = function(self): return nil end }"
@@ -200,7 +200,7 @@ checkVerbsSuite =
                     |> Expect.equal [ "Default verb for Thing must be a defined verb." ]
         , test "a well-formed object gives none: its guard, `_text`/`_desc` labels and other fields aren't verbs" <|
             \_ ->
-                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, verb_ok_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
+                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, can_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
                     |> Expect.equal []
         , test "no verbs at all: its default_verb isn't checked, as in the real one" <|
             \_ ->
@@ -215,7 +215,7 @@ bottle, the assignment and a `marker`. What each defines is what the
 tests below need: the camera takes photos of anything without
 `no_photo`; the bottle and Taylor both have `verb_give_to`, each
 accepting the other; the bottle can be tossed anywhere and dropped in
-nothing (no `verb_ok_drop_in`), and tossed only at the assignment.
+nothing (no `can_drop_in`), and tossed only at the assignment.
 `extra` runs last, before the named tables are returned.
 -}
 useWithSource : String -> String
@@ -229,7 +229,7 @@ useWithSource extra =
             Actor.say_line(self, "For me?")
             return nil
         end,
-        verb_ok_give_to = function(self, noun2): return noun2._key == "bottle" end
+        can_give_to = function(self, noun2): return noun2._key == "bottle" end
     })
     let camera = define_inventory("camera", {
         icon = "camera",
@@ -238,7 +238,7 @@ useWithSource extra =
             Actor.say_line(Actor.current(), "Click.")
             return nil
         end,
-        verb_ok_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
+        can_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
     })
     let bottle = define_inventory("bottle", {
         icon = "bottle",
@@ -247,9 +247,9 @@ useWithSource extra =
             Actor.say_line(Actor.current(), "Here.")
             return nil
         end,
-        verb_ok_give_to = function(self, noun2): return noun2 == taylor end,
+        can_give_to = function(self, noun2): return noun2 == taylor end,
         verb_toss = function(self, noun2): return nil end,
-        verb_ok_toss = function(self, noun2): return noun2._key == "assignment" end,
+        can_toss = function(self, noun2): return noun2._key == "assignment" end,
         verb_drop_in = function(self, noun2): return nil end
     })
     let assignment = define_inventory("assignment", { icon = "tasks", name = "my assignment" })
@@ -344,9 +344,9 @@ useWithSuite =
                 -- Taylor refuses the camera's give_to: only the bottle's toss fits the assignment.
                 ( dragSentence "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dragSentence "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
                     |> Expect.equal ( Just "verb_give_to", Just "verb_toss" )
-        , test "_drag_sentence: a verb with no verb_ok_* never fits, and a verb_ok_* that refuses doesn't either" <|
+        , test "_drag_sentence: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
             \_ ->
-                -- Onto the bottle, the marker could be dropped in (no verb_ok) or tossed
+                -- Onto the bottle, the marker could be dropped in (no can_drop_in) or tossed
                 -- (refused); the camera refuses the marker (no_photo).
                 ( dragSentence "marker" "bottle", dragSentence "camera" "marker" )
                     |> Expect.equal ( Nothing, Nothing )
@@ -355,27 +355,27 @@ useWithSuite =
                 let
                     -- Taylor has no give_to of his own: only the bottle's fits.
                     ( _, world, ctx ) =
-                        drop "taylor.verb_ok_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
+                        drop "taylor.can_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
                 ( walkTarget 1000 world, ( exec "verb", exec "noun1", exec "walk_to" ) )
                     |> Expect.equal ( Just (vec2 90 20), ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
-        , test "_on_item_dropped: the target runs the verb whenever it has one, even when only the item's verb_ok_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
+        , test "_on_item_dropped: the target runs the verb whenever it has one, even when only the item's can_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
             \_ ->
                 let
                     -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
                     -- the bottle's, but Taylor has a give_to, so his runs.
                     ( _, world, ctx ) =
-                        drop "taylor.verb_ok_give_to = function(self, noun2): return false end" "bottle" "taylor"
+                        drop "taylor.can_give_to = function(self, noun2): return false end" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
                 ( exec "noun1", exec "noun2" )
                     |> Expect.equal ( Just (ctx.value "taylor"), Just (ctx.value "bottle") )
-        , test "_on_item_dropped: a target with the verb and no verb_ok_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
+        , test "_on_item_dropped: a target with the verb and no can_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
@@ -424,7 +424,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.verb_ok_give_to = function(self, noun2): return false end"
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.can_give_to = function(self, noun2): return false end"
 
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors

@@ -1,6 +1,6 @@
 # Event API cleanup: what the engine calls in the game
 
-The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Three steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, and moving the world events into a `Game` table.
+The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Four steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, and calling a trigger's own methods.
 
 Natives were cleaned up before this (2026-10-22): defining a character or a scene is `Actor.define` and `Scene.define`, not underscored system functions.
 
@@ -36,7 +36,7 @@ Threads that return nothing. The engine fires them and doesn't care what the gam
 | Function | Fired when | Owner | Arguments | What Delores does |
 |---|---|---|---|---|
 | `Game.on_actor_arrived` | any actor finishes a walk | that actor's action | actor | runs the verb waiting for the walk (`_exec`), if any |
-| `_on_trigger` | an actor enters or leaves a trigger area | current scene | trigger, actor, entered | calls the trigger's `trigger_enter`/`trigger_leave`, handles `once` |
+| `trigger.trigger_enter` / `trigger_leave` | the selected actor enters or leaves a trigger area | current scene | self, actor | per trigger: a sliding door opens, a line is said (step 4) |
 | `Game.on_animation_triggered` | an animation frame carries a trigger | current scene | actor, name | footsteps through `footstep_sound`, otherwise the actor's `trigger_sound` |
 
 ### 4. Lifecycle: things start and end
@@ -115,7 +115,7 @@ That suggests two separate designs instead of one handler table:
 **Names.** Past tense, since each fires after the fact. When `Game.on_entered_scene` runs, the scene's own `enter` has already started, so the scene's method does the entering (`scene.enter`) and the notification says it happened, as TWP's `enteredRoom`/`exitedRoom`. "actor entered" puts the subject first, where the scene ones imply it.
 
 **Left out.**
-- `_on_trigger`: Delores only passes it on to the trigger's `trigger_enter`/`trigger_leave`, so it belongs on the trigger, as a method the engine calls.
+- `_on_trigger`: Delores only passes it on to the trigger's `trigger_enter`/`trigger_leave`, so it belongs on the trigger, as a method the engine calls (step 4).
 - `main()`: deferred as a language concept.
 - The click, hover text and verb menu calls (`_on_object_clicked`, `_on_verb_chosen`, `_create_hover_name`, `_verbs_for`): a widget's contract, as `Inventory` is the inventory row's, for a widget table of their own.
 
@@ -127,10 +127,23 @@ That suggests two separate designs instead of one handler table:
 - The engine looks a handler up with `Engine.startHandler` (threads) and `Engine.queryField` (queries). `startHandler` replaced step 2's `startFieldThread`, and its name is provisional, until the engine's ways of calling into Zak get one design.
 - New guide page: `guide/Game.md`.
 
+## Step 4: a trigger's own methods (done, 2026-10-23)
+
+**The problem.** The engine called the global `_on_trigger(trigger, actor, entered)`, and Delores's only passed the call on, to the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)`, after turning off a trigger with `once`. The engine already knew those two names: it arms only the triggers that have one (`Engine.Trigger.arm`).
+
+**The references.** TWP's engine calls the trigger's own enter or leave closure, in a thread of its own, with the trigger as `this` and the actor as the argument (`twp.cpp:1969-2018`). DeloresDev's `_triggerCallback` adds `once`, `any_actor` and a combined `trigger(actor, state)` in script; no ported scene uses any of them, and only one unported trigger, MainStreet's `WillieMeetTrigger`, has `once`.
+
+**What changed.**
+- The engine calls `trigger_enter(self, actor)` and `trigger_leave(self, actor)` itself, as a thread of the current scene (`Engine.Trigger.runCrossing`), as it calls a scene's `enter`/`exit`. A trigger without the method changes nothing. No new `Engine.*` helper: it uses `Engine.startThread`.
+- `_on_trigger` is gone, from Delores and the test fixture.
+- `once` is gone: a trigger that fires once calls `Scene.disable_trigger(self)` first, in its `trigger_enter`. `any_actor` and `trigger(actor, state)` stay unported: only the selected actor sets a trigger off.
+- The names stay DeloresDev's `trigger_enter`/`trigger_leave` (decided 2026-10-23): a trigger is an object, and objects have an `enter` of their own in DeloresDev, and the methods on things (`scene.enter`, `scene.exit`) have no `on_` prefix.
+- `guide/Scene.md` gained a "Triggers" section.
+
 ## Open
 
 - **`exit` and `Game.on_exited_scene` end silently at their first wait** (`design/TWP-like Model.md`, "Open questions"). Steps 1 and 3 don't change this.
-- **`_on_trigger` as a method on the trigger**, and a widget table for the click, hover text and verb menu (groups 1 and 2).
+- **A widget table for the click, hover text and verb menu** (groups 1 and 2).
 - **A per-scene `actor_enter`**, as TWP's `room.actorEnter(actor)` before its global `actorEnter`, if a scene needs one.
 - **The engine's calls into Zak** (`call`, `callGlobal`, `startThread`, `startGlobalThread`, `startHandler`, `queryGlobal`, `queryField`) grew a variant per step and need one design.
 - **A guide page, "what a new game must provide"**, once the shapes settle. Then `SystemHelpers.zak` gets split, and Maniac Mansion is ported to the finished API.

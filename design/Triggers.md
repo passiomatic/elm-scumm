@@ -121,12 +121,12 @@ Counted over `Scripts/` in DeloresDev:
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
-- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
+- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable`, `update`, and `runCrossing`, which runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Main`:**
   - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
-  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing.
+  - the `updateTriggers` frame step runs after `applyChanges` and runs each crossing (`Trigger.runCrossing`).
 - **`Scene.disable_trigger(trigger)`** (`src/Engine/Natives/Scene.elm`) disables it in the game at once. There's no `enable_trigger` until re-enabling is decided.
-- **`_on_trigger`** in `Delores/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
+- **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
 

@@ -1066,30 +1066,6 @@ Game.on_actor_arrived = function(actor):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_trigger"
-# [...]`) when the selected actor walks into (`entered`) or out of an
-# armed trigger (`Engine.Trigger`, `design/Triggers.md`). Real
-# `_triggerCallback` (`SystemHelpers.dinky:1105-1127`), minus `any_actor`
-# and the `trigger(actor, state)` form, which no ported room uses:
-# a `once` trigger is turned off, then its `trigger_enter` or
-# `trigger_leave` runs as `callback(trigger, actor)`. The engine runs
-# this as a thread the current scene owns, as TWP's `callTrigger` runs the
-# callback in a thread of its own, so the callback can wait and stops when
-# the scene is left.
-let _on_trigger = function(trigger, actor, entered):
-    if "once" in trigger:
-        Scene.disable_trigger(trigger)
-    end
-    let callback = Table.get_default(trigger, "trigger_leave", nil)
-    if entered:
-        callback = Table.get_default(trigger, "trigger_enter", nil)
-    end
-    if callback != nil:
-        callback(trigger, actor)
-    end
-    return nil
-end
-
 # ENGINE-CALLED -- `Scene.enter_from` calls this when a scene is
 # entered, right after the scene's own `enter(self, from_door)`, as a
 # thread the scene owns, so what it starts stops when the scene is left

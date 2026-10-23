@@ -204,7 +204,7 @@ call fnValue args world =
 
 {-| `call` on a global function, looked up by `name`: the engine-called
 `_on_*` entry points of `Delores/SystemHelpers.zak` (`_on_object_clicked`,
-`_on_verb_chosen`, `_on_trigger`). A missing global is logged as an
+`_on_verb_chosen`). A missing global is logged as an
 error (e.g. `SystemHelpers.zak` not included by `Boot.zak`), not a crash.
 -}
 callGlobal : String -> List Value -> World game -> World game

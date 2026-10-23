@@ -971,20 +971,6 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_trigger = function(trigger, actor, entered):
-        if "once" in trigger:
-            Scene.disable_trigger(trigger)
-        end
-        let callback = Table.get_default(trigger, "trigger_leave", nil)
-        if entered:
-            callback = Table.get_default(trigger, "trigger_enter", nil)
-        end
-        if callback != nil:
-            callback(trigger, actor)
-        end
-        return nil
-    end
-
     Game.on_entered_scene = function(scene):
         let pool = Table.get_default(scene, "music_pool", nil)
         if pool != nil:

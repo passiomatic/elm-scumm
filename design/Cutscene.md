@@ -251,7 +251,7 @@ One phase at a time, with a review after each.
 | `main()` (`Engine.Boot.callMain`) | `gameThreadsOwner` (`"game"`) |
 | a scene's `enter`, the game's `Game.on_entered_scene` and `Game.on_actor_entered` (`Scene.runEnter`, `Actor.runEnter`) | `sceneThreadsOwner id` (`"scene:4"`) |
 | `_on_object_clicked`, `_on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `actionThreadsOwner id` (`"action:1000"`) |
-| `_on_trigger` | the current scene |
+| a trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`) | the current scene |
 | the body of `Thread.with_input_off(body)` | `inputOffThreadsOwner` (`"input_off"`) |
 
 `exit` stays a plain call, run under its scene's owner. Code run outside any thread (the top level of the `.zak` files) is the game's (`Zak.setThreadOwner` at `Zak.init`).

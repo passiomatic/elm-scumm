@@ -1840,8 +1840,8 @@ openVerbMenu table clickPoint model =
 
 
 {-| Runs the current scene's triggers (`Engine.Trigger`) against the
-selected actor's feet, and calls the Zak global `_on_trigger` for each
-one they just walked into or out of. Runs after the actors' motors, so it
+selected actor's feet, and runs the `trigger_enter` or `trigger_leave` of
+each one they just walked into or out of (`Trigger.runCrossing`). Runs after the actors' motors, so it
 sees where the actor is now.
 
 Only the selected actor counts, as in TWP, and only while it's in the
@@ -1869,25 +1869,11 @@ updateTriggers model =
             model
 
 
-{-| `_on_trigger(trigger, actor, entered)` for one `Trigger.Crossing`.
+{-| Runs what one `Trigger.Crossing` does (`Trigger.runCrossing`).
 -}
 callTrigger : Actor -> Trigger.Crossing -> PlayingModel -> PlayingModel
 callTrigger actor crossing model =
-    let
-        ( triggerId, entered ) =
-            case crossing of
-                Trigger.Entered id ->
-                    ( id, True )
-
-                Trigger.Left id ->
-                    ( id, False )
-    in
-    case ( Actor.get triggerId (game model).actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
-        ( Just triggerValue, Just actorValue ) ->
-            callZak (Engine.sceneThreadsOwner (Zipper.current (game model).scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
-
-        _ ->
-            model
+    { model | world = Trigger.runCrossing (Zipper.current (game model).scenes).id (game model).actors actor crossing model.world }
 
 
 {-| Calls the game's `Game.on_animation_triggered(actor, name)` for every
@@ -1899,7 +1885,7 @@ tell an animation that just replaced another.
 
 Runs before `settleAnimations`, so a trigger on a non-looping
 animation's last frame still fires. What the scripts ask for is applied
-next frame, as for `_on_trigger`.
+next frame, as for a trigger's `trigger_enter`.
 
 -}
 fireAnimationTriggers : Posix -> Posix -> Dict ActorId Actor -> PlayingModel -> PlayingModel

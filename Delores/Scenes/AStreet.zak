@@ -164,6 +164,9 @@ let defineAStreet = function():
                 Actor.lock_facing(Peter, LEFT)
                 Actor.play_animation(Peter, "sit")
                 Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
+                # Seated, so a conversation doesn't turn him (DeloresDev's
+                # `no_yack_face`, done here as for Peter).
+                Actor.lock_facing(Chuckie, FRONT)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)
             else:

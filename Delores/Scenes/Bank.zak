@@ -51,6 +51,9 @@ let defineBank = function():
                 Actor.play_animation(Peter, "sit")
                 Actor.place_at(Chuckie, self, self.ChuckieSpot)
                 Actor.set_use_position(Chuckie, self.ChuckieTalkSpot)
+                # Seated, so a conversation doesn't turn him (DeloresDev's
+                # `no_yack_face`, done here as for Peter).
+                Actor.lock_facing(Chuckie, FRONT)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)
                 Actor.set_state(self.guestChair, GONE)

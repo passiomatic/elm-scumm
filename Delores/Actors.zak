@@ -21,6 +21,9 @@
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
 #  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
 #    ported yet (Chuckie's and Dave's are);
+#  - `no_yack_face`: an actor who mustn't turn to whoever talks to it has
+#    its facing locked instead (`Actor.lock_facing`), as Chuckie is where
+#    he sits;
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -218,13 +221,10 @@ let define_all_actors = function():
         for_story = "",
         photo_name = "Dave",
 
-        # His `beginYack` stands in for the turn to whoever talks to him
-        # (`_startYack`), and it and `endYack` only move his eyes
-        # (`actorEyesLook`), which isn't ported: so he doesn't turn
-        # (`Game.on_yack_started`).
-        no_yack_face = true,
-
-        # Real `VERB(talkto)`.
+        # Real `VERB(talkto)`. Not ported: his `beginYack`/`endYack`,
+        # which only move his eyes (`actorEyesLook`). He doesn't turn to
+        # Delores, as in DeloresDev, since his cooking locks his facing
+        # (`Diner.dave_cooking`).
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Dave)
             return nil
@@ -354,8 +354,6 @@ let define_all_actors = function():
         article = "",
         gave_toy = false,
         for_story = "poverty",
-        # He doesn't turn to whoever talks to him (`Game.on_yack_started`).
-        no_yack_face = true,
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):

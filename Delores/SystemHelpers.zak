@@ -1101,9 +1101,10 @@ end
 # ENGINE-CALLED -- when a conversation starts (`Yack.start`), as a thread
 # of the conversation, which waits for it before its first line. Real
 # `_startYack` (`YackHelpers.dinky:127-169`): the two face each other when
-# both are in the current scene, except one with `no_yack_face` (Chuckie,
-# and Dave, whose `beginYack` replaces the turn).
-# Not ported: the actors' and the scene's
+# both are in the current scene. An actor whose facing is locked
+# (`Actor.lock_facing`) doesn't show the turn: that's how Delores does
+# DeloresDev's `no_yack_face` (Chuckie, seated). Not ported: the actors'
+# and the scene's
 # own `beginYack` hooks (no ported actor or scene has one) and
 # `actorEyesLook`. The engine closes the verbs and hides the inventory.
 # Real `_endYack` only calls the same hooks' `endYack`, so Delores sets no
@@ -1111,12 +1112,8 @@ end
 Game.on_yack_started = function(actor, other):
     let scene = Scene.current()
     if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
-        if not ("no_yack_face" in actor):
-            _face_toward(actor, other)
-        end
-        if not ("no_yack_face" in other):
-            _face_toward(other, actor)
-        end
+        _face_toward(actor, other)
+        _face_toward(other, actor)
     end
     return nil
 end

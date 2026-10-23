@@ -11,7 +11,6 @@ module Engine.Scene exposing
     , isVoid
     , layerMeshes
     , make
-    , natives
     , parseScaling
     , runEnter
     , runExit
@@ -20,22 +19,22 @@ module Engine.Scene exposing
     , setLayerVisible
     , layerWarning
     , shownLayerMeshes
+    , setHiddenWalkboxes
     , setWalkboxVisible
     , walkboxWarning
     , setZakBehavior
-    , stampCurrent
     , void
     )
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
-Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
+Implementation.md`'s "Geometry vs. behavior" split, and `Delores/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 "Scene" rather than "Room": a more general term, not tied to
 indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
-matching this codebase's own established convention — see `SaveGame.elm`
+matching this codebase's own established convention — see `Engine.SaveGame`
 and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
@@ -95,7 +94,7 @@ over:**
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
   - **Resolved:** `size` (renamed from `roomSize`, JSON key included)
-    decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
+    decodes via the same `AltMath.Vector2.Extra.codec` `Engine.SaveGame`/
     `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
     `Bank.json` was changed to match (originally ported from `.wimpy`'s
@@ -144,10 +143,9 @@ to decode from directly.
 **`objects[]` no longer merges with a `define_scene` table's own fields
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
-instead of a separate bridge type — `Engine.Boot.attachAll`'s existing,
-already-generic by-id matching then attaches any `define_actor` a `.zak`
-file defines for one, the same mechanism every other actor already goes
-through, rather than a scene-specific merge step of its own.
+instead of a separate bridge type — `define_scene` then attaches each
+`define_object` it holds to its object by id (`Scene.define`,
+`Engine.Natives.Scene`).
 
 -}
 
@@ -156,17 +154,15 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
-import Dict exposing (Dict)
+import Engine exposing (SceneId)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
-import Engine exposing (ActorId, SceneId, WorldChange(..))
-import Engine.SceneFx as SceneFx
-import Engine.Walkbox exposing (Walkbox)
-import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Engine.Walkbox exposing (Walkbox)
 import Json.Decode as Decode
 import Set exposing (Set)
 import List.Zipper as Zipper exposing (Zipper)
@@ -175,7 +171,7 @@ import Math.Vector2 as V2
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (Problem(..), Value(..), World)
+import Zak exposing (Value(..), World)
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -212,8 +208,8 @@ type alias Scene =
 
     {- The shown walkboxes' regions and visibility graphs
        (`Engine.Pathfinding.regions`), for every walk in this scene to
-       reuse. Built when the scene loads, and again only when a script
-       hides or shows a walkbox (`setWalkboxVisible`).
+       reuse. Built when the scene loads, and again only when its hidden
+       walkboxes change (`setHiddenWalkboxes`).
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
@@ -235,7 +231,7 @@ type alias Scene =
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be *several* frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `Game/AStreet.wimpy`'s own `background` is
+speculative: `Delores/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
@@ -258,7 +254,7 @@ type alias LayerEntry =
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
 — _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
-`Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
+`Delores/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Default` case).
 
@@ -306,7 +302,7 @@ describes each as mutually exclusive rather than combinable:
     programmatically"_ (`Overview.md:90-92`), no rendering at all.
 
 **Which position-ish fields each kind actually carries, verified by
-cross-tabulating all 44 objects in `Game/Bank.json` against their
+cross-tabulating all 44 objects in `Delores/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
     Kind      position  usePosition  hotspot  useDirection  zOrder
@@ -436,7 +432,7 @@ they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(in practice, `Engine.Boot.attachAll`).
+(`Scene.define`, `Engine.Natives.Scene`).
 -}
 codec : Codec Scene
 codec =
@@ -607,8 +603,8 @@ isVoid scene =
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
-stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
-matching a `define_scene` table by name) sets it -- the decoder
+stays `Nothing` until `setZakBehavior` (`Scene.define`, matching a
+`define_scene` table by id) sets it -- the decoder
 (`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
 -}
@@ -641,69 +637,79 @@ defaultHeight =
 
 
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
-role `Actor.setZakBehavior` plays for actors -- `runEnter` hands it to
-`_on_enter_scene`, which runs its `"enter"`, and `runExit` tries its
-`"exit"`.
+role `Actor.setZakBehavior` plays for actors -- `runEnter` and `runExit`
+call its `"enter"` and `"exit"`.
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Enters this scene: calls the Zak global `_on_enter_scene(self,
-from_door)` (`Game/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
-starts the scene's music and ambience and then runs its own `enter` hook,
-if it has one. `from_door` is always `nil` for now. It runs as a thread
-the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
-it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
-when the scene is left. What it queues before its first wait comes back
-as `WorldChange`s. A scene with no Zak table changes nothing.
+{-| Enters this scene, as TWP's `enterRoom` (`engines/twp/twp.cpp:1651-1665`):
+runs the scene's own `enter(self, from_door)`, if it has one, then tells the
+game, with `Game.on_entered_scene(self)` if the game set one (TWP's
+`enteredRoom`). In Delores it starts the scene's music and
+ambience. `from_door` is always `nil` for now.
+
+Both run as threads the scene owns (`Engine.sceneThreadsOwner`), so they
+can wait, and what they start (Dave's cooking, the Alleyway neon) is the
+scene's and stops when the scene is left. A scene with no Zak table
+changes nothing.
+
+What it queues stays queued, in order with the caller's own effects:
+`Scene.enter_from` calls this from inside a script. An error is logged,
+and the world is left as that step found it.
 -}
-runEnter : Scene -> World -> ( List WorldChange, World )
+runEnter : Scene -> World game -> World game
 runEnter scene world =
     case scene.zakBehavior of
         Just selfValue ->
-            Engine.startGlobalThread (Engine.sceneThreadsOwner scene.id) "_on_enter_scene" [ selfValue, Nil ] world
+            world
+                |> runHook "enter" [ selfValue, Nil ] scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
 
         Nothing ->
-            ( [], world )
+            world
 
 
-{-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
-(Dinky's `exit()`), then stops every thread the scene owns -- those
-`exit` started too. `exit` is a plain call, so it can't wait: the scene
-it belongs to is going away.
+{-| Leaves this scene, as TWP's `enterRoom` leaves the old one
+(`engines/twp/twp.cpp:1699-1723`): runs the scene's own `exit(self)`, if
+it has one, then tells the game, with `Game.on_exited_scene(self)` if
+the game set one (TWP's `exitedRoom`), then stops every thread the
+scene owns -- those the two started too.
+
+Both run as the scene's threads, so they end at their first wait: the
+scene they belong to is going away. Silently, though, where a wait in a
+plain call is an error: an open issue (`design/TWP-like Model.md`, "Open
+questions").
+
+What it queues stays queued, as for `runEnter`. An error is logged, and
+the scene's threads stop all the same.
 -}
-runExit : Scene -> World -> ( List WorldChange, World )
+runExit : Scene -> World game -> World game
 runExit scene world =
-    let
-        owner =
-            Engine.sceneThreadsOwner scene.id
+    case scene.zakBehavior of
+        Just selfValue ->
+            world
+                |> runHook "exit" [ selfValue ] scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
+                |> Zak.stopThreads (Engine.sceneThreadsOwner scene.id)
 
-        ( changes, world1 ) =
-            case zakHook "exit" scene world of
-                Just ( selfValue, fnValue ) ->
-                    world
-                        |> Zak.setThreadOwner owner
-                        |> Engine.call fnValue [ selfValue ]
-                        |> Tuple.mapSecond (Zak.setThreadOwner Engine.gameThreadsOwner)
-
-                Nothing ->
-                    ( [], world )
-    in
-    ( changes, Zak.stopThreads owner world1 )
+        Nothing ->
+            Zak.stopThreads (Engine.sceneThreadsOwner scene.id) world
 
 
-{-| This scene's Zak table and its hook named `fieldName`, if it has both.
+{-| Starts the scene's own hook named `fieldName`, if its table has one,
+as a thread the scene owns.
 -}
-zakHook : String -> Scene -> World -> Maybe ( Value, Value )
-zakHook fieldName scene world =
-    scene.zakBehavior
-        |> Maybe.andThen
-            (\selfValue ->
-                Zak.getField fieldName selfValue world
-                    |> Maybe.map (\fnValue -> ( selfValue, fnValue ))
-            )
+runHook : String -> List Value -> Scene -> World game -> World game
+runHook fieldName args scene world =
+    case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
+        Just fnValue ->
+            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue args world
+
+        Nothing ->
+            world
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
@@ -711,415 +717,13 @@ find id scenes =
     Zipper.findFirst (\scene -> scene.id == id) scenes
 
 
-{-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
-to the reserved global `_current_scene` (`nil` for a scene with none).
-A native only sees the `World`, never the game's scenes, so the game stamps
-this before calling into Zak, as it stamps the actors' live state
-(`Actor.refreshLiveState`): before every engine-called global
-(`Main.callZak`), and in `SceneEnterFrom` before the new scene's `enter`, so
-`enter` sees the scene it's entering.
--}
-stampCurrent : Scene -> World -> World
-stampCurrent scene world =
-    Zak.setGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) world
-
-
-
--- ZAK NATIVES ("Scene.*")
-
-
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`/`set_walkbox_visible`/`start_thread`. Named after the Zak
-table they feed, as `Engine.Actor`'s own `natives`. What they share with
-those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
-since `Engine.Actor` imports this module and not the reverse.
--}
-natives : List ( String, Zak.Native )
-natives =
-    [ ( "Scene"
-      , Zak.nativeTable
-            [ ( "enter_from", Zak.nativeFunction enterFromNative )
-            , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_scene") )
-            , ( "transition", Zak.nativeFunction transitionNative )
-            , ( "flash", Zak.nativeFunction flashNative )
-            , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
-            , ( "set_ambient_light", Zak.nativeFunction setAmbientLightNative )
-            , ( "enable_light", Zak.nativeFunction enableLightNative )
-            , ( "set_layer_visible", Zak.nativeFunction setLayerVisibleNative )
-            , ( "set_walkbox_visible", Zak.nativeFunction setWalkboxVisibleNative )
-            , ( "start_thread", Zak.nativeFunction startThreadNative )
-            ]
-      )
-    ]
-
-
-{-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
-`false` queues a `"disable_trigger"` effect, so `trigger` stops reporting
-until the scene is entered again (`Engine.Trigger.disable`). `_on_trigger`
-uses it for a `once` trigger.
-
-`true` is an error for now: whether turning a trigger back on resets it to
-"outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
-ported scene needs it.
--}
-enableTriggerNative : List Value -> World -> Result Problem ( Value, World )
-enableTriggerNative args world =
-    case args of
-        [ triggerValue, Bool on ] ->
-            case Engine.actorId world triggerValue of
-                Just triggerId ->
-                    if on then
-                        Err (Problem "Scene.enable_trigger: turning a trigger back on isn't supported yet")
-
-                    else
-                        Ok ( Nil, Zak.emitEffect "disable_trigger" [ Engine.idValue triggerId ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "a trigger table (with an id field)", got = triggerValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
-live selection (`Engine.currentActorId state`, resolved from the reserved
-`_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.SceneEnterFrom` by `Engine.toWorldChange`
-(the existing, real mechanism `Main.elm`'s `SceneEnterFrom` handler already
-implements in full: finds the destination scene off `door`'s own
-`sceneId`, positions/faces the entering actor at `door`'s own
-`usePosition`/`useDirection`, runs the old scene's `exit` and the new
-scene's `enter` scripts). One argument only, not the real API's broader
-`enterRoom(room|object[,door])` — this engine has no way to enter a scene
-by name/object alone, without a door supplying both the destination *and*
-where to place the arriving actor, so this native doesn't pretend
-otherwise. The selected actor's id travels inside the effect's own args,
-like every other effect's subject, so `Engine.toWorldChange` needs
-nothing but the effect itself.
-
-No validation here beyond resolving `door` to an id: `SceneEnterFrom`'s own
-handler already has real error paths (`ScriptError`, not a crash) for a
-door with no `sceneId`, or a `sceneId` that doesn't resolve to a real
-scene — duplicating those checks here would just be two places that can
-disagree. Nobody selected yet (`Engine.currentActorId state == Nothing`)
-*is* validated here, though, with a real `Problem` rather than a
-silent no-op or a crash — reusing `UndefinedName "_current_actor"`
-rather than inventing a new `Problem` case just for this, since
-that's exactly what's true: the reserved global genuinely isn't bound
-yet.
-
-Leaving a scene stops the threads it owns, as TWP's `exitRoom` stops the
-local ones (`engines/twp/twp.cpp:1725`), and this native does it right
-away (`Zak.stopThreads` on `Engine.sceneThreadsOwner` of the current
-scene, `_current_scene`): in DeloresDev `enterRoom` is synchronous, so the
-old scene's threads stop before the script's next line. A door's verb
-belongs to the actor's action, not the scene, so it carries on (TWP has to
-spare the calling thread for that). Before the first scene, there's no
-current scene and nothing to stop. So does the thread that called it, if it's still
-running: only a suspended thread can be stopped. The scene change itself
-is still deferred until Main applies the effect, so the old scene's exit
-hook runs after its threads have stopped.
--}
-enterFromNative : List Value -> World -> Result Problem ( Value, World )
-enterFromNative args world =
-    case args of
-        [ doorValue ] ->
-            case ( Engine.currentActorId world, Engine.actorId world doorValue ) of
-                ( Just actorId, Just doorId ) ->
-                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (stopCurrentSceneThreads world) )
-
-                ( Nothing, _ ) ->
-                    Err (UndefinedName "_current_actor")
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the current
-scene (`Engine.sceneThreadsOwner`), and gives back its id, as
-`Thread.start` does. DeloresDev's `startthread`: its threads are the
-room's, whoever starts them ("the thread will be killed when leaving the
-current room", `debug_functions.html`). So leaving the scene stops it,
-and the player's next click doesn't, even when a verb started it:
-`Thread.start` there would give it the verb's owner, the actor's action
-(`design/Cutscene.md`).
-
-The current scene is `Scene.current()`'s, which only changes once the game
-applies a `Scene.enter_from`: right after one, it's still the scene being
-left, and leaving it (`runExit`) stops a thread started then. So the door
-autoclose, started right after `enter_from`, can't use it yet
-(`exit_scene_from_door`).
--}
-startThreadNative : List Value -> World -> Result Problem ( Value, World )
-startThreadNative args world =
-    case args of
-        [ fn ] ->
-            case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
-                Just id ->
-                    Zak.startThread (Engine.sceneThreadsOwner id) fn [] world
-                        |> Result.mapError Zak.errorProblem
-
-                Nothing ->
-                    Err (UndefinedName "_current_scene")
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| Stops the threads of the scene `Scene.current()` returns, if any.
--}
-stopCurrentSceneThreads : World -> World
-stopCurrentSceneThreads world =
-    case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
-        Just id ->
-            Zak.stopThreads (Engine.sceneThreadsOwner id) world
-
-        Nothing ->
-            world
-
-
-{-| `Scene.transition(name, time)` — queues a `"start_fx"` effect naming a
-whole-screen scene effect (`"blinds_up"`/`"blinds_down"`/`"fade_in"`/
-`"fade_out"`, `Engine.SceneFx.fromName`'s own vocabulary) and its
-duration in seconds, bridged into `Engine.WorldChange.StartFx` by
-`Engine.toWorldChange`. Fire-and-continue, like every other native
-here and in `Engine.Actor` — does **not** block scene changes or anything
-else queued after it; a script waits out the effect's own duration
-itself, explicitly, via `Thread.wait_for(time)`, matching both real
-DeloresDev's own `overlayColorTo(...)`/`breaktime(...)` idiom and real
-`engines/twp`'s own `roomFade(...)`/`breaktime(...)` idiom (neither
-reference engine fires a scene-transition effect automatically — see
-`Main.elm`'s `SceneEnterFrom` handler, which used to).
-
-Validated against `SceneFx.fromName` itself (not a separately-maintained
-list of valid names here) so this native and the actual `WorldChange`
-construction in `Engine.toWorldChange` can never disagree about which names are
-real.
--}
-transitionNative : List Value -> World -> Result Problem ( Value, World )
-transitionNative args world =
-    case args of
-        [ String name, Number time ] ->
-            case SceneFx.fromName name time of
-                Just _ ->
-                    Ok ( Nil, Zak.emitEffect "start_fx" [ String name, Number time ] world )
-
-                Nothing ->
-                    Err (Problem ("Scene.transition: unknown effect name " ++ name))
-
-        [ String _, other ] ->
-            Err (TypeError { expected = "a number (duration in seconds)", got = other })
-
-        [ other, _ ] ->
-            Err (TypeError { expected = "an effect name string", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Scene.flash(color, time)`, DeloresDev's `overlayFlashColor`: queues a
-`"flash"` effect, which `Engine.toWorldChange` turns into a
-`SceneFx.flash`. `color` is a `"#rrggbb"` or `"#rrggbbaa"` string, like an
-actor's `talk_color`; `time` is how long it takes to fade, in seconds.
-Fire-and-continue, like `Scene.transition`.
--}
-flashNative : List Value -> World -> Result Problem ( Value, World )
-flashNative args world =
-    case args of
-        [ String color, Number time ] ->
-            if Color.Extra.parse color == Nothing then
-                Err (Problem ("Scene.flash: not a #rrggbb or #rrggbbaa color: " ++ color))
-
-            else if time <= 0 then
-                Err (Problem "Scene.flash: the time must be more than 0")
-
-            else
-                Ok ( Nil, Zak.emitEffect "flash" [ String color, Number time ] world )
-
-        [ String _, other ] ->
-            Err (TypeError { expected = "a number (duration in seconds)", got = other })
-
-        [ other, _ ] ->
-            Err (TypeError { expected = "a color string", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Scene.set_ambient_light(scene, color)`: DeloresDev's
-`ambientLight(room, color)`, TWP's `setAmbientLight`. Queues a
-`"set_ambient_light"` effect, which `Engine.toWorldChange` turns into a
-`SceneSetAmbientLight` (`setAmbientLight`). `color` is a `"#rrggbb"` or
-`"#rrggbbaa"` string, like an actor's `talk_color`.
-
-`scene` is any scene, not only the current one: DeloresDev's Bathroom sets
-its own while Delores is outside, when the door is opened from the
-QuickiePalOutside side. DeloresDev's form without a room (the current one)
-isn't offered; a script names its scene.
--}
-setAmbientLightNative : List Value -> World -> Result Problem ( Value, World )
-setAmbientLightNative args world =
-    case args of
-        [ sceneValue, String color ] ->
-            case Engine.sceneId world sceneValue of
-                Just id ->
-                    if not (isScene world id) then
-                        Err (TypeError { expected = "a scene table", got = sceneValue })
-
-                    else if Color.Extra.parse color == Nothing then
-                        Err (Problem ("Scene.set_ambient_light: not a #rrggbb or #rrggbbaa color: " ++ color))
-
-                    else
-                        Ok ( Nil, Zak.emitEffect "set_ambient_light" [ Engine.idValue id, String color ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "a scene table", got = sceneValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "a color string", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Scene.enable_light(scene, id, on)`: DeloresDev's `roomLightEnable(id,
-state)`, which turns the light `id` from the scene's file on or off. Queues
-an `"enable_light"` effect, which `Engine.toWorldChange` turns into a
-`SceneEnableLight` (`enableLight`).
-
-The scene is named, as in `Scene.set_ambient_light`; DeloresDev's form
-always acts on the current scene. Whether the scene has a light `id` is
-only known once the effect is applied, from the scene's file: an `id` it
-has no light for changes nothing.
--}
-enableLightNative : List Value -> World -> Result Problem ( Value, World )
-enableLightNative args world =
-    case args of
-        [ sceneValue, Number lightId, Bool on ] ->
-            case Engine.sceneId world sceneValue of
-                Just id ->
-                    if not (isScene world id) then
-                        Err (TypeError { expected = "a scene table", got = sceneValue })
-
-                    else if lightId < 0 || lightId /= toFloat (round lightId) then
-                        Err (Problem ("Scene.enable_light: not a light id: " ++ String.fromFloat lightId))
-
-                    else
-                        Ok ( Nil, Zak.emitEffect "enable_light" [ Engine.idValue id, Number lightId, Bool on ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "a scene table", got = sceneValue })
-
-        [ _, Number _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "a light id (a number)", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-{-| `Scene.set_layer_visible(scene, layer, visible)`: DeloresDev's
-`roomLayer(room, layer, state)`, TWP's too, which shows or hides one of
-the scene's layers. `layer` is its number in the scene's file
-(`LayerEntry.zOrder`, DeloresDev's `zsort`), as in both engines: the
-Bathroom swaps its foreground art with its lighting,
-`Scene.set_layer_visible(Bathroom, -1, true)`. Queues a
-`"set_scene_layer_visible"` effect, which `Engine.toWorldChange` turns into
-a `SceneSetLayerVisible` (`setLayerVisible`).
-
-Scripts can't see a scene's layers (they're in its file), so a number the
-scene has no layer for is only caught when the change is applied: a
-console warning there.
--}
-setLayerVisibleNative : List Value -> World -> Result Problem ( Value, World )
-setLayerVisibleNative args world =
-    case args of
-        [ sceneValue, Number layer, Bool visible ] ->
-            case Engine.sceneId world sceneValue of
-                Just id ->
-                    if not (isScene world id) then
-                        Err (TypeError { expected = "a scene table", got = sceneValue })
-
-                    else if layer /= toFloat (round layer) then
-                        Err (Problem ("Scene.set_layer_visible: not a layer number: " ++ String.fromFloat layer))
-
-                    else
-                        Ok ( Nil, Zak.emitEffect "set_scene_layer_visible" [ Engine.idValue id, Number layer, Bool visible ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "a scene table", got = sceneValue })
-
-        [ _, Number _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "a layer number", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-{-| `Scene.set_walkbox_visible(scene, name, visible)`: DeloresDev's
-`walkboxHidden(name, state)`, TWP's too, with the scene named and the
-state turned around, as `Scene.set_layer_visible`. A hidden walkbox can't
-be walked into, nor can the walkboxes that only connect through it: the
-SheriffsOffice hides the small `jail_door` walkbox while the jail door is
-shut, `Scene.set_walkbox_visible(SheriffsOffice, "jail_door", false)`.
-Queues a `"set_scene_walkbox_visible"` effect, which
-`Engine.toWorldChange` turns into a `SceneSetWalkboxVisible`
-(`setWalkboxVisible`).
-
-DeloresDev's returns how many walkboxes changed, which no script reads;
-this returns nil. A name the scene has no walkbox for is caught when the
-change is applied, with a console warning, as a layer number is.
--}
-setWalkboxVisibleNative : List Value -> World -> Result Problem ( Value, World )
-setWalkboxVisibleNative args world =
-    case args of
-        [ sceneValue, String name, Bool visible ] ->
-            case Engine.sceneId world sceneValue of
-                Just id ->
-                    if isScene world id then
-                        Ok ( Nil, Zak.emitEffect "set_scene_walkbox_visible" [ Engine.idValue id, String name, Bool visible ] world )
-
-                    else
-                        Err (TypeError { expected = "a scene table", got = sceneValue })
-
-                Nothing ->
-                    Err (TypeError { expected = "a scene table", got = sceneValue })
-
-        [ _, String _, other ] ->
-            Err (TypeError { expected = "a boolean", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "a walkbox name", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-{-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
-an object's table has an `_id` too.
--}
-isScene : World -> SceneId -> Bool
-isScene world id =
-    Zak.getGlobal "_scenes" world
-        |> Maybe.andThen (\scenes -> Zak.fields scenes world)
-        |> Maybe.map (Dict.values >> List.any (\entry -> Zak.getField "id" entry world == Just (Engine.idValue id)))
-        |> Maybe.withDefault False
+-- WHAT SCRIPTS CHANGE
 
 
 {-| The scene `id`'s ambient light becomes `color`, until a script changes
 it again (`Scene.set_ambient_light`). It isn't reset when the scene is
 entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
-scene's file only gives its first value. Not kept by saves.
+scene's file only gives its first value. Saves keep it (`Engine.SaveGame`).
 -}
 setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
 setAmbientLight id color =
@@ -1129,7 +733,7 @@ setAmbientLight id color =
 {-| The scene `id`'s light `lightId` turns on or off
 (`Scene.enable_light`, `Lighting.enableLight`), until a script switches it
 again. Like the ambient, it isn't reset when the scene is entered again,
-and saves don't keep it.
+and saves keep it.
 -}
 enableLight : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
 enableLight id lightId on =
@@ -1143,7 +747,7 @@ updateLighting id update =
 
 {-| The scene `id`'s layer `layer` shows or hides (`Scene.set_layer_visible`)
 until a script switches it again. Like the lights, it isn't reset when the
-scene is entered again, and saves don't keep it.
+scene is entered again, and saves keep it.
 -}
 setLayerVisible : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
 setLayerVisible id layer visible =
@@ -1183,31 +787,38 @@ layerWarning layer scene =
 (`Scene.set_walkbox_visible`) until a script switches it again, and its
 walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
 merged walkbox polygon. Walks already under way keep their path, as in
-TWP. Setting what's already set rebuilds nothing, so an `enter` that hides
-the same walkboxes on every visit costs nothing. Like the layers, it isn't
-reset when the scene is entered again, and saves don't keep it.
+TWP. Like the layers, it isn't reset when the scene is entered again;
+saves keep it (`Engine.SaveGame`).
 -}
 setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
 setWalkboxVisible id name visible =
     updateScene id
         (\scene ->
-            let
-                hidden =
-                    if visible then
-                        Set.remove name scene.hiddenWalkboxes
+            setHiddenWalkboxes
+                (if visible then
+                    Set.remove name scene.hiddenWalkboxes
 
-                    else
-                        Set.insert name scene.hiddenWalkboxes
-            in
-            if hidden == scene.hiddenWalkboxes then
+                 else
+                    Set.insert name scene.hiddenWalkboxes
+                )
                 scene
-
-            else
-                { scene
-                    | hiddenWalkboxes = hidden
-                    , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
-                }
         )
+
+
+{-| `scene` with exactly the walkboxes `hidden` hidden, and its walk regions
+rebuilt from the others. Hiding what's already hidden rebuilds nothing, so
+an `enter` that hides the same walkboxes on every visit costs nothing.
+-}
+setHiddenWalkboxes : Set String -> Scene -> Scene
+setHiddenWalkboxes hidden scene =
+    if hidden == scene.hiddenWalkboxes then
+        scene
+
+    else
+        { scene
+            | hiddenWalkboxes = hidden
+            , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+        }
 
 
 {-| A warning for a walkbox name `scene` has none called: most walkboxes

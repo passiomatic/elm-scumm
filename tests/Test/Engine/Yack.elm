@@ -116,13 +116,13 @@ errorsOf source =
 
 {-| Runs the conversation's Zak, and gives back its statements' tables.
 -}
-compiled : String -> Result String ( List Zak.Value, Zak.World )
+compiled : String -> Result String ( List Zak.Value, Zak.World () )
 compiled source =
     parsed source
         |> Result.mapError (List.map (Yack.errorToString source) >> String.join "\n")
         |> Result.andThen
             (\yack ->
-                Zak.run (Yack.toZak yack) (Zak.init [])
+                Zak.run (Yack.toZak yack) (Zak.init () [])
                     |> Result.mapError (Zak.errorToString (Yack.toZak yack))
             )
         |> Result.andThen
@@ -439,7 +439,7 @@ suite =
                         |> Result.toMaybe
                         |> Maybe.andThen
                             (\yack ->
-                                case Zak.run (Yack.toZak yack) (Zak.init []) of
+                                case Zak.run (Yack.toZak yack) (Zak.init () []) of
                                     Ok _ ->
                                         Nothing
 

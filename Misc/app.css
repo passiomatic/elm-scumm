@@ -238,6 +238,43 @@ main{
     color: yellow;
 }
 
+/* The options dialog (`Engine.Ui.Options`), a modal: one row per slider,
+   Done at the bottom right. */
+.options {
+    border: 0;
+    border-radius: .5rem;
+    padding: 1.5rem;
+    background: var(--color-gray-dark);
+    color: white;
+}
+
+.options::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.options__slider {
+    display: grid;
+    grid-template-columns: 10rem 12rem 4rem;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.options__slider output {
+    text-align: right;
+}
+
+.options__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.5rem;
+}
+
+.options .btn {
+    color: var(--color-gray-dark);
+    padding: .5rem 1rem;
+}
+
 .btn {
     background: var(--color-silver);   
     border: 0;

@@ -34,8 +34,8 @@ line's color (`Engine.Actor.talkColor`, from its Zak table, then `say`).
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
+import Ease exposing (Easing)
 import Engine.Animation as Animation
-import Engine.Curve as Curve exposing (Curve)
 import Engine.Direction exposing (Direction)
 
 
@@ -127,15 +127,15 @@ type alias Talking =
 
 
 {-| A slide of the actor's offset (`slide`), from where it was when the
-slide started to `to`, over `duration` seconds along `curve`; `elapsed`
-seconds of it have gone by.
+slide started to `to`, over `duration` seconds, spread out by `ease`;
+`elapsed` seconds of it have gone by.
 -}
 type alias Sliding =
     { from : Vec2
     , to : Vec2
     , duration : Float
     , elapsed : Float
-    , curve : Curve
+    , ease : Easing
     }
 
 
@@ -189,7 +189,7 @@ none =
 
 {-| Advances every motor by `dt` seconds. The `Bool` is `True` on the
 frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
-(`Game/SystemHelpers.zak`), which runs the verb the walk was for. A line
+(`Delores/SystemHelpers.zak`), which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}
@@ -211,15 +211,18 @@ in order, replacing any walk under way. The actor turns toward the first
 leg and plays `"walk"`; at the end it plays `"stand"` and turns to
 `facing`, if given (`updateWalking`).
 
-Points it already stands on (closer than `arrivalDistance`) are dropped,
-so a walk to where it is makes no walk at all: it stops any walk under
-way and turns to `facing` right away, as TWP's `WalkTo` does on arrival.
+Points it already stands on (closer than `arrivalDistance`) are dropped.
+A walk to where it already is is still a walk, with no steps: it ends on
+the next `update` like any other, playing `"stand"`, turning to `facing`
+and reporting the arrival, as TWP's `Object::walk` always starts a
+`WalkTo` motor (`engines/twp/object.cpp:818`). Unlike TWP, it doesn't play
+`"walk"` for that frame, nor turn.
 -}
 walk : List Vec2 -> Maybe Direction -> Walker a -> Walker a
 walk route facing actor =
     case dropReached actor.position route of
         [] ->
-            stopWalking actor |> faceIfAny facing
+            setWalking (Just { target = actor.position, remaining = [], facing = facing }) actor
 
         firstLeg :: remaining ->
             { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
@@ -489,20 +492,21 @@ setOffset offset actor =
 
 
 {-| Slides the actor's offset from where it is now to `offset`, over
-`duration` seconds along `curve` (`Actor.set_offset` with a time), TWP's
-`OffsetTo`. It replaces a slide under way, starting from where that one
+`duration` seconds (`Actor.set_offset` with a time), TWP's `OffsetTo`.
+`ease` spreads it out: how far along the slide is, from 0 to 1, at each
+part of its time, also from 0 to 1 (`Ease.linear`, `Ease.inQuart`, ...). It replaces a slide under way, starting from where that one
 had got to. A `duration` of 0 or less is `setOffset`.
 -}
-slide : Vec2 -> Float -> Curve -> Slider a -> Slider a
-slide offset duration curve actor =
+slide : Vec2 -> Float -> Easing -> Slider a -> Slider a
+slide offset duration ease actor =
     if duration <= 0 then
         setOffset offset actor
 
     else
-        setSliding (Just { from = actor.offset, to = offset, duration = duration, elapsed = 0, curve = curve }) actor
+        setSliding (Just { from = actor.offset, to = offset, duration = duration, elapsed = 0, ease = ease }) actor
 
 
-{-| One frame of a slide: the offset goes `Curve.ease` of the way from
+{-| One frame of a slide: the offset goes `ease` of the way from
 `from` to `to`, by how much of the time has gone by. On the last frame it
 lands exactly on `to` and the slide ends, whatever the frame rate.
 -}
@@ -520,7 +524,7 @@ updateSliding dt actor =
             else
                 let
                     along =
-                        Curve.ease data.curve (elapsed / data.duration)
+                        data.ease (elapsed / data.duration)
                 in
                 { actor | offset = Vector2.add data.from (Vector2.scale along (Vector2.sub data.to data.from)) }
                     |> setSliding (Just { data | elapsed = elapsed })

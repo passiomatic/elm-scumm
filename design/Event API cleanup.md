@@ -1,0 +1,149 @@
+# Event API cleanup: what the engine calls in the game
+
+The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Four steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, and calling a trigger's own methods.
+
+Natives were cleaned up before this (2026-10-22): defining a character or a scene is `Actor.define` and `Scene.define`, not underscored system functions.
+
+## The groups
+
+Each call site was read in `Main`, `Engine.Scene` and `Engine.Actor`.
+
+### 1. Player input: start what the player asked for
+
+The engine first stops the selected actor's current action (`cancelAction`), then runs the function as a thread of that actor's action. A new click replaces it. Nothing is returned.
+
+| Function | Called when | Arguments | What Delores does |
+|---|---|---|---|
+| `_on_object_clicked` | left click on a scene object or inventory item | object | picks the default verb, walks there, runs it |
+| `_on_verb_chosen` | a verb picked in the pop-up | object, verb | the same, with the chosen verb |
+| `Inventory.on_drop` | an item dropped where `Inventory.on_drag` gave text | item, target | finds the two-object sentence again and runs it |
+
+### 2. UI questions: fill in the engine's widgets
+
+Plain calls, not threads. The engine keeps the answer and throws away every other change the call made, keeping only log lines. So they must not change anything. Some run very often.
+
+| Function | Asked | Arguments | Returns, as the engine reads it |
+|---|---|---|---|
+| `_create_hover_name` | on every mouse move over something | object | text, or `nil` |
+| `_verbs_for` | when the pop-up opens | object | a list of `{ verb, label }` |
+| `Inventory.on_drag` | on every move while dragging | item, target | text, or `nil` |
+| `Inventory.view` | every frame | actor | a list of `{ item, icon }`. Missing means no inventory row, and isn't an error |
+
+### 3. World events: something happened during play
+
+Threads that return nothing. The engine fires them and doesn't care what the game does. The `Game` ones are optional (step 3).
+
+| Function | Fired when | Owner | Arguments | What Delores does |
+|---|---|---|---|---|
+| `Game.on_actor_arrived` | any actor finishes a walk | that actor's action | actor | runs the verb waiting for the walk (`_exec`), if any |
+| `trigger.trigger_enter` / `trigger_leave` | the selected actor enters or leaves a trigger area | current scene | self, actor | per trigger: a sliding door opens, a line is said (step 4) |
+| `Game.on_animation_triggered` | an animation frame carries a trigger | current scene | actor, name | footsteps through `footstep_sound`, otherwise the actor's `trigger_sound` |
+
+### 4. Lifecycle: things start and end
+
+Threads. The scene rows changed in step 1, and the `Game` names in step 3, below.
+
+| Called | When | Kind | Owner | Required? | Delores uses it for |
+|---|---|---|---|---|---|
+| `main()` | boot | global | game | yes | defining actors, entering the first scene |
+| `scene.enter(self, door)` | scene entered, first | method on the scene | scene | no | per-scene setup |
+| `Game.on_entered_scene(scene)` | scene entered, after `enter` | game notification | scene | no | music pool, ambience |
+| `scene.exit(self)` | scene left, first | method on the scene | scene, stopped right after | no | per-scene cleanup |
+| `Game.on_exited_scene(scene)` | scene left, after `exit` | game notification | scene, stopped right after | no | not set |
+| `Game.on_actor_entered(actor)` | a character enters the current scene, or is placed into it | game notification | scene | no | `start_blinking` |
+
+## What the grouping shows
+
+- **Groups 3 and 4 are about one thing**: a scene, an actor or a trigger. Delores already passes most of them straight on to a method of that thing: `trigger_enter`, `trigger_sound`, `scene.enter`. They fit TWP's style: the engine calls a method on the thing (`room.enter`, `actorEnter`, `obj.clickedAt`), and game-wide work (the music pool, blinking) goes in a game notification or the game's shared helpers.
+- **Groups 1 and 2 are the verb interface**: the default verb, the pop-up, drag sentences, the hover text, the inventory row. That's game-wide policy, not tied to any one thing. It's also the part Maniac Mansion would do differently (a verb grid and a sentence line). So it belongs in one place the game registers, and a game with different widgets would need a different set.
+- **Group 2 has a rule the code enforces but nothing documents**: these functions must not change anything, and their return shapes (`{ verb, label }`, `{ item, icon }`) are fixed by the engine's widgets.
+- **Group 1's behavior is engine policy**: "stop the current action, run as the selected actor's action". It should be documented, not left for the game to discover.
+
+That suggests two separate designs instead of one handler table:
+
+1. **Groups 3 and 4:** methods on the scene, actor or trigger, plus optional game notifications.
+2. **Groups 1 and 2:** a registered verb-interface table.
+
+`main()` stays as it is: making it a language concept is deferred.
+
+## Step 1: enter and exit a scene the same way (done, 2026-10-22)
+
+**The problem.** `Scene.runEnter` called the global `_on_enter_scene`, which then ran the scene's `enter` itself. `Scene.runExit` called the scene's `exit` directly, with no global. This wasn't a design choice. Both used to call the scene's methods directly, until the audio commit (2ab8580, 2026-10-14) needed game-wide work on every entry (music pool, ambience). It routed entry through a new global, DeloresDev's `_enterRoom`. Exit's game-wide work, stopping local sounds, went into Elm (`changeScene`), so exit never got a global.
+
+**The references.**
+- DeloresDev is symmetric with globals: `_enterRoom` and `_exitRoom` (`Scripts/Helpers/SystemHelpers.dinky:346`, `:393`) each call `room.enter()` / `room.exit()`.
+- TWP calls both a method and a global on each side (`engines/twp/twp.cpp`):
+  - on enter, `room.enter(door)`, then the global `enteredRoom(room)` (1651–1665);
+  - on exit, `room.exit(nextRoom)`, then the global `exitedRoom(room)` (1699–1723).
+
+**What changed, following TWP.**
+- On both sides, `Scene.runEnter` and `Scene.runExit` run the scene's own `enter(self, door)` or `exit(self)`, then the game's `_on_enter_scene(scene)` or `_on_exit_scene(scene)`. Both run as threads the scene owns.
+- The two game notifications are optional: a game that doesn't define one gets no error.
+- Delores's `_on_enter_scene` now only starts the music pool and ambience. Delores defines no `_on_exit_scene`.
+- If a scene's `enter` raises an error, it's logged and the game's `_on_enter_scene` still runs. Before, the error stopped both.
+- The music now starts just after the scene's `enter` rather than before it, as in TWP. Both happen in the same tick, since `enter` returns at its first wait.
+
+**Checked.**
+- Tests cover the order (the scene's own hook first, then the game's), an error in `enter`, threads started by `_on_exit_scene`, and a game that defines neither.
+- Live in Chromium: the door from the Diner to MainStreet works, and the console shows only the known Chuckie warning.
+
+## Step 2: drag and drop as one thing (done, 2026-10-22)
+
+**The problem.** `_drag_sentence(item, target)` and `_on_item_dropped(item, target)` are the two phases of one action, dragging an item and letting go, but their names didn't say so: two different nouns ("sentence", "item"), and nothing marked the first as happening during the drag. `_drag_sentence` also returned a whole sentence, `{ verb, noun1, noun2, label }`, of which the engine read only `label`.
+
+**What changed.**
+- Both moved into the `Inventory` table, next to `view`: every drag starts from an inventory slot, so the inventory row's whole contract is now one table.
+- They're named as events of the drag: `Inventory.on_drag(item, target)` while dragging, `Inventory.on_drop(item, target)` on release.
+- `on_drag` returns the text to show, or `nil`, like `_create_hover_name`. It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
+- The engine calls `on_drop` only when `on_drag` gave text, as the selected actor's new action, as before.
+- A game with no `Inventory` table has nothing to drag, so no error. (Step 3 made every missing handler silent.)
+- Delores keeps the sentence building as its own helper, `_drop_sentence` (`SystemHelpers.zak`); both handlers use it (`InventoryHelpers.zak`).
+- The guide moved the two entries from `guide/Input.md` to `guide/Inventory.md`.
+
+## Step 3: the world events in a `Game` table (done, 2026-10-23)
+
+**Which events.** A `Game` table fits one kind of call: something happened in the world, and the game reacts game-wide, with no single scene, actor or trigger it belongs to. Five of them:
+
+| Was | Now |
+|---|---|
+| `_on_enter_scene(scene)` | `Game.on_entered_scene(scene)` |
+| `_on_exit_scene(scene)` | `Game.on_exited_scene(scene)` |
+| `_on_enter_actor(actor)` | `Game.on_actor_entered(actor)` |
+| `_on_actor_arrived(actor)` | `Game.on_actor_arrived(actor)` |
+| `_on_animation_trigger(actor, name)` | `Game.on_animation_triggered(actor, name)` |
+
+**Names.** Past tense, since each fires after the fact. When `Game.on_entered_scene` runs, the scene's own `enter` has already started, so the scene's method does the entering (`scene.enter`) and the notification says it happened, as TWP's `enteredRoom`/`exitedRoom`. "actor entered" puts the subject first, where the scene ones imply it.
+
+**Left out.**
+- `_on_trigger`: Delores only passes it on to the trigger's `trigger_enter`/`trigger_leave`, so it belongs on the trigger, as a method the engine calls (step 4).
+- `main()`: deferred as a language concept.
+- The click, hover text and verb menu calls (`_on_object_clicked`, `_on_verb_chosen`, `_create_hover_name`, `_verbs_for`): a widget's contract, as `Inventory` is the inventory row's, for a widget table of their own.
+
+**The engine provides the tables, the game fills them in.**
+- `Engine.Natives.System` became `Engine.Natives.Game`. It gives the game two tables: `Game`, holding `Game.time()` (the global `time()` before), and an empty `Inventory`.
+- The game sets its handlers as fields (`Game.on_entered_scene = function(scene): ... end`), and Delores's `Inventory.view`/`on_drag`/`on_drop` moved to the same style, so one rule covers both tables.
+- Replacing a table (`const Game = { ... }`) compiles and throws away the engine's, `Game.time` with it, with no error (checked against elm-zak). The guide warns about it; making natives constant, a parked Zak change, would turn it into an error.
+- Every handler is optional, and silent when missing: `_on_enter_actor` was required before, and an `Inventory` without one of its functions was logged.
+- The engine looks a handler up with `Engine.startHandler` (threads) and `Engine.queryField` (queries). `startHandler` replaced step 2's `startFieldThread`, and its name is provisional, until the engine's ways of calling into Zak get one design.
+- New guide page: `guide/Game.md`.
+
+## Step 4: a trigger's own methods (done, 2026-10-23)
+
+**The problem.** The engine called the global `_on_trigger(trigger, actor, entered)`, and Delores's only passed the call on, to the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)`, after turning off a trigger with `once`. The engine already knew those two names: it arms only the triggers that have one (`Engine.Trigger.arm`).
+
+**The references.** TWP's engine calls the trigger's own enter or leave closure, in a thread of its own, with the trigger as `this` and the actor as the argument (`twp.cpp:1969-2018`). DeloresDev's `_triggerCallback` adds `once`, `any_actor` and a combined `trigger(actor, state)` in script; no ported scene uses any of them, and only one unported trigger, MainStreet's `WillieMeetTrigger`, has `once`.
+
+**What changed.**
+- The engine calls `trigger_enter(self, actor)` and `trigger_leave(self, actor)` itself, as a thread of the current scene (`Engine.Trigger.runCrossing`), as it calls a scene's `enter`/`exit`. A trigger without the method changes nothing. No new `Engine.*` helper: it uses `Engine.startThread`.
+- `_on_trigger` is gone, from Delores and the test fixture.
+- `once` is gone: a trigger that fires once calls `Scene.disable_trigger(self)` first, in its `trigger_enter`. `any_actor` and `trigger(actor, state)` stay unported: only the selected actor sets a trigger off.
+- The names stay DeloresDev's `trigger_enter`/`trigger_leave` (decided 2026-10-23): a trigger is an object, and objects have an `enter` of their own in DeloresDev, and the methods on things (`scene.enter`, `scene.exit`) have no `on_` prefix.
+- `guide/Scene.md` gained a "Triggers" section.
+
+## Open
+
+- **`exit` and `Game.on_exited_scene` end silently at their first wait** (`design/TWP-like Model.md`, "Open questions"). Steps 1 and 3 don't change this.
+- **A widget table for the click, hover text and verb menu** (groups 1 and 2).
+- **A per-scene `actor_enter`**, as TWP's `room.actorEnter(actor)` before its global `actorEnter`, if a scene needs one.
+- **The engine's calls into Zak** (`call`, `callGlobal`, `startThread`, `startGlobalThread`, `startHandler`, `queryGlobal`, `queryField`) grew a variant per step and need one design.
+- **A guide page, "what a new game must provide"**, once the shapes settle. Then `SystemHelpers.zak` gets split, and Maniac Mansion is ported to the finished API.

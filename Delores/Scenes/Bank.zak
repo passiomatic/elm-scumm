@@ -1,0 +1,235 @@
+# ----------------------------------------------------------------------------
+#
+#  Bank: closed until Lenore takes the teller job; then she works the
+#  counter, and Peter and Chuckie move in with her, burning trash can and
+#  all. Reached from MainStreet's `bankDoor`. Ported from DeloresDev's
+#  `Scripts/Rooms/Bank.dinky`; every line is the real game's own text.
+#
+#  Ported: Lenore, Peter and Chuckie once she's hired
+#  (`hired_lenore_state`, Actors.zak), the burning trash can, the clock,
+#  the painting, the sign, the flyers, the phone, the strange device, the
+#  door, the stars' offset, the music and the ambience.
+#
+#  Not ported, and why:
+#    - opening the Bank: Lenore's yack hires her (`Bank.open`), and yacks
+#      aren't ported. For now the "Lenore in bank" debug scenario does it
+#      (`Boot.zak`).
+#    - `actorUsePos2(lenore, ...)`, where Delores photographs her from:
+#      photos are taken from the use position, as everywhere so far
+#      (`design/Puzzle Dependencies.md`, "Stand-ins").
+#    - `objectUseLighting(leatherChair, YES)` and the stars'
+#      `twinkleStar`: kept as commented lines where they belong.
+#
+#  The other objects in `Bank.json` (the rope, the vault door and key
+#  slot, the clock's gears, the key and its holder, the desk, the
+#  manager's chair, the figurine, `triggerTest`, the spots and light
+#  markers) have no script in the real game either; they stay JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `Bank` as a
+# global itself.
+let defineBank = function():
+    let Bank = define_scene("Bank", {
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_inside,
+
+        # Whether MainStreet's bank door lets Delores in.
+        open = false,
+
+        enter = function(self, from_door):
+            if hired_lenore_state >= 1:
+                hired_lenore_state = 2
+                Actor.place_at(Lenore, self, self.bankTellerSpot)
+                Actor.set_use_position(Lenore, self.bankTellerTalkSpot)
+                # actorUsePos2(lenore, Bank.bankTellerPhotoSpot) -- not ported: no photo spots (usepos2)
+                Actor.place_at(Peter, self, self.PeterSpot)
+                Actor.set_use_position(Peter, self.PeterTalkSpot)
+                Actor.lock_facing(Peter, LEFT)
+                Actor.play_animation(Peter, "sit")
+                Actor.place_at(Chuckie, self, self.ChuckieSpot)
+                Actor.set_use_position(Chuckie, self.ChuckieTalkSpot)
+                Actor.play_animation(Chuckie, "sit")
+                Actor.set_state(self.leatherChair, HERE)
+                Actor.set_state(self.guestChair, GONE)
+                Actor.set_state(self.trashcan, "fire")
+                self.trashcan.state_change(self.trashcan)
+                Actor.set_state(self.trashcanFire, "fire")
+                Actor.set_interactive(self.trashcan, true)
+                # objectUseLighting(leatherChair, YES) -- not ported: lighting can't be switched per object yet
+            else:
+                Actor.set_state(self.guestChair, HERE)
+                Actor.set_state(self.leatherChair, GONE)
+                Actor.set_state(self.trashcan, GONE)
+                self.trashcan.state_change(self.trashcan)
+                Actor.set_state(self.trashcanFire, GONE)
+            end
+
+            # The stars are drawn 114 px further right than their positions.
+            # twinkleStar(...) -- not ported: no twinkling yet
+            Actor.set_offset(self.star1, { x = 114, y = 0 })
+            Actor.set_offset(self.star2, { x = 114, y = 0 })
+            Actor.set_offset(self.starB1, { x = 114, y = 0 })
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Its art starts `closed`, the first of its animations, which
+        # DeloresDev falls back to (design/Objects.md).
+        wallClock = define_object("wallClock", {
+            initial_state = "closed",
+            name = "clock",
+            article = "a",
+            photo_reach = REACH_HIGH,
+            bad_story = ["tiny_clock", "I don't think that clock is tiny enough."],
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's just after five o'clock.")
+                return nil
+            end
+        }),
+
+        bankPainting = define_object("bankPainting", {
+            name = "painting",
+            article = "a",
+            photo_reach = REACH_HIGH,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "I think I've seen this painting somewhere before.")
+                return nil
+            end
+        }),
+
+        bankSign = define_object("bankSign", {
+            name = "sign",
+            article = "a",
+            photo_reach = REACH_HIGH,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Impressive!")
+                return nil
+            end
+        }),
+
+        frontDoor = define_object("frontDoor", {
+            name = "door",
+            photo_name = "the bank door",
+            is_door = true,
+            verb_use_text = "Leave",
+            verb_use_desc = "Leave the bank",
+            to_door = function(): return MainStreet.bankDoor end
+        }),
+
+        # Starts `full`, its first animation, as the wall clock. Nothing
+        # empties it: the real pick-up is commented out.
+        flyerHolder = define_object("flyerHolder", {
+            initial_state = "full",
+            name = "bank flyers",
+            photo_name = "bank flyers",
+            photo_reach = REACH_HIGH,
+            verb_look_at = function(self):
+                if Actor.state(self) == "full":
+                    Actor.say_line(Delores, "It's a promotional bank flyer.")
+                else:
+                    Actor.say_line(Delores, "No bank flyers left.")
+                end
+                return nil
+            end
+        }),
+
+        strangeDevice = define_object("strangeDevice", {
+            initial_state = HERE,
+            name = "“Philipp's Dangerous Dövice”",
+            article = "a",
+            looked_at = false,
+            bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
+            verb_look_at = function(self):
+                self.looked_at = true
+                Actor.say_line(Delores, "It's Uncle Chuck's “Philipp's Dangerous Dövice.”")
+                Thread.wait_while_talking(Delores)
+                Actor.say_line(Delores, "I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Items.strangeDevice)
+                Actor.set_state(self, GONE)
+                if not self.looked_at:
+                    self.verb_look_at(self)
+                end
+                return nil
+            end
+        }),
+
+        # Bare `{}`s in the real game; here they need `define_object` so the
+        # scene stamps their ids (`Actor.set_state`, `Actor.set_offset` in
+        # `enter`).
+        leatherChair = define_object("leatherChair", {}),
+        guestChair = define_object("guestChair", {}),
+
+        phone = define_object("phone", {
+            name = "bank phone",
+            article = "a",
+            for_story = "history_of_phone",
+            default_verb = "verb_dial",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's an official bank phone.")
+                return nil
+            end,
+            verb_dial = function(self):
+                Actor.say_line(Delores, "I probably shouldn't, someone with important bank business might call.")
+                return nil
+            end
+        }),
+
+        trashcan = define_object("trashcan", {
+            for_story = "trash",
+            name = "trash can",
+            article = "a",
+            is_trash = true,
+            bad_story = ["disgusting", "It's a bit scary, but not really disgusting."],
+            _soundid = nil,
+
+            # Real `stateChange`, called by `enter`: the fire's sound and
+            # its light (light 4).
+            state_change = function(self):
+                if Actor.state(self) == "fire":
+                    self._soundid = Sound.stop(self._soundid)
+                    self._soundid = Sound.play_at(Sounds.trash_fire, self)
+                    Scene.enable_light(Bank, 4)
+                else:
+                    self._soundid = Sound.stop(self._soundid)
+                    Scene.disable_light(Bank, 4)
+                end
+                return nil
+            end,
+
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a burning trash can!", once("Bank.trashcan.look_at", "In a bank!"))
+                return nil
+            end,
+            verb_kick = function(self):
+                Thread.with_input_off(function():
+                    Actor.play_animation(Delores, "kick")
+                    Thread.wait_for(0.5)
+                    Actor.say_line(Delores, "Ouch! My toe!")
+                    return nil
+                end)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Actor.say_line(Delores, "That's too hot to put in my inventory-hole.")
+                return nil
+            end
+        }),
+
+        trashcanFire = define_object("trashcanFire", {}),
+        star1 = define_object("star1", {}),
+        star2 = define_object("star2", {}),
+        starB1 = define_object("starB1", {})
+    })
+    return nil
+end

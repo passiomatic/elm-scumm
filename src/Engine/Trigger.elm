@@ -1,4 +1,4 @@
-module Engine.Trigger exposing (Crossing(..), Triggers, arm, disable, none, update)
+module Engine.Trigger exposing (Crossing(..), Triggers, arm, disable, none, runCrossing, update)
 
 {-| A scene's triggers: invisible zones (`kind: Trigger` objects) that run
 script code when the selected actor walks in or out of them. See
@@ -9,18 +9,32 @@ the selected actor is inside it. Entering a scene arms them afresh
 (`arm`), as DeloresDev's `_enterObject` does; the old scene's are dropped
 without a leave, as TWP's `exitRoom` does. Each frame `update` reports
 the triggers the actor has just walked into or out of (TWP's
-`updateTriggers`), and the game hands each one to the Zak global
-`_on_trigger`.
+`updateTriggers`), and `runCrossing` runs the trigger's own
+`trigger_enter` or `trigger_leave`, as TWP's `callTrigger` runs its
+enter or leave closure.
 -}
 
 import AltMath.Vector2 exposing (Vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene)
 import Set
 import Zak exposing (World)
+
+
+{-| The two methods a trigger's Zak table can have: what it does when
+the selected actor walks in, and out.
+-}
+enterMethod : String
+enterMethod =
+    "trigger_enter"
+
+
+leaveMethod : String
+leaveMethod =
+    "trigger_leave"
 
 
 {-| Each armed trigger, by its object's id, and whether the selected
@@ -50,7 +64,7 @@ MainStreet's scaling zones, stay unarmed.
 Every one starts outside, as TWP's `addTrigger` does: an actor who
 arrives standing in one enters it on the first `update`.
 -}
-arm : World -> Scene -> Dict ActorId Actor -> Triggers
+arm : World game -> Scene -> Dict ActorId Actor -> Triggers
 arm world scene actors =
     let
         triggerNames =
@@ -60,7 +74,7 @@ arm world scene actors =
                 |> Set.fromList
 
         hasCallback table =
-            List.any (\field -> Zak.getField field table world /= Nothing) [ "trigger_enter", "trigger_leave" ]
+            List.any (\field -> Zak.getField field table world /= Nothing) [ enterMethod, leaveMethod ]
 
         isArmed actor =
             Set.member actor.name triggerNames
@@ -74,7 +88,7 @@ arm world scene actors =
 
 
 {-| Stops a trigger reporting anything, until the scene is entered again
-(`Scene.enable_trigger(trigger, false)`).
+(`Scene.disable_trigger(trigger)`).
 -}
 disable : ActorId -> Triggers -> Triggers
 disable id (Triggers armed) =
@@ -110,3 +124,35 @@ update feet actors (Triggers armed) =
     in
     Dict.foldl step ( [], Dict.empty ) armed
         |> Tuple.mapSecond Triggers
+
+
+{-| Runs what a trigger does when `actor` crosses it: its own
+`trigger_enter(self, actor)` on the way in, `trigger_leave(self, actor)`
+on the way out (DeloresDev's `triggerEnter`/`triggerLeave`), as a thread
+of the scene `sceneId`, so it can wait and stops when the scene is left
+(TWP's `callTrigger`). A trigger without the method, or a trigger or
+actor with no Zak table, changes nothing. An error is logged.
+-}
+runCrossing : SceneId -> Dict ActorId Actor -> Actor -> Crossing -> World game -> World game
+runCrossing sceneId actors actor crossing world =
+    let
+        ( triggerId, methodName ) =
+            case crossing of
+                Entered id ->
+                    ( id, enterMethod )
+
+                Left id ->
+                    ( id, leaveMethod )
+    in
+    case ( Dict.get triggerId actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
+        ( Just triggerValue, Just actorValue ) ->
+            case Zak.getField methodName triggerValue world of
+                Just fnValue ->
+                    Engine.startThread (Engine.sceneThreadsOwner sceneId) fnValue [ triggerValue, actorValue ] world
+
+                Nothing ->
+                    world
+
+        _ ->
+            world
+

@@ -21,9 +21,9 @@ itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` and
-`Scene.flash(color, time)` (`Engine.Scene`'s own natives) -- nothing
-here fires automatically any more (see `Main.elm`'s `SceneEnterFrom`
-handler, which used to start a blinds-up effect on every scene change
+`Scene.flash(color, time)` (`Engine.Natives.Scene`) -- nothing
+here fires automatically any more (`Scene.enter_from` used to start a
+blinds-up effect on every scene change
 unconditionally; real DeloresDev/`engines/twp` both confirm ordinary
 scene travel has no automatic transition at all, it's the calling
 script's own choice, paired with an explicit `Thread.wait_for` to wait
@@ -89,7 +89,7 @@ parameter instead.
 
 `Flash` is DeloresDev's `overlayFlashColor(color, time)`: `color` at its
 own alpha, fading linearly to clear over `time` (the camera's shot,
-`Inventory.zak`). The docs only say it "flashes an overlay color for
+`Items.zak`). The docs only say it "flashes an overlay color for
 time seconds"; the fade is our choice. It shares the one `fx` slot, so
 it replaces a running transition, unlike DeloresDev's, which is separate
 from its overlay color.
@@ -111,10 +111,8 @@ none =
 effect, `time` threaded straight through as its own `duration`: the
 `_up`/`_in` ones reveal the screen (`direction` -1), the `_down`/`_out`
 ones cover it (`direction` 1). `Nothing` for anything else -- the single
-place effect-name knowledge lives; both `Engine.Scene`'s `transition` native (to
-validate `name` before queuing anything) and `Engine.toWorldChange`
-(to actually build the `WorldChange`) call this same function, so the
-two can never disagree about which names are real.
+place effect-name knowledge lives, which `Scene.transition`
+(`Engine.Natives.Scene`) starts the effect from.
 -}
 fromName : String -> Float -> Maybe SceneFx
 fromName name time =

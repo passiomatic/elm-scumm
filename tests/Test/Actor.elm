@@ -4,13 +4,19 @@ import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
-import Engine exposing (ActorId, WorldChange(..))
+import Ease
+import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
-import Engine.Curve as Curve
+import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
-import Engine.Natives as Natives
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.Game as GameNatives
+import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
@@ -19,28 +25,39 @@ import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState exposing (animationOf, directionOf, lines, logged, walkTarget)
 import Test.Engine.HostEffects exposing (hostEffects)
 import Time
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
 
 
-{-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
+{-| A world with the natives these tests use, the thread waits included,
+carrying a game with one placeholder scene and no actors yet.
+-}
+freshWorld : World Game
+freshWorld =
+    Zak.init DefineHelpersFixture.testGame
+        (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
+       
+
+
+{-| A fresh world seeded with both `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, the two raw-heap primitives `define_actor`/
 `define_scene` still need) and `Engine.Actor.natives` (`say_line`/
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object`, and the click → walk → verb-dispatch
-orchestration (`exec_sentence`/`_on_actor_arrived`/`_call_verb`) are all
-real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
-`Game/Helpers.zak`'s own `point`), imported here via
+orchestration (`exec_sentence`/`Game.on_actor_arrived`/`_call_verb`) are all
+real Zak source now (`Delores/ActorHelpers.zak`/`SystemHelpers.zak`,
+`Delores/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, World )
+runWithState : String -> ( Value, World Game )
 runWithState source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            freshWorld
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -53,47 +70,64 @@ runWithState source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| The part of `Main`'s model `callGlobal` (below) reads. `scenes` is a
-single placeholder scene, only there so `_current_scene` has a scene to
-stamp. `currentActorId` is Delores (1000).
+{-| The part of `Main`'s model `callGlobal` (below) reads.
+`currentActorId` is Delores (1000).
 -}
-context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World, scenes : Zipper Scene, currentActorId : Maybe ActorId }
+context : World Game -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World Game, currentActorId : Maybe ActorId }
 context world actors =
-    { actors = actors, world = world, scenes = Zipper.singleton (Scene.make "TestScene"), currentActorId = Just 1000 }
+    { actors = actors, world = world, currentActorId = Just 1000 }
 
 
-{-| What `Main.callZak` does: stamps every actor's live state and the
-current scene, then calls the Zak global `name` (`Engine.callGlobal`).
+{-| What `Main.callZak` does, with `ctx.actors` in the game, over the ones
+the scripts already made: calls the Zak global `name`
+(`Engine.callGlobal`). Gives back the errors the call logged, and the
+world after it.
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World, scenes : Zipper Scene } -> ( List WorldChange, World )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
 callGlobal name args ctx =
-    ctx.world
-        |> Actor.refreshLiveState ctx.actors
-        |> Scene.stampCurrent (Zipper.current ctx.scenes)
-        |> Engine.callGlobal name args
+    let
+        called =
+            ctx.world
+                |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                |> Engine.callGlobal name args
+    in
+    ( logged LogError called, called )
 
 
-{-| `True` for every `WorldChange` `define_actor`'s own Zak source
-(`Engine.Natives`) unconditionally queues for any actor it defines --
-`CreateActor`, `hide_default_layers`'s 11 `ActorSetLayerVisible` calls,
-and `ActorSetHotspot` -- so a test asserting on some *other* effect a
-verb itself queued can filter these out without hand-matching every
-exact layer name/hotspot rect.
+{-| `callGlobal` on the game's handler `Game.name`, such as
+`Game.on_actor_arrived`.
 -}
-isDefineActorNoise : WorldChange -> Bool
-isDefineActorNoise change =
-    case change of
-        CreateActor _ _ _ ->
-            True
+callGame : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
+callGame name args ctx =
+    let
+        called =
+            case Zak.getGlobal "Game" ctx.world |> Maybe.andThen (\game -> Zak.getField name game ctx.world) of
+                Just fnValue ->
+                    ctx.world
+                        |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                        |> Engine.call fnValue args
 
-        ActorSetLayerVisible _ _ _ ->
-            True
+                Nothing ->
+                    Debug.todo ("the game has no Game." ++ name)
+    in
+    ( logged LogError called, called )
 
-        ActorSetHotspot _ _ ->
-            True
 
-        _ ->
-            False
+{-| `world` with `actors` as its game's actors: what the `Actor.*`
+questions read (`Engine.Natives.Actor`).
+-}
+withActors : List Actor -> World Game -> World Game
+withActors actors =
+    Zak.updateGame (\g -> { g | actors = Dict.fromList (List.map (\actor -> ( actor.id, actor )) actors) })
+
+
+{-| What `source` returns, run with `actors` as the game's actors.
+-}
+askAbout : List Actor -> String -> World Game -> Result Problem Value
+askAbout actors source world =
+    Zak.run source (withActors actors world)
+        |> Result.map Tuple.first
+        |> Result.mapError Zak.errorProblem
 
 
 {-| Delores, selected, acts on a target defined with `fields` (a Zak table
@@ -102,7 +136,7 @@ followed by `extraArgs` (`_on_object_clicked` for a left click,
 `_on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
-clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World )
+clickTarget : String -> String -> List Value -> ( Value, List String, World Game )
 clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
@@ -121,7 +155,7 @@ clickTarget fields entryPoint extraArgs =
         actors =
             Dict.fromList
                 [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue )
-                , ( 3006, Actor.make 3006 "Cash Register" |> Actor.setZakBehavior targetValue |> useOffset (vec2 50 0) Right )
+                , ( 1001, Actor.make 1001 "Cash Register" |> Actor.setZakBehavior targetValue |> useOffset (vec2 50 0) Right )
                 ]
 
         ( changes, world ) =
@@ -130,19 +164,9 @@ clickTarget fields entryPoint extraArgs =
     ( heroValue, changes, world )
 
 
-isWalk : WorldChange -> Bool
-isWalk change =
-    case change of
-        ActorWalkToPosition _ _ _ ->
-            True
-
-        _ ->
-            False
-
-
 {-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
 -}
-pendingVerb : World -> Value -> Maybe Value
+pendingVerb : World Game -> Value -> Maybe Value
 pendingVerb world actor =
     Zak.getField "_exec" actor world
         |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue world)
@@ -158,7 +182,7 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite ]
 
 
 
@@ -170,31 +194,22 @@ checkVerbs fields =
     let
         ( value, world ) =
             runWithState ("return " ++ fields)
-
-        warning change =
-            case change of
-                ScriptLog LogWarning message ->
-                    Just message
-
-                _ ->
-                    Nothing
     in
     Engine.callGlobal "_check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
-        |> Tuple.first
-        |> List.filterMap warning
+        |> logged LogWarning
 
 
 checkVerbsSuite : Test
 checkVerbsSuite =
-    describe "_check_verbs (Game/SystemHelpers.zak: real registerVerbs' warnings)"
+    describe "_check_verbs (Delores/SystemHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
                     |> Expect.equal [ "Thing: verb verb_lookat isn't in master_verb_list" ]
-        , test "a verb_ok_* guarding a verb missing from master_verb_list is flagged" <|
+        , test "a can_* guarding a verb missing from master_verb_list is flagged" <|
             \_ ->
-                checkVerbs "{ verb_look_at = function(self): return nil end, verb_ok_pickup = function(self, noun2 = nil): return true end }"
-                    |> Expect.equal [ "Thing: verb_ok_pickup guards verb_pickup, which isn't in master_verb_list" ]
+                checkVerbs "{ verb_look_at = function(self): return nil end, can_pickup = function(self, noun2 = nil): return true end }"
+                    |> Expect.equal [ "Thing: can_pickup guards verb_pickup, which isn't in master_verb_list" ]
         , test "verbs, but no default_verb and none of DEFAULT_VERB_CHAIN" <|
             \_ ->
                 checkVerbs "{ verb_kick = function(self): return nil end }"
@@ -205,7 +220,7 @@ checkVerbsSuite =
                     |> Expect.equal [ "Default verb for Thing must be a defined verb." ]
         , test "a well-formed object gives none: its guard, `_text`/`_desc` labels and other fields aren't verbs" <|
             \_ ->
-                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, verb_ok_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
+                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, can_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
                     |> Expect.equal []
         , test "no verbs at all: its default_verb isn't checked, as in the real one" <|
             \_ ->
@@ -214,13 +229,13 @@ checkVerbsSuite =
         ]
 
 
-{-| Delores (1000, selected, at (10, 20)) and Taylor (1001, at (100, 20),
+{-| Delores (1000, selected, at (10, 20), facing front) and Taylor (1001, at (100, 20),
 used from 10 px to his left), and Delores's items: the camera, the
 bottle, the assignment and a `marker`. What each defines is what the
 tests below need: the camera takes photos of anything without
 `no_photo`; the bottle and Taylor both have `verb_give_to`, each
 accepting the other; the bottle can be tossed anywhere and dropped in
-nothing (no `verb_ok_drop_in`), and tossed only at the assignment.
+nothing (no `can_drop_in`), and tossed only at the assignment.
 `extra` runs last, before the named tables are returned.
 -}
 useWithSource : String -> String
@@ -234,7 +249,7 @@ useWithSource extra =
             Actor.say_line(self, "For me?")
             return nil
         end,
-        verb_ok_give_to = function(self, noun2): return noun2._key == "bottle" end
+        can_give_to = function(self, noun2): return noun2._key == "bottle" end
     })
     let camera = define_inventory("camera", {
         icon = "camera",
@@ -243,7 +258,7 @@ useWithSource extra =
             Actor.say_line(Actor.current(), "Click.")
             return nil
         end,
-        verb_ok_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
+        can_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
     })
     let bottle = define_inventory("bottle", {
         icon = "bottle",
@@ -252,9 +267,9 @@ useWithSource extra =
             Actor.say_line(Actor.current(), "Here.")
             return nil
         end,
-        verb_ok_give_to = function(self, noun2): return noun2 == taylor end,
+        can_give_to = function(self, noun2): return noun2 == taylor end,
         verb_toss = function(self, noun2): return nil end,
-        verb_ok_toss = function(self, noun2): return noun2._key == "assignment" end,
+        can_toss = function(self, noun2): return noun2._key == "assignment" end,
         verb_drop_in = function(self, noun2): return nil end
     })
     let assignment = define_inventory("assignment", { icon = "tasks", name = "my assignment" })
@@ -273,7 +288,7 @@ useWithSource extra =
 {-| The world after `useWithSource` (plus `extra`, run after it), the
 named tables, and the actors `callGlobal` stamps.
 -}
-useWith : String -> { world : World, value : String -> Value, actors : Dict ActorId Actor }
+useWith : String -> { world : World Game, value : String -> Value, actors : Dict ActorId Actor }
 useWith extra =
     let
         ( combined, world ) =
@@ -286,13 +301,13 @@ useWith extra =
     , value = value
     , actors =
         Dict.fromList
-            [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (value "hero") |> Actor.setPosition (vec2 10 20) )
+            [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (value "hero") |> Actor.setPosition (vec2 10 20) |> Actor.setDirection Front )
             , ( 1001, Actor.make 1001 "Taylor" |> Actor.setZakBehavior (value "taylor") |> Actor.setPosition (vec2 100 20) |> useOffset (vec2 -10 0) Left )
             ]
     }
 
 
-{-| `_drag_sentence(item, target)`'s verb, the key of its `noun1`, and its
+{-| `_drop_sentence(item, target)`'s verb, the key of its `noun1`, and its
 label, or `Nothing` for no sentence.
 -}
 dragSentence : String -> String -> Maybe ( String, String, String )
@@ -304,7 +319,7 @@ dragSentence item target =
         field name sentence world =
             Zak.getField name sentence world
     in
-    case Engine.queryGlobal "_drag_sentence" [ ctx.value item, ctx.value target ] ctx.world of
+    case Engine.queryGlobal "_drop_sentence" [ ctx.value item, ctx.value target ] ctx.world of
         Ok ( Table sentence, world ) ->
             case ( Zak.getField "verb" (Table sentence) world, Zak.getField "noun1" (Table sentence) world |> Maybe.andThen (\noun1 -> field "_key" noun1 world), Zak.getField "label" (Table sentence) world ) of
                 ( Just (String verb), Just (String owner), Just (String label) ) ->
@@ -317,101 +332,120 @@ dragSentence item target =
             Nothing
 
 
-{-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
-changes, without `define_actor`'s own, and the world.
+{-| What `Inventory.on_drag(item, target)` gives back.
 -}
-drop : String -> String -> String -> ( List WorldChange, World, { world : World, value : String -> Value, actors : Dict ActorId Actor } )
+onDrag : String -> String -> Maybe Value
+onDrag item target =
+    let
+        ctx =
+            useWith ""
+    in
+    Engine.queryField "Inventory" "on_drag" [ ctx.value item, ctx.value target ] ctx.world
+        |> Maybe.andThen Result.toMaybe
+        |> Maybe.map Tuple.first
+
+
+{-| Drops `item` on `target` (`Inventory.on_drop`, as a thread, as the
+engine runs it) and gives back the errors logged and the world.
+-}
+drop : String -> String -> String -> ( List String, World Game, { world : World Game, value : String -> Value, actors : Dict ActorId Actor } )
 drop extra item target =
     let
         ctx =
             useWith extra
 
-        ( changes, world ) =
-            callGlobal "_on_item_dropped" [ ctx.value item, ctx.value target ] (context ctx.world ctx.actors)
+        world =
+            ctx.world
+                |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                |> Engine.startHandler Engine.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
     in
-    ( List.filter (not << isDefineActorNoise) changes, world, ctx )
+    ( logged LogError world, world, ctx )
 
 
 useWithSuite : Test
 useWithSuite =
-    describe "two-object verbs (Game/SystemHelpers.zak: _drag_sentence / _on_item_dropped)"
-        [ test "_drag_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
+    describe "two-object verbs (Delores: _drop_sentence, Inventory.on_drag / on_drop)"
+        [ test "_drop_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
             \_ ->
                 dragSentence "camera" "taylor"
                     |> Expect.equal (Just ( "verb_take_photo", "camera", "Take photo of Taylor" ))
-        , test "_drag_sentence: the target is tried before the item, for the same verb" <|
+        , test "_drop_sentence: the target is tried before the item, for the same verb" <|
             \_ ->
                 dragSentence "bottle" "taylor"
                     |> Maybe.map (\( verb, owner, _ ) -> ( verb, owner ))
                     |> Expect.equal (Just ( "verb_give_to", "Taylor" ))
-        , test "_drag_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
+        , test "_drop_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
             \_ ->
                 -- Taylor refuses the camera's give_to: only the bottle's toss fits the assignment.
                 ( dragSentence "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dragSentence "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
                     |> Expect.equal ( Just "verb_give_to", Just "verb_toss" )
-        , test "_drag_sentence: a verb with no verb_ok_* never fits, and a verb_ok_* that refuses doesn't either" <|
+        , test "_drop_sentence: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
             \_ ->
-                -- Onto the bottle, the marker could be dropped in (no verb_ok) or tossed
+                -- Onto the bottle, the marker could be dropped in (no can_drop_in) or tossed
                 -- (refused); the camera refuses the marker (no_photo).
                 ( dragSentence "marker" "bottle", dragSentence "camera" "marker" )
                     |> Expect.equal ( Nothing, Nothing )
-        , test "_on_item_dropped, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
+        , test "Inventory.on_drag: the text of what the drop would do, or nil when it would do nothing" <|
+            \_ ->
+                ( onDrag "camera" "taylor", onDrag "camera" "marker" )
+                    |> Expect.equal ( Just (String "Take photo of Taylor"), Just Nil )
+        , test "Inventory.on_drop, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
             \_ ->
                 let
                     -- Taylor has no give_to of his own: only the bottle's fits.
-                    ( changes, world, ctx ) =
-                        drop "taylor.verb_ok_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
+                    ( _, world, ctx ) =
+                        drop "taylor.can_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
-                ( changes, ( exec "verb", exec "noun1", exec "walk_to" ) )
-                    |> Expect.equal ( [ ActorWalkToPosition 1000 (vec2 90 20) Nothing ], ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
-        , test "_on_item_dropped: the target runs the verb whenever it has one, even when only the item's verb_ok_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
+                ( walkTarget 1000 world, ( exec "verb", exec "noun1", exec "walk_to" ) )
+                    |> Expect.equal ( Just (vec2 90 20), ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
+        , test "Inventory.on_drop: the target runs the verb whenever it has one, even when only the item's can_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
             \_ ->
                 let
                     -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
                     -- the bottle's, but Taylor has a give_to, so his runs.
                     ( _, world, ctx ) =
-                        drop "taylor.verb_ok_give_to = function(self, noun2): return false end" "bottle" "taylor"
+                        drop "taylor.can_give_to = function(self, noun2): return false end" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
                 ( exec "noun1", exec "noun2" )
                     |> Expect.equal ( Just (ctx.value "taylor"), Just (ctx.value "bottle") )
-        , test "_on_item_dropped: a target with the verb and no verb_ok_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
+        , test "Inventory.on_drop: a target with the verb and no can_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
             \_ ->
                 let
-                    ( changes, _, _ ) =
+                    ( changes, world, _ ) =
                         drop "taylor.verb_take_photo = function(self, noun2):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
                 in
-                changes
-                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "No pictures!" [] ]
-        , test "_on_item_dropped, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
+                ( changes, directionOf 1000 world, lines world )
+                    |> Expect.equal ( [], Just Right, [ ( 1001, "No pictures!" ) ] )
+        , test "Inventory.on_drop, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
             \_ ->
                 let
-                    ( changes, _, _ ) =
+                    ( changes, world, _ ) =
                         drop "" "camera" "taylor"
                 in
-                changes
-                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1000 "Click." [] ]
-        , test "_on_item_dropped, two items: runs right away, no walk" <|
+                ( changes, directionOf 1000 world, lines world )
+                    |> Expect.equal ( [], Just Right, [ ( 1000, "Click." ) ] )
+        , test "Inventory.on_drop, two items: runs right away, no walk" <|
             \_ ->
                 let
-                    ( changes, _, _ ) =
+                    ( changes, world, _ ) =
                         drop "bottle.verb_toss = function(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
                 in
-                changes |> Expect.equal [ ActorSay 1000 "Gone." [] ]
-        , test "_on_item_dropped with no sentence does nothing" <|
+                ( changes, lines world ) |> Expect.equal ( [], [ ( 1000, "Gone." ) ] )
+        , test "Inventory.on_drop with no sentence does nothing" <|
             \_ ->
                 let
                     ( changes, world, ctx ) =
                         drop "" "camera" "marker"
                 in
-                ( changes, Zak.getField "_exec" (ctx.value "hero") world )
-                    |> Expect.equal ( [], Nothing )
-        , test "_on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
+                ( changes, Zak.getField "_exec" (ctx.value "hero") world, lines world )
+                    |> Expect.equal ( [], Nothing, [] )
+        , test "Game.on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
             \_ ->
                 let
                     ctx =
@@ -420,25 +454,25 @@ useWithSuite =
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
-                    ( changes, _ ) =
-                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                    ( changes, arrived ) =
+                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
-                List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSetDirection 1000 Left, ActorPlayAnimation 1000 "reach_med" False, ActorSay 1000 "Here." [] ]
-        , test "_on_actor_arrived: a pair that stopped fitting during the walk does nothing" <|
+                ( changes, ( directionOf 1000 arrived, animationOf 1000 arrived ), lines arrived )
+                    |> Expect.equal ( [], ( Just Left, Just "reach_med" ), [ ( 1000, "Here." ) ] )
+        , test "Game.on_actor_arrived: a pair that stopped fitting during the walk does nothing" <|
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.verb_ok_give_to = function(self, noun2): return false end"
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.can_give_to = function(self, noun2): return false end"
 
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
-                    ( changes, _ ) =
-                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                    ( changes, arrived ) =
+                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
-                List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSetDirection 1000 Left ]
+                ( changes, directionOf 1000 arrived, lines arrived )
+                    |> Expect.equal ( [], Just Left, [] )
         , test "_face_toward: the larger distance picks the axis (TWP's getFacingToFaceTo), y pointing down" <|
             \_ ->
                 let
@@ -451,16 +485,17 @@ useWithSuite =
                                 Dict.update 1001 (Maybe.map (Actor.setPosition taylorAt)) ctx.actors
                         in
                         callGlobal "_face_toward" [ ctx.value "hero", ctx.value "taylor" ] (context ctx.world actors)
-                            |> Tuple.first
+                            |> Tuple.second
+                            |> directionOf 1000
                 in
-                List.concatMap facing [ vec2 100 20, vec2 -50 30, vec2 15 -40, vec2 0 90 ]
-                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSetDirection 1000 Left, ActorSetDirection 1000 Back, ActorSetDirection 1000 Front ]
+                List.map facing [ vec2 100 20, vec2 -50 30, vec2 15 -40, vec2 0 90 ]
+                    |> Expect.equal [ Just Right, Just Left, Just Back, Just Front ]
         ]
 
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "click → walk → react orchestration (Game/SystemHelpers.zak: exec_sentence / _on_actor_arrived / _call_verb)"
+    describe "click → walk → react orchestration (Delores/SystemHelpers.zak: exec_sentence / Game.on_actor_arrived / _call_verb)"
         [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
@@ -478,10 +513,8 @@ runScriptSuite =
                             """
 
                 in
-                hostEffects state
-                    |> List.filter (\effect -> effect.name == "say_line")
-                    |> List.map .args
-                    |> Expect.equal [ [ Number 1000, String "Hello!" ] ]
+                lines state
+                    |> Expect.equal [ ( 1000, "Hello!" ) ]
         , test "_call_verb falls back to \"Nothing happens.\", said by the acting actor, when the target defines no matching verb function" <|
             \_ ->
                 let
@@ -498,11 +531,9 @@ runScriptSuite =
                             """
 
                 in
-                hostEffects state
-                    |> List.filter (\effect -> effect.name == "say_line")
-                    |> List.map .args
-                    |> Expect.equal [ [ Number 1000, String "Nothing happens." ] ]
-        , test "a verb body raising an error becomes a ScriptError when dispatched through callGlobal, and world is left as it was right before the call" <|
+                lines state
+                    |> Expect.equal [ ( 1000, "Nothing happens." ) ]
+        , test "a verb body raising an error is logged as an error when dispatched through callGlobal, and world is left as it was right before the call" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -525,30 +556,32 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         case changes of
-                            [ ScriptError message ] ->
+                            [ message ] ->
                                 String.contains "is not defined" message |> Expect.equal True
 
                             other ->
-                                Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+                                Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
                     , \_ ->
-                        -- Not raw `state` any more: `callGlobal` refreshes every
-                        -- actor's own live-state snapshot (`Actor.refreshLiveState`)
-                        -- plus `_current_scene` (`Scene.stampCurrent`, against
-                        -- `context`'s own placeholder `scenes`) *before* attempting to
-                        -- dispatch at all -- a real, deliberate part of the state a
-                        -- script runs against, not "effects the failed verb itself
-                        -- queued" (which genuinely still don't survive an
-                        -- error). So the guarantee is "unchanged from right
-                        -- before the call", not "unchanged from the caller's own
-                        -- original state".
-                        newWorld
+                        -- Not raw `state` any more: `callGlobal` puts the actors
+                        -- in the game *before* attempting to
+                        -- dispatch at all -- a real, deliberate part of the
+                        -- state a script runs against, not "effects the failed
+                        -- verb itself queued" (which genuinely still don't
+                        -- survive an error). So the guarantee is "unchanged
+                        -- from right before the call", not "unchanged from the
+                        -- caller's own original state", but for the error
+                        -- it logs.
+                        Zak.takeEffects newWorld
+                            |> Tuple.second
                             |> Expect.equal
-                                (Actor.refreshLiveState actors state
-                                    |> Scene.stampCurrent (Zipper.current (context state actors).scenes)
+                                (state
+                                    |> Zak.updateGame (\g -> { g | actors = Dict.union actors g.actors })
+                                    |> Zak.takeEffects
+                                    |> Tuple.second
                                 )
                     ]
                     ()
-        , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError saying it can't wait there" <|
+        , test "a verb body suspending directly (not inside Thread.start) is logged as an error saying it can't wait there" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -569,11 +602,11 @@ runScriptSuite =
                         callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
-                    [ ScriptError message ] ->
+                    [ message ] ->
                         String.contains "a waiting call must be a statement on its own" message |> Expect.equal True
 
                     other ->
-                        Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+                        Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
         , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (noun1 stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward noun1's use_position" <|
             \_ ->
                 let
@@ -596,12 +629,12 @@ runScriptSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     target =
-                        Actor.make 3006 "Cash Register"
+                        Actor.make 1001 "Cash Register"
                             |> Actor.setZakBehavior targetValue
                             |> useOffset (vec2 50 0) Right
 
                     actors =
-                        Dict.fromList [ ( 1000, hero ), ( 3006, target ) ]
+                        Dict.fromList [ ( 1000, hero ), ( 1001, target ) ]
 
                     ( changes, newWorld ) =
                         callGlobal "exec_sentence" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
@@ -616,7 +649,7 @@ runScriptSuite =
                             |> Maybe.andThen (\execValue -> Zak.getField "noun1" execValue newWorld)
                             |> Expect.equal (Just targetValue)
                     , \_ ->
-                        changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
+                        walkTarget 1000 newWorld |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
         , test "_on_object_clicked, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
@@ -627,7 +660,7 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_look_at"))
-                    , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
+                    , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
         , test "_on_object_clicked, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
@@ -638,7 +671,7 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal Nothing
-                    , \_ -> changes |> List.any isWalk |> Expect.equal False
+                    , \_ -> walkTarget 1000 world |> Expect.equal Nothing
                     ]
                     ()
         , test "_on_verb_chosen: runs the chosen verb through exec_sentence, whatever the default verb (a verb pop-up row)" <|
@@ -649,10 +682,10 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_pick_up"))
-                    , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
+                    , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
+        , test "Game.on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -689,17 +722,17 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSetDirection 1000 Back, ActorSay 1001 "A friendly face." [] ]
+                        ( changes, directionOf 1000 newWorld, lines newWorld )
+                            |> Expect.equal ( [], Just Back, [ ( 1001, "A friendly face." ) ] )
                     , \_ ->
                         Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
+        , test "Game.on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -734,16 +767,16 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSay 1000 "I can't reach that." [] ]
+                        ( changes, lines newWorld )
+                            |> Expect.equal ( [], [ ( 1000, "I can't reach that." ) ] )
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
+        , test "Game.on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -770,6 +803,7 @@ runScriptSuite =
                         Actor.make 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.setPosition (vec2 1000 1000)
+                            |> Actor.setDirection Front
 
                     taylor =
                         Actor.make 1001 "Taylor"
@@ -780,16 +814,16 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "Too far to tell, but it's something." [] ]
+                        ( changes, directionOf 1000 newWorld, lines newWorld )
+                            |> Expect.equal ( [], Just Right, [ ( 1001, "Too far to tell, but it's something." ) ] )
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived skips dispatch entirely (no ScriptError, no say_line) when the target became untouchable while the actor was walking there" <|
+        , test "Game.on_actor_arrived skips dispatch entirely (no error, no say_line) when the target became untouchable while the actor was walking there" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -815,23 +849,23 @@ runScriptSuite =
                             |> Actor.setPosition (vec2 10 20)
 
                     taylor =
-                        Actor.make 1000 "Taylor"
+                        Actor.make 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
                             |> useOffset (vec2 10 20) Right
                             |> Actor.setInteractive False
 
                     actors =
-                        Dict.fromList [ ( 1000, hero ), ( 1000, taylor ) ]
+                        Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
-                    [ \_ -> List.filter (not << isDefineActorNoise) changes |> Expect.equal []
+                    [ \_ -> ( changes, lines newWorld ) |> Expect.equal ( [], [] )
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
+        , test "Game.on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
             \_ ->
                 let
                     ( value, state0 ) =
@@ -840,65 +874,29 @@ runScriptSuite =
                     hero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior value
 
-                    ( changes, _ ) =
-                        callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
+                    ( changes, arrived ) =
+                        callGame "on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
-                List.filter (not << isDefineActorNoise) changes |> Expect.equal []
-        , test "dispatching a verb through callGlobal stamps _current_scene onto the global frame with the current scene's own zakBehavior value" <|
-            \_ ->
-                let
-                    ( value, state ) =
-                        runWithState
-                            """
-                            return define_actor("Taylor", {
-                                verb_look_at = function(self): return nil end
-                            })
-                            """
-
-                    ( sceneTable, state1 ) =
-                        Zak.newTable [] state
-
-                    scene =
-                        Scene.make "Diner" |> Scene.setZakBehavior sceneTable
-
-                    actor =
-                        Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
-
-                    ( _, newWorld ) =
-                        callGlobal "_call_verb"
-                            [ value, value, String "verb_look_at", Nil ]
-                            { actors = Dict.singleton 1000 actor
-                            , world = state1
-                            , scenes = Zipper.singleton scene
-                            , currentActorId = Just 1000
-                            }
-                in
-                Zak.getGlobal "_current_scene" newWorld
-                    |> Expect.equal (Just sceneTable)
+                ( changes, lines arrived ) |> Expect.equal ( [], [] )
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
             \_ ->
                 let
-                    ( result, _ ) =
+                    ( result, state ) =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
                             return Actor.current()
                             """
+                    hero =
+                        Zak.getGlobal "Delores" state
                 in
-                result |> Expect.notEqual Nil
-        , test "Actor.current() before anything has ever called Actor.select is a real UndefinedName error, not nil or a crash" <|
+                Just result |> Expect.equal hero
+        , test "Actor.current() before anything has ever called Actor.select is an error, not nil or a crash" <|
             \_ ->
-                let
-                    state1 =
-                        (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
-                in
-                case Zak.run "return Actor.current()" state1 of
-                    Err error ->
-                        Zak.errorProblem error |> Expect.equal (UndefinedName "_current_actor")
-
-                    other ->
-                        Expect.fail ("expected UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
+                Zak.run "return Actor.current()" freshWorld
+                    |> Result.mapError Zak.errorProblem
+                    |> Expect.equal (Err (Problem "Actor.current: no actor is selected yet (Actor.select)"))
         ]
 
 
@@ -922,14 +920,17 @@ walkFacingSuite =
                     , \_ -> arrived.direction |> Expect.equal Back
                     ]
                     ()
-        , test "a walk with a facing to where the actor already stands turns it right away" <|
+        , test "a walk with a facing to where the actor already stands is still a walk: it turns, and arrives, on the next update" <|
             \_ ->
-                Actor.make 1000 "Hero"
-                    |> Actor.walkTo (vec2 0 0) [] (vec2 0 0) (Just Left)
-                    |> Expect.all
-                        [ .direction >> Expect.equal Left
-                        , Motor.isWalking >> Expect.equal False
-                        ]
+                let
+                    walking =
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 0 0) (Just Left)
+
+                    ( arrived, after ) =
+                        Motor.update 0.016 walking
+                in
+                ( ( walking.direction, Motor.isWalking walking ), ( arrived, after.direction, Motor.isWalking after ) )
+                    |> Expect.equal ( ( Right, True ), ( True, Left, False ) )
         ]
 
 
@@ -1034,24 +1035,22 @@ offsetSuite =
         , test "placing into another scene also stops a slide under way" <|
             \_ ->
                 Actor.setScene 3 fireball
-                    |> Motor.slide (vec2 -58 0) 1 Curve.Linear
+                    |> Motor.slide (vec2 -58 0) 1 Ease.linear
                     |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4
                     |> Motor.update 0.5
                     |> Tuple.second
                     |> .offset
                     |> Expect.equal (vec2 0 0)
-        , test "the stamped _position is the unshifted one" <|
+        , test "Actor.position is the unshifted one" <|
             \_ ->
                 let
                     ( value, state ) =
-                        runWithState "return define_object(\"fireball\", {})"
-
-                    stamped =
-                        Actor.refreshLiveState (Dict.singleton 3005 (Actor.setZakBehavior value fireball)) state
+                        runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3005\nreturn fireball"
                 in
-                Zak.getField "_position" value stamped
-                    |> Maybe.andThen (\position -> Zak.getField "x" position stamped)
-                    |> Expect.equal (Just (Number 100))
+                state
+                    |> Zak.setGlobal "fireball" value
+                    |> askAbout [ Actor.setZakBehavior value fireball ] "return Actor.position(fireball).x"
+                    |> Expect.equal (Ok (Number 100))
         ]
 
 
@@ -1145,7 +1144,7 @@ walkboxPathfindingSuite =
 
 
 {-| Exercises `Actor.anchor`'s default (the feet, 45px below the center)
-against a real costume size (`Game/SpriteSheets/Delores.json`'s own, uniform
+against a real costume size (`Delores/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's *feet*, not its
 sprite-center, and `(0,0)` (no costume) stays a no-op, matching this
@@ -1196,18 +1195,15 @@ anchorSuite =
         ]
 
 
-{-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
-snapshot onto every actor's own `zakBehavior` table right before verb
-dispatch (`Engine.callGlobal`), and `Actor.is_walking`/`is_talking`/
-`position`/`facing`/`in_scene` (`Engine.Actor.natives`) are pure Zak
-source reading those reserved fields back -- no new `Zak.nativeFunction` at
-all for the queries themselves. See `design/Engine Implementation.md`'s
-own write-up of the mechanism.
+{-| The `Actor.*` questions: `position`, `facing`, `in_scene`,
+`use_position`, `is_interactive`, `is_walking`, `is_talking`,
+`is_animating` and `state` read the actor in the game
+(`Engine.Natives.Actor`).
 -}
 queryStateSuite : Test
 queryStateSuite =
-    describe "Actor.refreshLiveState / the live-state query natives"
-        [ test "a facing lock: walking still changes the real direction underneath, the shown one (and _direction) stays locked, and unlocking shows the real one" <|
+    describe "The Actor.* questions"
+        [ test "a facing lock: walking still changes the real direction underneath, the shown one (and Actor.facing) stays locked, and unlocking shows the real one" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1220,17 +1216,15 @@ queryStateSuite =
                             |> Actor.setFacingLock (Just Front)
                             |> Actor.walkTo (vec2 100 0) [] (vec2 0 0) Nothing
 
-                    stamped =
-                        Actor.refreshLiveState (Dict.singleton 1000 locked) state
                 in
                 Expect.all
                     [ \_ -> locked.direction |> Expect.equal Left
                     , \_ -> Actor.shownDirection locked |> Expect.equal Front
-                    , \_ -> Zak.getField "_direction" value stamped |> Expect.equal (Just (String "Front"))
+                    , \_ -> askAbout [ locked ] "return Actor.facing(Dave)" state |> Expect.equal (Ok (String "Front"))
                     , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
                     ]
                     ()
-        , test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, scene-placed actor" <|
+        , test "a walking, talking, scene-placed actor: every question reads the game" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1244,141 +1238,76 @@ queryStateSuite =
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
                             |> Actor.setDirection Back
-
-                    newState =
-                        Actor.refreshLiveState (Dict.singleton 1000 actor) state
                 in
-                Expect.all
-                    [ \_ ->
-                        Zak.getField "_position" value newState
-                            |> Maybe.andThen (\posValue -> Zak.getField "x" posValue newState)
-                            |> Expect.equal (Just (Number 10))
-                    , \_ ->
-                        Zak.getField "_position" value newState
-                            |> Maybe.andThen (\posValue -> Zak.getField "y" posValue newState)
-                            |> Expect.equal (Just (Number 20))
-                    , \_ -> Zak.getField "_scene" value newState |> Expect.equal (Just (Number 3))
-                    , \_ -> Zak.getField "_is_walking" value newState |> Expect.equal (Just (Bool True))
-                    , \_ -> Zak.getField "_is_talking" value newState |> Expect.equal (Just (Bool True))
-                    , \_ -> Zak.getField "_is_animating" value newState |> Expect.equal (Just (Bool True))
-                    , \_ -> Zak.getField "_direction" value newState |> Expect.equal (Just (String "Back"))
-                    ]
-                    ()
-        , test "_position reflects the actor's own costumeSize, anchor-adjusted, not raw actor.position -- confirms stampActor genuinely composes absAnchor with costumeSize, not just passing actor.position through (real bug this closes: Main.elm's actor.position is a sprite's center, not its feet, so a plain pass-through made every proximity check off by roughly half a costume's height)" <|
+                askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d %s %s %s %s %s %s\", [p.x, p.y, Actor.in_scene(Taylor, { _id = 3 }), Actor.in_scene(Taylor, { _id = 4 }), Actor.facing(Taylor), Actor.is_walking(Taylor), Actor.is_talking(Taylor), Actor.is_animating(Taylor)])" state
+                    |> Expect.equal (Ok (String "10 20 true false Back true true true"))
+        , test "Actor.position is the actor's feet: its position anchor-adjusted for its costume's size, not the sprite's center (every proximity check would be off by about half a costume's height otherwise)" <|
             \_ ->
                 let
                     ( value, state ) =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
+                    -- The default anchor puts a 100px-tall costume's
+                    -- feet 45px below `position`, at (10, 65).
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-                            -- The default anchor puts a 100px-tall
-                            -- costume's feet 45px below `position`, at
-                            -- (10, 65), driven by the cached field
-                            -- `stampActor` reads instead of a mock resolver.
-                            |> (\a -> { a | costumeSize = Just (vec2 0 100) })
-
-                    newState =
-                        Actor.refreshLiveState (Dict.singleton 1000 actor) state
+                            |> Actor.setCostume "taylor"
                 in
-                Expect.all
-                    [ \_ ->
-                        Zak.getField "_position" value newState
-                            |> Maybe.andThen (\posValue -> Zak.getField "x" posValue newState)
-                            |> Expect.equal (Just (Number 10))
-                    , \_ ->
-                        Zak.getField "_position" value newState
-                            |> Maybe.andThen (\posValue -> Zak.getField "y" posValue newState)
-                            |> Expect.equal (Just (Number 65))
-                    ]
-                    ()
-        , test "stamps _state from the object's state label, nil when it has none" <|
+                state
+                    |> Zak.updateGame (\g -> { g | costumeSizes = Dict.singleton "taylor" (vec2 0 100) })
+                    |> askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", [p.x, p.y])"
+                    |> Expect.equal (Ok (String "10 65"))
+        , test "Actor.state reads the object's state label, nil when it has none" <|
             \_ ->
                 let
                     ( value, state ) =
-                        runWithState "return define_object(\"door\", {})"
+                        runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn door"
 
                     door =
                         Actor.make 3002 "door" |> Actor.setZakBehavior value
 
-                    stateField actor =
-                        Actor.refreshLiveState (Dict.singleton 3002 actor) state
-                            |> (\newState -> Zak.getField "_state" value newState)
+                    stateOf actor =
+                        state
+                            |> Zak.setGlobal "door" value
+                            |> askAbout [ actor ] "return Actor.state(door)"
                 in
-                ( stateField door, stateField (Actor.setState "open" Animation.Settled door) )
-                    |> Expect.equal ( Just Nil, Just (String "open") )
-        , test "stamps _is_interactive from the object's interactive flag" <|
+                ( stateOf door, stateOf (Actor.setState "open" Animation.Settled door) )
+                    |> Expect.equal ( Ok Nil, Ok (String "open") )
+        , test "Actor.is_interactive reads the object's interactive flag" <|
             \_ ->
                 let
                     ( value, state ) =
-                        runWithState "return define_object(\"bankDoor\", {})"
+                        runWithState "let bankDoor = define_object(\"bankDoor\", {})\nbankDoor._id = 3005\nreturn bankDoor"
 
                     door =
                         Actor.make 3005 "bankDoor" |> Actor.setZakBehavior value
 
-                    stamped actor =
-                        Actor.refreshLiveState (Dict.singleton 3005 actor) state
-                            |> (\newState -> Zak.getField "_is_interactive" value newState)
+                    ask actor =
+                        state
+                            |> Zak.setGlobal "bankDoor" value
+                            |> askAbout [ actor ] "return Actor.is_interactive(bankDoor)"
                 in
-                ( stamped door, stamped (Actor.setInteractive False door) )
-                    |> Expect.equal ( Just (Bool True), Just (Bool False) )
-        , test "an actor with no zakBehavior at all is skipped -- no crash, state genuinely unchanged" <|
-            \_ ->
-                let
-                    ( _, state ) =
-                        runWithState "return nil"
-
-                    actor =
-                        Actor.make 1005 "Ghost"
-                in
-                Actor.refreshLiveState (Dict.singleton 1005 actor) state
-                    |> Expect.equal state
-        , test "refreshLiveState reuses the same _position/_use_position heap cell across repeated calls, not allocating a fresh one every time -- safe to call every tick, not just at click/arrival-dispatch time" <|
+                ( ask door, ask (Actor.setInteractive False door) )
+                    |> Expect.equal ( Ok (Bool True), Ok (Bool False) )
+        , test "Actor.position gives a new table on every call: one a script keeps doesn't change as the actor moves on" <|
             \_ ->
                 let
                     ( value, state0 ) =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
-                    actorAt10 =
+                    taylor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 10 20)
-
-                    state1 =
-                        Actor.refreshLiveState (Dict.singleton 1000 actorAt10) state0
-
-                    firstPositionValue =
-                        Zak.getField "_position" value state1
-
-                    actorAt99 =
-                        actorAt10 |> Actor.setPosition (vec2 99 88)
-
-                    state2 =
-                        Actor.refreshLiveState (Dict.singleton 1000 actorAt99) state1
-
-                    secondPositionValue =
-                        Zak.getField "_position" value state2
                 in
-                Expect.all
-                    [ \_ ->
-                        -- The same table both times (two table references
-                        -- are `==` exactly when they're the same table) --
-                        -- the second stamp updated the first table in
-                        -- place rather than making a new one per frame,
-                        -- the concrete regression this test guards against.
-                        firstPositionValue |> Expect.equal secondPositionValue
-                    , \_ ->
-                        secondPositionValue
-                            |> Maybe.andThen (\posValue -> Zak.getField "x" posValue state2)
-                            |> Expect.equal (Just (Number 99))
-                    , \_ ->
-                        secondPositionValue
-                            |> Maybe.andThen (\posValue -> Zak.getField "y" posValue state2)
-                            |> Expect.equal (Just (Number 88))
-                    ]
-                    ()
+                state0
+                    |> withActors [ taylor ]
+                    |> Zak.run "let kept = Actor.position(Taylor)\nreturn nil"
+                    |> Result.mapError Zak.errorProblem
+                    |> Result.andThen (Tuple.second >> askAbout [ Actor.setPosition (vec2 99 88) taylor ] "return String.format(\"%d %d\", [kept.x, Actor.position(Taylor).x])")
+                    |> Expect.equal (Ok (String "10 99"))
         , test "Actor.use_position reads the resolved use place: a Relative one from the actor's position, a Fixed one as it is" <|
             \_ ->
                 let
@@ -1386,10 +1315,7 @@ queryStateSuite =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
                     useOf actor =
-                        Actor.refreshLiveState (Dict.singleton 1000 actor) state0
-                            |> Zak.run "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", [use.x, use.y, use.direction])"
-                            |> Result.map Tuple.first
-                            |> Result.mapError Zak.errorProblem
+                        askAbout [ actor ] "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", [use.x, use.y, use.direction])" state0
 
                     taylor =
                         Actor.make 1000 "Taylor"
@@ -1400,20 +1326,23 @@ queryStateSuite =
                 , useOf (taylor |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back }))
                 ]
                     |> Expect.equal [ Ok (String "15 18 Left"), Ok (String "252 120 Back") ]
-        , test "_scene is Nil for an actor with no sceneId (never placed)" <|
+        , test "Actor.in_scene is false for an actor in no scene (never placed)" <|
             \_ ->
                 let
                     ( value, state ) =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
-
-                    actor =
-                        Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
-
-                    newState =
-                        Actor.refreshLiveState (Dict.singleton 1000 actor) state
                 in
-                Zak.getField "_scene" value newState |> Expect.equal (Just Nil)
-        , test "Actor.is_walking/is_talking/facing/position read the live snapshot end to end, through a real verb dispatch" <|
+                askAbout [ Actor.make 1000 "Taylor" |> Actor.setZakBehavior value ] "return Actor.in_scene(Taylor, { _id = 3 })" state
+                    |> Expect.equal (Ok (Bool False))
+        , test "a question on an actor the game doesn't have is an error, as TWP's natives fail when sqactor finds none" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState "return define_actor(\"Taylor\", { health = 100 })"
+                in
+                askAbout [] "return Actor.position(Taylor)" state
+                    |> Expect.equal (Err (Problem "the game has no actor with id 1000"))
+        , test "Actor.is_walking/is_talking/facing/position read the flags and the game end to end, through a real verb dispatch" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1423,22 +1352,12 @@ queryStateSuite =
                                 default_verb = "verb_talk_to",
                                 verb_talk_to = function(self):
                                     # Read before saying anything: say_line
-                                    # sets is_talking at once.
+                                    # makes it talk at once.
                                     let walking = Actor.is_walking(self)
                                     let talking = Actor.is_talking(self)
-                                    if walking:
-                                        Actor.say_line(self, "walking")
-                                    else:
-                                        Actor.say_line(self, "not walking")
-                                    end
-                                    if talking:
-                                        Actor.say_line(self, "talking")
-                                    else:
-                                        Actor.say_line(self, "not talking")
-                                    end
-                                    Actor.say_line(self, Actor.facing(self))
                                     let pos = Actor.position(self)
-                                    Actor.say_line(self, String.from(pos.x) ++ "," ++ String.from(pos.y))
+                                    Actor.say_line(self, "Hi")
+                                    self.seen = String.format("%s %s %s %s %d,%d", [walking, talking, Actor.is_talking(self), Actor.facing(self), pos.x, pos.y])
                                     return nil
                                 end
                             })
@@ -1451,16 +1370,11 @@ queryStateSuite =
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setDirection Back
 
-                    ( changes, _ ) =
+                    ( _, called ) =
                         callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
-                List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal
-                        [ ActorSay 1000 "walking" []
-                        , ActorSay 1000 "not talking" []
-                        , ActorSay 1000 "Back" []
-                        , ActorSay 1000 "10,20" []
-                        ]
+                Zak.getField "seen" value called
+                    |> Expect.equal (Just (String "true false true Back 10,20"))
         , test "querying another actor's own live state, by its own global binding rather than self/noun2, reflects that actor's real data -- proves the refresh covers the whole dict" <|
             \_ ->
                 let
@@ -1499,16 +1413,16 @@ queryStateSuite =
                     actors =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
 
-                    ( changes, _ ) =
+                    ( _, called ) =
                         callGlobal "_call_verb" [ coronerValue, taylorValue, String "verb_talk_to", Nil ] (context state actors)
                 in
-                List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSay 1001 "coroner walking" [] ]
+                lines called
+                    |> Expect.equal [ ( 1001, "coroner walking" ) ]
         ]
 
 
-{-| `Actor.in_trigger(actor, trigger)`, on the stamped `_position` and
-`_hotspot`. The trigger is the SheriffsOffice's `inJailTrigger`: at
+{-| `Actor.in_trigger(actor, trigger)`, on the actors in the game. The
+trigger is the SheriffsOffice's `inJailTrigger`: at
 (300, 90) with the hotspot `((96,-25),(206,-17))`, so (396, 65) to
 (506, 73) in the scene.
 -}
@@ -1539,10 +1453,7 @@ inTriggerSuite =
                         |> Actor.setScene 3
                         |> adjust
             in
-            Actor.refreshLiveState (Dict.fromList [ ( 1000, taylor ), ( 1001, trigger ) ]) state
-                |> Zak.run "return Actor.in_trigger(taylor, trigger)"
-                |> Result.map Tuple.first
-                |> Result.mapError Zak.errorProblem
+            askAbout [ taylor, trigger ] "return Actor.in_trigger(taylor, trigger)" state
 
         run source =
             Zak.run source (Tuple.second (runWithState "return nil"))
@@ -1572,15 +1483,14 @@ inTriggerSuite =
             \_ ->
                 inTrigger (vec2 450 70) 4 identity
                     |> Expect.equal (Ok (Bool False))
-        , test "before the game has stamped them, false" <|
+        , test "actors the game doesn't have are an error" <|
             \_ ->
-                runWithState "let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(taylor, trigger)"
-                    |> Tuple.first
-                    |> Expect.equal (Bool False)
+                run "return Actor.in_trigger({ _id = 1500 }, { _id = 1501 })"
+                    |> Expect.equal (Err (Problem "the game has no actor with id 1500"))
         , test "an actor that isn't a table is a TypeError" <|
             \_ ->
                 run "let trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(1, trigger)"
-                    |> Expect.equal (Err (TypeError { expected = "an actor table", got = Number 1 }))
+                    |> Expect.equal (Err (TypeError { expected = "an actor table (with an id field)", got = Number 1 }))
         , test "wrong argument count" <|
             \_ ->
                 run "return Actor.in_trigger()"
@@ -1589,10 +1499,11 @@ inTriggerSuite =
 
 
 {-| Delores, selected and standing, runs `verb` on a target through
-`_call_verb` (as `_on_actor_arrived` does once she has arrived). `setup`
-is Zak defining `target` (it can use `hero`). Returns the animations she
-plays: those queued by the call itself (a started thread runs at once, up
-to its first wait), then those `REACH_TIME` (0.25 s) later.
+`_call_verb` (as `Game.on_actor_arrived` does once she has arrived). `setup`
+is Zak defining `target` (it can use `hero`). Returns the animation she
+plays because of the call itself (a started thread runs at once, up to
+its first wait), then the one she plays `REACH_TIME` (0.25 s) later, each
+only if it changed.
 -}
 reachAnimations : String -> String -> ( List String, List String )
 reachAnimations setup verb =
@@ -1610,43 +1521,26 @@ reachAnimations setup verb =
         targetValue =
             Zak.getField "target" combined state0 |> Maybe.withDefault Nil
 
-        actors =
-            Dict.fromList
-                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue ) ]
+        standing =
+            Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
-        ( changes, dispatched ) =
-            callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 actors)
+        ( _, dispatched ) =
+            callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 (Dict.singleton 1000 standing))
 
-        first =
-            List.filterMap
-                (\change ->
-                    case change of
-                        ActorPlayAnimation _ name _ ->
-                            Just name
+        ( _, later ) =
+            Zak.tick 0.25 dispatched
 
-                        _ ->
-                            Nothing
-                )
-                changes
+        animation world =
+            Game.actor 1000 (Zak.game world) |> Maybe.andThen .animation
 
-        animations state =
-            Zak.takeEffects state
-                |> Tuple.mapFirst
-                    (List.filterMap
-                        (\effect ->
-                            case effect of
-                                Effect "play_animation" [ _, String name, _ ] ->
-                                    Just name
+        changedTo before after =
+            if animation after /= before then
+                animation after |> Maybe.map .name |> Maybe.map List.singleton |> Maybe.withDefault []
 
-                                _ ->
-                                    Nothing
-                        )
-                    )
-
-        ( second, _ ) =
-            Zak.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
+            else
+                []
     in
-    ( first, second )
+    ( changedTo standing.animation dispatched, changedTo (animation dispatched) later )
 
 
 object : String -> String
@@ -1656,7 +1550,7 @@ object fields =
 
 reachSuite : Test
 reachSuite =
-    describe "The reach before a verb (Game/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
+    describe "The reach before a verb (Delores/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"
@@ -1708,23 +1602,14 @@ reachSuite =
                     actors =
                         Dict.fromList [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (field "hero") ) ]
 
-                    ( changes, pickedUp ) =
+                    ( _, pickedUp ) =
                         callGlobal "_call_verb" [ field "hero", field "bottle", String "verb_pick_up", Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        changes
-                            |> List.filter (not << isDefineActorNoise)
-                            |> List.filterMap
-                                (\change ->
-                                    case change of
-                                        ActorSetState _ state _ ->
-                                            Just state
-
-                                        _ ->
-                                            Nothing
-                                )
-                            |> Expect.equal [ "gone" ]
+                        Game.actor 1001 (Zak.game pickedUp)
+                            |> Maybe.andThen .state
+                            |> Expect.equal (Just "gone")
                     , \_ ->
                         Engine.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
                             |> Result.map Tuple.first
@@ -1734,18 +1619,22 @@ reachSuite =
         ]
 
 
-{-| `Thread.wait_while_walking`/`Thread.wait_while_talking` -- real content
-in `Game/SystemHelpers.zak` extending the real, heap-backed `Thread`
-table with two new fields (not native Elm code -- see that file's own
-header). Drives the actual `refreshLiveState`-then-`tick` order
-`Main.elm`'s own `tickZak` now uses every frame, rather than calling
-`Zak.tick` alone, since that's the real mechanism these two
-functions depend on to ever see a change.
+{-| One frame's tick, with these actors in the game, where the waits read
+them.
 -}
-threadHelpersSuite : Test
-threadHelpersSuite =
-    describe "Thread.wait_while_walking / Thread.wait_while_talking (Game/SystemHelpers.zak: content extending the real Thread table)"
-        [ test "wait_while_walking suspends while the actor's live _is_walking snapshot is true, and resumes once a later refresh shows it stopped" <|
+tickWith : Dict ActorId Actor -> Float -> World Game -> ( List Zak.Error, World Game )
+tickWith actors dt world =
+    Zak.tick dt (Zak.updateGame (\g -> { g | actors = actors }) world)
+
+
+{-| `Thread.wait_while_walking`, `wait_while_talking` and
+`wait_while_animating` (`Engine.Natives.Thread`): their conditions read the
+actors in the game (`tickWith`).
+-}
+actorWaitsSuite : Test
+actorWaitsSuite =
+    describe "Thread.wait_while_walking / wait_while_talking / wait_while_animating"
+        [ test "wait_while_walking waits while the actor walks, and the thread carries on once it has stopped" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -1773,23 +1662,21 @@ threadHelpersSuite =
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
 
-                    -- One frame later, still walking -- refreshLiveState (as
-                    -- tickZak now does every frame) then tick: the loop must
-                    -- re-suspend, not finish.
+                    -- One frame later, still walking: the thread keeps
+                    -- waiting.
                     ( _, stillWaitingState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
+                        tickWith (Dict.singleton 1000 walkingHero) 1.0 dispatchState
 
                     stillWaiting =
                         Zak.getField "done" heroValue stillWaitingState
 
                     -- Next frame: the walk motor is gone (a fresh actor
-                    -- record, never walked) -- refreshLiveState stamps
-                    -- _is_walking = false before this tick runs.
+                    -- record, never walked).
                     stoppedHero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     ( _, resumedState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
+                        tickWith (Dict.singleton 1000 stoppedHero) 1.0 stillWaitingState
 
                     afterStopped =
                         Zak.getField "done" heroValue resumedState
@@ -1799,7 +1686,41 @@ threadHelpersSuite =
                     , \_ -> Expect.equal (Just (Bool True)) afterStopped
                     ]
                     ()
-        , test "walk_to then wait_while_walking waits, though the walk is only applied next frame" <|
+        , test "a wait on an actor the game doesn't have ends" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let start_waiting = function(self):
+                                Thread.start(function():
+                                    Thread.wait_while_walking(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { hero = hero, start_waiting = start_waiting }
+                            """
+
+                    heroValue =
+                        Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
+
+                    walkingHero =
+                        Actor.make 1000 "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+
+                    ( _, dispatchState ) =
+                        callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
+
+                    -- The game no longer has her.
+                    ( _, resumedState ) =
+                        tickWith Dict.empty 1.0 dispatchState
+                in
+                Zak.getField "done" heroValue resumedState
+                    |> Expect.equal (Just (Bool True))
+        , test "wait_while_walking waits at least until the next frame, when a walk_to just before is under way" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -1825,15 +1746,15 @@ threadHelpersSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     standingState =
-                        Actor.refreshLiveState (Dict.singleton 1000 standingHero) state0
+                        state0
 
                     ( _, dispatchState ) =
                         callGlobal "walk_and_wait" [ heroValue ] (context standingState (Dict.singleton 1000 standingHero))
 
-                    -- The next refresh corrects the guess: still not
-                    -- walking, so the wait ends.
+                    -- The walk never happened (the actor here never
+                    -- walks): the wait ends on the next frame.
                     ( _, resumedState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 standingHero) dispatchState)
+                        tickWith (Dict.singleton 1000 standingHero) 1.0 dispatchState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
@@ -1865,7 +1786,7 @@ threadHelpersSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     silentState =
-                        Actor.refreshLiveState (Dict.singleton 1000 silentHero) state0
+                        state0
 
                     ( _, dispatchState ) =
                         callGlobal "say_and_wait" [ heroValue ] (context silentState (Dict.singleton 1000 silentHero))
@@ -1906,13 +1827,13 @@ threadHelpersSuite =
                         Actor.setAnimation "flare_up_down" Animation.Settled resting
 
                     ( _, dispatchState ) =
-                        callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
+                        callGlobal "flare_and_wait" [ fireballValue ] (context state0 (Dict.singleton 3005 resting))
 
                     ( _, stillFlaringState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
+                        tickWith (Dict.singleton 3005 flaring) 1.0 dispatchState
 
                     ( _, settledState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 settled) stillFlaringState)
+                        tickWith (Dict.singleton 3005 settled) 1.0 stillFlaringState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue dispatchState)
@@ -1963,7 +1884,7 @@ threadHelpersSuite =
                             ]
 
                     ( _, probedState ) =
-                        callGlobal "probe" [ heroValue, otherValue ] (context (Actor.refreshLiveState actors state0) actors)
+                        callGlobal "probe" [ heroValue, otherValue ] (context state0 actors)
                 in
                 [ "a", "b", "c", "d", "e", "f", "g" ]
                     |> List.map (\name -> Zak.getField name heroValue probedState)

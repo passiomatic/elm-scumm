@@ -1,0 +1,225 @@
+# ----------------------------------------------------------------------------
+#
+#  CoronersOffice: the morgue, with the Tron 3000™ machines and the
+#  Coroner; reached from CityHall's `coronerDoor`. Ported from DeloresDev's
+#  `Scripts/Rooms/CoronersOffice.dinky`; every line is the real game's own
+#  text.
+#
+#  Ported: the flickering office light (its scene light, light 0, goes out
+#  with it), the door, the three Trons, the skeleton, the chart, the
+#  certificate, the three drawers (the third look in one finds Boris's
+#  autopsy report), the Coroner's place, the music and the ambience.
+#
+#  Not ported, and why:
+#    - talking to the Coroner: his dialogue is a yack, and yacks aren't
+#      ported. He says nothing yet (`Actors.zak`).
+#    - `heardAbout("ai")`/`heardAbout("boris")`, the clues: no story
+#      globals yet. The lines that go with them are ported.
+#    - `enter`'s reset of the Sheriff/Coroner puzzle: commented out in the
+#      real game too.
+#
+#  `tronTrigger` (an empty `triggerEnter`), `faceTronHalEyeLit` and the
+#  other objects in `CoronersOffice.json` (the Tron lights, labels and
+#  reports, the spots, the bookshelf, the fingerprint kits) have no script
+#  in the real game either; they stay JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `CoronersOffice`
+# as a global itself.
+let defineCoronersOffice = function():
+    # Real `addCoronerDrawerVerbs`: the drawer verbs (`is_drawer`), with
+    # the Coroner's own look-at and look-in in place of the generic ones.
+    # Looks in any of the three count together, on the scene.
+    let coroner_drawer = function(name, reach):
+        return define_object(name, {
+            name = "drawer",
+            article = "a",
+            reach = reach,
+            is_drawer = true,
+            boris_drawer = false,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Just a drawer.")
+                return nil
+            end,
+            verb_look_in = function(self):
+                if Actor.state(self) != OPEN:
+                    self.verb_look_at(self)
+                else if self.boris_drawer:
+                    Actor.say_line(Delores, "Just the odd coroner report about the murder of Boris.", "Which couldn't have happened.")
+                else:
+                    CoronersOffice.lookin_drawers = CoronersOffice.lookin_drawers + 1
+                    if CoronersOffice.lookin_drawers == 3:
+                        self.boris_drawer = true
+                        # heardAbout("boris") -- not ported: no story globals yet
+                        Actor.say_line(Delores, "Weird? There is an autopsy report for a murder last year of someone named Boris?", "There hasn't been a murder in Thimbleweed Park for twenty years.")
+                    else:
+                        Actor.say_line(Delores, Random.pick(["Just some old coroner files.", "Lots of old files.", "Bunch of badly organized files."]))
+                    end
+                end
+                return nil
+            end
+        })
+    end
+
+    let CoronersOffice = define_scene("CoronersOffice", {
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "cityhall",
+        ambient_sound = Sounds.ambient_coroner,
+
+        looked_at_trons = 0,
+        lookin_drawers = 0,
+
+        enter = function(self, from_door):
+            self.flicker_light(self)
+            # Reset each time.
+            self.looked_at_trons = 0
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # Real `flickerLight`: the office light is on for 1 to 8 seconds,
+        # then out for a moment. The gurney's lit art follows it, which the
+        # light's own `stateChange` does in the real game. The real one
+        # starts the gurney `"unlit"`, which it has no art for (nothing
+        # drawn until the first flicker); here it starts `OFF`, as the
+        # light does. Its thread belongs to the scene, so it stops when
+        # Delores leaves it.
+        flicker_light = function(self):
+            let light = self.officeLight
+            let gurney = self.coronersGurney
+            Actor.set_state(light, OFF)
+            Actor.set_state(gurney, OFF)
+            Thread.start(function():
+                while true:
+                    Thread.wait_for(Random.number(0.05, 0.1))
+                    Actor.set_state(light, ON)
+                    Actor.set_state(gurney, ON)
+                    Scene.enable_light(Scene.current(), 0)
+                    Sound.play_at(Sounds.flicker_fluorescent_quick, light)
+                    Thread.wait_for(Random.number(1.0, 8.0))
+                    Actor.set_state(light, OFF)
+                    Actor.set_state(gurney, OFF)
+                    Scene.disable_light(Scene.current(), 0)
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `lookAtTrons`: each look at a Tron says the next line.
+        look_at_trons = function(self, tron):
+            self.looked_at_trons = self.looked_at_trons + 1
+            let count = self.looked_at_trons
+            if count == 1:
+                Actor.say_line(Delores, "These things were creepy. I'm glad they were deactivated.")
+            else if count == 2:
+                Actor.say_line(Delores, "They should serve as a warning about the dangers of AI.")
+            else if count == 3:
+                Actor.say_line(Delores, "Scary to think about Uncle Chuck getting digitized and sucked into his AI creation.")
+            else if count == 4:
+                Actor.say_line(Delores, "I'm glad me and those two federal agents were able to get him out.")
+            else if count == 5:
+                Actor.say_line(Delores, "Of course, he will probably spend the rest of his life in that sanitarium.")
+            else if count == 6:
+                Actor.say_line(Delores, "I shudder to think what would have happened if we hadn't gotten to him in time.")
+                # heardAbout("ai") -- not ported: no story globals yet
+            else:
+                Actor.say_line(Delores, "The Tron 3000™ machines creep me out more than being in the morgue.")
+            end
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Bare `{}`s in the real game; here they need `define_object` so the
+        # scene stamps their ids (`Actor.set_state` in `flicker_light`).
+        coronersGurney = define_object("coronersGurney", {}),
+        officeLight = define_object("officeLight", {}),
+
+        # The game's only door with no open/closed art (`no_animation`):
+        # always used, never opened.
+        door = define_object("door", {
+            name = "door",
+            article = "a",
+            is_door = true,
+            no_animation = true,
+            verb_use_text = "Leave",
+            verb_use_desc = "Leave the Coroner's Office",
+            to_door = function(): return CityHall.coronerDoor end,
+            entered_using = function(self):
+                Actor.walk_to(Actor.current(), CoronersOffice.doorWalkToSpot)
+                return nil
+            end
+        }),
+
+        fingerTron = define_object("fingerTron", {
+            name = "FingerTron 3000™",
+            photo_name = "the FingerTron 3000™",
+            verb_look_at = function(self):
+                CoronersOffice.look_at_trons(CoronersOffice, self)
+                return nil
+            end
+        }),
+
+        bloodTron = define_object("bloodTron", {
+            name = "BloodTron 3000™",
+            photo_name = "the BloodTron 3000™",
+            verb_look_at = function(self):
+                CoronersOffice.look_at_trons(CoronersOffice, self)
+                return nil
+            end
+        }),
+
+        faceTron = define_object("faceTron", {
+            name = "FaceTron 3000™",
+            photo_name = "the FaceTron 3000™",
+            verb_look_at = function(self):
+                CoronersOffice.look_at_trons(CoronersOffice, self)
+                return nil
+            end
+        }),
+
+        skeleton = define_object("skeleton", {
+            name = "skeleton",
+            article = "a",
+            for_story = "bones",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a skeleton!")
+                return nil
+            end
+        }),
+
+        chart = define_object("chart", {
+            name = "chart",
+            article = "a",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Chewy Caramel Center.")
+                return nil
+            end
+        }),
+
+        certificate = define_object("certificate", {
+            name = "certificate",
+            article = "a",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Odd? I didn't know you could mail order for coroner degrees.")
+                return nil
+            end
+        }),
+
+        cabinetD1 = coroner_drawer("cabinetD1", REACH_HIGH),
+        cabinetD2 = coroner_drawer("cabinetD2", REACH_MED),
+        cabinetD3 = coroner_drawer("cabinetD3", REACH_LOW)
+    })
+
+    # The Coroner's `init()` (`DefineActors.dinky`): at his spot, and
+    # Delores talks to him from a step in front of it.
+    Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
+    Actor.set_use_position(Coroner, CoronersOffice.coronerTalkSpot)
+    return nil
+end

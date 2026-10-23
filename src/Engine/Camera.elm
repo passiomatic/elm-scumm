@@ -3,6 +3,8 @@ module Engine.Camera exposing
     , at
     , follow
     , init
+    , screenHeight
+    , screenWidth
     , translation
     , update
     )
@@ -26,6 +28,20 @@ import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
+
+
+{-| The game's screen in real pixels: DeloresDev's own window, 1280x720
+(16:9). Fixed, like the real game's: the WebGL canvas is always this
+size, whatever the browser window's.
+-}
+screenWidth : Float
+screenWidth =
+    1280
+
+
+screenHeight : Float
+screenHeight =
+    720
 
 
 {-| How fast a following camera eases toward the actor's feet (`update`):
@@ -69,17 +85,26 @@ type Mode
     | WithPosition Vec2
 
 
-{-| A camera of `width`x`height` (scene-space pixels) over a scene of
-`sceneWidth`x`sceneHeight`, parked at the scene's center.
+{-| The camera over `scene`, drawn at its `pixelScale`: the screen
+divided by the scale, in scene pixels. Every scene is authored so that its
+full height fits (`size.y * pixelScale` is 720); a wider one pans
+horizontally, a narrower one just fits. Parked at the scene's center.
 -}
-init : Float -> Float -> Float -> Float -> Camera
-init width height sceneWidth sceneHeight =
+init : { scene | pixelScale : Int, size : Vec2 } -> Camera
+init { pixelScale, size } =
+    let
+        width =
+            screenWidth / toFloat pixelScale
+
+        height =
+            screenHeight / toFloat pixelScale
+    in
     { width = width
     , height = height
-    , maxDeltaX = maxDelta sceneWidth width
-    , maxDeltaY = maxDelta sceneHeight height
-    , center = vec2 (sceneWidth / 2) (sceneHeight / 2)
-    , mode = WithPosition (vec2 (sceneWidth / 2) (sceneHeight / 2))
+    , maxDeltaX = maxDelta size.x width
+    , maxDeltaY = maxDelta size.y height
+    , center = vec2 (size.x / 2) (size.y / 2)
+    , mode = WithPosition (vec2 (size.x / 2) (size.y / 2))
     }
         |> clampCenter
 

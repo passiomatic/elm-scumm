@@ -1,0 +1,167 @@
+# ----------------------------------------------------------------------------
+#
+#  Vista: the lookout over Thimbleweed, with the hotel, the circus, the
+#  factory and the Mansion mansion in the distance; reached from
+#  QuickiePalOutside's `vistaDoor`. Ported from DeloresDev's
+#  `Scripts/Rooms/Vista.dinky`; every line is the real game's own text.
+#
+#  Ported: the way back to town, the "country" exit Delores won't take,
+#  every object's look-at and photo fields, the music and the ambience.
+#
+#  Not ported, and why:
+#    - blowing up the mansion: activating the strange device
+#      (`Inventory.dinky:496-552`) is a cutscene. `sploded` stays false;
+#      the mansion's computed fields already follow it.
+#
+#  The other objects in `Vista.json` (`quickiePalDoor2`, `triggerPath`,
+#  the Sheriff and player spots, the bush, the grass, the lights and
+#  signs) have no script in the real game either; they stay JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `Vista` as a
+# global itself.
+let defineVista = function():
+    let Vista = define_scene("Vista", {
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "vista",
+        ambient_sound = Sounds.ambient_county,
+
+        enter = function(self, from_door):
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        quickiePalDoor1 = define_object("quickiePalDoor1", {
+            name = "town",
+            no_photo = true,
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, QuickiePalOutside.vistaDoor)
+                return nil
+            end,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "There's the Quickie Pal down there, flashing away.")
+                return nil
+            end
+        }),
+
+        countyExit = define_object("countyExit", {
+            name = "country",
+            no_photo = true,
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                Actor.say_line(Delores, "I shouldn't dilly-dally by walking down into the country.", once("Vista.countyExit.walk_to", "Natalie is counting on me for those photographs."))
+                return nil
+            end
+        }),
+
+        trafficCone = define_object("trafficCone", {
+            name = "traffic cone",
+            article = "a",
+            for_story = "road_safety",
+            photo_reach = REACH_LOW,
+            verb_look_at = function(self):
+                MainStreet.trafficCone1.verb_look_at(MainStreet.trafficCone1)
+                return nil
+            end
+        }),
+
+        circus = define_object("circus", {
+            name = "circus",
+            photo_name = "the circus",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "I love the circus!", once("Vista.circus.look_at", "I need to make sure I see Ransome the Clown's show before I go back to MMucasFlem Games."))
+                return nil
+            end
+        }),
+
+        circus2 = define_object("circus2", {
+            name = "circus",
+            photo_name = "the circus",
+            verb_look_at = function(self):
+                Vista.circus.verb_look_at(Vista.circus)
+                return nil
+            end
+        }),
+
+        hotelTop = define_object("hotelTop", {
+            name = "hotel",
+            photo_name = "the Edmund Hotel",
+            for_story = "hotel",
+            verb_look_at = function(self):
+                Vista.hotel.verb_look_at(Vista.hotel)
+                return nil
+            end
+        }),
+
+        hotel = define_object("hotel", {
+            name = "hotel",
+            photo_name = "the Edmund Hotel",
+            for_story = "hotel",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's the old Edmund Hotel.", once("Vista.hotel.look_at", "That was Uncle Chuck's pride and joy until the bank repossessed it when he was committed to the sanitarium."))
+                return nil
+            end
+        }),
+
+        factory = define_object("factory", {
+            name = "factory",
+            photo_name = "the factory",
+            bad_story = ["pillow_bears", "That's where they'll make PillowBears™, but I think an image of a PillowBear™ is a better photo."],
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's nice to see the factory ramping up again to make PillowBears™.", once("Vista.factory.look_at", "Looks like Dad is working late again."))
+                return nil
+            end
+        }),
+
+        # Blown up by the strange device (not ported yet), which sets
+        # `sploded` and clears `bad_story`.
+        mansion = define_object("mansion", {
+            sploded = false,
+            name = function(self):
+                if self.sploded:
+                    return "radioactive crater"
+                end
+                return "Edmund Mansion mansion"
+            end,
+            photo_name = function(self):
+                if self.sploded:
+                    return "a radioactive crater"
+                end
+                return "our old Mansion mansion"
+            end,
+            for_story = function(self):
+                if self.sploded:
+                    return "mansion"
+                end
+                return nil
+            end,
+            bad_story = ["mansion", "The Mansion mansion is in great shape. I need a photo for home demolition."],
+            verb_look_at = function(self):
+                if self.sploded:
+                    Actor.say_line(Delores, "It's like Thimbleweed's own private Chernobyl.")
+                else:
+                    Actor.say_line(Delores, "My old home before it was repossessed by the bank.")
+                end
+                return nil
+            end
+        }),
+
+        radioStation = define_object("radioStation", {
+            name = "radio station",
+            photo_name = "the radio station",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "KSCUM plays all the hits.")
+                return nil
+            end
+        })
+    })
+    return nil
+end

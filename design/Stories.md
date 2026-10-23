@@ -58,31 +58,31 @@ Most puzzles exist to make a story's subject photographable.
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Story state: `Game/Note.zak`, `String.split` in elm-zak, `FORCE_STORY`, reading the assignment as a stand-in | done |
-| 2 | Photos: `Inventory.photo`, the rest of `camera.take_photo` | done |
+| 1 | Story state: `Delores/Note.zak`, `String.split` in elm-zak, `FORCE_STORY`, reading the assignment as a stand-in | done |
+| 2 | Photos: `Items.photo`, the rest of `camera.take_photo` | done |
 | 3 | Content: the story fields (`for_story`, `bad_story`, `photo_name`, `photo_reach`, `no_photo`, `article`, `is_trash`, `keep_photo`) on the four ported scenes' objects and actors, and the MainStreet subjects they need | done |
 | later | With the Nickel: Natalie's review and turn-in, persisting `completed_stories`, the real assignment close-up | |
 
 ### Phase 1: what's where
-- **`Game/Note.zak`.** A plain `Note` table (DeloresDev's Note is a close-up room, which we don't have), so calls keep DeloresDev's shape: `Note.is_active_story(...)`. Its state is private, in `_`-prefixed globals.
+- **`Delores/Note.zak`.** A plain `Note` table (DeloresDev's Note is a close-up room, which we don't have), so calls keep DeloresDev's shape: `Note.is_active_story(...)`. Its state is private, in `_`-prefixed globals.
   - **Functions:** `create_stories(force_story)`, `active_stories()` (a copy), `story_text(story)`, `is_active_story`, `is_story_photographed`, `is_story_in`, `take_photo`, `is_done`, `total_completed_count`, `total_tasks_count`, `total_left_to_turn_in`, `save_game`.
   - **`is_active_story(nil)`** is `false`, for a subject without a story.
 - **`String.split(string, separator)`** (elm-zak) splits the comma lists. Dinky's `strsplit` takes a single-character marker; ours takes any separator.
-- **`Game/Boot.zak`:**
+- **`Delores/Boot.zak`:**
   - `include("Note.zak")`;
   - `main()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
 - **`FORCE_STORY`** (DeloresDev's `DEBUG(force_story)`) adds a sixth story, to test a story that isn't dealt. A misspelled name stops boot with `FORCE_STORY: '<name>' is not a valid story.`
-- **Reading the assignment** (`Inventory.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
+- **Reading the assignment** (`Items.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
 
 ### Phase 2: what's where
-- **`Inventory.camera.verb_take_photo`** (`Game/Inventory.zak`) is DeloresDev's `takePhoto`:
+- **`Items.camera.verb_take_photo`** (`Delores/Items.zak`) is DeloresDev's `takePhoto`:
   - **refusals:** no film, or a subject already photographed (`_photos_taken`, keyed on the subject's `_key`, `_scene_id`, photo name and `for_story`), with "them" for an actor (`is_actor`);
-  - **the new photo:** a `Table.clone` of `Inventory.photo`, with `photo_of` (the article and `_photo_name`: `photo_name`, else `name`), `photo_of_key`, `photo_good`, `keep_photo` and `photo_for_story`;
+  - **the new photo:** a `Table.clone` of `Items.photo`, with `photo_of` (the article and `_photo_name`: `photo_name`, else `name`), `photo_of_key`, `photo_good`, `keep_photo` and `photo_for_story`;
   - **the shot, with input off:** an item turns her around; `photo_no_move` turns her to `photo_dir` (a direction) or towards the subject (`_face_toward`); otherwise she walks to the subject. Then the `take_photo_*` animations at `photo_reach`, the `start_taking_photo`/`done_taking_photo` hooks (called as `subject.hook(subject, photo)`), and the photo goes into the inventory;
   - **scoring:** each story of `for_story` goes to `Note.take_photo`. An active one says a "good shot" line. Otherwise she says the first `bad_story` hint (one pair or a list, told apart with `is_string`) whose story is active and not photographed yet;
   - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
-- **`Inventory.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
-- **`is_actor(value)`** (`Game/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
+- **`Items.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
+- **`is_actor(value)`** (`Delores/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
 
 ### Phase 3: what's where
 - **The four scenes** carry DeloresDev's story fields on every object that has them. The full list is in each scene's file, next to the object.
@@ -93,8 +93,8 @@ Most puzzles exist to make a story's subject photographable.
 - **Items:** the bottle is "trash" too.
 - **Characters:** Lenore's photo name; Chuckie refuses a photo until he gets a present (his own `verb_take_photo`).
 - **Two-object verbs,** two fixes to match DeloresDev, both needed by Chuckie:
-  - `_drag_sentence`: the label comes from the noun whose `verb_ok_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
-  - `_call_verb`: `noun1` runs a two-object verb when it has no `verb_ok_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `verb_ok_*`.
+  - `_drag_sentence`: the label comes from the noun whose `can_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
+  - `_call_verb`: `noun1` runs a two-object verb when it has no `can_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `can_*`.
 
 ### Divergences, deliberate
 - **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.

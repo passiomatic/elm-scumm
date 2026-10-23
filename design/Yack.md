@@ -7,7 +7,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 
 This is a research log, not a finished spec. It separates what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior.
 
-Status: nothing is implemented yet. `Game/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
+Status: nothing is implemented yet. `Delores/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
 
 # Summary
 
@@ -196,7 +196,7 @@ The argument is always `"File"` or `"File:label"`. `selectedActor` is the player
 | `Scripts/Rooms/StartScreen.dinky:25-26` | `startYack(delores, natalie, "Natalie:start_assignment")`, then `breakwhileyacking()`, inside a cutscene |
 | `Scripts/Rooms/Diner.dinky:191` | `startYack(delores, sandy, "Sandy:start_first_time")` |
 
-Our copies of the MainStreet and Diner calls are in `Game/Scenes/MainStreet.dinky:370-371` and `Game/Scenes/Diner.dinky:191`.
+Our copies of the MainStreet and Diner calls are in `Delores/Scenes/MainStreet.dinky:370-371` and `Delores/Scenes/Diner.dinky:191`.
 
 ## How yack lines use Dinky
 
@@ -314,11 +314,14 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
   * A working `waitfor`.
   * Only say lines wait for earlier speech (section 6, question 1).
 * **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`.
+* **Save games** (`design/Save Games.md`, "Yacks"): the once-flags must be saved, except `temponce`.
+  * They're typed engine state, not a Zak global.
+  * Their key must not be the source line, which shifts with every edit. Proposed: dialog name, text id (`SAY(12006, …)`), mode and actor, with label plus position for a choice that has no text id.
 * **Before designing the runtime:** open question 2 (choice index base) needs an answer, ideally by testing the real DeloresDev app. The minor parts of question 1 can be checked in the same session.
 
 # 8. Fit with Zak
 
-Can the yack syntax reuse Zak for its conditions and code, and what in it is unnecessary? This section is based on the 11 files (section 2), the Zak guide (`../elm-zak/guide/language`) and the names already ported in `Game/`.
+Can the yack syntax reuse Zak for its conditions and code, and what in it is unnecessary? This section is based on the 11 files (section 2), the Zak guide (`../elm-zak/guide/language`) and the names already ported in `Delores/`.
 
 **Short answer: yes, but not verbatim.** Every condition and code block in the files can be written in Zak. The text inside them is Dinky, though, and needs porting the same way the `.dinky` → `.zak` scenes were. The yack skeleton (labels, gotos, choice slots, fall-through) has no Zak equivalent, because Zak has no goto, so that part keeps its own line syntax.
 
@@ -339,7 +342,7 @@ Can the yack syntax reuse Zak for its conditions and code, and what in it is unn
 | 5 | **`YACK(x)`, `GLOBAL(x)`, the `init` label, `<-` vs `=`.** Zak globals must be declared with `let` at the top level. A code block compiles to a function body, so a `let` inside it would be local. The YACK names are also one shared namespace: `asked_for_coroner_time` is set up in both Coroner and Sheriff, and read in `CityHall.dinky:20`, `SheriffsOffice.dinky:251-285` and `Boot.dinky:156`. | Make them plain globals, declared once in Zak, the way `hired_lenore_state` already is. Remove the `YACK()`/`GLOBAL()` macros, the `init` labels and `defineYack`. Open question 7 (Leonard's `=`) goes away. |
 | 6 | **`SAY(id,"text")`.** The port doesn't use translation ids (`Actor.say_line(Delores, "Just a drawer.")`). | Use plain `"text"`, so there is no macro pass at all (open question 8). `TR(SAY(id,"^... %d ..."))` + `format` becomes `String.format`. |
 | 7 | **`{ }` and `[ ]` delimiters.** Zak uses `{}` for tables and `[]` for arrays and indexing. The binary's rules ("a block ends at the first line ending in `}`", lazy `\[(.+?)\]`) would break on the first table or array inside a block or condition. No file has one today. | Find the end of each block or condition by bracket matching that skips over strings, not by regex. No syntax change is needed. |
-| 8 | **`[once]` vs Zak's `once()`.** Zak already has a global `once()` function (`Game/SystemHelpers.zak:484`). A bare `once` evaluated as a Zak expression gives a function, not a `Bool`. | Match the keywords exactly first; only other bracket text is treated as Zak. |
+| 8 | **`[once]` vs Zak's `once()`.** Zak already has a global `once()` function (`Delores/SystemHelpers.zak:484`). A bare `once` evaluated as a Zak expression gives a function, not a `Bool`. | Match the keywords exactly first; only other bracket text is treated as Zak. |
 
 ## Unnecessary complexity
 
@@ -390,7 +393,7 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
 1. **The runner is a Zak thread.** Elm only reads and compiles `.yack` files. Code blocks are called as statements inside the thread, so they can wait. `breakwhileyacking` becomes `Thread.join`, and `endYack` becomes `Thread.stop`.
 2. **The menu is an HTML view** placed at the bottom of the scene, growing upward. It lives in Elm next to the other `Ui/` views, not drawn by script as in `YackHelpers.dinky`.
 3. **Choice indexes are 1-based**, as the `_addYackChoice` docs say. We build both ends, so open question 2 no longer blocks anything.
-4. **Our files go in `Game/Yacks/*.yack`**, in the format from section 8.
+4. **Our files go in `Delores/Yacks/*.yack`**, in the format from section 8.
 
 ## Roadmap
 

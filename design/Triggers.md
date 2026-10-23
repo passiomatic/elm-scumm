@@ -10,7 +10,7 @@ Triggers are invisible zones in a room that run script code when the selected ac
 
   DeloresDev's engine source isn't public, so its side comes from the scripts, docs and data. Most of the HTML docs are one line of markup, so they're cited by file and entry, not line.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-07), fetched with `gh`: `roomlib.cpp`, `twp.cpp`, `actorlib.cpp`, `object.{h,cpp}`, `room.{h,cpp}`.
-- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Game/SystemHelpers.zak`, `Game/Scenes/*.json`.
+- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Delores/SystemHelpers.zak`, `Delores/Scenes/*.json`.
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
@@ -111,7 +111,7 @@ Counted over `Scripts/` in DeloresDev:
 
 **Phases 1 and 2 are implemented** (2026-10-07):
 - **Phase 1:** arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`.
-- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Game/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
+- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Delores/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
   - leaving the gas zone westward from the Diner door fires `trigger_leave` once;
   - walking into the hydrant zone says the smell line once; re-entering fires `trigger_enter` again but says nothing, since `smell_count` is 1.
 
@@ -120,14 +120,13 @@ Counted over `Scripts/` in DeloresDev:
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
-  - `_add_undefined_object` (`Game/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
-- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
+  - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
+- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable`, `update`, and `runCrossing`, which runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Main`:**
-  - `SceneEnterFrom` arms the new scene (`Model.triggers`);
-  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing;
-  - `TriggerDisabled` disables one.
-- **`Scene.enable_trigger(trigger, false)`** (`src/Engine/Scene.elm`) queues `disable_trigger`, which becomes `TriggerDisabled`. `true` is an error until re-enabling is decided.
-- **`_on_trigger`** in `Game/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
+  - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
+  - the `updateTriggers` frame step runs after `applyChanges` and runs each crossing (`Trigger.runCrossing`).
+- **`Scene.disable_trigger(trigger)`** (`src/Engine/Natives/Scene.elm`) disables it in the game at once. There's no `enable_trigger` until re-enabling is decided.
+- **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
 
@@ -147,11 +146,11 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
 - **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
-- **New global `_on_trigger(trigger, actor, entered)`** in `Game/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
+- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `Game.on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.
-- **`Actor.in_trigger(actor, trigger)`** (2026-10-19), DeloresDev's `isActorInTrigger`: whether the actor's feet are inside the trigger's hotspot, by the same test as the callbacks, but for any actor (the SheriffsOffice asks about the Sheriff) and any trigger, armed or not, as TWP's `actorInTrigger`. Unlike TWP, an actor in another scene is never in it. The hotspot reaches Zak stamped as `_hotspot` (`Engine.Actor.stampActor`).
+- **`Actor.in_trigger(actor, trigger)`** (2026-10-19), DeloresDev's `isActorInTrigger`: whether the actor's feet are inside the trigger's hotspot, by the same test as the callbacks, but for any actor (the SheriffsOffice asks about the Sheriff) and any trigger, armed or not, as TWP's `actorInTrigger`. Unlike TWP, an actor in another scene is never in it. It reads both actors in the game (`Engine.Natives.Actor`).
 
 ### Elm side
 
@@ -161,7 +160,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - `disable`;
   - a pure `update : Vec2 -> Dict ActorId Actor -> Triggers -> ( List Crossing, Triggers )`, where `Crossing` is `Entered ActorId` or `Left ActorId`.
 
-  The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point stamped as `_position`.
+  The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point `Actor.position` gives.
 - **`Model.triggers`:**
   - re-armed in `SceneEnterFrom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.
@@ -207,4 +206,4 @@ Not part of the first implementation. When it comes, it's built on the same cont
 - **Arming is automatic** (2026-10-07), because DeloresDev's content relies on `_enterObject` arming its triggers. There's no `add_trigger` native.
 - **Scaling triggers are deferred** (2026-10-07). They aren't part of the first implementation; the "Scaling triggers" section above stays as the plan for later.
 
-- **Re-enabling is deferred** (2026-10-07): whether `Scene.enable_trigger(trigger, true)` resets the trigger to "not inside" (proposed) or keeps TWP's behavior. No ported room re-enables a trigger (only BookStore's ladders do), so it's decided when one is ported. Until then, only disabling matters, which `once` needs.
+- **Re-enabling is deferred** (2026-10-07): whether a future `Scene.enable_trigger(trigger)` resets the trigger to "not inside" (proposed) or keeps TWP's behavior. No ported room re-enables a trigger (only BookStore's ladders do), so it's decided when one is ported. Until then, only disabling matters, which `once` needs.

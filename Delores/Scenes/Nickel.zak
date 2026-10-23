@@ -1,0 +1,379 @@
+# ----------------------------------------------------------------------------
+#
+#  Nickel: the Nickel News office, where Natalie types at her desk and
+#  checks Delores's photos; reached from AStreet's `nickelDoor`. Ported
+#  from DeloresDev's `Scripts/Rooms/Nickel.dinky`; every line is the real
+#  game's own text.
+#
+#  Ported: Natalie's typing (her animation, the sound, the paper rolling
+#  through the typewriter), `checkPhotos`, the door (it won't open before
+#  Delores has the camera), the sign, the printing press, the map, the old
+#  photos, the file cabinet with the camera, the sixteen newspaper
+#  headlines, the walkbox behind the desk, the stars' offset, the music
+#  and the ambience.
+#
+#  Not ported, and why:
+#    - the newspaper close-up (`Newspaper.genericNewspaper`): the close-up
+#      scenes aren't ported. Reading a headline has Delores say the
+#      article instead, as AStreet's notes do.
+#    - `heardAbout("franklin")`, the clue: no story globals yet. The lines
+#      that go with it are ported.
+#    - the stars' `twinkleStar`: no twinkling yet.
+#    - Natalie's dialogue: a yack, and yacks aren't ported (`Actors.zak`).
+#      Giving her a photo or the assignment still runs `check_photos`, as
+#      her yack's "see work" does.
+#
+#  `newspaper17` is commented out in the real game. It and the other
+#  objects in `Nickel.json` (the copier and its toner, the radio, the
+#  county map, the paper stacks, the spots, the triggers, ...) are
+#  Thimbleweed Park's and have no script; they stay JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `Nickel` as a
+# global itself.
+let defineNickel = function():
+    # Real `_newspaper_headlines`: each headline and its article.
+    let headlines = [
+        ["Chuck Edmund committed to sanitarium...",
+         "Chuck committed after a psychotic breakdown due to believing he was part of a computer."],
+        ["Willie's violin repair posts record profits...",
+         "Willie's violin repair business is booming due to new BBS ordering and advertising."],
+        ["KSCUM to change music styles...",
+         "Long standing KSCUM radio set to change formats from eclectic rock to esoteric rock."],
+        ["S&D Diner nets another award...",
+         "S&D Diner received another award for their amazing food. Critics all agree, it's the best place to eat in the county."],
+        ["Free commemorative glass at S&D diner...",
+         "In celebration of their latest award, the S&D Diner is giving a free commemorative glass with every purchase."],
+        ["Art by Eltron to re-open as PillowBear™ store...",
+         "The store referred to by locals as Art by Eltron will re-open as a PillowBear™ factory outlet in early May."],
+        ["Quickie Pal bathroom a toxic site...",
+         "Federal agencies have designated the Quickie Pal bathroom a Class 5 toxic site. Clean-up should begin soon."],
+        ["Lenore Edmund evicted...",
+         "After the bank repossessed Chuck Edmund's mansion, Lenore Edmund was evicted while screaming “Do you know who I am!”"],
+        ["Occult oddball Madame Morena tells town...",
+         "I would never curse anyone, that would go beyond even my black magic. Come for the big blow-out sale!"],
+        ["Local nets prestigious job at MmucasFlem Games...",
+         "Delores Edmund seems to have shaken recent family turmoil and is on her way to the top of the game industry!"],
+        ["Mime applauds silently for Ransome...",
+         "While miming that it was the best show he'd ever seen, local Mime stands in line for 4th Ransome show in a row."],
+        ["Local groundskeeper wins White House post...",
+         "Local groundskeeper Doug Braverman is hired by the White House to dig holes in the rose garden."],
+        # The real comment: don't fix the missing period.
+        ["No headline today...",
+         "The Nickel News ran out of ink and cannot publish today's pap"],
+        ["Factory security guard Reyes promoted again...",
+         "After five promotions, security guard and proud father Reyes has been made head of security at the new PillowBear™ factory."],
+        ["Ghost of Franklin haunts Edmund Hotel...",
+         "The ghost of Franklin, Chuck Edmund's brother, is said to haunt the local Edmund Hotel. Pigeon Brothers are on the case."],
+        ["Ransome to receive philanthropy award...",
+         "Citing his various projects benefiting children around the world, the award will be bestowed on Ransome."]
+    ]
+
+    # Real `assignHeadline(obj, headline)`, which each newspaper's `enter`
+    # calls; here each is defined with its headline, which never changes.
+    # `headline` counts from 1. Reading Franklin's ghost (15) makes Delores
+    # react the next time she comes in (`enter`).
+    let newspaper = function(headline):
+        let note = Array.get(headlines, headline - 1)
+        return define_object(String.format("newspaper%d", [headline]), {
+            name = String.upper(note[0]),
+            note = note,
+            photo_name = "a newspaper headline",
+            photo_reach = REACH_LOW,
+            verb_read = function(self):
+                if headline == 15:
+                    Nickel.seen_story = 1
+                end
+                # Newspaper.genericNewspaper(...) -- not ported: the close-ups aren't ported
+                Actor.say_line(Actor.current(), self.note[1])
+                return nil
+            end
+        })
+    end
+
+    let Nickel = define_scene("Nickel", {
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_inside,
+
+        # 1 once Delores has read about Franklin's ghost, 2 once she has
+        # reacted to it.
+        seen_story = 0,
+
+        _typing_sound = nil,
+        _typing_thread = nil,
+
+        enter = function(self, from_door):
+            Scene.hide_walkbox(self, "desk_path")
+            self.start_typing(self)
+            if self.seen_story == 1:
+                self.seen_story = 2
+                # heardAbout("franklin") -- not ported: no story globals yet
+                Actor.say_line(Actor.current(), "Dad? Dead? A ghost?", "That can't be, I had breakfast with him this morning.")
+            end
+
+            # The stars are drawn 30 px further right than their positions.
+            # twinkleStar(...) -- not ported: no twinkling yet
+            for i in Array.range(1, 4):
+                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 30, y = 0 })
+            end
+            Actor.set_offset(self.starB1, { x = 30, y = 0 })
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # Real `startTyping`: Natalie types, and the paper moves on: each
+        # line takes her 3 to 6 seconds and ends with the carriage return;
+        # after six, the sheet rolls back up. The scene runs the paper
+        # (`Scene.start_thread`), as `check_photos` restarts it.
+        start_typing = function(self):
+            let speed = 3.0
+            let paper = self.typewriterPaper
+            self._typing_sound = Sound.play(Sounds.typing)
+            Actor.play_animation(Natalie, "typing", true)
+            Natalie.typing = true
+            if self._typing_thread != nil:
+                Thread.stop(self._typing_thread)
+            end
+            self._typing_thread = Scene.start_thread(function():
+                while true:
+                    for frame in Array.range(1, 6):
+                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Thread.wait_for(Random.number(speed, speed * 2))
+                        Sound.play(Sounds.typing_return)
+                    end
+                    Sound.play(Sounds.typing_roll)
+                    for frame in [5, 4, 3, 2]:
+                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Thread.wait_for(0.05)
+                    end
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `stopTyping`.
+        stop_typing = function(self):
+            if self._typing_sound != nil:
+                Sound.stop(self._typing_sound)
+                self._typing_sound = nil
+            end
+            if self._typing_thread != nil:
+                Thread.stop(self._typing_thread)
+                self._typing_thread = nil
+            end
+            Natalie.typing = false
+            Actor.play_animation(Natalie, "stand_front")
+            return nil
+        end,
+
+        # Real `checkPhotos`: Natalie looks through Delores's photos, says
+        # what she thinks of each, then throws away the ones that aren't
+        # for the assignment (but not one a puzzle needs, `keep_photo`).
+        check_photos = function(self):
+            Actor.say_line(Natalie, Random.pick([
+                "Let's see what you've got...",
+                "Let's take a look at your photos...",
+                "Why don't we take a quick look at your photos..."
+            ]))
+            Thread.wait_while_talking(Natalie)
+            self.stop_typing(self)
+            actor_quick_reach(Delores, REACH_MED)
+            let actor = Actor.current()
+            let good_count = 0
+            let bad_count = 0
+            for photo in get_inventory(actor):
+                if "is_photo" in photo:
+                    Sound.play(Sounds.flip_photo)
+                    Thread.wait_for(0.25)
+                    if Note.is_active_story(photo.photo_for_story):
+                        good_count = good_count + 1
+                        if Note.is_story_in("videogames", photo.photo_for_story) and photo.photo_of_key == "thimbleweedSign":
+                            Actor.say_line(Natalie, "Funny! Very meta! I like this one.")
+                        else if photo.photo_for_story == "editor":
+                            Actor.say_line(Natalie, "I'm very photogenic. Nice one of me.")
+                        else:
+                            Actor.say_line(Natalie, Random.pick(["Good one!", "This is nice!", "Perfect for the story!", "Amazing!"]))
+                        end
+                    else:
+                        bad_count = bad_count + 1
+                        Actor.say_line(Natalie, Random.pick([
+                            "Blurry...", "Poor lighting...", "Not framed well...",
+                            "Uninteresting...", "Mundane...", "Amateurish..."
+                        ]))
+                    end
+                    Thread.wait_while_talking(Natalie)
+                end
+            end
+            if good_count == 0 and bad_count == 0:
+                Actor.say_line(Natalie, "Get out there kid and take some photos.")
+            else if bad_count > good_count:
+                Actor.say_line(Natalie, "Don't feel too bad. It takes a while to master photojournalism.")
+            else if good_count == 1 and bad_count == 0:
+                Actor.say_line(Natalie, "That's a good shot!")
+            else:
+                Actor.say_line(Natalie, "There are some good shots in there!")
+            end
+            Thread.wait_while_talking(Natalie)
+            set_inventory(actor, Array.filter(get_inventory(actor), function(photo):
+                return not ("is_photo" in photo) or Note.is_active_story(photo.photo_for_story) or photo.keep_photo
+            end))
+            if bad_count > 0:
+                Sound.play(Sounds.discard_photos)
+                Actor.say_line(Natalie, "Let me get rid of the bad ones.")
+                Thread.wait_while_talking(Natalie)
+                if good_count > 0:
+                    Actor.say_line(Natalie, "You keep the good ones until you've finished today's work.")
+                    Thread.wait_while_talking(Natalie)
+                end
+            end
+            if good_count != 0 or bad_count != 0:
+                Actor.say_line(Natalie, "Better get out there and take some more photos, we've got a deadline.")
+            end
+            self.start_typing(self)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        door = define_object("door", {
+            name = "door",
+            photo_name = "the Nickel News door",
+            is_door = true,
+            verb_use_text = "Leave",
+            verb_use_desc = "Leave the Nickel",
+            to_door = function(): return AStreet.nickelDoor end,
+            # Real `VERB_PRE(open)`: not without the camera.
+            verb_open = function(self, noun2 = nil):
+                if not in_inventory(Items.camera):
+                    Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
+                    return nil
+                end
+                _base_door.verb_open(self, noun2)
+                return nil
+            end
+        }),
+
+        nickelSign = define_object("nickelSign", {
+            name = "sign",
+            article = "a",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "That sign must be as old as the Nickel News!")
+                return nil
+            end
+        }),
+
+        printingPress = define_object("printingPress", {
+            name = "printing press",
+            article = "a",
+            seen = false,
+            photo_reach = REACH_HIGH,
+            verb_look_at_far = function(self):
+                if self.seen:
+                    Actor.say_line(Actor.current(), "It's an old relic of a bygone era.")
+                else:
+                    self.seen = true
+                    Actor.say_line(Actor.current(),
+                        "Print is dead.",
+                        "Someday it will all be on computers.",
+                        "And Natalie will be out of business.",
+                        "But that's OK because social media will take over as the trusted source of news.")
+                end
+                return nil
+            end
+        }),
+
+        thimbleweedMap = define_object("thimbleweedMap", {
+            name = "map",
+            article = "a",
+            photo_reach = REACH_HIGH,
+            for_story = "thimbleweed_county",
+            bad_story = ["birdeye_view", "This is not how the town would look to a bird."],
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's a map of Thimbleweed County.", once("Nickel.thimbleweedMap.look_at", "I think I can see my house."))
+                return nil
+            end
+        }),
+
+        historicPhotos = define_object("historicPhotos", {
+            name = "old news photos",
+            photo_name = "the old news photos",
+            for_story = "thimbleweed_county,old_timey",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Those are old photos from the Nickel News.", once("Nickel.historicPhotos.look_at", "There is a lot of history in those."))
+                return nil
+            end
+        }),
+
+        # A bare `{}` in the real game; here it needs `define_object` so
+        # the scene stamps its id (`Actor.set_state` in `start_typing`).
+        typewriterPaper = define_object("typewriterPaper", {}),
+
+        # The drawer verbs (`is_drawer`), with the camera inside. On the
+        # first opening and every fourth after it, while the camera is
+        # still there, Delores reminds herself to look in.
+        fileDrawer = define_object("fileDrawer", {
+            name = "file cabinet",
+            article = "a",
+            reach = REACH_HIGH,
+            is_drawer = true,
+            open_count = 0,
+            verb_look_in = function(self):
+                if in_inventory(Items.camera):
+                    Actor.say_line(Actor.current(), "It's empty.")
+                else:
+                    Actor.say_line(Actor.current(), "There's the camera.")
+                    pickup_object(Items.camera, Delores)
+                    actor_quick_reach(Actor.current(), REACH_MED)
+                end
+                return nil
+            end,
+            verb_look_at = function(self):
+                if in_inventory(Items.camera):
+                    Actor.say_line(Actor.current(), "This is where I found the camera. The cabinet is empty now.")
+                else:
+                    Actor.say_line(Actor.current(), "This is where Natalie said the camera should be.", once("Nickel.fileDrawer.look_at", "Must be a treasure trove of old stories in there."))
+                end
+                return nil
+            end,
+            verb_open = function(self, noun2 = nil):
+                _base_drawer.verb_open(self, noun2)
+                let count = self.open_count
+                self.open_count = count + 1
+                if count % 4 == 0 and not in_inventory(Items.camera):
+                    Actor.say_line(Delores, "I should look in the drawer and see if the camera is here, like Natalie said.")
+                end
+                return nil
+            end
+        }),
+
+        newspaper1 = newspaper(1),
+        newspaper2 = newspaper(2),
+        newspaper3 = newspaper(3),
+        newspaper4 = newspaper(4),
+        newspaper5 = newspaper(5),
+        newspaper6 = newspaper(6),
+        newspaper7 = newspaper(7),
+        newspaper8 = newspaper(8),
+        newspaper9 = newspaper(9),
+        newspaper10 = newspaper(10),
+        newspaper11 = newspaper(11),
+        newspaper12 = newspaper(12),
+        newspaper13 = newspaper(13),
+        newspaper14 = newspaper(14),
+        newspaper15 = newspaper(15),
+        newspaper16 = newspaper(16)
+    })
+
+    # Natalie's `init()` (`DefineActors.dinky`): at her typewriter, and
+    # Delores talks to her from in front of the desk.
+    Actor.place_at(Natalie, Nickel, Nickel.typewriterSpot)
+    Actor.set_use_position(Natalie, Nickel.natalieTalkSpot)
+    return nil
+end

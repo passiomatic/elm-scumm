@@ -1,22 +1,36 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `define_actor` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
 
-Most functions here ask the engine for a change and return `nil` right away: the change is applied at the start of the next frame, and the function never waits for it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, wait in a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) on the matching query:
+Most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) calls the matching wait from the [Thread](Thread.md) page: `Thread.wait_while_walking`, `Thread.wait_while_talking`, or `Thread.wait_while_animating`.
 
 ```
 Actor.walk_to(Cook, Kitchen.stove)
-Thread.wait_while(function(): return Actor.is_walking(Cook) end)
+Thread.wait_while_walking(Cook)
 Actor.say_line(Cook, "Order up!")
 ```
 
-The query functions (`position`, `facing`, `is_walking`, ...) read values the engine refreshes every frame. The functions that start or stop a walk, a line, or an animation update `is_walking`, `is_talking`, and `is_animating` at once, so a query right after them already sees the change.
+The query functions (`position`, `facing`, `is_walking`, ...) read the actor as it is now: a query right after a function that starts or stops a walk, a line, or an animation already sees the change.
 
 A few conventions hold for the whole page:
 
 - A **position** is a `{ x, y }` table in scene pixels, with `y` growing downward. A character's position is where its feet are.
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
+
+## Actor.define(name, table)
+
+Adds a new character to the game, with `table` as its own, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+
+```
+Actor.define("Cook", {
+    talk_color = "#c69c6dff",
+    default_costume = "CookAnimation"
+})
+Actor.place_at(Cook, Kitchen, Kitchen.stove)
+```
+
+A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
 
 ## Actor.select(actor)
 
@@ -67,7 +81,7 @@ Starts `actor` walking to `target`, along the scene's walkboxes:
 - an object or a spot: the actor walks to its use position and faces its use direction (see `Actor.use_position`).
 - another actor: the actor stops a little short of it (30 pixels to the side, or 15 above or below), facing it.
 
-`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives.
+`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives; a walk to where the actor already stands arrives on the next frame.
 
 ```
 Actor.walk_to(Cook, Kitchen.stove)
@@ -97,19 +111,20 @@ Actor.stop_walking(Guard)
 True while `actor` is walking.
 
 ```
-Actor.walk_to(Cook, Kitchen.stove)
-Thread.wait_while(function(): return Actor.is_walking(Cook) end)
+if not Actor.is_walking(Cook):
+    Actor.say_line(Cook, "Order up!")
+end
 ```
 
 ## Actor.position(actor)
 
 Where `actor` is in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
 
-The engine updates this same table in place as the actor moves: copy `x` and `y` out of it to keep a position that doesn't change.
+Each call gives a new table, so one you keep stays where the actor was when you asked, even after the actor moves on.
 
 ```
 let spot = Actor.position(Kitchen.stove)
-let start = { x = Actor.position(Hero).x, y = Actor.position(Hero).y }
+let start = Actor.position(Hero)
 ```
 
 ## Actor.use_walkbox_set(actor, use_walkboxes)
@@ -179,8 +194,9 @@ Actor.shut_up()
 True while `actor` is saying a line.
 
 ```
-Actor.say_line(Hero, "Hello?")
-Thread.wait_while(function(): return Actor.is_talking(Hero) end)
+if not Actor.is_talking(Hero):
+    Actor.say_line(Hero, "Hello?")
+end
 ```
 
 ## Actor.play_animation(actor, animation, loop = false)
@@ -200,8 +216,9 @@ Actor.play_animation(Cook, "stand")
 True while `actor` plays an animation other than `"stand"`: a one-off one that isn't over yet, or a looping one.
 
 ```
-Actor.set_state(Kitchen.toaster, "pop")
-Thread.wait_while(function(): return Actor.is_animating(Kitchen.toaster) end)
+if not Actor.is_animating(Kitchen.toaster):
+    Actor.set_state(Kitchen.toaster, "pop")
+end
 ```
 
 ## Actor.set_costume(actor, costume)
@@ -214,21 +231,28 @@ Thread.wait_for(3)
 Actor.set_costume(Hero, "HeroAnimation")
 ```
 
-## Actor.hide_layer(actor, layer, hidden = true)
+## Actor.hide_layer(actor, layer)
 
-Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads). With `false`, shows it instead.
+Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads).
 
 ```
 Actor.hide_layer(Hero, "hat")
 ```
 
-## Actor.show_layer(actor, layer, shown = true)
+## Actor.show_layer(actor, layer)
 
-Shows the layer called `layer` in `actor`'s costume. With `false`, hides it instead.
+Shows the layer called `layer` in `actor`'s costume.
 
 ```
-let wearing_hat = true
-Actor.show_layer(Hero, "hat", wearing_hat)
+Actor.show_layer(Hero, "hat")
+```
+
+## Actor.set_layer_visible(actor, layer, visible)
+
+Shows or hides the layer called `layer` in `actor`'s costume.
+
+```
+Actor.set_layer_visible(Hero, "hat", wearing_hat)
 ```
 
 ## Actor.set_state(object, state, instant = false)
@@ -270,12 +294,28 @@ if not Actor.is_interactive(Kitchen.knife):
 end
 ```
 
-## Actor.set_visible(object, visible)
+## Actor.hide(object)
 
-Shows or hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
+Hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
 
 ```
-Actor.set_visible(Lobby.poster, false)
+Actor.hide(Lobby.poster)
+```
+
+## Actor.show(object)
+
+Shows `object` again.
+
+```
+Actor.show(Lobby.poster)
+```
+
+## Actor.set_visible(object, visible)
+
+Shows or hides `object`, as `Actor.show` and `Actor.hide` do.
+
+```
+Actor.set_visible(Lobby.poster, Random.pick([true, false]))
 ```
 
 ## Actor.set_offset(object, offset, time = 0, curve = "linear")

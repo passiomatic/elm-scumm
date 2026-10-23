@@ -1,0 +1,534 @@
+# ----------------------------------------------------------------------------
+#
+#  Inventory items -- ported from real DeloresDev's own
+#  `Scripts/Inventory.dinky`, which defines every item as a field of an
+#  "Inventory" pseudo-room, so its scripts write `Inventory.bottle`. Here
+#  it's a plain `Items` table instead (no scene needed: an item is never
+#  drawn in a scene), and scripts write `Items.bottle`: the item, not
+#  something already in an inventory. Icons are frame names
+#  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
+#
+#  Ported so far: the two items Delores starts with (real
+#  `StartScreen.dinky`: the assignment, plus the camera, which takes
+#  photos), the photos it takes, the bottle she can pick up in AStreet,
+#  the glass, the ThimbleCon poster, the Ransome candy dispenser and the
+#  screwdriver -- see
+#  `design/Inventory.md` for
+#  the phases, and `design/Stories.md` for the photos.
+#
+# ----------------------------------------------------------------------------
+
+# Real `photos_taken` (`Inventory.dinky:8`): a key per subject the camera
+# has photographed, so none is photographed twice.
+const _photos_taken = []
+
+# What a photo of `subject` shows: its `photo_name`, or else its `name`,
+# either one possibly computed.
+let _photo_name = function(subject):
+    let name = Table.get_default(subject, "photo_name", nil)
+    if name == nil:
+        name = Table.get_default(subject, "name", "")
+    end
+    return get_value(subject, name)
+end
+
+const Items = {
+    # Real `assignment` (`Inventory.dinky:291-306`).
+    assignment = define_inventory("assignment", {
+        icon = "tasks",
+        name = "my assignment",
+        # No `default_verb`, as in the real one: `_default_verb` picks
+        # `verb_read`, the first of its chain this item has.
+
+        # Stand-in: the real one opens the `Note` close-up, the assignment
+        # sheet listing this session's stories with a check mark on the
+        # photographed ones. There are no close-ups yet, so Delores reads
+        # the list out; "Got it." stands in for the check mark (our text,
+        # not DeloresDev's). Not ported: "It's too dark to read in here."
+        # in the dark Bathroom.
+        verb_read = function(self):
+            Actor.say_line(Actor.current(), Array.map(Note.active_stories(), function(story):
+                if Note.is_story_photographed(story):
+                    return String.format("%s. Got it.", [Note.story_text(story)])
+                end
+                return String.format("%s.", [Note.story_text(story)])
+            end))
+            return nil
+        end
+    }),
+
+    # Real `camera` (`Inventory.dinky:91-259`): `verb_check`, and taking a
+    # photo by dragging the camera onto something (`verb_take_photo`).
+    camera = define_inventory("camera", {
+        icon = "polaroid_camera",
+        name = "camera",
+        shots_left = 10,
+        default_verb = "verb_check",
+
+        verb_check = function(self):
+            # DeloresDev calls `sayLine` twice here, so the second line
+            # replaces the first at once; one call with both lines says
+            # both, as intended.
+            Actor.say_line(Actor.current(), "It's my trusting SnapTron3000™.",
+                String.format("I have %d shots left.", [self.shots_left]))
+            return nil
+        end,
+
+        # Real `VERB_OK(takephoto)`: anything without `no_photo`.
+        can_take_photo = function(self, subject):
+            return not ("no_photo" in subject)
+        end,
+
+        # Real `takePhoto(subject)`. `verb_take_photo` is in
+        # `verb_no_walk_to`, so the sentence itself doesn't walk; this
+        # does, with input off, as the real one does:
+        #   1. Out of film, or a subject already photographed: a line,
+        #      and no shot.
+        #   2. Walk up to the subject; or, for `photo_no_move`, turn
+        #      towards its `photo_dir` (or the subject); or, for an item,
+        #      turn around. Then the `take_photo_*` animations at the
+        #      subject's `photo_reach` height.
+        #   3. A new photo (`Items.photo`, cloned) goes into the
+        #      inventory, "of" the subject.
+        #   4. Each story in the subject's `for_story` goes to `Note`. On
+        #      an active one, a "good shot" line; otherwise the subject's
+        #      `bad_story` hint, if one fits.
+        #
+        # Not ported yet: the assignment's bounce (`bounceInventory`),
+        # the dark Bathroom's refusal, and `DEBUG(unlimited_photos)`/
+        # `DEBUG(retake_photos)`. Delores walks to the subject's use
+        # position, not to where DeloresDev shoots from (the object's
+        # `usepos2`, or a `<key>PhotoSpot`): how to port `usepos2` is
+        # still undecided.
+        # `subject.photo_taken`, which DeloresDev sets, is skipped: no
+        # script reads it.
+        verb_take_photo = function(self, subject):
+            let actor = Actor.current()
+            if self.shots_left == 0:
+                Actor.say_line(actor, "I don't have any film left! Maybe I should go see Natalie.")
+                return nil
+            end
+
+            let subject_name = _photo_name(subject)
+            let story = get_value(subject, Table.get_default(subject, "for_story", nil))
+
+            # Real `photos_taken`: the same subject (same key, scene, name
+            # and story) is only photographed once. A changed name or
+            # story makes it a new subject.
+            let taken_key = String.format("%s/%s/%s/%s", [subject._key, Table.get_default(subject, "_scene_id", 0), subject_name, story])
+            if taken_key in _photos_taken:
+                if is_actor(subject):
+                    Actor.say_line(actor, "I already took a photo of them.")
+                else:
+                    Actor.say_line(actor, "I already took a photo of that.")
+                end
+                return nil
+            end
+            Array.push(_photos_taken, taken_key)
+
+            let photo = Table.clone(Items.photo)
+            photo.photo_of_key = subject._key
+            let article = get_value(subject, Table.get_default(subject, "article", "a"))
+            if article == nil or article == "" or "photo_name" in subject:
+                photo.photo_of = subject_name
+            else:
+                photo.photo_of = String.format("%s %s", [article, subject_name])
+            end
+            photo.photo_good = Note.is_active_story(story)
+            photo.keep_photo = get_value(subject, Table.get_default(subject, "keep_photo", false))
+
+            Thread.with_input_off(function():
+                if in_inventory(subject):
+                    Actor.face(actor, BACK)
+                    Thread.wait_while_walking(actor)
+                    Thread.wait_while_talking(actor)
+                    Thread.wait_for(0.1)
+                else:
+                    if "photo_no_move" in subject:
+                        let direction = get_value(subject, Table.get_default(subject, "photo_dir", nil))
+                        # `photo_dir` is a direction, or the subject itself
+                        # to turn towards it.
+                        if is_string(direction):
+                            Actor.face(actor, direction)
+                        else:
+                            _face_toward(actor, subject)
+                        end
+                    else:
+                        Actor.walk_to(actor, subject)
+                        Thread.wait_while_talking(actor)
+                        Thread.wait_while_walking(actor)
+                    end
+                end
+                let height = "med"
+                let reach = get_value(subject, Table.get_default(subject, "photo_reach", REACH_MED))
+                if reach == REACH_HIGH:
+                    height = "high"
+                end
+                if reach == REACH_LOW:
+                    height = "low"
+                end
+                Actor.play_animation(actor, String.format("take_photo_out_%s", [height]))
+                Thread.wait_while_animating(actor)
+                Actor.play_animation(actor, String.format("take_photo_hold_%s", [height]))
+                if is_function(Table.get_default(subject, "start_taking_photo", nil)):
+                    subject.start_taking_photo(subject, photo)
+                end
+                Thread.wait_for(0.5)
+                Actor.play_animation(actor, String.format("take_photo_shot_%s", [height]))
+                Sound.play(Sounds.take_photo)
+                Scene.flash(COLOR_WHITE, 0.25)
+                Thread.wait_while_animating(actor)
+                Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
+                Thread.wait_while_animating(actor)
+                pickup_object(photo)
+                Actor.play_animation(actor, "stand", true)
+                if is_function(Table.get_default(subject, "done_taking_photo", nil)):
+                    subject.done_taking_photo(subject, photo)
+                end
+                return nil
+            end)
+
+            let said_good = false
+            if story != nil:
+                photo.photo_for_story = story
+                for one in String.split(story, ","):
+                    Note.take_photo(one)
+                end
+                if Note.is_active_story(story):
+                    said_good = true
+                    # bounceInventory(Items.assignment) -- not ported yet
+                    Actor.say_line(actor, Random.pick([
+                        "That's a good shot!",
+                        "Natalie will love this one!",
+                        "This is perfect for the story!"
+                    ]))
+                end
+            end
+
+            # The subject's hint: one `[story, line]` pair or a list of
+            # them; the first whose story is on the assignment and not
+            # photographed yet.
+            if not said_good:
+                let bad_story = Table.get_default(subject, "bad_story", nil)
+                if is_array(bad_story) and not photo.photo_good:
+                    if is_string(bad_story[0]):
+                        bad_story = [bad_story]
+                    end
+                    for hint in bad_story:
+                        if Note.is_active_story(hint[0]) and not Note.is_story_photographed(hint[0]):
+                            Actor.say_line(actor, hint[1])
+                            break
+                        end
+                    end
+                end
+            end
+
+            self.shots_left = self.shots_left - 1
+            if self.shots_left == 2:
+                Thread.wait_while_talking(actor)
+                Actor.say_line(actor, "I only have two shots left.")
+            end
+            if self.shots_left == 1:
+                Thread.wait_while_talking(actor)
+                Actor.say_line(actor, "I only have one shot left, I better make it count.")
+            end
+            return nil
+        end
+    }),
+
+    # Real `photo` (`Inventory.dinky:261-288`): the template every shot
+    # clones (`camera.verb_take_photo`), so each photo is its own item,
+    # "of" its own subject. The fields below are filled in on the clone.
+    photo = define_inventory("photo", {
+        icon = "photo1",
+        name = "photo",
+        article = "a",
+        is_photo = true,
+        # What it shows ("the bank sign"), and the subject's `_key`.
+        photo_of = nil,
+        photo_of_key = nil,
+        # The subject's `for_story`, when it has one.
+        photo_for_story = nil,
+        # Its story was on the assignment when it was taken.
+        photo_good = false,
+        # The subject's `keep_photo`: needed for a puzzle, so never
+        # thrown away (the bank sign's, shown to Lenore).
+        keep_photo = false,
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), String.format("It's a photo of %s.", [self.photo_of]))
+            return nil
+        end,
+
+        # Real `VERB_OK(toss)`: into anything `is_trash`.
+        can_toss = function(self, noun2 = nil):
+            if noun2 == nil:
+                return false
+            end
+            return get_value(noun2, Table.get_default(noun2, "is_trash", false))
+        end,
+
+        verb_toss = function(self, noun2):
+            let actor = Actor.current()
+            if self.photo_good or self.keep_photo:
+                Actor.stop_walking(actor)
+                if self.keep_photo:
+                    # "not necessarily a good photo, but needed for a
+                    # puzzle (like the photo of the teller job)"
+                    Actor.say_line(actor, "I'd better hold onto this one.")
+                else:
+                    Actor.say_line(actor, Random.pick([
+                        "I'd better hold onto this one.",
+                        "Natalie will want this one.",
+                        "This was a great shot. I'm keeping it."
+                    ]))
+                end
+            else:
+                remove_inventory(self)
+                Sound.play_at(Sounds.toss_trash, noun2)
+            end
+            return nil
+        end
+    }),
+
+    # Real `glass` (`Inventory.dinky:15-87`). Sandy gives it to Delores,
+    # empty, in her dialogue; Main Street's hydrant fills it with polluted
+    # water (`verb_fill`), which dissolves the Alleyway poster's glue.
+    # Not ported: `for_story`/`bad_story`'s use (no stories yet).
+    glass = define_inventory("glass", {
+        filled_with = nil,
+        looked_at = false,
+        drink_count = 0,
+        for_story = function(self):
+            if self.filled_with == "water":
+                return "bad_water"
+            end
+            return nil
+        end,
+        bad_story = ["bad_water", "A photo of an empty glass isn't good enough."],
+
+        icon = function(self):
+            if self.filled_with != nil:
+                return "glass_with_water"
+            end
+            return "glass"
+        end,
+        name = function(self):
+            if self.filled_with == "water":
+                if self.looked_at:
+                    return "glass of polluted water"
+                end
+                return "glass of water"
+            end
+            return "empty glass"
+        end,
+        photo_name = function(self):
+            if self.filled_with == "water":
+                if self.looked_at:
+                    return "a glass of polluted water"
+                end
+                return "a glass of water"
+            end
+            return "an empty glass"
+        end,
+
+        verb_look_at = function(self):
+            if self.filled_with != nil:
+                self.looked_at = true
+                Actor.say_line(Actor.current(), "It's a glass of polluted water!")
+            else:
+                Actor.say_line(Actor.current(), "It's an empty glass.")
+            end
+            return nil
+        end,
+
+        can_drink = function(self, noun2 = nil):
+            return self.filled_with != nil and not Table.get_default(Actor.current(), "on_ladder", false)
+        end,
+
+        # The fourth time, she drinks it. DeloresDev runs that part as a
+        # cutscene; here it runs with input off until cutscenes exist.
+        verb_drink = function(self):
+            let actor = Actor.current()
+            self.drink_count = self.drink_count + 1
+            if self.drink_count < 4:
+                Actor.face(actor, FRONT)
+                Actor.say_line(actor, Random.pick([
+                    "I don't think that's smart.",
+                    "I can barely stand the smell!",
+                    "That's not a good idea."
+                ]))
+                return nil
+            end
+            self.fill_with(self, nil)
+            Thread.with_input_off(function():
+                Actor.face(actor, BACK)
+                Actor.say_line(actor, "Ok, here goes.")
+                Thread.wait_for(0.25)
+                Thread.wait_while_talking(actor)
+                Actor.play_animation(actor, "drinking_start")
+                Thread.wait_while_animating(actor)
+                let drinking = Sound.play_at(Sounds.drinking, actor)
+                Actor.play_animation(actor, "drinking_loop", true)
+                Thread.wait_while_sound(drinking)
+                Thread.wait_for(5.5)
+                Actor.play_animation(actor, "drinking_end")
+                Thread.wait_while_animating(actor)
+                Actor.face(actor, RIGHT)
+                Actor.set_costume(actor, "DeloresVomitAnimation")
+                Actor.play_animation(actor, "vomit")
+                Thread.wait_for(0.5)
+                Sound.play_at(Sounds.vomit, actor)
+                Actor.say_line(actor, Random.pick(["*huurrrll*", "*bleeeuuurrrggghh*", "*raaaaaallllllllllffff*"]))
+                Thread.wait_while_animating(actor)
+                Actor.set_costume(actor, "DeloresAnimation")
+                Thread.wait_for(1)
+                Actor.say_line(actor, "*sigh*")
+                Thread.wait_for(2)
+                Actor.face(actor, FRONT)
+                Actor.say_line(actor, "I feel better now.")
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `filledWith(stuff)`: `nil` empties it. Renamed, since Zak
+        # can't have a field and a function both called `filled_with`.
+        fill_with = function(self, stuff):
+            self.filled_with = stuff
+            if stuff != nil:
+                self.bad_story = nil
+            else:
+                self.bad_story = ["bad_water", "A photo of an empty glass isn't good enough."]
+            end
+            return nil
+        end
+    }),
+
+    # Real `thimbleconPoster` (`Inventory.dinky:607-616`): what pulling the
+    # Alleyway poster down gives.
+    thimbleconPoster = define_inventory("thimbleconPoster", {
+        icon = "thimblecon_poster",
+        name = "ThimbleCon poster",
+        article = "a",
+        for_story = "thimblecon",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I'm sure it will be a collectible in 30 years.")
+            return nil
+        end
+    }),
+
+    # Real `bottle` (`Inventory.dinky:358-386`) -- only `verb_look_at` so
+    # far; its `verb_give_to` (to Leonard, for the nickel deposit) needs
+    # two-noun verbs and Leonard himself.
+    bottle = define_inventory("bottle", {
+        icon = "bottle",
+        name = "bottle",
+        article = "a",
+        for_story = "trash",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "Smells like bum.")
+            return nil
+        end
+    }),
+
+    # Real `ransomeCandy` (`Inventory.dinky:619-648`): Leonard gives them
+    # away at the Quickie Pal (`QuickiePal.ransomeCandyDisplay`).
+    ransomeCandy = define_inventory("ransomeCandy", {
+        icon = "ransome_dispenser",
+        name = "candy dispenser",
+        article = "a",
+        bad_story = [
+            ["pillow_bears", "Definitely not a new toy craze. I had one when I was a kid."],
+            ["ransome", "It's a celebrity's head, but kind of demeaning being a candy dispenser. I need a better photo."]
+        ],
+        eaten = 0,
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
+            return nil
+        end,
+        can_eat = function(self, noun2 = nil):
+            return self.eaten < 2 and not Table.get_default(Actor.current(), "on_ladder", false)
+        end,
+        verb_eat = function(self):
+            self.eaten = self.eaten + 1
+            if self.eaten > 1:
+                Actor.say_line(Actor.current(), "No way. One broken tooth is enough.")
+                return nil
+            end
+            Thread.with_input_off(function():
+                Actor.face(Delores, BACK)
+                Thread.wait_for(0.25)
+                actor_quick_reach(Delores, REACH_MED)
+                Thread.wait_for(0.75)
+                Sound.play_at(Sounds.candy_crunch, Delores)
+                Thread.wait_for(1.0)
+                Actor.say_line(Actor.current(), "Ouch!! My tooth!")
+                return nil
+            end)
+            return nil
+        end
+    }),
+
+    # Real `jailKey` (`Inventory.dinky:433-441`). Taken from the
+    # SheriffsOffice wall while the Sheriff is away from it; it unlocks
+    # the jail door.
+    jailKey = define_inventory("jailKey", {
+        icon = "jail_key",
+        name = "key",
+        article = "a",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a large key.")
+            return nil
+        end
+    }),
+
+    # Real `screwdriver` (`Inventory.dinky:444-489`). Found in the
+    # Bathroom, which isn't a scene yet: for now only the "Rotate Valve"
+    # debug scenario gives it (`Boot.zak`).
+    #
+    # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
+    # the Diner and SheriffsOffice radios and the Bathroom's light switch;
+    # it turns a radio off and shocks Delores, in a cutscene, and can
+    # power the strange device.
+    screwdriver = define_inventory("screwdriver", {
+        icon = "screwdriver",
+        name = "screwdriver",
+        article = "a",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a screwdriver.")
+            return nil
+        end
+    }),
+
+    # Real `strangeDevice` (`Inventory.dinky:496-552`): Uncle Chuck's
+    # device, picked up in the Bank. A shock while holding it powers it,
+    # and activating it at Vista blows up the mansion.
+    #
+    # Not ported: `verb_activate`, a cutscene everywhere (the explosion
+    # at Vista, button clicks elsewhere). Nothing powers it yet either:
+    # the shock is a cutscene too.
+    strangeDevice = define_inventory("strangeDevice", {
+        icon = "strange_device",
+        name = "“Philipp's Dangerous Dövice”",
+        article = "a",
+        has_power = false,
+        bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
+
+        verb_examine = function(self):
+            if Vista.mansion.sploded:
+                Actor.say_line(Actor.current(), "I think I've caused enough destruction for one day.")
+            else if self.has_power:
+                Actor.say_line(Actor.current(), "Armed and ready to go!", "I feel like this is a bad course of action. I had fond memories of growing up in the Mansion mansion.")
+            else:
+                Actor.say_line(Actor.current(), "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
+            end
+            return nil
+        end
+    })
+}

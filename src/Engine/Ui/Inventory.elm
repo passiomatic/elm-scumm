@@ -4,8 +4,8 @@ module Engine.Ui.Inventory exposing (Entry, Slot, entities, hitTest, layout)
 one is under the mouse (`hitTest`), and how to draw them (`entities`).
 
 What's *in* the inventory isn't decided here -- that lives in Zak
-(`Game/InventoryHelpers.zak`); `Main.elm` asks for it every frame
-(`_inventory_view`) and hands the answer to `layout` as `Entry`s. Items
+(`Delores/InventoryHelpers.zak`); `Main.elm` asks for it every frame
+(`Inventory.view`) and hands the answer to `layout` as `Entry`s. Items
 are plain Zak tables, not engine actors, matching DeloresDev.
 
 Everything here is in **screen pixels** (the scene wrapper's own physical

@@ -2,24 +2,27 @@
 
 all: dev
 
+# The game folder to build and serve: Delores, or another of the same
+# shape (`make dev GAME=ManiacMansion`).
+GAME ?= Delores
+
 # The DeloresDev checkout the sounds are baked from. Not part of `build`:
-# Game/Sounds is committed, so only re-run this to change the conversion.
+# Delores/Sounds is committed, so only re-run this to change the conversion.
+# Delores only: it converts DeloresDev's own FMOD banks.
 DELORESDEV ?= ../DeloresDev
 
 sounds:
-	python3 scripts/convert_sounds.py $(DELORESDEV)/Source/FMODSound Game/Sounds
+	python3 scripts/convert_sounds.py $(DELORESDEV)/Source/FMODSound Delores/Sounds
 
 clean:
 	rm -rf build/
 
-# Hardcoded to "Game" for now -- makes explicit which game this build is
-# for. Revisit if/when a second game folder actually shows up.
 manifest:
-	python3 scripts/manifest.py Game
+	python3 scripts/manifest.py $(GAME)
 
 copy:
 	mkdir -p build
-	cp -r Game build/
+	cp -r $(GAME) build/
 	cp Misc/* build/
 
 build: clean copy manifest

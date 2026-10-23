@@ -13,7 +13,7 @@ as a .wimpy file) into this repo's JSON costume format
     animation's own (`DeloresVomitAnimation`'s `vomit_right`).
 
 Everything else is kept verbatim. Validated against the three costumes in
-Game/Costumes (Delores, Dave, Coroner): without the y flip it reproduces
+Delores/Costumes (Delores, Dave, Coroner): without the y flip it reproduces
 them exactly.
 
 Usage: python3 convert_animation.py path/to/NameAnimation.json path/to/NameAnimation.json

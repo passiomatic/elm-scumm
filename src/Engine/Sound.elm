@@ -14,13 +14,11 @@ module Engine.Sound exposing
     , init
     , isGroupPaused
     , isPlaying
-    , markStopped
-    , natives
+    , mixVolume
     , nextHandle
     , pauseGroup
     , play
     , prune
-    , seedEvents
     , setGroupVolume
     , setMasterVolume
     , setMixVolume
@@ -29,7 +27,6 @@ module Engine.Sound exposing
     , stop
     , stopGroup
     , stopLocal
-    , syncPlaying
     , toAudio
     )
 
@@ -40,7 +37,7 @@ from DeloresDev's FMOD project. Each event (keyed by its FMOD path,
 `"event:/objects/doors/door_open"`) is already baked into finished MP3s:
 the engine never sees FMOD's timelines, only what to play.
 
-Scripts reach it through the `Sound` natives (`natives`, below).
+Scripts reach it through the `Sound` natives (`Engine.Natives.Sound`).
 
 `Sounds` is what's playing, as data: which variant of which event, since
 when, from where in the file, looping or not. Whether a sound is still
@@ -65,7 +62,6 @@ import Duration
 import Engine exposing (ActorId)
 import Random
 import Time exposing (Posix)
-import Zak exposing (Problem(..), Value(..), World)
 
 
 {-| An event decoded to at least this many bytes loads the first time
@@ -95,8 +91,8 @@ silentBeyond =
 covers everything else (decided 2026-10-14). The FMOD project leaves the
 music bus at 0 dB, and DeloresDev's own default is inside its engine. The
 `paused` group follows it, as DeloresDev's options keep `paused` at the
-music's volume (`Options.dinky:298-299`). An options slider would
-replace this (`setMixVolume`).
+music's volume (`Options.dinky:298-299`). The player changes both in the
+options dialog (`Engine.Ui.Options`).
 -}
 defaultMusicVolume : Float
 defaultMusicVolume =
@@ -200,11 +196,14 @@ type Sounds
         { playing : Dict Handle Playing
         , volumes : Volumes
         , seed : Random.Seed
+
+        -- The next handle `nextHandle` gives.
+        , next : Handle
         }
 
 
-{-| A playing sound's id. Chosen by whoever starts it (the Zak native
-returns it at once, before the sound reaches this model).
+{-| A playing sound's id, from `nextHandle`: a script's `Sound.play`
+returns it.
 -}
 type alias Handle =
     Int
@@ -283,7 +282,16 @@ init seed =
             , paused = perGroup False
             }
         , seed = seed
+        , next = 1
         }
+
+
+{-| A new handle: for a script's `Sound.play`, and for a sound the engine
+plays itself (an interface beep), so the two never share one.
+-}
+nextHandle : Sounds -> ( Handle, Sounds )
+nextHandle (Sounds sounds) =
+    ( sounds.next, Sounds { sounds | next = sounds.next + 1 } )
 
 
 perGroup : a -> PerGroup a
@@ -410,6 +418,11 @@ updatePlaying handle f (Sounds sounds) =
 setMixVolume : Group -> Float -> Sounds -> Sounds
 setMixVolume group volume =
     updateVolumes (\volumes -> { volumes | mix = setGroup group (max 0 volume) volumes.mix })
+
+
+mixVolume : Group -> Sounds -> Float
+mixVolume group (Sounds sounds) =
+    getGroup group sounds.volumes.mix
 
 
 {-| A group's runtime volume, a script's temporary change on top of the
@@ -673,268 +686,6 @@ volumeOf volumes distance sound =
         * sound.volume
         * (10 ^ (sound.event.gain / 20))
         * positional
-
-
-
--- NATIVES
-
-
-{-| The `Sound` natives scripts play sounds with (`design/Sounds.md`,
-phase 4), and the world state they share with the engine:
-
-  - `_sound_events`: the table's event paths, so `Sound.define` can warn
-    about a mistyped one (`seedEvents`); `nil` without a table, when
-    everything is accepted and nothing is heard;
-  - `_next_sound_handle`: the next handle `Sound.play` hands out;
-  - `_sounds_playing`: the handles still playing, as keys (the handle as
-    a string, set to `true`). A native adds or removes one at once, since
-    its effect only reaches `Sounds` on the next frame; every frame the
-    engine removes the rest that have ended (`syncPlaying`). So it only
-    ever holds live sounds.
-
-A native only queues an effect (`sound_play`, `sound_stop`,
-`sound_finish`); `Engine.toWorldChange` turns it into a `WorldChange` the
-game applies to `Sounds`.
-
--}
-natives : List ( String, Zak.Native )
-natives =
-    [ ( "Sound"
-      , Zak.nativeTable
-            [ ( "define", Zak.nativeExpression defineSource )
-            , ( "play", Zak.nativeFunction (playNative False) )
-            , ( "play_global", Zak.nativeFunction (playNative True) )
-            , ( "play_at", Zak.nativeFunction playAtNative )
-            , ( "stop", Zak.nativeFunction stopNative )
-            , ( "finish", Zak.nativeFunction finishNative )
-            , ( "is_playing", Zak.nativeFunction isPlayingNative )
-            ]
-      )
-
-    -- Natives, not script globals, so `Sound.define`'s Zak source sees
-    -- them; the engine sets them with `Zak.setGlobal`.
-    , ( "_sound_events", Zak.nativeConstant Nil )
-    , ( "_next_sound_handle", Zak.nativeConstant (Number 1) )
-    , ( "_sounds_playing", Zak.nativeExpression "{}" )
-    ]
-
-
-{-| `Sound.define(path)` (DeloresDev's `defineSound`): the path itself,
-after a warning if the table doesn't have it. Only a warning, like
-`_check_verbs`: a mistyped sound is silent, it doesn't stop the boot.
--}
-defineSource : String
-defineSource =
-    """function(path):
-    if _sound_events != nil and not (path in _sound_events):
-        Debug.log_warning(String.format("Unknown sound event: %s", [path]))
-    end
-    return path
-end"""
-
-
-{-| `Sound.play(id)` and `Sound.play_global(id)` (DeloresDev's
-`playSound(id[, GLOBAL])`): a local sound stops when the scene is left.
--}
-playNative : Bool -> List Value -> World -> Result Problem ( Value, World )
-playNative global args world =
-    case args of
-        [ String path ] ->
-            Ok (start path global Nil world)
-
-        [ other ] ->
-            Err (TypeError { expected = "a sound (from Sounds)", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Sound.play_at(id, actor)` (DeloresDev's `playSoundAt`): a local
-sound whose volume follows the actor's distance from the camera, if the
-event is positional.
--}
-playAtNative : List Value -> World -> Result Problem ( Value, World )
-playAtNative args world =
-    case args of
-        [ String path, actorValue ] ->
-            case Engine.actorId world actorValue of
-                Just actorId ->
-                    Ok (start path False (Engine.idValue actorId) world)
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        [ other, _ ] ->
-            Err (TypeError { expected = "a sound (from Sounds)", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| Hands out the next handle, marks it playing, and queues the sound.
--}
-start : String -> Bool -> Value -> World -> ( Value, World )
-start path global actor world =
-    let
-        ( handle, world1 ) =
-            nextHandle world
-    in
-    ( Number (toFloat handle)
-    , world1
-        |> markPlaying handle
-        |> Zak.emitEffect "sound_play" [ Number (toFloat handle), String path, Bool global, actor ]
-    )
-
-
-{-| A new handle, from `_next_sound_handle`: for a script's `Sound.play`,
-and for a sound the engine plays itself (an interface beep), so the two
-never share one.
--}
-nextHandle : World -> ( Handle, World )
-nextHandle world =
-    let
-        handle =
-            case Zak.getGlobal "_next_sound_handle" world of
-                Just (Number next) ->
-                    round next
-
-                _ ->
-                    1
-    in
-    ( handle, Zak.setGlobal "_next_sound_handle" (Number (toFloat (handle + 1))) world )
-
-
-{-| `Sound.stop(handle)` (DeloresDev's `stopSound`): `nil`, so
-`sid = Sound.stop(sid)` clears a handle. A `nil` or ended handle is
-ignored.
--}
-stopNative : List Value -> World -> Result Problem ( Value, World )
-stopNative =
-    handleNative "sound_stop" markStopped
-
-
-{-| `Sound.finish(handle)` (DeloresDev's `soundParam(uid, "done", YES)`):
-a loop plays out its current pass and its tail, and stays playing until
-then.
--}
-finishNative : List Value -> World -> Result Problem ( Value, World )
-finishNative =
-    handleNative "sound_finish" (\_ world -> world)
-
-
-{-| A native taking one handle: `mark` updates `_sounds_playing` at once,
-then `effect` is queued. A `nil` handle is ignored.
--}
-handleNative : String -> (Handle -> World -> World) -> List Value -> World -> Result Problem ( Value, World )
-handleNative effect mark args world =
-    case args of
-        [ Nil ] ->
-            Ok ( Nil, world )
-
-        [ Number handle ] ->
-            Ok ( Nil, world |> mark (round handle) |> Zak.emitEffect effect [ Number handle ] )
-
-        [ other ] ->
-            Err (TypeError { expected = "a sound handle (from Sound.play)", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Sound.is_playing(handle)` (DeloresDev's `isSoundPlaying`); `false`
-for `nil`.
--}
-isPlayingNative : List Value -> World -> Result Problem ( Value, World )
-isPlayingNative args world =
-    case args of
-        [ Nil ] ->
-            Ok ( Bool False, world )
-
-        [ Number handle ] ->
-            let
-                playing =
-                    case Zak.getGlobal "_sounds_playing" world of
-                        Just table ->
-                            Zak.getField (String.fromInt (round handle)) table world == Just (Bool True)
-
-                        Nothing ->
-                            False
-            in
-            Ok ( Bool playing, world )
-
-        [ other ] ->
-            Err (TypeError { expected = "a sound handle (from Sound.play)", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-markPlaying : Handle -> World -> World
-markPlaying handle world =
-    case Zak.getGlobal "_sounds_playing" world of
-        Just table ->
-            Zak.setField (String.fromInt handle) (Bool True) table world
-
-        Nothing ->
-            world
-
-
-{-| A handle that won't play anymore: `Sound.stop`, or its sound failed
-to start (an unknown event, no table).
--}
-markStopped : Handle -> World -> World
-markStopped handle world =
-    case Zak.getGlobal "_sounds_playing" world of
-        Just table ->
-            Zak.removeField (String.fromInt handle) table world
-
-        Nothing ->
-            world
-
-
-{-| Keeps a handle in `_sounds_playing` only while `sounds` plays it, or
-a `SoundPlay` still in the queue (`queued`) will start it: a script's
-`Sound.play` this frame, which `Sounds` only sees next frame.
-
-Every key is checked, not just the sounds that ended this frame, so none
-is left behind by a sound that started and stopped in the same frame (a
-local sound and a scene change), or by a play dropped from the queue.
-Only ever removes, so a handle `Sound.stop` took out stays out.
-
--}
-syncPlaying : Sounds -> List Handle -> World -> World
-syncPlaying (Sounds sounds) queued world =
-    let
-        live key =
-            case String.toInt key of
-                Just handle ->
-                    Dict.member handle sounds.playing || List.member handle queued
-
-                Nothing ->
-                    False
-    in
-    case Zak.getGlobal "_sounds_playing" world of
-        Just table ->
-            Zak.fields table world
-                |> Maybe.map Dict.keys
-                |> Maybe.withDefault []
-                |> List.filter (not << live)
-                |> List.foldl (\key -> Zak.removeField key table) world
-
-        Nothing ->
-            world
-
-
-{-| Gives `Sound.define` the table's event paths (`_sound_events`), once,
-before the boot scripts run.
--}
-seedEvents : SoundTable -> World -> World
-seedEvents table world =
-    let
-        ( events, world1 ) =
-            Zak.newTable (Dict.keys table.events |> List.map (\path -> ( path, Bool True ))) world
-    in
-    Zak.setGlobal "_sound_events" events world1
 
 
 

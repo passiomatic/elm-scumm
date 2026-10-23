@@ -13,7 +13,7 @@ with round numbers.
 -}
 wideScene : Camera
 wideScene =
-    Camera.init 320 180 3000 180
+    Camera.init { pixelScale = 4, size = vec2 3000 180 }
 
 
 {-| With no costume, an actor's feet are its position.
@@ -74,7 +74,7 @@ suite =
                         |> Expect.equal (vec2 1340 0)
             , test "a scene no bigger than the camera never pans" <|
                 \_ ->
-                    Camera.init 320 180 320 180
+                    Camera.init { pixelScale = 4, size = vec2 320 180 }
                         |> Camera.at (vec2 300 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 0 0)
@@ -113,7 +113,7 @@ suite =
                 \_ ->
                     let
                         tall =
-                            Camera.init 320 180 3000 300
+                            Camera.init { pixelScale = 4, size = vec2 3000 300 }
                                 |> Camera.at (vec2 1500 150)
                                 |> Camera.follow 1000
 

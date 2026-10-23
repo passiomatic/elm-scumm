@@ -1,7 +1,7 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame)
 
-{-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
-`Game/Helpers.zak`'s own functional Zak code -- same shape as
+{-| Hand-synced mirrors of `Delores/ActorHelpers.zak`/`Delores/SystemHelpers.zak`/
+`Delores/Helpers.zak`'s own functional Zak code -- same shape as
 `Test.Engine.BankFixture.json` (a real file's content, kept here as a
 plain string since `elm-test` can't fetch/read the real `.zak` files at
 test time the way `Main.elm`'s own `Engine.Assets.fetchText` does).
@@ -9,7 +9,7 @@ Doc-comment prose from the real files (the anchor-math hotspot
 derivation, the `Bank.zak` naming divergences, the flattening/
 default-verb open questions) isn't reproduced here -- tests only need the
 functional behavior, not the design story; see the real files for that.
-`helpersSource` mirrors all of `Game/Helpers.zak`'s functional code
+`helpersSource` mirrors all of `Delores/Helpers.zak`'s functional code
 (`error`/`print`/`point`, the direction and `FX_*` constants) -- import
 it before `systemHelpersSource`, the same order `Boot.zak` uses, since
 `SystemHelpers.zak` calls into it (`exec_sentence`'s `point`). The `is_*`
@@ -17,23 +17,23 @@ type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
 own stdlib now.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
-"for free" via `Dict.union Engine.Natives.natives ...` (back when they
+"for free" via `Dict.union Engine.Natives.Game.natives ...` (back when they
 were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
 runs these sources explicitly instead, via `loadHelpers`, mirroring
 exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
-walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
+walk → verb-dispatch orchestration (`exec_sentence`/`Game.on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
-`resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
+`resolvePendingVerb`/`dispatchVerb`) before it moved into `Delores/
 SystemHelpers.zak` for real.
 
-`soundHelpersSource` mirrors `Game/SoundHelpers.zak`, which
-`_on_enter_scene` calls; `soundsSource` stands in for `Game/Sounds.zak`
+`soundHelpersSource` mirrors `Delores/SoundHelpers.zak`, which
+`Game.on_entered_scene` calls; `soundsSource` stands in for `Delores/Sounds.zak`
 ahead of it (see its own doc). Entering a scene stops the ambience and
 opening a door and picking up an item play a sound, so a test that does
 any of these needs
-`Engine.Sound.natives` in its world.
+`Engine.Natives.Sound.natives` in its world.
 
-`inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
+`inventoryHelpersSource` mirrors `Delores/InventoryHelpers.zak` -- import it
 after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
 its `in_inventory`.
 
@@ -43,16 +43,92 @@ Zak code (not their comments).
 -}
 
 
-import Engine
-import Engine.Boot as Boot
+import AltMath.Vector2 exposing (vec2)
+import Dict
+import Engine exposing (ActorId, SceneId)
+import Engine.Actor as Actor
+import Engine.Camera as Camera
+import Engine.Game as Game exposing (Game)
+import Engine.Scene as Scene exposing (Scene)
+import Engine.Sound as Sound
+import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (World)
+
+
+{-| The game a test world starts with: every scene `sceneData` lists,
+with its id, the player in `TestScene`; their objects,
+each in its scene, as the game holds every scene's objects before any
+script runs; and no characters or costumes. The `Actor.*` natives act on
+the actors in it, so a test that needs others puts them there first.
+-}
+testGame : Game
+testGame =
+    let
+        scene data =
+            let
+                made =
+                    Scene.make data.name
+            in
+            { made | id = data.id }
+
+        game =
+            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+
+        objects =
+            sceneData
+                |> List.concatMap (\data -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene data.id )) data.objects)
+                |> Dict.fromList
+    in
+    { game | actors = objects }
+
+
+{-| The scenes as the game holds them, the player in `TestScene`.
+-}
+scenes : List Scene -> Zipper Scene
+scenes list =
+    case list of
+        first :: rest ->
+            Zipper.fromCons first rest
+                |> Zipper.findFirst (\scene -> scene.name == "TestScene")
+                |> Maybe.withDefault (Zipper.fromCons first rest)
+
+        [] ->
+            Zipper.singleton Scene.void
+
+
+{-| A sound table with these events, each a one-shot second of sound
+in one file named after the event's path, so what plays reads as the
+events themselves (`Engine.Sound.files`).
+-}
+soundTable : List String -> Sound.SoundTable
+soundTable paths =
+    let
+        event path =
+            ( path
+            , { path = path
+              , group = Sound.Effects
+              , positional = False
+              , gain = 0
+              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1, loop = Nothing } ]
+              }
+            )
+    in
+    { sampleRate = 44100, events = Dict.fromList (List.map event paths) }
+
+
+{-| `world` with the player in the scene with this id, as if it had just
+been entered: what `Scene.current()` and `Scene.start_thread` go by.
+-}
+inScene : SceneId -> World Game -> World Game
+inScene id =
+    Zak.updateGame (\game -> { game | scenes = Scene.find id game.scenes |> Maybe.withDefault game.scenes })
 
 
 {-| `world` with the helper sources run into it, in `Boot.zak`'s
 order. A source that fails is a bug in this fixture, so it stops the
 test run.
 -}
-loadHelpers : World -> World
+loadHelpers : World game -> World game
 loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
@@ -69,20 +145,18 @@ loadHelpers world =
            )
 
 
-{-| The scene data the tests' scripts get their engine ids from, standing
-in for the scenes the game loads (`Engine.Boot.seedScenes`): scene ids in
-name order, object ids from 3000. Only the scenes and objects the tests
-actually define are listed.
+{-| The scenes `testGame` holds and their objects: scene ids in name order,
+object ids from 3000, as the game numbers them. Only the scenes and
+objects the tests actually define are listed.
 -}
-seedScenes : World -> World
-seedScenes =
-    Boot.seedSceneData
-        [ { name = "AStreet", id = 1, objects = [] }
-        , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
-        , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
-        , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
-        , { name = "TestScene", id = 5, objects = [] }
-        ]
+sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) }
+sceneData =
+    [ { name = "AStreet", id = 1, objects = [] }
+    , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
+    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
+    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
+    , { name = "TestScene", id = 5, objects = [] }
+    ]
 
 
 actorHelpersSource : String
@@ -97,6 +171,7 @@ actorHelpersSource =
             Actor.hide_layer(self, "foil_hat")
             Actor.hide_layer(self, "pirate_hat")
             Actor.hide_layer(self, "splash")
+            Actor.hide_layer(self, "blink")
             Actor.hide_layer(self, "eyes_left")
             Actor.hide_layer(self, "eyes_right")
             Actor.show_layer(self, "head1")
@@ -123,7 +198,7 @@ actorHelpersSource =
             return nil
         end)
         _check_verbs(actor, name)
-        _create_actor(name, actor)
+        Actor.define(name, actor)
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
         if Table.contains(actor, "init") and is_function(actor.init):
@@ -131,10 +206,33 @@ actorHelpersSource =
         end
         return actor
     end
+
+    let stop_blinking = function(actor):
+        if "_blink_thread" in actor:
+            Thread.stop(actor._blink_thread)
+            Table.remove(actor, "_blink_thread")
+        end
+        return nil
+    end
+
+    let start_blinking = function(actor):
+        stop_blinking(actor)
+        actor._blink_thread = Thread.start(function():
+            Actor.hide_layer(actor, "blink")
+            while true:
+                Thread.wait_for(Random.number(3.0, 4.0))
+                Actor.show_layer(actor, "blink")
+                Thread.wait_for(0.25)
+                Actor.hide_layer(actor, "blink")
+            end
+            return nil
+        end)
+        return nil
+    end
     """
 
 
-{-| Stands in for `Game/Sounds.zak`: only the ids the other sources read,
+{-| Stands in for `Delores/Sounds.zak`: only the ids the other sources read,
 as the plain paths `Sound.define` returns, so loading the helpers needs
 no `Sound` natives.
 -}
@@ -274,40 +372,14 @@ systemHelpersSource : String
 systemHelpersSource =
     """
     let define_scene = function(name, table):
-        let scene = Table.get_default(_scenes, name, nil)
-        if scene == nil:
-            Debug.log_warning(String.format("%s has no scene data", [name]))
-        else:
-            table._id = scene.id
-            Table.each(table, function(_, value):
-                if type(value) == "table" and "_key" in value:
-                    _check_verbs(value, String.format("%s.%s", [name, value._key]))
-                    if value._key in scene.objects:
-                        value._id = Table.get(scene.objects, value._key)
-                        value._scene_id = scene.id
-                    else:
-                        Debug.log_warning(String.format("%s.%s has no object in the scene data", [name, value._key]))
-                    end
-                end
-                return nil
-            end)
-            Table.each(scene.objects, function(key, id):
-                if key in table:
-                    return nil
-                end
-                _add_undefined_object(table, key, id, scene.id)
-                return nil
-            end)
-        end
-        _register_global(name, table)
+        Scene.define(name, table)
+        Table.each(table, function(_, value):
+            if type(value) == "table" and "_key" in value:
+                _check_verbs(value, String.format("%s.%s", [name, value._key]))
+            end
+            return nil
+        end)
         return table
-    end
-
-    let _add_undefined_object = function(scene_table, key, id, scene_id):
-        let object = { _key = key, _id = id, _scene_id = scene_id }
-        Table.set(scene_table, key, object)
-        Actor.set_interactive(object, false)
-        return nil
     end
 
     let define_object = function(name, table):
@@ -393,9 +465,9 @@ systemHelpersSource =
             end
             return nil
         end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
 
     let _base_drawer = {
@@ -422,10 +494,10 @@ systemHelpersSource =
             Actor.say_line(Actor.current(), "It's just a drawer.")
             return nil
         end,
-        verb_ok_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        verb_ok_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+        can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
     }
 
     let _drawer_default_verb = function(drawer, verb):
@@ -477,31 +549,11 @@ systemHelpersSource =
             else:
                 to.default_verb = "verb_open"
             end
-            Thread.start(function():
+            Scene.start_thread(function():
                 Thread.wait_for(0.1)
                 to.verb_close(to)
             end)
         end
-        return nil
-    end
-
-    Thread.wait_while_walking = function(actor):
-        Thread.wait_while(function(): return Actor.is_walking(actor) end)
-        return nil
-    end
-
-    Thread.wait_while_talking = function(actor):
-        Thread.wait_while(function(): return Actor.is_talking(actor) end)
-        return nil
-    end
-
-    Thread.wait_while_animating = function(actor):
-        Thread.wait_while(function(): return Actor.is_animating(actor) end)
-        return nil
-    end
-
-    Thread.with_input_off = function(body):
-        Thread.join(_start_input_off(body))
         return nil
     end
 
@@ -700,14 +752,14 @@ systemHelpersSource =
     let _check_verbs = function(object, label):
         let verbs = []
         Table.each(object, function(key, value):
-            if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
-                return nil
-            end
-            if String.starts_with(key, "verb_ok_"):
-                let verb = String.format("verb_%s", [String.slice(key, 8)])
+            if String.starts_with(key, "can_"):
+                let verb = String.format("verb_%s", [String.slice(key, 4)])
                 if not (verb in master_verb_list):
                     Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
                 end
+                return nil
+            end
+            if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
                 return nil
             end
             if not (key in master_verb_list):
@@ -737,16 +789,16 @@ systemHelpersSource =
         return nil
     end
 
-    let _verb_ok = function(object, verb, other = nil):
+    let _can = function(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb, nil)):
             return false
         end
-        let ok = _verb_ok_function(object, verb)
+        let ok = _can_function(object, verb)
         return ok == nil or ok(object, other)
     end
 
-    let _verb_ok_function = function(object, verb):
-        return Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+    let _can_function = function(object, verb):
+        return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]), nil)
     end
 
     let _default_verb = function(object):
@@ -758,7 +810,7 @@ systemHelpersSource =
                 end
             end
         end
-        if verb == nil or not _verb_ok(object, verb):
+        if verb == nil or not _can(object, verb):
             return nil
         end
         return verb
@@ -795,7 +847,7 @@ systemHelpersSource =
     let _verbs_for = function(object):
         let rows = []
         for verb in master_verb_list:
-            if not Array.contains(verb_use_with_list, verb) and _verb_ok(object, verb):
+            if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
                 let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
                 let label = Table.get_default(master_verb_names, verb, "")
                 if text != nil:
@@ -812,11 +864,11 @@ systemHelpersSource =
         return nil
     end
 
-    let _use_with_ok = function(owner, verb, other):
+    let _can_use_with = function(owner, verb, other):
         if not is_function(Table.get_default(owner, verb, nil)):
             return false
         end
-        let ok = _verb_ok_function(owner, verb)
+        let ok = _can_function(owner, verb)
         return ok != nil and ok(owner, other)
     end
 
@@ -825,13 +877,13 @@ systemHelpersSource =
         return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
     end
 
-    let _drag_sentence = function(item, target):
+    let _drop_sentence = function(item, target):
         for verb in verb_use_with_list:
             let sentence = nil
-            if _use_with_ok(target, verb, item):
+            if _can_use_with(target, verb, item):
                 sentence = _use_with_sentence(verb, target, item)
             else:
-                if _use_with_ok(item, verb, target):
+                if _can_use_with(item, verb, target):
                     sentence = _use_with_sentence(verb, item, target)
                 end
             end
@@ -842,14 +894,6 @@ systemHelpersSource =
                 end
                 return sentence
             end
-        end
-        return nil
-    end
-
-    let _on_item_dropped = function(item, target):
-        let sentence = _drag_sentence(item, target)
-        if sentence != nil:
-            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
         end
         return nil
     end
@@ -905,18 +949,19 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_actor_arrived = function(actor):
+    Game.on_actor_arrived = function(actor):
         let exec = Table.get_default(actor, "_exec", nil)
         if exec == nil:
             return nil
         end
         actor._exec = nil
-        if not exec.walk_to._is_interactive:
+        if not Actor.is_interactive(exec.walk_to):
             return nil
         end
         let use = Actor.use_position(exec.walk_to)
-        let dx = actor._position.x - use.x
-        let dy = actor._position.y - use.y
+        let feet = Actor.position(actor)
+        let dx = feet.x - use.x
+        let dy = feet.y - use.y
         if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
             Actor.say_line(actor, "I can't reach that.")
             return nil
@@ -926,21 +971,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_trigger = function(trigger, actor, entered):
-        if "once" in trigger:
-            Scene.enable_trigger(trigger, false)
-        end
-        let callback = Table.get_default(trigger, "trigger_leave", nil)
-        if entered:
-            callback = Table.get_default(trigger, "trigger_enter", nil)
-        end
-        if callback != nil:
-            callback(trigger, actor)
-        end
-        return nil
-    end
-
-    let _on_enter_scene = function(scene, from_door):
+    Game.on_entered_scene = function(scene):
         let pool = Table.get_default(scene, "music_pool", nil)
         if pool != nil:
             start_music_pool(pool)
@@ -951,15 +982,16 @@ systemHelpersSource =
         else:
             stop_ambient()
         end
-        let enter = Table.get_default(scene, "enter", nil)
-        if enter != nil:
-            enter(scene, from_door)
-        end
+        return nil
+    end
+
+    Game.on_actor_entered = function(actor):
+        start_blinking(actor)
         return nil
     end
 
     let _call_verb = function(actor, noun1, verb, noun2):
-        if noun2 != nil and not _verb_ok(noun1, verb, noun2):
+        if noun2 != nil and not _can(noun1, verb, noun2):
             return nil
         end
         _reach_for(actor, verb, noun1, noun2)
@@ -996,7 +1028,7 @@ inventoryHelpersSource =
         Array.push(_inventory_names, name)
         table._key = name
         table._is_inventory = true
-        _check_verbs(table, String.format("Inventory.%s", [name]))
+        _check_verbs(table, String.format("Items.%s", [name]))
         return table
     end
 
@@ -1044,10 +1076,26 @@ inventoryHelpersSource =
         return nil
     end
 
-    let _inventory_view = function():
-        return Array.map(get_inventory(Actor.current()), function(item):
+    Inventory.view = function(actor):
+        return Array.map(get_inventory(actor), function(item):
             return { item = item, icon = get_value(item, item.icon) }
         end)
+    end
+
+    Inventory.on_drag = function(item, target):
+        let sentence = _drop_sentence(item, target)
+        if sentence == nil:
+            return nil
+        end
+        return sentence.label
+    end
+
+    Inventory.on_drop = function(item, target):
+        let sentence = _drop_sentence(item, target)
+        if sentence != nil:
+            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+        end
+        return nil
     end
     
 """

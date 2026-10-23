@@ -8,10 +8,10 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 |---|---|
 | Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. **Scripts can change it** (`Scene.set_ambient_light`, see "The fluorescent flicker"). |
 | Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
-| Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
+| Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Delores/Scenes/` have been regenerated. |
 | Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
-| On/off state | **Done**: `Light.on`, runtime scene state rather than data. Every light loads on, scripts switch it (`Scene.enable_light`), and a light that's off doesn't tint anyone. See "Turning lights on and off". |
-| Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`, and `Scene.enable_light(scene, id, on)`, its `roomLightEnable`. Not yet: `objectUseLighting`, `actorUseLighting`, `roomLightPosition` (never called). |
+| On/off state | **Done**: `Light.on`, runtime scene state rather than data. Every light loads on, scripts switch it (`Scene.enable_light`, `Scene.disable_light`), and a light that's off doesn't tint anyone. See "Turning lights on and off". |
+| Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`, and `Scene.enable_light(scene, id)` / `Scene.disable_light(scene, id)` (or `Scene.set_light_enabled(scene, id, enabled)`), its `roomLightEnable`. Not yet: `objectUseLighting`, `actorUseLighting`, `roomLightPosition` (never called). |
 | Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet (`design/Unimplemented.md`, "Lighting an object"). |
 
 ## Sources
@@ -122,9 +122,9 @@ Checked in our game (Chromium, 20 screenshots inside the QuickiePal): the same t
 
 ## Turning lights on and off
 
-DeloresDev's `roomLightEnable(id, YES/NO)` is `Scene.enable_light(scene, id, on)` here (`Engine.Scene.enableLight`, `Engine.Lighting.enableLight`):
+DeloresDev's `roomLightEnable(id, YES/NO)` is `Scene.enable_light(scene, id)` / `Scene.disable_light(scene, id)` here (`Engine.Scene.enableLight`, `Engine.Lighting.enableLight`):
 
-- **The scene is an argument**, as in `Scene.set_ambient_light`. DeloresDev's call has no room argument and acts on the current room; every real call runs in the room's own `enter` or in a thread it starts, so the ported calls pass `Scene.current()`: `Scene.enable_light(Scene.current(), 1, true)`. That's always the right scene there: a scene's threads stop as soon as a scene change is asked for, and the current scene is set before the new scene's `enter` runs.
+- **The scene is an argument**, as in `Scene.set_ambient_light`. DeloresDev's call has no room argument and acts on the current room; every real call runs in the room's own `enter` or in a thread it starts, so the ported calls pass `Scene.current()`: `Scene.enable_light(Scene.current(), 1)`. That's always the right scene there: a scene's threads stop as soon as a scene change is asked for, and the current scene is set before the new scene's `enter` runs.
 - **The state is `Light.on`**, kept on the scene like the ambient: it lasts until a script switches the light again, isn't reset when the scene is entered again, and saves don't keep it. The scene's file doesn't have it, so SceneStudio's saves never change it.
 - **An id the scene has no light for changes nothing.** Scripts can't see a scene's lights (they're loaded from its file), so the native only checks that the id is a whole number of 0 or more. Every call in DeloresDev names a real light.
 - **What it shows:** a light that's off drops out of `tintAt`. Lights never tint the background art, so only the lit characters standing in that light change.

@@ -23,12 +23,29 @@ Cook: "Hot dogs. Always hot dogs."
 - `Speaker: text` makes `Speaker` say `text`. Both are Zak expressions, so the text can be `String.format(...)` too. A line waits for everyone to stop talking before it starts.
 - `1 text -> label` is a choice in slot 1 of the menu (slots 1 to 9). The menu shows at the next label, or at the end of the file, with the first choice of each slot. Picking one, with a click or its number key, has the player's character say it, then jumps to its label.
 - `-> label` jumps to a label; `-> exit` ends the conversation.
+- `{ ... }` runs Zak statements, on one line or several. The conversation waits until they're done, so they can walk an actor somewhere and wait for it (see [Thread](Thread.md)). They start right away, without waiting for a line still being said.
+- `pause 0.5` waits that many seconds.
+- `waitfor Cook` waits until `Cook` stops walking and talking.
+- `if`, `else if`, `else` and `end` play some lines or skip them, as in Zak. The condition is a Zak expression, or `once` on its own: the first time only. An `if` can hold choices.
 - `parrot off` stops the player's character from saying the choices it picks, and `parrot on` starts it again.
 - `#` starts a comment.
 
-A mistake in a yack, including in the Zak inside it, stops the game from starting, and the console names the file and the line.
+A mistake in a yack, including in the Zak inside it, stops the game from starting, and the console names the file and the line. An error while a conversation runs ends it, except in a `{ }` block after its first wait: the console shows that one without the file's name, and the conversation carries on.
 
-Code blocks (`{ ... }`), `if`, `pause` and `waitfor` aren't supported yet: a conversation that reaches one ends with an error.
+```
+=== water ===
+Cook: "Coming right up."
+{
+    Actor.walk_to(Cook, Kitchen.sink)
+    Thread.wait_while_walking(Cook)
+    pickup_object(Items.glass)
+}
+if Kitchen.visits > 1:
+    Cook: "Thirsty again?"
+end
+pause 0.5
+-> exit
+```
 
 ## Conditions
 

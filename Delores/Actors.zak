@@ -20,7 +20,7 @@
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
 #  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
-#    ported yet (Chuckie's and Dave's are);
+#    ported yet (Chuckie's, Dave's and Sandy's are);
 #  - `no_yack_face`: an actor who mustn't turn to whoever talks to it has
 #    its facing locked instead (`Actor.lock_facing`), as Chuckie is where
 #    he sits;
@@ -238,9 +238,9 @@ let define_all_actors = function():
         default_verb = "verb_talk_to",
         article = "",
 
-        # Placeholder until yacks exist, as for Leonard.
+        # Real `VERB(talkto)`.
         verb_talk_to = function(self):
-            Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
+            Yack.start(Actor.current(), self, Yacks.Sandy, "returning")
             return nil
         end
     })

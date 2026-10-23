@@ -6,10 +6,14 @@ the one in `Game.conversation`, DeloresDev's `startYack`/`endYack`/
 `yackChoice` (`design/Yack.md`, "The runtime").
 
 A conversation runs statement after statement, every frame, until one
-has to wait (`Engine.Conversation.Waiting`). Labels, say lines, choices,
-gotos and `parrot` run, each with its conditions and once flag. Code
-blocks, `pause`, `waitfor` and `if` don't yet: one ends the conversation
-with an error.
+has to wait (`Engine.Conversation.Waiting`).
+
+A code block runs as a thread of `Engine.yackThreadsOwner`, which the
+conversation waits for. One that fails after its first wait is dropped
+by `Zak.tick`, whose error has the `.yack` line but not the file (a
+thread error carries no file), and the conversation carries on as if it
+had ended: telling the two apart needs `Zak` to say which thread
+failed.
 
 -}
 
@@ -157,15 +161,15 @@ stop args world =
 ends. Every frame, after the threads have run, so it sees a thread that
 ended this frame, and a `Yack.start` a script just called.
 -}
-update : World Game -> World Game
-update world =
+update : Float -> World Game -> World Game
+update dt world =
     let
         game =
             Zak.game world
     in
     case game.conversation |> Maybe.andThen (\conversation -> Dict.get conversation.yack game.yacks |> Maybe.map (Tuple.pair conversation)) of
         Just ( conversation, yack ) ->
-            run maxStepsPerFrame yack conversation world
+            run dt maxStepsPerFrame yack conversation world
 
         Nothing ->
             world
@@ -221,25 +225,46 @@ type Step
 `steps` of them. It only calls itself, so a long run doesn't grow the
 stack.
 -}
-run : Int -> Yack Value -> Conversation -> World Game -> World Game
-run steps yack conversation world =
+run : Float -> Int -> Yack Value -> Conversation -> World Game -> World Game
+run dt steps yack conversation world =
     if steps <= 0 then
         fail yack (": it took " ++ String.fromInt maxStepsPerFrame ++ " steps in one frame. Is there a loop with no say line or menu in it?") world
 
     else
-        case step yack conversation world of
+        case step dt yack conversation world of
             Continue next stepped ->
-                run (steps - 1) yack next stepped
+                run dt (steps - 1) yack next stepped
 
             Stop stopped ->
                 stopped
 
 
-step : Yack Value -> Conversation -> World Game -> Step
-step yack conversation world =
+step : Float -> Yack Value -> Conversation -> World Game -> Step
+step dt yack conversation world =
     case conversation.waiting of
         Pick ->
             Stop (save conversation world)
+
+        Conversation.Pause left ->
+            -- A pause counts from the frame after it starts, as
+            -- `Thread.wait_for` does.
+            if left - dt > 0 then
+                Stop (save { conversation | waiting = Conversation.Pause (left - dt) } world)
+
+            else
+                Continue { conversation | waiting = Ready } world
+
+        ActorIdle id ->
+            case Game.actor id (Zak.game world) of
+                Just actor ->
+                    if Motor.isWalking actor || Motor.isTalking actor then
+                        Stop (save conversation world)
+
+                    else
+                        Continue { conversation | waiting = Ready } world
+
+                Nothing ->
+                    Continue { conversation | waiting = Ready } world
 
         ThreadEnd thread ->
             if Zak.isThreadRunning thread world then
@@ -280,8 +305,9 @@ step yack conversation world =
 
 
 {-| Runs the statement at `conversation.next`, if it passes (`passes`). A
-choice adds itself to the menu; anything else shows the menu if there is
-one, as a label does, instead of running.
+choice adds itself to the menu; an `if` or an `else` jumps or carries
+on, menu or not; anything else shows the menu if there is one, as a
+label does, instead of running.
 -}
 runStatement : Yack Value -> Conversation -> Statement Value -> World Game -> Step
 runStatement yack conversation statement world =
@@ -290,7 +316,12 @@ runStatement yack conversation statement world =
             Stop (fail yack message world)
 
         Ok ( False, checked ) ->
-            Continue { conversation | next = conversation.next + 1 } checked
+            case statement.command of
+                If jump ->
+                    Continue { conversation | next = jump.otherwise } checked
+
+                _ ->
+                    Continue { conversation | next = conversation.next + 1 } checked
 
         Ok ( True, checked ) ->
             case ( statement.command, conversation.menu ) of
@@ -312,6 +343,12 @@ runStatement yack conversation statement world =
                             Err message ->
                                 Stop (fail yack message checked)
 
+                ( If _, _ ) ->
+                    runCommand yack conversation statement statement.command (spendOnce yack conversation statement checked)
+
+                ( Else _, _ ) ->
+                    runCommand yack conversation statement statement.command checked
+
                 ( _, _ :: _ ) ->
                     Stop (showMenu yack conversation checked)
 
@@ -319,17 +356,18 @@ runStatement yack conversation statement world =
                     runCommand yack conversation statement command (spendOnce yack conversation statement checked)
 
 
-{-| Runs a statement that isn't a choice, with no menu being built.
+{-| Runs a statement that isn't a choice, once it has passed: with no
+menu being built, or an `if` or an `else`.
 -}
 runCommand : Yack Value -> Conversation -> Statement Value -> Command Value -> World Game -> Step
 runCommand yack conversation statement command world =
     let
-        unsupported message =
-            Stop (fail yack (atLine statement message) world)
+        next =
+            conversation.next + 1
     in
     case command of
         Label _ ->
-            Continue { conversation | next = conversation.next + 1 } world
+            Continue { conversation | next = next } world
 
         Say _ ->
             Continue { conversation | waiting = Silence } world
@@ -338,25 +376,42 @@ runCommand yack conversation statement command world =
             Continue { conversation | next = Yack.labelIndex yack target } world
 
         Parrot on ->
-            Continue { conversation | next = conversation.next + 1, parrot = on } world
+            Continue { conversation | next = next, parrot = on } world
 
         Choice _ ->
-            Continue { conversation | next = conversation.next + 1 } world
+            Continue { conversation | next = next } world
 
-        Code _ ->
-            unsupported "Code blocks (`{ }`) aren't supported yet."
+        Code code ->
+            -- It doesn't wait for earlier speech: DeloresDev starts code
+            -- while a line is still playing (`design/Yack.md`, section 6).
+            case Zak.startThread Engine.yackThreadsOwner code [] world of
+                Ok ( thread, started ) ->
+                    Continue { conversation | next = next, waiting = ThreadEnd thread } started
 
-        Pause _ ->
-            unsupported "`pause` isn't supported yet."
+                Err error ->
+                    Stop (fail yack (zakMessage error) world)
 
-        WaitFor _ ->
-            unsupported "`waitfor` isn't supported yet."
+        Yack.Pause seconds ->
+            Stop (save { conversation | next = next, waiting = Conversation.Pause seconds } world)
+
+        WaitFor actor ->
+            case Zak.call actor [] world of
+                Ok ( value, called ) ->
+                    case Shared.actorArg called value of
+                        Ok id ->
+                            Continue { conversation | next = next, waiting = ActorIdle id } called
+
+                        Err _ ->
+                            Stop (fail yack (atLine statement "`waitfor` needs an actor.") world)
+
+                Err error ->
+                    Stop (fail yack (zakMessage error) world)
 
         If _ ->
-            unsupported "`if` isn't supported yet."
+            Continue { conversation | next = next } world
 
-        Else _ ->
-            unsupported "`else` isn't supported yet."
+        Else jump ->
+            Continue { conversation | next = jump.endif } world
 
 
 {-| Whether `statement` runs: its once flag isn't set yet, and each of its

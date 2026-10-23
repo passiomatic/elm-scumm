@@ -173,10 +173,11 @@ yacks : List ( String, String )
 yacks =
     [ ( "Chuckie", "Yacks/Chuckie.yack" )
     , ( "Dave", "Yacks/Dave.yack" )
+    , ( "Sandy", "Yacks/Sandy.yack" )
     , ( "Willie", "Yacks/Willie.yack" )
     ]
 
 
 totalFiles : Int
 totalFiles =
-    123
+    124

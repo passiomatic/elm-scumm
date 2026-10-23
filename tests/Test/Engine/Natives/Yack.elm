@@ -131,6 +131,18 @@ errors world =
             )
 
 
+{-| The test scripts' `log.value`.
+-}
+logged : World Game -> String
+logged world =
+    case Zak.run "return log.value" world of
+        Ok ( String value, _ ) ->
+            value
+
+        _ ->
+            "?"
+
+
 {-| A menu whose first choice is `[once]`.
 -}
 onceChoices : String
@@ -154,7 +166,7 @@ said frames world =
         (\_ ( saidSoFar, w ) ->
             let
                 updated =
-                    YackNatives.update w
+                    YackNatives.update 0 w
             in
             ( saidSoFar ++ lines updated, silence updated )
         )
@@ -166,7 +178,7 @@ said frames world =
 -}
 atMenu : World Game
 atMenu =
-    started |> YackNatives.update |> silence |> YackNatives.update
+    started |> YackNatives.update 0 |> silence |> YackNatives.update 0
 
 
 suite : Test
@@ -180,7 +192,7 @@ suite =
             , test "from another label" <|
                 \_ ->
                     worldWith willie "Yack.start(Delores, Sandy, Yacks.Test, \"late\")"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> lines
                         |> Expect.equal [ ( "Sandy", "Business is booming." ) ]
             , test "while a conversation is running is an error" <|
@@ -206,16 +218,16 @@ suite =
             [ test "a say line waits for the one before it" <|
                 \_ ->
                     started
-                        |> YackNatives.update
-                        |> YackNatives.update
+                        |> YackNatives.update 0
+                        |> YackNatives.update 0
                         |> lines
                         |> Expect.equal [ ( "Delores", "Hi Willie." ) ]
             , test "the next one starts once no one is talking" <|
                 \_ ->
                     started
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> silence
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> lines
                         |> Expect.equal [ ( "Sandy", "Hello Delores." ) ]
             , test "the menu shows at the next label, the first choice of each slot" <|
@@ -232,14 +244,14 @@ suite =
                         picked =
                             atMenu |> silence |> YackNatives.choose 1
                     in
-                    ( lines picked, picked |> YackNatives.update |> silence |> YackNatives.update |> lines )
+                    ( lines picked, picked |> YackNatives.update 0 |> silence |> YackNatives.update 0 |> lines )
                         |> Expect.equal ( [ ( "Delores", "You're closing up late." ) ], [ ( "Sandy", "Business is booming." ) ] )
             , test "with parrot off, the player doesn't say it" <|
                 \_ ->
                     atMenu
                         |> silence
                         |> YackNatives.choose 2
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> silence
                         |> YackNatives.choose 1
                         |> lines
@@ -256,7 +268,7 @@ suite =
                         |> silence
                         |> YackNatives.choose 1
                         |> silence
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> (\world -> ( isRunning world, lines world ))
                         |> Expect.equal ( False, [ ( "Sandy", "Business is booming." ) ] )
             , test "running off the end ends it" <|
@@ -264,9 +276,9 @@ suite =
                     atMenu
                         |> silence
                         |> YackNatives.choose 2
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> silence
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> isRunning
                         |> Expect.equal False
             , test "Yack.stop() ends it" <|
@@ -275,18 +287,10 @@ suite =
                         |> run "Yack.stop()"
                         |> isRunning
                         |> Expect.equal False
-            , test "a statement that isn't supported yet ends it, with an error" <|
-                \_ ->
-                    worldWith "=== start ===\nDelores: \"Hi\"\npause 1\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
-                        |> silence
-                        |> YackNatives.update
-                        |> (\world -> ( isRunning world, errors world ))
-                        |> Expect.equal ( False, [ "Yack error in Test.yack at line 3: `pause` isn't supported yet." ] )
             , test "a loop with nothing to wait on ends it, with an error" <|
                 \_ ->
                     worldWith "=== start ===\n-> start\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> (\world -> ( isRunning world, List.length (errors world) ))
                         |> Expect.equal ( False, 1 )
             ]
@@ -300,19 +304,19 @@ suite =
             , test "the first false one stops there: the rest aren't called" <|
                 \_ ->
                     worldWith "=== start ===\nDelores: \"a\" [false] [not_defined]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> (\world -> ( isRunning world, errors world ))
                         |> Expect.equal ( False, [] )
             , test "one that isn't true or false is an error" <|
                 \_ ->
                     worldWith "=== start ===\nDelores: \"a\" [1]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> (\world -> ( isRunning world, errors world ))
                         |> Expect.equal ( False, [ "Yack error in Test.yack at line 2: This condition isn't `true` or `false`." ] )
             , test "a choice whose conditions are false isn't in the menu" <|
                 \_ ->
                     worldWith "=== start ===\n1 \"a\" -> exit [false]\n2 \"b\" -> exit [true]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> menu
                         |> Expect.equal [ ( 2, "b" ) ]
             ]
@@ -340,21 +344,21 @@ suite =
             , test "a [once] choice is spent when it's picked, not when it's shown" <|
                 \_ ->
                     worldWith onceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> YackNatives.choose 2
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> run "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
-                        |> (\world -> ( menu world, world |> YackNatives.choose 1 |> YackNatives.update |> menu ))
+                        |> YackNatives.update 0
+                        |> (\world -> ( menu world, world |> YackNatives.choose 1 |> YackNatives.update 0 |> menu ))
                         |> Expect.equal ( [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ], [ ( 2, "b" ), ( 3, "c" ) ] )
             , test "a [showonce] choice is spent once it's been shown" <|
                 \_ ->
                     worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> YackNatives.choose 2
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> run "Yack.start(Delores, Sandy, Yacks.Test)"
-                        |> YackNatives.update
+                        |> YackNatives.update 0
                         |> menu
                         |> Expect.equal [ ( 2, "b" ) ]
             , test "a [temponce] choice comes back in the next conversation" <|
@@ -362,25 +366,111 @@ suite =
                     let
                         shown =
                             worldWith "=== start ===\n1 \"a\" -> start [temponce]\n2 \"b\" -> start\n3 \"c\" -> exit\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                                |> YackNatives.update
+                                |> YackNatives.update 0
                                 |> YackNatives.choose 2
-                                |> YackNatives.update
+                                |> YackNatives.update 0
                     in
-                    ( menu shown, shown |> YackNatives.choose 3 |> YackNatives.update |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> YackNatives.update |> menu )
+                    ( menu shown, shown |> YackNatives.choose 3 |> YackNatives.update 0 |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> YackNatives.update 0 |> menu )
                         |> Expect.equal ( [ ( 2, "b" ), ( 3, "c" ) ], [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ] )
             , test "the flags are the player's: by yack, actor, label and position" <|
                 \_ ->
                     let
                         spent =
                             worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
-                                |> YackNatives.update
+                                |> YackNatives.update 0
                                 |> YackNatives.choose 2
-                                |> YackNatives.update
+                                |> YackNatives.update 0
                     in
                     ( Set.toList (Zak.game spent).yackOnce
-                    , spent |> run "Yack.start(Sandy, Delores, Yacks.Test)" |> YackNatives.update |> menu
+                    , spent |> run "Yack.start(Sandy, Delores, Yacks.Test)" |> YackNatives.update 0 |> menu
                     )
                         |> Expect.equal ( [ ( "Test", "Delores", ( "start", 1 ) ) ], [ ( 1, "a" ), ( 2, "b" ) ] )
+            ]
+        , describe "code blocks"
+            [ test "the conversation waits for one, and its waits work" <|
+                \_ ->
+                    let
+                        ran =
+                            worldWith "=== start ===\n{ log.value = \"a\"\n  Thread.wait_for(1)\n  log.value = \"b\" }\nDelores: \"after\"\n" "let log = { value = \"\" }\nYack.start(Delores, Sandy, Yacks.Test)"
+                                |> YackNatives.update 0
+                    in
+                    ( ( logged ran, lines ran ), ran |> Zak.tick 1 |> Tuple.second |> YackNatives.update 0 |> (\world -> ( logged world, lines world )) )
+                        |> Expect.equal ( ( "a", [] ), ( "b", [ ( "Delores", "after" ) ] ) )
+            , test "one doesn't wait for earlier speech" <|
+                \_ ->
+                    worldWith "=== start ===\nDelores: \"hi\"\n{ log.value = \"ran\" }\n" "let log = { value = \"\" }\nYack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update 0
+                        |> (\world -> ( lines world, logged world ))
+                        |> Expect.equal ( [ ( "Delores", "hi" ) ], "ran" )
+            , test "an error before its first wait ends the conversation" <|
+                \_ ->
+                    worldWith "=== start ===\n{ not_defined() }\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update 0
+                        |> (\world -> ( isRunning world, List.map (\message -> ( String.startsWith "Yack error in Test.yack: " message, String.contains "line 2" message )) (errors world) ))
+                        |> Expect.equal ( False, [ ( True, True ) ] )
+            , test "Yack.stop() stops its threads" <|
+                \_ ->
+                    let
+                        waiting =
+                            worldWith "=== start ===\n{ Thread.wait_for(10) }\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> YackNatives.update 0
+                    in
+                    ( Zak.hasThreads Engine.yackThreadsOwner waiting, waiting |> run "Yack.stop()" |> Zak.hasThreads Engine.yackThreadsOwner )
+                        |> Expect.equal ( True, False )
+            ]
+        , describe "pause and waitfor"
+            [ test "pause waits its seconds, counted from the next frame" <|
+                \_ ->
+                    let
+                        frames n =
+                            List.foldl (\_ world -> YackNatives.update 0.5 world) (worldWith "=== start ===\npause 1\nDelores: \"after\"\n" "Yack.start(Delores, Sandy, Yacks.Test)") (List.range 1 n)
+                    in
+                    ( lines (frames 2), lines (frames 3) )
+                        |> Expect.equal ( [], [ ( "Delores", "after" ) ] )
+            , test "waitfor waits until the actor stops talking" <|
+                \_ ->
+                    let
+                        waiting =
+                            worldWith "=== start ===\nwaitfor Sandy\n{ log.value = \"done\" }\n" "let log = { value = \"\" }\nActor.say_line(Sandy, \"Blah blah.\")\nYack.start(Delores, Sandy, Yacks.Test)"
+                                |> YackNatives.update 0
+                    in
+                    ( logged waiting, waiting |> silence |> YackNatives.update 0 |> logged )
+                        |> Expect.equal ( "", "done" )
+            ]
+        , describe "if"
+            [ test "if, else if, else" <|
+                \_ ->
+                    [ 1, 2, 3 ]
+                        |> List.map
+                            (\n ->
+                                worldWith
+                                    "=== start ===\nif n == 1:\n    Delores: \"one\"\nelse if n == 2:\n    Delores: \"two\"\nelse:\n    Delores: \"other\"\nend\nDelores: \"after\"\n"
+                                    ("let n = " ++ String.fromInt n ++ "\nYack.start(Delores, Sandy, Yacks.Test)")
+                                    |> said 3
+                                    |> Tuple.first
+                                    |> List.map Tuple.second
+                            )
+                        |> Expect.equal [ [ "one", "after" ], [ "two", "after" ], [ "other", "after" ] ]
+            , test "if once: the first conversation only" <|
+                \_ ->
+                    let
+                        ( first, afterFirst ) =
+                            worldWith "=== start ===\nif once:\n    Delores: \"first\"\nend\nDelores: \"always\"\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> said 3
+                    in
+                    ( List.map Tuple.second first, afterFirst |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> said 3 |> Tuple.first |> List.map Tuple.second )
+                        |> Expect.equal ( [ "first", "always" ], [ "always" ] )
+            , test "an if among choices doesn't end the menu" <|
+                \_ ->
+                    [ "true", "false" ]
+                        |> List.map
+                            (\showB ->
+                                worldWith "=== start ===\n1 \"a\" -> exit\nif show_b:\n    2 \"b\" -> exit\nend\n3 \"c\" -> exit\n" ("let show_b = " ++ showB ++ "\nYack.start(Delores, Sandy, Yacks.Test)")
+                                    |> YackNatives.update 0
+                                    |> menu
+                                    |> List.map Tuple.first
+                            )
+                        |> Expect.equal [ [ 1, 2, 3 ], [ 1, 3 ] ]
             ]
         , describe "the game's handlers"
             [ test "the conversation waits for Game.on_yack_started" <|
@@ -395,9 +485,9 @@ suite =
                                 end
                                 Yack.start(Delores, Sandy, Yacks.Test)
                                 """
-                                |> YackNatives.update
+                                |> YackNatives.update 0
                     in
-                    ( lines world, world |> Zak.tick 1 |> Tuple.second |> YackNatives.update |> lines )
+                    ( lines world, world |> Zak.tick 1 |> Tuple.second |> YackNatives.update 0 |> lines )
                         |> Expect.equal ( [], [ ( "Delores", "Hi Willie." ) ] )
             , test "Game.on_yack_ended gets both actors when it ends" <|
                 \_ ->
@@ -430,13 +520,10 @@ suite =
                                 Yack.start(Delores, Sandy, Yacks.Test)
                                 """
                                 |> Engine.startGlobalThread Engine.gameThreadsOwner "waiter" []
-
-                        logged world =
-                            Zak.run "return log.value" world |> Result.map Tuple.first |> Result.withDefault Nil
                     in
                     ( waiting |> Zak.tick 0 |> Tuple.second |> logged
                     , waiting |> run "Yack.stop()" |> Zak.tick 0 |> Tuple.second |> logged
                     )
-                        |> Expect.equal ( String "waiting", String "done" )
+                        |> Expect.equal ( "waiting", "done" )
             ]
         ]

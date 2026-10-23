@@ -1575,7 +1575,7 @@ playingUpdate msg model =
                         |> settleAnimations time
                         |> updateGame (Camera.update dt (Game.actorSize model.world))
                         |> tickZak dt
-                        |> (\ticked -> { ticked | world = YackNatives.update ticked.world })
+                        |> (\ticked -> { ticked | world = YackNatives.update dt ticked.world })
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
             in

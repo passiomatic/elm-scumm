@@ -73,3 +73,13 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 
 - A native setting `useLighting` directly on the actor in the game, shaped like `Actor.set_visible` and `Actor.set_interactive`, for characters and objects alike (say `Actor.set_lit(object, lit)`, after TWP's `objectLit`).
 - Uncommenting the two calls, and checking the chair against the fire's light in both scenes.
+
+## Turning an actor mid-animation
+
+**What it is.** In TWP, turning an actor (`Object::setFacing`, `object.cpp:481-489`) plays its current animation again in the new direction: `play` tries the name as it is, then with the direction's suffix (`_front`, `_back`, `_right`, used flipped for left). If neither exists, nothing new is played, so the actor keeps showing the animation it had (`object.cpp:157-187`). A turn between left and right doesn't even replay: it only flips.
+
+**Where Delores hits it.** Sandy's water (`Yacks/Sandy.yack`, `water`): Delores drinks facing back (`drinking_end` resolves to `drinking_end_back`), then turns right (`Actor.face(Delores, RIGHT)`, DeloresDev's `actorTurnTo(delores, DIR_RIGHT)`). Her costume has no `drinking_end_right`.
+
+**What we do.** `Engine.Actor` keeps only the animation's name and resolves it for the direction the actor is shown in, every frame (`Engine.Animation.resolve`). After the turn, `drinking_end` resolves to nothing, so nothing is drawn: Delores is invisible until something plays another animation, such as her next walk.
+
+**What it takes.** When a turn leaves the current animation with nothing to show in the new direction, the actor keeps showing what it showed before, as TWP does. Either the turn (`Actor.face`, and every other place that changes the shown direction) checks the costume and keeps the old direction for the animation, or the actor remembers the direction its animation was last resolved in and draws with that one when the new direction has none. Tests for a turn to a direction the animation has, and to one it lacks. Sandy's yack stays as DeloresDev wrote it.

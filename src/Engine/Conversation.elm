@@ -74,8 +74,10 @@ type alias OnceKey =
   - `Ready`: nothing; it runs statements this frame.
   - `Silence`: a say whose conditions held, until no one is talking.
     Its speaker and text are evaluated when it runs, not before.
-  - `ThreadEnd`: a thread (`Zak.startThread`) until it ends:
-    `Game.on_yack_started`.
+  - `ThreadEnd`: a thread (`Zak.startThread`) until it ends: a code
+    block, or `Game.on_yack_started`.
+  - `Pause`: the seconds left of a `pause`.
+  - `ActorIdle`: a `waitfor`, until the actor stops walking and talking.
   - `Pick`: the menu is showing, until the player picks a choice.
 
 -}
@@ -83,6 +85,8 @@ type Waiting
     = Ready
     | Silence
     | ThreadEnd Value
+    | Pause Float
+    | ActorIdle ActorId
     | Pick
 
 

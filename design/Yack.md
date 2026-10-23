@@ -545,7 +545,7 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 1. **Parser and compiler** (`src/Engine/Yack.elm`). Done; see below.
 2. **Minimal runtime, piloted on Willie.** Done; see "Phase 2: as built". First `toZak` gives way to `compile` (the type parameter above). Then labels, fall-through, say lines that wait for earlier speech, the choice menu (`Engine.Ui.ChoiceMenu`), parrot and `-> exit`. On the script side: `Yack.start`, `Yack.stop`, `Thread.wait_while_yacking` and the `Game.on_yack_started`/`on_yack_ended` handlers. Dave's file comes next.
 3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Done; see "Phase 3: as built". Chuckie's and Dave's yacks only have conditions: every yack with a `[once]` also has code blocks, so once-tracking is unit-tested only, and Sandy's yack in Phase 4 is its first live use.
-4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** This unlocks her glass and retires the "Photograph Ransome Poster" debug stand-in.
+4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** Done; see "Phase 4: as built". Sandy's yack has no `waitfor`: it's unit-tested only, and Coroner's or Natalie's yack will be its first live use.
 5. **The remaining files, in puzzle order:** Leonard, Natalie, Lenore, Sheriff and Coroner, Morena.
    * Natalie's turn-in waits for somewhere to store completed stories between sessions.
    * Her `start_assignment` waits for cutscenes.
@@ -599,4 +599,14 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **Not saved yet:** `Engine.SaveGame` doesn't capture `Game.yackOnce`; that waits for save games to be hooked up.
 * **Delores:** `Yacks/Chuckie.yack` (`[Scene.current() == AStreet]`, `[Scene.current() == Bank]`) and `Yacks/Dave.yack` (`[Alleyway.valve.position == "normal"]` and `!=`), started by their talk-to. DeloresDev's `no_yack_face` (don't turn this actor to whoever talks to it) isn't a field here: a facing lock (`Actor.lock_facing`) does the same, so Chuckie is locked to `FRONT` where he sits, as Peter already was. Dave's cooking already locks his facing, which also matches DeloresDev, where his `beginYack` replaces the turn. Chuckie's talk-to ends the "Default verb for Chuckie" boot warning.
 * **Checked live** in Chromium: Chuckie on AStreet and in the Bank ("Lenore in bank"), Dave with the valve normal and cranked, each saying the right lines, with no warnings.
+
+## Phase 4: as built
+
+* **Code blocks** start as threads of `Engine.yackThreadsOwner` (`Zak.startThread`), and the conversation waits for them (`ThreadEnd`). They don't wait for earlier speech (section 6, question 1). An error before the first wait ends the conversation with the yack's name.
+* **Known limitation:** a block that fails after its first wait is dropped by `Zak.tick`, and `Main.tickZak` logs its error with the `.yack` line (the pieces are padded to it) but without the file: a thread error carries no file identity. The conversation then carries on as if the block had ended, since `Zak.isThreadRunning` can't tell a failure from an end. Fixing it needs `Zak` to say which thread failed (decided 2026-10-23: note it, accept it for now).
+* **`pause`** is `Waiting.Pause`, counted down by the frame's `dt` from the frame after it starts, as `Thread.wait_for` is; `update` now takes `dt`. It doesn't wait for speech. **`waitfor`** evaluates its actor and waits while it walks or talks (`Waiting.ActorIdle`); an actor the game doesn't have ends the wait.
+* **`if`/`else`:** a failed `if` jumps to `otherwise`, an `else` to `endif`; `if once:` spends its flag when taken. Neither ends a menu being built, so an `if` can sit among choices.
+* **Delores:** `Yacks/Sandy.yack`, her talk-to (from `returning`), the Diner's `first_time` and `enter` (`start_first_time` on the first visit while the valve is normal, as `Diner.dinky:189-192`), and the "Rotate Valve" scenario's `Diner.first_time = false`. The Diner's old "Something smells delicious." entry line, not DeloresDev's, is gone. DeloresDev's `objectOffsetTo(sandy, point(0,-10), …)` is `{ x = 0, y = 10 }`: its y points up (checked live, she bends down to the sink).
+* **Found, not fixed:** after drinking, Delores turns right while her settled animation is `drinking_end`, which has no `_right` version, so nothing is drawn until her next walk. TWP keeps showing the old animation (`design/Unimplemented.md`, "Turning an actor mid-animation").
+* **Checked live** in Chromium: Sandy's welcome at boot; the specials, each `[once]` hot dog giving way to the next in slot 1; the water, glass in the inventory; "See ya!"; and, with the valve cranked, the early exit.
 

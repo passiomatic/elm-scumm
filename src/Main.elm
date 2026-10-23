@@ -19,7 +19,7 @@ import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
@@ -245,12 +245,21 @@ loadedCostumeAssets name model =
 
 
 {-| Runs the Zak global `name` as a thread `owner` owns
-(`Engine.startGlobalThread`), so it can wait. Used for every engine-called
-`_on_*` entry point of `Delores/SystemHelpers.zak`.
+(`Engine.startGlobalThread`), so it can wait: the player's input, the
+`_on_*` globals of `Delores/SystemHelpers.zak`.
 -}
 callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> PlayingModel
 callZak owner name args model =
     { model | world = Engine.startGlobalThread owner name args model.world }
+
+
+{-| Runs the game's handler `tableName.fieldName`, such as
+`Game.on_actor_arrived`, as a thread `owner` owns, if the game set one
+(`Engine.startHandler`).
+-}
+callHandler : Zak.ThreadOwner -> String -> String -> List Value -> PlayingModel -> PlayingModel
+callHandler owner tableName fieldName args model =
+    { model | world = Engine.startHandler owner tableName fieldName args model.world }
 
 
 {-| The selected actor's action (`Engine.actionThreadsOwner`): what a click
@@ -451,7 +460,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Game.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -969,7 +978,7 @@ dropItem item target model =
                     dropped =
                         cancelAction queried
                 in
-                { dropped | world = Engine.startFieldThread (selectedAction dropped) "Inventory" "on_drop" [ item, table ] dropped.world }
+                callHandler (selectedAction dropped) "Inventory" "on_drop" [ item, table ] dropped
 
             else
                 queried
@@ -1447,7 +1456,7 @@ playingUpdate msg model =
                     Zipper.current (game model).scenes
 
                 -- By id, each read from the game when its turn comes: an
-                -- earlier actor's `_on_actor_arrived` can change it.
+                -- earlier actor's `Game.on_actor_arrived` can change it.
                 actorIds =
                     Actor.actorsInScene (Just scene.id) (game model).actors
                         |> List.map .id
@@ -1496,14 +1505,12 @@ playingUpdate msg model =
                     in
                     case ( arrived, newActor.zakBehavior ) of
                         ( True, Just targetValue ) ->
-                            -- A `Walking` motor just completed --
-                            -- call the Zak-side `_on_actor_arrived`
-                            -- (`Delores/SystemHelpers.zak`) unconditionally,
-                            -- same as real `_actorArrived` firing on
-                            -- every arrival; it decides for itself
-                            -- whether `self._exec` (a verb deferred
-                            -- by `exec_sentence`) is actually waiting.
-                            callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
+                            -- A `Walking` motor just completed: the game's
+                            -- `Game.on_actor_arrived`, on every arrival,
+                            -- as real `_actorArrived`. Delores's decides
+                            -- whether a verb deferred by `exec_sentence`
+                            -- (`self._exec`) is waiting.
+                            callHandler (Engine.actionThreadsOwner a.id) "Game" "on_actor_arrived" [ targetValue ] accumWithActor
 
                         _ ->
                             accumWithActor
@@ -1883,7 +1890,7 @@ callTrigger actor crossing model =
             model
 
 
-{-| Calls the Zak global `_on_animation_trigger(actor, name)` for every
+{-| Calls the game's `Game.on_animation_triggered(actor, name)` for every
 animation frame trigger an actor in the current scene reaches between the
 frame at `before` and this one at `now` (`Actor.triggersReached`),
 DeloresDev's `_triggerSound` callback: footsteps and other sounds timed
@@ -1906,7 +1913,7 @@ fireAnimationTriggers before now previousActors model =
                 ( Just assets, Just actorValue ) ->
                     Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
                         |> List.foldl
-                            (\name -> callZak (Engine.sceneThreadsOwner scene.id) "_on_animation_trigger" [ actorValue, String name ])
+                            (\name -> callHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_animation_triggered" [ actorValue, String name ])
                             accum
 
                 _ ->

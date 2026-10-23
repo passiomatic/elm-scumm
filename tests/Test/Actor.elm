@@ -15,7 +15,7 @@ import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
@@ -37,17 +37,17 @@ carrying a game with one placeholder scene and no actors yet.
 freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.testGame
-        (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
+        (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
        
 
 
-{-| A fresh world seeded with both `Engine.Natives.System.natives` (`_create_actor`/
+{-| A fresh world seeded with both `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, the two raw-heap primitives `define_actor`/
 `define_scene` still need) and `Engine.Actor.natives` (`say_line`/
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object`, and the click → walk → verb-dispatch
-orchestration (`exec_sentence`/`_on_actor_arrived`/`_call_verb`) are all
+orchestration (`exec_sentence`/`Game.on_actor_arrived`/`_call_verb`) are all
 real Zak source now (`Delores/ActorHelpers.zak`/`SystemHelpers.zak`,
 `Delores/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
@@ -90,6 +90,25 @@ callGlobal name args ctx =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
                 |> Engine.callGlobal name args
+    in
+    ( logged LogError called, called )
+
+
+{-| `callGlobal` on the game's handler `Game.name`, such as
+`Game.on_actor_arrived`.
+-}
+callGame : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
+callGame name args ctx =
+    let
+        called =
+            case Zak.getGlobal "Game" ctx.world |> Maybe.andThen (\game -> Zak.getField name game ctx.world) of
+                Just fnValue ->
+                    ctx.world
+                        |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                        |> Engine.call fnValue args
+
+                Nothing ->
+                    Debug.todo ("the game has no Game." ++ name)
     in
     ( logged LogError called, called )
 
@@ -338,7 +357,7 @@ drop extra item target =
         world =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                |> Engine.startFieldThread Engine.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
+                |> Engine.startHandler Engine.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
     in
     ( logged LogError world, world, ctx )
 
@@ -426,7 +445,7 @@ useWithSuite =
                 in
                 ( changes, Zak.getField "_exec" (ctx.value "hero") world, lines world )
                     |> Expect.equal ( [], Nothing, [] )
-        , test "_on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
+        , test "Game.on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
             \_ ->
                 let
                     ctx =
@@ -436,11 +455,11 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, ( directionOf 1000 arrived, animationOf 1000 arrived ), lines arrived )
                     |> Expect.equal ( [], ( Just Left, Just "reach_med" ), [ ( 1000, "Here." ) ] )
-        , test "_on_actor_arrived: a pair that stopped fitting during the walk does nothing" <|
+        , test "Game.on_actor_arrived: a pair that stopped fitting during the walk does nothing" <|
             \_ ->
                 let
                     ctx =
@@ -450,7 +469,7 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, directionOf 1000 arrived, lines arrived )
                     |> Expect.equal ( [], Just Left, [] )
@@ -476,7 +495,7 @@ useWithSuite =
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "click → walk → react orchestration (Delores/SystemHelpers.zak: exec_sentence / _on_actor_arrived / _call_verb)"
+    describe "click → walk → react orchestration (Delores/SystemHelpers.zak: exec_sentence / Game.on_actor_arrived / _call_verb)"
         [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
@@ -666,7 +685,7 @@ runScriptSuite =
                     , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
+        , test "Game.on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -703,7 +722,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -713,7 +732,7 @@ runScriptSuite =
                         Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
+        , test "Game.on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -748,7 +767,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -757,7 +776,7 @@ runScriptSuite =
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
+        , test "Game.on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -795,7 +814,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -804,7 +823,7 @@ runScriptSuite =
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived skips dispatch entirely (no error, no say_line) when the target became untouchable while the actor was walking there" <|
+        , test "Game.on_actor_arrived skips dispatch entirely (no error, no say_line) when the target became untouchable while the actor was walking there" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -839,14 +858,14 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ -> ( changes, lines newWorld ) |> Expect.equal ( [], [] )
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
+        , test "Game.on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
             \_ ->
                 let
                     ( value, state0 ) =
@@ -856,7 +875,7 @@ runScriptSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior value
 
                     ( changes, arrived ) =
-                        callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
+                        callGame "on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 ( changes, lines arrived ) |> Expect.equal ( [], [] )
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
@@ -1480,7 +1499,7 @@ inTriggerSuite =
 
 
 {-| Delores, selected and standing, runs `verb` on a target through
-`_call_verb` (as `_on_actor_arrived` does once she has arrived). `setup`
+`_call_verb` (as `Game.on_actor_arrived` does once she has arrived). `setup`
 is Zak defining `target` (it can use `hero`). Returns the animation she
 plays because of the call itself (a started thread runs at once, up to
 its first wait), then the one she plays `REACH_TIME` (0.25 s) later, each

@@ -113,7 +113,7 @@ let defineSheriffsOffice = function():
     end
 
     let SheriffsOffice = define_scene("SheriffsOffice", {
-        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
         music_pool = "cityhall",
         ambient_sound = Sounds.ambient_cityhall,
 
@@ -136,7 +136,7 @@ let defineSheriffsOffice = function():
                 self.start_routine(self, self.sheriff_locked_in_jail)
             else:
                 # Gone for more than 5 seconds: everything back in place.
-                if time() > self.exit_at_time + 5:
+                if Game.time() > self.exit_at_time + 5:
                     for drawer in self.drawers(self):
                         Actor.set_state(drawer, CLOSED)
                         drawer.default_verb = "verb_open"
@@ -169,7 +169,7 @@ let defineSheriffsOffice = function():
             else if self.jailDoor.open and Actor.in_scene(Sheriff, self) and not Actor.in_scene(Coroner, self):
                 Actor.place_at(Sheriff, self, self.sheriffSpot)
             end
-            self.exit_at_time = time()
+            self.exit_at_time = Game.time()
             leave_radio(self.radio)
             return nil
         end,
@@ -218,7 +218,7 @@ let defineSheriffsOffice = function():
             if Actor.in_scene(Coroner, self):
                 return nil
             end
-            self.radio._check_again_at = time() + Random.number(10.0, 15.0)
+            self.radio._check_again_at = Game.time() + Random.number(10.0, 15.0)
             Sheriff.busy = false
             Sheriff.locked_in_jail = true
             Actor.set_interactive(Sheriff, true)
@@ -297,7 +297,7 @@ let defineSheriffsOffice = function():
                 let found = false
                 for obj in Array.append([radio], self.drawers(self)):
                     let check_again_at = Table.get_default(obj, "_check_again_at", nil)
-                    if check_again_at != nil and check_again_at > time():
+                    if check_again_at != nil and check_again_at > Game.time():
                         continue
                     end
                     if Actor.state(obj) != OPEN and Actor.state(obj) != ON:
@@ -310,7 +310,7 @@ let defineSheriffsOffice = function():
                     Thread.wait_while_walking(Sheriff)
                     Thread.wait_for(0.25)
                     if obj == radio:
-                        radio._check_again_at = time() + Random.number(10.0, 15.0)
+                        radio._check_again_at = Game.time() + Random.number(10.0, 15.0)
                         # Only turns the radio off from inside the jail.
                         if Actor.in_trigger(Sheriff, self.inJailTrigger):
                             radio.verb_turn_off(radio)

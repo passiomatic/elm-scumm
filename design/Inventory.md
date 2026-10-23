@@ -11,7 +11,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Item store, per actor | `Delores/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
 | Items | `Delores/Items.zak`: `const Items = { assignment, camera, photo, glass, thimbleconPoster, bottle, screwdriver }`, with DeloresDev's names and icons. The glass's icon and name follow what it holds (`get_value`). `photo` is a template: each shot adds a clone of it (`design/Stories.md`) |
 | Start items | `Delores/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start). `DEBUG_SCENARIO = "Photograph Ransome Poster"` also gives the full glass, as DeloresDev's debug scenario does, since its real source, Sandy's dialogue, isn't ported |
-| Engine view of the inventory | Main.elm `refreshInventory`: calls the game's `Inventory.view(actor)` for the current actor **every frame** (read-only, like the hover text), through `Engine.queryField`. No `Inventory` global means no row and no error |
+| Engine view of the inventory | Main.elm `refreshInventory`: calls the game's `Inventory.view(actor)` for the current actor **every frame** (read-only, like the hover text), through `Engine.queryField`. The engine gives the game an empty `Inventory` table (`Engine.Natives.Game`); no `Inventory.view` in it means no row and no error |
 | Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `Delores/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
@@ -52,7 +52,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
 3. **Always shown** for now; the `i` toggle and slide-in are deferred.
 4. **The engine asks Zak every frame** (`Inventory.view(actor)`), instead of DeloresDev's hand-called `refreshInventory()`. A pickup, removal or icon change can't leave the row stale, and content never needs to call a refresh.
 5. **WebGL sprites in screen pixels**, not an HTML overlay. The scene's mouse handlers use `offsetPos` relative to the wrapper, and HTML children would change the event target. The physical canvas is 720 px tall in every room (180×4, 240×3), which matches DeloresDev's 1280×720 UI space, so its 3× scale gives the same icon size. The icons are lit plain white: the room's ambient light doesn't apply to the UI. They're drawn above the room and below `SceneFx`, so transitions cover them.
-6. **Names:** DeloresDev's own, underscored (`pickup_object`, `in_inventory`, `define_inventory`). The one thing the engine reads is `Inventory.view`, a field of a table the game defines, not an underscored global. The item catalogue is `Items` (`Items.bottle`), not DeloresDev's `Inventory`, which read as if the item were already carried.
+6. **Names:** DeloresDev's own, underscored (`pickup_object`, `in_inventory`, `define_inventory`). What the engine reads are `Inventory.view`, `on_drag` and `on_drop`, fields the game sets in the `Inventory` table the engine gives it, not underscored globals. The item catalogue is `Items` (`Items.bottle`), not DeloresDev's `Inventory`, which read as if the item were already carried.
 
 ## Phases
 

@@ -24,7 +24,7 @@
 # global itself.
 let defineVista = function():
     let Vista = define_scene("Vista", {
-        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
         music_pool = "vista",
         ambient_sound = Sounds.ambient_county,
 

@@ -98,7 +98,7 @@ end
 # actor waits its own random times, so actors blink apart, where the
 # shipped game blinks them all at once.
 #
-# Started again on every scene entry (`_on_enter_actor`), so the previous
+# Started again on every scene entry (`Game.on_actor_entered`), so the previous
 # loop stops first: one loop per actor.
 let stop_blinking = function(actor):
     if "_blink_thread" in actor:

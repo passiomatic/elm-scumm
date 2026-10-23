@@ -10,7 +10,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
@@ -37,7 +37,7 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Natives.System.natives` (`_create_actor`/
+under test) and `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
@@ -49,7 +49,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
@@ -58,7 +58,7 @@ closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| The objects the door and exit tests make by stamping their `_id`s by

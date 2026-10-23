@@ -38,7 +38,7 @@ armed on entering it and run each frame. `sounds` are what's playing
 `soundTable` is the sound events the game has (`Engine.Sound`),
 `Nothing` for a game with none, which plays silently. `gameTime` is the
 seconds the game has been running, every frame's `dt`
-added up, what `time()` gives back; `lastFrameTime` is when this frame
+added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumeSizes` are
 the costumes' sizes in pixels, by name (`actorSize`), known once every
 costume has loaded, before the game starts.

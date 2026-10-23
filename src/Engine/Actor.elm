@@ -398,9 +398,9 @@ setZakBehavior value actor =
 
 
 {-| A character entering the scene `sceneId`, the current one: calls the
-Zak global `_on_enter_actor(self)` (`Delores/SystemHelpers.zak`, DeloresDev's
-`_enterActor`), which starts its blinking. It runs as a thread the scene
-owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
+game's `Game.on_actor_entered(self)`, if it set one (DeloresDev's
+`_enterActor`, TWP's `actorEnter`); Delores's starts the actor blinking.
+It runs as a thread the scene owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
 is left, and starts again on the next entry. Objects belong to their
 scene and don't enter, and an actor with no Zak table changes nothing.
 
@@ -413,7 +413,7 @@ runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
             if Engine.isCharacter actor.id then
-                Engine.startGlobalThread (Engine.sceneThreadsOwner sceneId) "_on_enter_actor" [ selfValue ] world
+                Engine.startHandler (Engine.sceneThreadsOwner sceneId) "Game" "on_actor_entered" [ selfValue ] world
 
             else
                 world

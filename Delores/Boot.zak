@@ -46,7 +46,7 @@ include("Helpers.zak")
 include("Sounds.zak")
 
 # Music and ambience (real `SoundHelpers.dinky`), which every scene's
-# entry uses (`_on_enter_scene`, SystemHelpers.zak).
+# entry uses (`Game.on_entered_scene`, SystemHelpers.zak).
 include("SoundHelpers.zak")
 
 # `define_actor`/`define_scene`/`define_object` themselves used to be

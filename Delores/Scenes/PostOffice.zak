@@ -30,7 +30,7 @@
 # global itself.
 let definePostOffice = function():
     let PostOffice = define_scene("PostOffice", {
-        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_inside,
 

@@ -17,17 +17,17 @@ type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
 own stdlib now.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
-"for free" via `Dict.union Engine.Natives.System.natives ...` (back when they
+"for free" via `Dict.union Engine.Natives.Game.natives ...` (back when they
 were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
 runs these sources explicitly instead, via `loadHelpers`, mirroring
 exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
-walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
+walk → verb-dispatch orchestration (`exec_sentence`/`Game.on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
 `resolvePendingVerb`/`dispatchVerb`) before it moved into `Delores/
 SystemHelpers.zak` for real.
 
 `soundHelpersSource` mirrors `Delores/SoundHelpers.zak`, which
-`_on_enter_scene` calls; `soundsSource` stands in for `Delores/Sounds.zak`
+`Game.on_entered_scene` calls; `soundsSource` stands in for `Delores/Sounds.zak`
 ahead of it (see its own doc). Entering a scene stops the ambience and
 opening a door and picking up an item play a sound, so a test that does
 any of these needs
@@ -949,7 +949,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_actor_arrived = function(actor):
+    Game.on_actor_arrived = function(actor):
         let exec = Table.get_default(actor, "_exec", nil)
         if exec == nil:
             return nil
@@ -985,7 +985,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_enter_scene = function(scene):
+    Game.on_entered_scene = function(scene):
         let pool = Table.get_default(scene, "music_pool", nil)
         if pool != nil:
             start_music_pool(pool)
@@ -999,7 +999,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_enter_actor = function(actor):
+    Game.on_actor_entered = function(actor):
         start_blinking(actor)
         return nil
     end
@@ -1090,26 +1090,26 @@ inventoryHelpersSource =
         return nil
     end
 
-    const Inventory = {
-        view = function(actor):
-            return Array.map(get_inventory(actor), function(item):
-                return { item = item, icon = get_value(item, item.icon) }
-            end)
-        end,
-        on_drag = function(item, target):
-            let sentence = _drop_sentence(item, target)
-            if sentence == nil:
-                return nil
-            end
-            return sentence.label
-        end,
-        on_drop = function(item, target):
-            let sentence = _drop_sentence(item, target)
-            if sentence != nil:
-                exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
-            end
+    Inventory.view = function(actor):
+        return Array.map(get_inventory(actor), function(item):
+            return { item = item, icon = get_value(item, item.icon) }
+        end)
+    end
+
+    Inventory.on_drag = function(item, target):
+        let sentence = _drop_sentence(item, target)
+        if sentence == nil:
             return nil
         end
-    }
+        return sentence.label
+    end
+
+    Inventory.on_drop = function(item, target):
+        let sentence = _drop_sentence(item, target)
+        if sentence != nil:
+            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+        end
+        return nil
+    end
     
 """

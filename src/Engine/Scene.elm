@@ -647,8 +647,8 @@ setZakBehavior value scene =
 
 {-| Enters this scene, as TWP's `enterRoom` (`engines/twp/twp.cpp:1651-1665`):
 runs the scene's own `enter(self, from_door)`, if it has one, then tells the
-game, with the global `_on_enter_scene(self)` if the game defines one
-(TWP's `enteredRoom`). In Delores it starts the scene's music and
+game, with `Game.on_entered_scene(self)` if the game set one (TWP's
+`enteredRoom`). In Delores it starts the scene's music and
 ambience. `from_door` is always `nil` for now.
 
 Both run as threads the scene owns (`Engine.sceneThreadsOwner`), so they
@@ -666,7 +666,7 @@ runEnter scene world =
         Just selfValue ->
             world
                 |> runHook "enter" [ selfValue, Nil ] scene
-                |> notifyGame "_on_enter_scene" selfValue scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
 
         Nothing ->
             world
@@ -674,8 +674,8 @@ runEnter scene world =
 
 {-| Leaves this scene, as TWP's `enterRoom` leaves the old one
 (`engines/twp/twp.cpp:1699-1723`): runs the scene's own `exit(self)`, if
-it has one, then tells the game, with the global `_on_exit_scene(self)`
-if the game defines one (TWP's `exitedRoom`), then stops every thread the
+it has one, then tells the game, with `Game.on_exited_scene(self)` if
+the game set one (TWP's `exitedRoom`), then stops every thread the
 scene owns -- those the two started too.
 
 Both run as the scene's threads, so they end at their first wait: the
@@ -692,7 +692,7 @@ runExit scene world =
         Just selfValue ->
             world
                 |> runHook "exit" [ selfValue ] scene
-                |> notifyGame "_on_exit_scene" selfValue scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
                 |> Zak.stopThreads (Engine.sceneThreadsOwner scene.id)
 
         Nothing ->
@@ -707,20 +707,6 @@ runHook fieldName args scene world =
     case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
         Just fnValue ->
             Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue args world
-
-        Nothing ->
-            world
-
-
-{-| Starts the game's global `name` on the scene's table, if the game
-defines it, as a thread the scene owns: a game with nothing to do on
-every scene change leaves it out.
--}
-notifyGame : String -> Value -> Scene -> World game -> World game
-notifyGame name selfValue scene world =
-    case Zak.getGlobal name world of
-        Just fnValue ->
-            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue ] world
 
         Nothing ->
             world

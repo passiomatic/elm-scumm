@@ -146,7 +146,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
 - **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
-- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
+- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `Game.on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.

@@ -87,7 +87,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 
 **What it would take.**
 - **A native to show a scene without moving anyone**, say `Scene.show(scene)`, and a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
-- **A `closeup` field** that `_on_enter_scene` and `_on_exit_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
+- **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
   - The back key: Esc, and maybe a right-click.

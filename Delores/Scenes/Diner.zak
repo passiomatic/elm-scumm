@@ -56,8 +56,8 @@
 #      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
-#  runExit call them, before the game's own `_on_enter_scene`/
-#  `_on_exit_scene`; a scene without one does nothing of its own on entry
+#  runExit call them, before the game's own `Game.on_entered_scene`/
+#  `on_exited_scene`; a scene without one does nothing of its own on entry
 #  or exit.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
@@ -82,7 +82,7 @@
 # thread blocks and risking a real mistake for no functional benefit.
 let defineDiner = function():
 let Diner = define_scene("Diner", {
-    # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+    # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
     music_pool = "town",
     ambient_sound = Sounds.ambient_inside,
 

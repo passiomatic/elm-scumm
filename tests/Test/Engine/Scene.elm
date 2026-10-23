@@ -13,7 +13,7 @@ import Engine.Animation exposing (Animation, Content(..))
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
@@ -223,7 +223,7 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
-{-| A fresh world seeded with `Engine.Natives.System.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
 `Engine.Natives.Actor.natives` (`say_line`, so an `enter`/`exit` body can
 actually change something), and `Engine.Natives.Scene.natives`
@@ -262,7 +262,7 @@ runPrepared : (World Game -> World Game) -> String -> Result Problem ( Value, Wo
 runPrepared prepare source =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
                
 
         state1 =
@@ -1096,7 +1096,7 @@ suite =
                         ( value, state ) =
                             runWithState
                                 """
-                                _on_enter_scene = function(scene):
+                                Game.on_entered_scene = function(scene):
                                     Debug.log("Entered.")
                                     return nil
                                 end
@@ -1115,17 +1115,17 @@ suite =
 
                         other ->
                             Expect.fail ("expected the error, then the game's line, got: " ++ Debug.toString other)
-            , test "the scene's own enter and exit run first, then the game's _on_enter_scene and _on_exit_scene" <|
+            , test "the scene's own enter and exit run first, then the game's Game.on_entered_scene and on_exited_scene" <|
                 \_ ->
                     let
                         ( value, state ) =
                             runWithState
                                 """
-                                _on_enter_scene = function(scene):
+                                Game.on_entered_scene = function(scene):
                                     Debug.log(String.format("Game: entered %s.", [scene.name]))
                                     return nil
                                 end
-                                let _on_exit_scene = function(scene):
+                                Game.on_exited_scene = function(scene):
                                     Debug.log(String.format("Game: left %s.", [scene.name]))
                                     return nil
                                 end
@@ -1150,13 +1150,13 @@ suite =
                             ( [ Log LogPrint "Diner: enter.", Log LogPrint "Game: entered Diner." ]
                             , [ Log LogPrint "Diner: exit.", Log LogPrint "Game: left Diner." ]
                             )
-            , test "runExit stops the threads _on_exit_scene starts too" <|
+            , test "runExit stops the threads Game.on_exited_scene starts too" <|
                 \_ ->
                     let
                         ( value, state ) =
                             runWithState
                                 """
-                                let _on_exit_scene = function(scene):
+                                Game.on_exited_scene = function(scene):
                                     Thread.start(function(): Thread.wait_for(10) end)
                                     return nil
                                 end
@@ -1168,7 +1168,7 @@ suite =
                     in
                     Zak.threadCount (Scene.runExit scene state)
                         |> Expect.equal 0
-            , test "a game that defines neither _on_enter_scene nor _on_exit_scene still runs the scene's own, with nothing logged" <|
+            , test "a game that sets neither Game.on_entered_scene nor on_exited_scene still runs the scene's own, with nothing logged" <|
                 \_ ->
                     case
                         Zak.run
@@ -1184,7 +1184,7 @@ suite =
                                 end
                             }
                             """
-                            (Zak.init DefineHelpersFixture.testGame [])
+                            (Zak.init DefineHelpersFixture.testGame GameNatives.natives)
                     of
                         Ok ( value, state ) ->
                             let

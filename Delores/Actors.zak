@@ -14,7 +14,7 @@
 #  - `init()`'s hotspots, hidden layers and `actorUseWalkboxSet`;
 #  - verbs that only say lines;
 #  - `footstep_sound`, and `triggerSound` as `trigger_sound(self, name)`:
-#    `_on_animation_trigger` (SystemHelpers.zak) plays the one on a
+#    `Game.on_animation_triggered` (SystemHelpers.zak) plays the one on a
 #    `"step"` and calls the other for any other animation trigger.
 #
 #  What doesn't port yet:

@@ -20,7 +20,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Game exposing (Game)
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
@@ -76,7 +76,7 @@ world : World Game
 world =
     let
         loaded =
-            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
                
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId

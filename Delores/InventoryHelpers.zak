@@ -102,37 +102,37 @@ let remove_inventory = function(object, actor = nil):
     return nil
 end
 
-# What the engine calls for the inventory row (`guide/Inventory.md`).
-const Inventory = {
-    # Asked once per frame for the current actor, to draw the row: the
-    # actor's items, in pickup order, each paired with its resolved icon
-    # frame name (`icon` may be a function -- real `get_icon`). Read-only:
-    # the engine keeps nothing of the state it changes but logs.
-    view = function(actor):
-        return Array.map(get_inventory(actor), function(item):
-            return { item = item, icon = get_value(item, item.icon) }
-        end)
-    end,
+# What the engine calls for the inventory row (`guide/Inventory.md`), set
+# in the `Inventory` table the engine gives the game.
 
-    # Asked on every mouse move while `item` is dragged over `target`:
-    # what dropping it there would do, shown as the hover text ("Give
-    # dime to Dave"), or `nil` for nothing. Read-only, like `view`.
-    on_drag = function(item, target):
-        let sentence = _drop_sentence(item, target)
-        if sentence == nil:
-            return nil
-        end
-        return sentence.label
-    end,
+# Asked once per frame for the current actor, to draw the row: the
+# actor's items, in pickup order, each paired with its resolved icon frame
+# name (`icon` may be a function -- real `get_icon`). Read-only: the
+# engine keeps nothing of the state it changes but logs.
+Inventory.view = function(actor):
+    return Array.map(get_inventory(actor), function(item):
+        return { item = item, icon = get_value(item, item.icon) }
+    end)
+end
 
-    # `item` dropped on `target`, when `on_drag` said that does something:
-    # its sentence runs like any other (`exec_sentence`), as the selected
-    # actor's new action.
-    on_drop = function(item, target):
-        let sentence = _drop_sentence(item, target)
-        if sentence != nil:
-            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
-        end
+# Asked on every mouse move while `item` is dragged over `target`: what
+# dropping it there would do, shown as the hover text ("Give dime to
+# Dave"), or `nil` for nothing. Read-only, like `view`.
+Inventory.on_drag = function(item, target):
+    let sentence = _drop_sentence(item, target)
+    if sentence == nil:
         return nil
     end
-}
+    return sentence.label
+end
+
+# `item` dropped on `target`, when `on_drag` said that does something:
+# its sentence runs like any other (`exec_sentence`), as the selected
+# actor's new action.
+Inventory.on_drop = function(item, target):
+    let sentence = _drop_sentence(item, target)
+    if sentence != nil:
+        exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+    end
+    return nil
+end

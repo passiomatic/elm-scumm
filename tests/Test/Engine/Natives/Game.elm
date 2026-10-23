@@ -1,4 +1,4 @@
-module Test.Engine.Natives.System exposing (suite)
+module Test.Engine.Natives.Game exposing (suite)
 
 import Dict
 import Engine
@@ -6,7 +6,7 @@ import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Scene as Scene
 import Expect
 import List.Zipper as Zipper
@@ -23,7 +23,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 here via `DefineHelpersFixture.loadHelpers`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
-files the way `Main.elm` does). Still seeded with `Engine.Natives.System.natives`
+files the way `Main.elm` does). Still seeded with `Engine.Natives.Game.natives`
 (`_create_actor`, `_attach_scene`, `_register_global`, ...) and
 `Engine.Natives.Actor.natives` -- `define_actor`'s own Zak body calls
 `Actor.set_hotspot`/`_create_actor`, so both must be in scope before the
@@ -33,7 +33,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -62,7 +62,7 @@ runWithState source =
 
 suite : Test
 suite =
-    describe "Engine.Natives.System"
+    describe "Engine.Natives.Game"
         [ describe "define_actor" <|
             [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
@@ -417,20 +417,20 @@ suite =
                             )
                         |> Expect.equal (Ok (Just ( True, Just "on" )))
             ]
-        , describe "time(), the real gametime()" <|
+        , describe "Game.time(), the real gametime()" <|
             [ test "is 0 before the game sets it" <|
                 \_ ->
-                    run "return time()"
+                    run "return Game.time()"
                         |> Expect.equal (Ok (Number 0))
             , test "gives back the game's time" <|
                 \_ ->
-                    Zak.run "return time()" (worldWithDefineHelpers |> Zak.updateGame (\g -> { g | gameTime = 4.25 }))
+                    Zak.run "return Game.time()" (worldWithDefineHelpers |> Zak.updateGame (\g -> { g | gameTime = 4.25 }))
                         |> Result.map Tuple.first
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Ok (Number 4.25))
             , test "takes no arguments" <|
                 \_ ->
-                    run "return time(1)"
+                    run "return Game.time(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
         ]

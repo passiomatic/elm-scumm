@@ -398,7 +398,7 @@ end
 
 # ----------------------------------------------------------------------------
 #
-#  Ported from real DeloresDev source: `exec_sentence`/`_on_actor_arrived`/
+#  Ported from real DeloresDev source: `exec_sentence`/`Game.on_actor_arrived`/
 #  `_call_verb` here mirror `SystemHelpers.dinky`'s own `execSentence`/
 #  `_actorArrived`/`_callVerb` -- the "click a verb on an object, walk
 #  there if needed, then run it" orchestration, confirmed directly to be
@@ -407,7 +407,7 @@ end
 #  (`Main.elm`'s own `Actor.update`/`walkTo`), everything about what
 #  happens once clicked/arrived is Zak, same as the real source.
 #
-#  `_on_object_clicked`/`_on_verb_chosen`/`_on_actor_arrived` are the
+#  `_on_object_clicked`/`_on_verb_chosen`/`Game.on_actor_arrived` are the
 #  genuinely engine-fired entry points -- `Main.elm`'s `MouseClicked`
 #  handler and its two arrival-detection sites call these directly
 #  (`callZak`), unprompted by any other Zak code, so all carry the `_on_` prefix this
@@ -474,7 +474,7 @@ const MIN_USE_DIST = 5
 #         "verb_lookat"
 #     ]
 #
-# Every verb in this list skips `_on_actor_arrived`'s distance check
+# Every verb in this list skips `Game.on_actor_arrived`'s distance check
 # entirely (see `MIN_USE_DIST`'s own doc, above, and the check itself,
 # below) -- the actor still walks toward the target exactly as for any
 # other verb (this is *not* `verb_no_walk_to`, below, for verbs that
@@ -961,7 +961,7 @@ end
 # `verb`, with `noun2` for a two-object verb. A sentence about inventory
 # items only runs right away; otherwise the actor walks to the noun in the
 # scene (`_scene_noun`) and the verb runs once it arrives
-# (`_on_actor_arrived`), the pending sentence stashed on the actor as
+# (`Game.on_actor_arrived`), the pending sentence stashed on the actor as
 # `_exec`, as the real `actor._exec <- {verb, noun1, noun2}`. A
 # `verb_no_walk_to` verb runs from where the actor stands, turned toward
 # the noun in the scene.
@@ -1030,18 +1030,14 @@ let _face_toward = function(actor, object):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this directly (`callZak
-# "_on_actor_arrived" [...]`), when an actor's walk ends, a walk to where
-# it already stood included (the next frame); nothing in Delores/*.zak should
-# call it. See this
-# file's own header for the `_on_` naming convention every such entry
-# point follows.
+# ENGINE-CALLED -- the engine calls this when an actor's walk ends, a
+# walk to where it already stood included (the next frame), as a thread
+# of that actor's action; nothing in Delores/*.zak should call it.
 #
-# Called unconditionally on every arrival, exactly matching how real
-# `_actorArrived` fires natively on every arrival too -- it's this
+# Called on every arrival, as real `_actorArrived` is -- it's this
 # function's own job to decide whether anything is actually waiting
 # (`self._exec`), not the caller's.
-let _on_actor_arrived = function(actor):
+Game.on_actor_arrived = function(actor):
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
     # never had a verb queued (an ordinary walk, no click on
     # anything) has no `_exec` field at all yet, and a plain field access
@@ -1094,15 +1090,15 @@ let _on_trigger = function(trigger, actor, entered):
     return nil
 end
 
-# ENGINE-CALLED -- `Scene.enter_from` invokes this when a scene is
+# ENGINE-CALLED -- `Scene.enter_from` calls this when a scene is
 # entered, right after the scene's own `enter(self, from_door)`, as a
 # thread the scene owns, so what it starts stops when the scene is left
 # (TWP's `enteredRoom`). Real `_enterRoom`'s stage 2
 # (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
 # `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
 # stops the current one. Delores has nothing to do on every exit, so it
-# defines no `_on_exit_scene`.
-let _on_enter_scene = function(scene):
+# sets no `Game.on_exited_scene`.
+Game.on_entered_scene = function(scene):
     let pool = Table.get_default(scene, "music_pool", nil)
     if pool != nil:
         start_music_pool(pool)
@@ -1117,23 +1113,23 @@ let _on_enter_scene = function(scene):
 end
 
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
-# `_on_enter_scene`), and for one placed into the current scene later
-# (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
+# `Game.on_entered_scene`), and for one placed into the current scene
+# later (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
 # (`SystemHelpers.dinky:467-474`), minus its idles and `enter()`: the
 # actor starts blinking (`start_blinking`, ActorHelpers.zak).
-let _on_enter_actor = function(actor):
+Game.on_actor_entered = function(actor):
     start_blinking(actor)
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak
-# "_on_animation_trigger" [...]`) when an actor's animation reaches a
-# frame with a trigger (`Engine.Animation.triggersReached`). Real
+# ENGINE-CALLED -- the engine calls this when an actor's animation
+# reaches a frame with a trigger (`Engine.Animation.triggersReached`), as
+# a thread the current scene owns. Real
 # `_triggerSound` (`SystemHelpers.dinky:1186-1197`): `"step"` plays the
 # actor's `footstep_sound` at the actor (`nil` for none), any other name
 # goes to its `trigger_sound`, which ignores the ones it doesn't know
 # (`@1`, `@soundEyeDrop`: no script handles those either).
-let _on_animation_trigger = function(actor, name):
+Game.on_animation_triggered = function(actor, name):
     if name == "step":
         let sound = Table.get_default(actor, "footstep_sound", nil)
         if sound != nil:

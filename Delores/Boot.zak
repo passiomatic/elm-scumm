@@ -164,7 +164,7 @@ let start_debug_scenario = function(name):
     else if name == "Bathroom Power On":
         Bathroom.has_power = true
         Bathroom.tried_switch = true
-        # YACK(received_stamps) = YES -- not ported: yacks aren't ported
+        received_stamps = true
     else if name == "Nickel w/Camera":
         # The real one also hands out the camera and the assignment, which
         # `main()` already does, and starts at the Nickel's `jumpSpot`;

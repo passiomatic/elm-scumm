@@ -17,6 +17,22 @@
 # AStreet and Lenore herself.
 let hired_lenore_state = 0
 
+# Real `GLOBAL(letter_mailed)` (`Globals.dinky:42`): Delores has mailed
+# Leonard's electricity bill (`Items.letter`), which he thanks her for.
+let letter_mailed = false
+
+# Real `YACK(dont_call_D)` (`Leonard.yack`): Delores has told Leonard not
+# to call her D.
+let dont_call_d = false
+
+# Real `YACK(received_stamps)` (`Natalie.yack`): Natalie has given Delores
+# the stamps for Leonard's letter.
+let received_stamps = false
+
+# Real `YACK(natalie_seen_work)` (`Natalie.yack`): Natalie has reviewed
+# Delores's photos since the conversation started.
+let natalie_seen_work = false
+
 # Real `GLOBAL(heard_about)` (`Globals.dinky:33`): the clues Delores has
 # come across.
 let heard_about_subjects = []

@@ -20,7 +20,8 @@
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
 #  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
-#    ported yet (Chuckie's, Dave's and Sandy's are);
+#    ported yet (Chuckie's, Dave's, Sandy's, Leonard's and Natalie's
+#    are);
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -72,31 +73,31 @@ let define_all_actors = function():
         for_story = "editor",
         # Whether she's typing (`Nickel.start_typing`).
         typing = false,
+        # She keeps typing when Delores talks to her
+        # (`Game.on_yack_started`).
+        no_yack_face = function(self):
+            return self.typing
+        end,
 
-        # Placeholder until yacks exist, as for Leonard.
+        # Real `VERB(talkto)`.
         verb_talk_to = function(self):
-            Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
+            Yack.start(Actor.current(), self, Yacks.Natalie, "returning")
             return nil
         end,
 
-        # Real `VERB(takefrom)`: giving her the assignment or a photo. Its
-        # yacks aren't ported: "see_work" runs `Nickel.check_photos`, and
-        # so does this, with input off as in a yack; "assignment_done"
-        # leads to the ending, which isn't ported.
+        # Real `VERB(takefrom)`: giving her the assignment or a photo. Her
+        # yack's `assignment_done` is a stand-in that only exits: the
+        # turn-in isn't ported (`Yacks/Natalie.yack`), so this doesn't
+        # start it.
         can_take_from = function(self, noun2 = nil):
             return noun2 == Items.assignment or (noun2 != nil and "is_photo" in noun2)
         end,
         verb_take_from = function(self, noun2):
             if Note.is_done():
                 Actor.say_line(Actor.current(), "I think I'm done with the assignment.")
-                # startYack(selectedActor, natalie, "Natalie:assignment_done") -- not ported: yacks aren't ported
             else:
                 Actor.say_line(Actor.current(), "Want to take a look at my work so far?")
-                Thread.wait_while_talking(Actor.current())
-                Thread.with_input_off(function():
-                    Nickel.check_photos(Nickel)
-                    return nil
-                end)
+                Yack.start(Actor.current(), self, Yacks.Natalie, "see_work")
             end
             return nil
         end
@@ -127,6 +128,8 @@ let define_all_actors = function():
         default_costume = "LeonardAnimation",
         default_verb = "verb_talk_to",
         article = "",
+        # He doesn't turn to whoever talks to him (`Game.on_yack_started`).
+        no_yack_face = true,
 
         # DeloresDev: `actorHotspot(leonard, point(-14,28), point(14,68))`.
         init = function(self):
@@ -134,12 +137,9 @@ let define_all_actors = function():
             return nil
         end,
 
-        # Placeholder until his yack is ported: DeloresDev's talk-to starts
-        # it. It keeps him hoverable, since the hover text only shows a
-        # default verb the actor has (`_create_hover_name`,
-        # SystemHelpers.zak).
+        # Real `VERB(talkto)`.
         verb_talk_to = function(self):
-            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            Yack.start(Actor.current(), self, Yacks.Leonard)
             return nil
         end
     })
@@ -166,7 +166,10 @@ let define_all_actors = function():
             return not Actor.is_walking(self) and not self.busy
         end,
 
-        # Placeholder until yacks exist, as for Leonard.
+        # Placeholder until his yack is ported: DeloresDev's talk-to starts
+        # it. It keeps him hoverable, since the hover text only shows a
+        # default verb the actor has (`_create_hover_name`,
+        # SystemHelpers.zak).
         verb_talk_to = function(self):
             Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
             return nil
@@ -188,7 +191,10 @@ let define_all_actors = function():
         article = "the",
         bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."],
 
-        # Placeholder until yacks exist, as for Leonard.
+        # Placeholder until his yack is ported: DeloresDev's talk-to starts
+        # it. It keeps him hoverable, since the hover text only shows a
+        # default verb the actor has (`_create_hover_name`,
+        # SystemHelpers.zak).
         verb_talk_to = function(self):
             Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
             return nil
@@ -259,8 +265,23 @@ let define_all_actors = function():
             return nil
         end,
 
-        # VERB_OK(takefrom)/VERB(takefrom), handing him the letter or the
-        # stamps -- not ported: neither is an item yet.
+        # Real `VERB(takefrom)`: handing him the letter or the stamps.
+        can_take_from = function(self, noun2 = nil):
+            return noun2 == Items.letter or noun2 == Items.stamps
+        end,
+        verb_take_from = function(self, noun2):
+            if noun2 == Items.letter:
+                if Items.letter.has_stamps:
+                    Actor.say_line(self, "I'm too busy to take your letter. Just use the mail drop.")
+                else:
+                    Actor.say_line(self, "I'm too busy to take your letter. Don't forget to add stamps!")
+                end
+            else:
+                Actor.say_line(self, "Too busy now, and no returns on stamps.")
+            end
+            return nil
+        end,
+
         verb_talk_to = function(self):
             Actor.say_line(self, Random.pick([
                 "Sorry, too busy now. I'm behind on my sorting.",

@@ -631,3 +631,13 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **Clues:** `heard_about(subject, force = false)` flashes the screen half white and plays `learn_clue` the first time, or every time with `force` (the flashbacks). It's called where the seven ported scene stubs were: hydrant, phone, willie1, franklin, boris, ai and circus. `hasHeardAbout` and `heard_about_count` come with the yacks that read them.
 * **`no_yack_face`:** Chuckie has the field, and his facing locks on AStreet and in the Bank are gone.
 * **The yack hooks** (`beginYack`, `endYack`) come with 5d: only the Sheriff, the Coroner and the Sheriff's office have ones that do something.
+
+## Phase 5b: as built
+
+* **No engine change.** Both yacks use what Phases 2–4 built: say text as an expression (`Natalie: (String.format(...))`), code blocks and gotos inside `if`, conditional gotos, `[temponce]`.
+* **Leonard** (`Yacks/Leonard.yack`): his talk-to starts it. `QuickiePal.leonard_ramble` became `start_ramble`/`stop_ramble`, a `Scene.start_thread` with its id kept, as Nickel's typing is. So the restart in `done` belongs to the scene and outlives the conversation. He has `no_yack_face = true`.
+* **Natalie** (`Yacks/Natalie.yack`): her talk-to starts it from `returning`, and giving her a photo from `see_work`. `start_assignment`, `games` and `excited` are left out (no opening). `assignment_done` only exits, as giving her the finished assignment does; its `nope`, `ok_quit` and `end_game` and the `nope_count` global are left out. `401k` is `retirement`. The ternary in `last` is an `if`/`else` with two lines.
+* **`no_yack_face`** can be a function of the actor, read with `get_value` as `getValue` does: Natalie's is `self.typing`.
+* **Globals:** `letter_mailed`, `dont_call_d`, `received_stamps`, `natalie_seen_work`. The "Bathroom Power On" scenario sets `received_stamps`, as `Boot.dinky:156` does.
+* **Items:** `letter` (icon and name by `has_stamps`, dropped into anything that `accepts_mail`) and `stamps` (put on the letter, licked). The PostOffice mail drop's look-at and the postal worker's take-from for both are ported with them.
+* **Checked live** in Chromium: Leonard's "D" and the switch, the letter given and the ramble back after; Natalie's supplies and stamps, `last` ("30 more original photos"), the film with its review and the typing back after, `see_work` from her give verb, and the `[temponce]` choices hidden for the rest of a conversation; neither turns. Stamping the letter, mailing it without and with stamps (the Bathroom's power on, the letter gone), the postal worker's line, and Leonard's thank-you.

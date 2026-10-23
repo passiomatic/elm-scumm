@@ -13,10 +13,8 @@
 #  music and the ambience.
 #
 #  Not ported, and why:
-#    - mailing the letter at the mail drop (`accepts_mail`, read by the
-#      letter), and giving Leonard the bottle: the letter isn't ported,
-#      and give verbs aren't.
-#    - talking to Leonard: yacks aren't ported (Actors.zak).
+#    - giving Leonard the bottle for a nickel: no nickel yet, and it's a
+#      cutscene.
 #    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
 #      no-op, so it isn't ported either.
 #    - the plant's `stateChange` hook: it isn't ported as a hook, so the
@@ -41,10 +39,11 @@ let defineQuickiePal = function():
 
         # Leonard says his welcome only on the first visit.
         leonard_greeting = true,
+        _ramble_thread = nil,
 
         enter = function(self, from_door):
             self.flash_fluorescent_light(self)
-            self.leonard_ramble(self)
+            self.start_ramble(self)
             return nil
         end,
         exit = function(self):
@@ -53,12 +52,13 @@ let defineQuickiePal = function():
 
         # Real `leonardGreeting`: Leonard welcomes Delores, then every so
         # often offers to help, unless she's talking, and moves to another
-        # spot behind the counter. Its thread belongs to the scene, so it
-        # stops when Delores leaves; DeloresDev stops the previous one by
-        # hand (`leonard_rambleTID`) instead.
-        leonard_ramble = function(self):
+        # spot behind the counter. Its thread belongs to the scene
+        # (`Scene.start_thread`), so it stops when Delores leaves, and
+        # keeps going after his yack, which restarts it.
+        start_ramble = function(self):
             let spots = [self.leonardSpot, self.leonardSpot2, self.leonardSpot3, self.leonardSpot4]
-            Thread.start(function():
+            self.stop_ramble(self)
+            self._ramble_thread = Scene.start_thread(function():
                 Thread.wait_for(0.5)
                 if QuickiePal.leonard_greeting:
                     Actor.say_line(Leonard, "Welcome to Quickie Pal. Can I help you find anything?")
@@ -95,6 +95,15 @@ let defineQuickiePal = function():
                 end
                 return nil
             end)
+            return nil
+        end,
+
+        # Real `stopthread(QuickiePal.leonard_rambleTID)`.
+        stop_ramble = function(self):
+            if self._ramble_thread != nil:
+                Thread.stop(self._ramble_thread)
+                self._ramble_thread = nil
+            end
             return nil
         end,
 

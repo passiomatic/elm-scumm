@@ -17,10 +17,10 @@
 #  can, the music while the lights are off.
 #
 #  Not ported, and why:
-#    - turning the power on: Leonard's electricity bill, mailed with
-#      Natalie's stamps (`Inventory.dinky:310-332`), and both are yacks.
-#      `has_power` stays false in normal play; the "Bathroom Power On" and
-#      "Photograph Ransome Poster" debug scenarios (`Boot.zak`) turn it on.
+#    - keeping the power on in a later session (DeloresDev's
+#      `bathroom_power` pref). Mailing Leonard's electricity bill turns
+#      it on (`Items.letter`), as do the "Bathroom Power On" and
+#      "Photograph Ransome Poster" debug scenarios (`Boot.zak`).
 #    - `twinkleStar` on `star1`, `no_speck_of_dust`, and `lights_off`
 #      (read only by the dust, which isn't ported).
 #    - DeloresDev's cutscene for the faucet repair: it runs with input

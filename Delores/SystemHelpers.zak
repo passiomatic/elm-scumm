@@ -1098,21 +1098,29 @@ Game.on_actor_entered = function(actor):
     return nil
 end
 
+# Whether `actor` keeps its facing when a conversation starts: its
+# `no_yack_face`, `true` or a function of the actor (Natalie's, true while
+# she types), read as real `getValue` does.
+let _no_yack_face = function(actor):
+    return "no_yack_face" in actor and get_value(actor, actor.no_yack_face)
+end
+
 # ENGINE-CALLED -- when a conversation starts (`Yack.start`), as a thread
 # of the conversation, which waits for it before its first line. Real
 # `_startYack` (`YackHelpers.dinky:127-169`): the two face each other when
 # both are in the current scene, except one with `no_yack_face` (Chuckie,
-# seated). Not ported: the actors' and the scene's own `beginYack` hooks
-# (no ported actor or scene has one) and `actorEyesLook`. The engine
-# closes the verbs and hides the inventory. Real `_endYack` only calls the
-# same hooks' `endYack`, so Delores sets no `Game.on_yack_ended`.
+# seated; Leonard; Natalie while she types). Not ported: the actors' and
+# the scene's own `beginYack` hooks (no ported actor or scene has one) and
+# `actorEyesLook`. The engine closes the verbs and hides the inventory.
+# Real `_endYack` only calls the same hooks' `endYack`, so Delores sets no
+# `Game.on_yack_ended`.
 Game.on_yack_started = function(actor, other):
     let scene = Scene.current()
     if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
-        if not "no_yack_face" in actor:
+        if not _no_yack_face(actor):
             _face_toward(actor, other)
         end
-        if not "no_yack_face" in other:
+        if not _no_yack_face(other):
             _face_toward(other, actor)
         end
     end

@@ -33,7 +33,7 @@ flowchart TB
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>StartScreen, TitleCards, Nickel</i>"]:::todo
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>ported, but Boot.zak hands it out,<br/>as when the intro is skipped"]:::partial
-    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, the usepos2 spot"]:::partial
+    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints, Natalie's film<br/>missing: flash, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
 
     %% ---------- Glass and water ----------
@@ -59,11 +59,11 @@ flowchart TB
 
     %% ---------- Bathroom power ----------
     SWITCH["Flip the dead light switch<br/><i>Bathroom</i>"]:::done
-    LETTER["Tell Leonard the switch doesn't work:<br/>he gives you the electricity bill<br/><i>QuickiePal, Leonard yack</i>"]:::todo
-    STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::todo
-    STAMP["Put the stamps on the letter"]:::todo
-    MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::todo
-    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>stand-in: the power comes from a debug scenario"]:::partial
+    LETTER["Tell Leonard the switch doesn't work:<br/>he gives you the electricity bill<br/><i>QuickiePal, Leonard yack</i>"]:::done
+    STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::done
+    STAMP["Put the stamps on the letter"]:::done
+    MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::done
+    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>missing: keeping it between sessions"]:::partial
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
@@ -219,6 +219,8 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Ported steps (green):**
 - picking up the bottle;
+- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop;
+- Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
 - dissolving the glue;
 - pulling the ThimbleCon poster down;
@@ -231,9 +233,8 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`, as DeloresDev does when the intro is skipped; the Nickel's file cabinet and door are ported, but only reached once the intro is;
-- Natalie's photo review (`check_photos`) runs when Delores gives her a photo or the assignment, its yack's "see work"; the film, the stamps and the turn-in are in her yack;
 - the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
-- the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
+- the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - the Bank opens through the "Lenore in bank" debug scenario, since hiring Lenore is her yack; then she works the counter, Peter and Chuckie move in, AStreet empties, and the strange device can be taken;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
 - 22 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
@@ -242,7 +243,7 @@ These need the subject's scene and the story to be active, nothing else.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
-- **Yacks:** Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue. Sandy's glass is ported.
+- **Yacks:** Natalie's turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue. Sandy's glass, Leonard's letter, and Natalie's stamps and film are ported.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 
 ## Not in the chart

@@ -1,0 +1,57 @@
+# Leonard, behind the Quickie Pal's counter. Ported from DeloresDev's
+# `Scripts/Yacks/Leonard.yack`, without its `init` label: its
+# `dont_call_D` is `dont_call_d` in `Globals.zak`. His talk-to starts it
+# (`Actors.zak`). Telling him the Bathroom's light switch doesn't work gets
+# Delores the electricity bill to mail.
+
+=== start ===
+{
+    QuickiePal.stop_ramble(QuickiePal)
+    Actor.walk_to(Leonard, QuickiePal.leonardSpot)
+    Thread.wait_while_walking(Leonard)
+}
+Leonard: "What's up D!" [not dont_call_d]
+Leonard: "What's up Delores!" [dont_call_d]
+
+if letter_mailed:
+    Leonard: "Thanks for mailing that letter." [once]
+end
+
+=== main ===
+1 "Don't call me D." -> no_D [not dont_call_d]
+2 "Hey Leonard." -> hey
+3 "Bathroom light switch doesn't work." -> light_switch [Bathroom.tried_switch] [once]
+3 "Bathroom light switch still doesn't work." -> light_switch2 [Bathroom.tried_switch and not Bathroom.has_power]
+9 "See ya!" -> done
+
+=== no_D ===
+{ dont_call_d = true }
+Leonard: "OK, sure thing D... I mean Delores."
+-> main
+
+=== hey ===
+Leonard: "Hey back at ya!"
+-> main
+
+=== light_switch ===
+Leonard: "Yeah. About that."
+Leonard: "Management forgot to pay the power bill, so they cut power to the bathroom."
+Leonard: "If it doesn't get paid soon, the whole building will lose power, man."
+Delores: "Did management forget, or did you forget to mail the payment?"
+Leonard: "I don't think this is the time to be pointing fingers!"
+Leonard: "Here is the payment, can you drop it in a mailbox for me... I mean management?"
+Delores: "Sure."
+{ pickup_object(Items.letter) }
+-> done
+
+=== light_switch2 ===
+Leonard: "Management forgot to pay the power bill I gave you."
+Leonard: "If it doesn't get paid soon, the whole building will lose power, man."
+Leonard: "Can you drop the payment in a mailbox for me... I mean management?"
+Delores: "Sure."
+
+=== done ===
+# His ramble belongs to the scene (`Scene.start_thread`), so it outlives
+# the conversation.
+{ QuickiePal.start_ramble(QuickiePal) }
+-> exit

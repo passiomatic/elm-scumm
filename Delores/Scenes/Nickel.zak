@@ -17,9 +17,9 @@
 #      scenes aren't ported. Reading a headline has Delores say the
 #      article instead, as AStreet's notes do.
 #    - the stars' `twinkleStar`: no twinkling yet.
-#    - Natalie's dialogue: a yack, and yacks aren't ported (`Actors.zak`).
-#      Giving her a photo or the assignment still runs `check_photos`, as
-#      her yack's "see work" does.
+#    - Natalie's opening and turn-in, in her yack
+#      (`Yacks/Natalie.yack`). Its "see work" and film run
+#      `check_photos`.
 #
 #  `newspaper17` is commented out in the real game. It and the other
 #  objects in `Nickel.json` (the copier and its toner, the radio, the

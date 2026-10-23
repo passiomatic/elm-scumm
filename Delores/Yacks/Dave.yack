@@ -1,0 +1,10 @@
+# Dave, cooking at the Diner. Ported from DeloresDev's
+# `Scripts/Yacks/Dave.yack`, without its empty `init` and `main` labels
+# and the `done` label that only exits. His talk-to starts it
+# (`Actors.zak`).
+
+=== start ===
+Delores: "Hi there, Dave."
+Dave: "Hi Delores. Welcome back!" [Alleyway.valve.position == "normal"]
+Dave: "Can't talk. Busy!" [Alleyway.valve.position != "normal"]
+-> exit

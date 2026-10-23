@@ -215,6 +215,13 @@ suite =
                     commands "=== start ===\nSandy: \"Table #4\"\n"
                         |> Expect.equal (Ok [ Label "start", Say { actor = "Sandy", text = "\"Table #4\"" } ])
             ]
+        , describe "where a statement is"
+            [ test "its label, and its position there, the label's own line 0" <|
+                \_ ->
+                    parsed "=== start ===\nSandy: \"Hi\"\nif x:\n    Sandy: \"x\"\nend\n=== main ===\n-> start\n"
+                        |> Result.map (.statements >> Array.toList >> List.map (\statement -> ( statement.label, statement.position )))
+                        |> Expect.equal (Ok [ ( "start", 0 ), ( "start", 1 ), ( "start", 2 ), ( "start", 3 ), ( "main", 0 ), ( "main", 1 ) ])
+            ]
         , describe "conditions"
             [ test "once, showonce and temponce, and Zak expressions in order" <|
                 \_ ->
@@ -315,6 +322,14 @@ suite =
                             , ( 4, "A label can't be named `exit`: `-> exit` ends the conversation." )
                             , ( 5, "A line can only have one of `[once]`, `[showonce]` and `[temponce]`." )
                             , ( 6, "This condition is empty." )
+                            ]
+            , test "only a choice can have showonce or temponce" <|
+                \_ ->
+                    errorsOf "=== start ===\nSandy: \"Hi\" [showonce]\n-> start [temponce]\nif showonce:\nend\n"
+                        |> Expect.equal
+                            [ ( 2, "Only a choice can have `[showonce]`: it's about the menu." )
+                            , ( 3, "Only a choice can have `[temponce]`: it's about the menu." )
+                            , ( 4, "Only a choice can have `[showonce]`: it's about the menu." )
                             ]
             , test "a line before the first label" <|
                 \_ ->

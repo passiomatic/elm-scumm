@@ -28,7 +28,26 @@ Cook: "Hot dogs. Always hot dogs."
 
 A mistake in a yack, including in the Zak inside it, stops the game from starting, and the console names the file and the line.
 
-Conditions (`[once]`, `[expression]`), code blocks (`{ ... }`), `if`, `pause` and `waitfor` aren't supported yet: a conversation that reaches one ends with an error.
+Code blocks (`{ ... }`), `if`, `pause` and `waitfor` aren't supported yet: a conversation that reaches one ends with an error.
+
+## Conditions
+
+A line can end with conditions, each in `[ ]`. It's skipped unless they're all true, checked left to right, stopping at the first that isn't. A choice whose conditions aren't true isn't in the menu.
+
+```
+Cook: "Back again?" [Kitchen.visits > 1]
+1 "Can I have the recipe?" -> recipe [in_inventory(Items.pen)] [not Cook.busy]
+```
+
+A condition is a Zak expression that gives `true` or `false`; anything else ends the conversation with an error, so write `[count != 0]`, not `[count]`.
+
+These three remember what the player has seen. They're the player's own, so a conversation with another character as the player's side starts afresh:
+
+- `[once]`: the line runs only the first time. On a choice, until the player picks it.
+- `[showonce]`: a choice that's in the menu only the first time the menu shows it.
+- `[temponce]`: as `[showonce]`, but only for this conversation: it's back in the next one.
+
+`[showonce]` and `[temponce]` only go on choices.
 
 ## Yacks
 

@@ -17,7 +17,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
-import Engine.Conversation exposing (Conversation)
+import Engine.Conversation exposing (Conversation, OnceKey)
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
@@ -25,6 +25,7 @@ import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Yack exposing (Yack)
 import List.Zipper as Zipper exposing (Zipper)
 import Random
+import Set exposing (Set)
 import Time exposing (Posix)
 import Zak exposing (Value, World)
 
@@ -46,6 +47,7 @@ the costumes' sizes in pixels, by name (`actorSize`), known once every
 costume has loaded, before the game starts. `yacks` are the game's
 conversations (`Engine.Yack`), by name, compiled at boot, and
 `conversation` the one running (`Engine.Conversation`), if any.
+`yackOnce` are the `[once]` and `[showonce]` flags set so far.
 
 -}
 type alias Game =
@@ -62,6 +64,7 @@ type alias Game =
     , costumeSizes : Dict String Vec2
     , yacks : Dict String (Yack Value)
     , conversation : Maybe Conversation
+    , yackOnce : Set OnceKey
     }
 
 
@@ -84,6 +87,7 @@ init scenes camera costumeSizes =
     , costumeSizes = costumeSizes
     , yacks = Dict.empty
     , conversation = Nothing
+    , yackOnce = Set.empty
     }
 
 

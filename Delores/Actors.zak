@@ -19,8 +19,8 @@
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
-#    talk-to that starts one;
+#  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
+#    ported yet (Chuckie's and Dave's are);
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -141,7 +141,10 @@ let define_all_actors = function():
             return nil
         end,
 
-        # Placeholder until yacks exist, as for Dave.
+        # Placeholder until his yack is ported: DeloresDev's talk-to starts
+        # it. It keeps him hoverable, since the hover text only shows a
+        # default verb the actor has (`_create_hover_name`,
+        # SystemHelpers.zak).
         verb_talk_to = function(self):
             Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
             return nil
@@ -170,7 +173,7 @@ let define_all_actors = function():
             return not Actor.is_walking(self) and not self.busy
         end,
 
-        # Placeholder until yacks exist, as for Dave.
+        # Placeholder until yacks exist, as for Leonard.
         verb_talk_to = function(self):
             Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
             return nil
@@ -215,12 +218,15 @@ let define_all_actors = function():
         for_story = "",
         photo_name = "Dave",
 
-        # Placeholder until yacks exist: DeloresDev's talk-to starts one.
-        # It keeps Dave hoverable, since the hover text only shows a
-        # default verb the actor has (`_create_hover_name`,
-        # SystemHelpers.zak).
+        # His `beginYack` stands in for the turn to whoever talks to him
+        # (`_startYack`), and it and `endYack` only move his eyes
+        # (`actorEyesLook`), which isn't ported: so he doesn't turn
+        # (`Game.on_yack_started`).
+        no_yack_face = true,
+
+        # Real `VERB(talkto)`.
         verb_talk_to = function(self):
-            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            Yack.start(Actor.current(), self, Yacks.Dave)
             return nil
         end
     })
@@ -232,7 +238,7 @@ let define_all_actors = function():
         default_verb = "verb_talk_to",
         article = "",
 
-        # Placeholder until yacks exist, as for Dave.
+        # Placeholder until yacks exist, as for Leonard.
         verb_talk_to = function(self):
             Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
             return nil
@@ -348,11 +354,19 @@ let define_all_actors = function():
         article = "",
         gave_toy = false,
         for_story = "poverty",
+        # He doesn't turn to whoever talks to him (`Game.on_yack_started`).
+        no_yack_face = true,
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):
             Actor.use_walkbox_set(self, false)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
+            return nil
+        end,
+
+        # Real `VERB(talkto)`.
+        verb_talk_to = function(self):
+            Yack.start(Actor.current(), self, Yacks.Chuckie)
             return nil
         end,
 

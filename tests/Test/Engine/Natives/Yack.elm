@@ -11,6 +11,7 @@ import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
 import Engine.Yack as Yack
 import Expect
+import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
@@ -128,6 +129,37 @@ errors world =
                     _ ->
                         Nothing
             )
+
+
+{-| A menu whose first choice is `[once]`.
+-}
+onceChoices : String
+onceChoices =
+    "=== start ===\n1 \"a\" -> start [once]\n2 \"b\" -> exit\n3 \"c\" -> exit\n"
+
+
+{-| A menu whose first choice is `[showonce]`.
+-}
+showOnceChoices : String
+showOnceChoices =
+    "=== start ===\n1 \"a\" -> start [showonce]\n2 \"b\" -> exit\n"
+
+
+{-| Runs `frames` frames, everyone falling silent after each: the lines
+said, in order, and the world after.
+-}
+said : Int -> World Game -> ( List ( String, String ), World Game )
+said frames world =
+    List.foldl
+        (\_ ( saidSoFar, w ) ->
+            let
+                updated =
+                    YackNatives.update w
+            in
+            ( saidSoFar ++ lines updated, silence updated )
+        )
+        ( [], world )
+        (List.range 1 frames)
 
 
 {-| Runs the conversation to the menu, from `started`.
@@ -257,6 +289,98 @@ suite =
                         |> YackNatives.update
                         |> (\world -> ( isRunning world, List.length (errors world) ))
                         |> Expect.equal ( False, 1 )
+            ]
+        , describe "conditions"
+            [ test "a line runs only when its conditions are true" <|
+                \_ ->
+                    worldWith "=== start ===\nDelores: \"a\" [1 < 2]\nSandy: \"b\" [1 > 2]\nDelores: \"c\"\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> said 3
+                        |> Tuple.first
+                        |> Expect.equal [ ( "Delores", "a" ), ( "Delores", "c" ) ]
+            , test "the first false one stops there: the rest aren't called" <|
+                \_ ->
+                    worldWith "=== start ===\nDelores: \"a\" [false] [not_defined]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> (\world -> ( isRunning world, errors world ))
+                        |> Expect.equal ( False, [] )
+            , test "one that isn't true or false is an error" <|
+                \_ ->
+                    worldWith "=== start ===\nDelores: \"a\" [1]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> (\world -> ( isRunning world, errors world ))
+                        |> Expect.equal ( False, [ "Yack error in Test.yack at line 2: This condition isn't `true` or `false`." ] )
+            , test "a choice whose conditions are false isn't in the menu" <|
+                \_ ->
+                    worldWith "=== start ===\n1 \"a\" -> exit [false]\n2 \"b\" -> exit [true]\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> menu
+                        |> Expect.equal [ ( 2, "b" ) ]
+            ]
+        , describe "once flags"
+            [ test "a [once] line runs in the first conversation only" <|
+                \_ ->
+                    let
+                        ( first, afterFirst ) =
+                            worldWith "=== start ===\nDelores: \"first\" [once]\nDelores: \"again\"\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> said 3
+                    in
+                    ( first, afterFirst |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> said 2 |> Tuple.first )
+                        |> Expect.equal ( [ ( "Delores", "first" ), ( "Delores", "again" ) ], [ ( "Delores", "again" ) ] )
+            , test "a [once] goto jumps the first time only" <|
+                \_ ->
+                    let
+                        source =
+                            "=== start ===\n-> skip [once]\nDelores: \"not skipped\"\n=== skip ===\nDelores: \"end\"\n"
+
+                        ( first, afterFirst ) =
+                            worldWith source "Yack.start(Delores, Sandy, Yacks.Test)" |> said 2
+                    in
+                    ( first, afterFirst |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> said 3 |> Tuple.first )
+                        |> Expect.equal ( [ ( "Delores", "end" ) ], [ ( "Delores", "not skipped" ), ( "Delores", "end" ) ] )
+            , test "a [once] choice is spent when it's picked, not when it's shown" <|
+                \_ ->
+                    worldWith onceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> YackNatives.choose 2
+                        |> YackNatives.update
+                        |> run "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> (\world -> ( menu world, world |> YackNatives.choose 1 |> YackNatives.update |> menu ))
+                        |> Expect.equal ( [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ], [ ( 2, "b" ), ( 3, "c" ) ] )
+            , test "a [showonce] choice is spent once it's been shown" <|
+                \_ ->
+                    worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> YackNatives.choose 2
+                        |> YackNatives.update
+                        |> run "Yack.start(Delores, Sandy, Yacks.Test)"
+                        |> YackNatives.update
+                        |> menu
+                        |> Expect.equal [ ( 2, "b" ) ]
+            , test "a [temponce] choice comes back in the next conversation" <|
+                \_ ->
+                    let
+                        shown =
+                            worldWith "=== start ===\n1 \"a\" -> start [temponce]\n2 \"b\" -> start\n3 \"c\" -> exit\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> YackNatives.update
+                                |> YackNatives.choose 2
+                                |> YackNatives.update
+                    in
+                    ( menu shown, shown |> YackNatives.choose 3 |> YackNatives.update |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> YackNatives.update |> menu )
+                        |> Expect.equal ( [ ( 2, "b" ), ( 3, "c" ) ], [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ] )
+            , test "the flags are the player's: by yack, actor, label and position" <|
+                \_ ->
+                    let
+                        spent =
+                            worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> YackNatives.update
+                                |> YackNatives.choose 2
+                                |> YackNatives.update
+                    in
+                    ( Set.toList (Zak.game spent).yackOnce
+                    , spent |> run "Yack.start(Sandy, Delores, Yacks.Test)" |> YackNatives.update |> menu
+                    )
+                        |> Expect.equal ( [ ( "Test", "Delores", ( "start", 1 ) ) ], [ ( 1, "a" ), ( 2, "b" ) ] )
             ]
         , describe "the game's handlers"
             [ test "the conversation waits for Game.on_yack_started" <|

@@ -6,9 +6,10 @@ the one in `Game.conversation`, DeloresDev's `startYack`/`endYack`/
 `yackChoice` (`design/Yack.md`, "The runtime").
 
 A conversation runs statement after statement, every frame, until one
-has to wait (`Engine.Conversation.Waiting`). Only what Willie's yack uses
-runs yet: labels, say lines, choices, gotos and `parrot`. Anything else
-ends the conversation with an error.
+has to wait (`Engine.Conversation.Waiting`). Labels, say lines, choices,
+gotos and `parrot` run, each with its conditions and once flag. Code
+blocks, `pause`, `waitfor` and `if` don't yet: one ends the conversation
+with an error.
 
 -}
 
@@ -16,13 +17,14 @@ import Array
 import Dict
 import Engine exposing (ActorId)
 import Engine.Actor as Actor
-import Engine.Conversation as Conversation exposing (Conversation, Waiting(..))
+import Engine.Conversation as Conversation exposing (Conversation, OnceKey, Waiting(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
-import Engine.Yack as Yack exposing (Command(..), Statement, Yack)
+import Engine.Yack as Yack exposing (Command(..), Once(..), Statement, Yack)
 import List.Extra
 import List.Zipper as Zipper
+import Set
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -169,23 +171,34 @@ update world =
             world
 
 
-{-| The player picks the choice in `slot` (keys 1 to 9, or a click): the
-player says it, if `parrot` is on, and the conversation jumps to its
-label. Nothing happens while no menu is showing, or for a slot it
-doesn't have.
+{-| The player picks the choice in `slot` (keys 1 to 9, or a click): its
+`[once]` is spent, the player says it, if `parrot` is on, and the
+conversation jumps to its label. Nothing happens while no menu is
+showing, or for a slot it doesn't have.
 -}
 choose : Int -> World Game -> World Game
 choose slot world =
-    case (Zak.game world).conversation of
-        Just conversation ->
+    let
+        game =
+            Zak.game world
+    in
+    case game.conversation |> Maybe.andThen (\conversation -> Dict.get conversation.yack game.yacks |> Maybe.map (Tuple.pair conversation)) of
+        Just ( conversation, yack ) ->
             case ( conversation.waiting, List.Extra.find (\choice -> choice.slot == slot) conversation.menu ) of
                 ( Pick, Just choice ) ->
-                    (if conversation.parrot then
-                        say conversation.actor choice.text world
+                    (case Array.get choice.statement yack.statements of
+                        Just statement ->
+                            spendOnce yack conversation statement world
 
-                     else
-                        world
+                        Nothing ->
+                            world
                     )
+                        |> (if conversation.parrot then
+                                say conversation.actor choice.text
+
+                            else
+                                identity
+                           )
                         |> save { conversation | menu = [], next = choice.target, waiting = Ready }
 
                 _ ->
@@ -263,71 +276,185 @@ step yack conversation world =
                         Stop (end world)
 
                     else
-                        Stop (save { conversation | waiting = Pick } world)
+                        Stop (showMenu yack conversation world)
 
 
-{-| Runs the statement at `conversation.next`. A choice adds itself to
-the menu; anything else shows the menu if there is one, as a label does,
-instead of running.
+{-| Runs the statement at `conversation.next`, if it passes (`passes`). A
+choice adds itself to the menu; anything else shows the menu if there is
+one, as a label does, instead of running.
 -}
 runStatement : Yack Value -> Conversation -> Statement Value -> World Game -> Step
 runStatement yack conversation statement world =
+    case passes yack conversation statement world of
+        Err message ->
+            Stop (fail yack message world)
+
+        Ok ( False, checked ) ->
+            Continue { conversation | next = conversation.next + 1 } checked
+
+        Ok ( True, checked ) ->
+            case ( statement.command, conversation.menu ) of
+                ( Choice choice, menu ) ->
+                    if List.any (\shown -> shown.slot == choice.slot) menu then
+                        -- Each slot shows its first choice.
+                        Continue { conversation | next = conversation.next + 1 } checked
+
+                    else
+                        case callForString statement choice.text checked of
+                            Ok ( text, called ) ->
+                                Continue
+                                    { conversation
+                                        | next = conversation.next + 1
+                                        , menu = menu ++ [ { slot = choice.slot, text = text, target = Yack.labelIndex yack choice.target, statement = conversation.next } ]
+                                    }
+                                    called
+
+                            Err message ->
+                                Stop (fail yack message checked)
+
+                ( _, _ :: _ ) ->
+                    Stop (showMenu yack conversation checked)
+
+                ( command, [] ) ->
+                    runCommand yack conversation statement command (spendOnce yack conversation statement checked)
+
+
+{-| Runs a statement that isn't a choice, with no menu being built.
+-}
+runCommand : Yack Value -> Conversation -> Statement Value -> Command Value -> World Game -> Step
+runCommand yack conversation statement command world =
     let
         unsupported message =
             Stop (fail yack (atLine statement message) world)
     in
-    if statement.once /= Nothing || not (List.isEmpty statement.conditions) then
-        unsupported "Conditions (`[ ]`) aren't supported yet."
+    case command of
+        Label _ ->
+            Continue { conversation | next = conversation.next + 1 } world
+
+        Say _ ->
+            Continue { conversation | waiting = Silence } world
+
+        Goto target ->
+            Continue { conversation | next = Yack.labelIndex yack target } world
+
+        Parrot on ->
+            Continue { conversation | next = conversation.next + 1, parrot = on } world
+
+        Choice _ ->
+            Continue { conversation | next = conversation.next + 1 } world
+
+        Code _ ->
+            unsupported "Code blocks (`{ }`) aren't supported yet."
+
+        Pause _ ->
+            unsupported "`pause` isn't supported yet."
+
+        WaitFor _ ->
+            unsupported "`waitfor` isn't supported yet."
+
+        If _ ->
+            unsupported "`if` isn't supported yet."
+
+        Else _ ->
+            unsupported "`else` isn't supported yet."
+
+
+{-| Whether `statement` runs: its once flag isn't set yet, and each of its
+conditions, called left to right, gives `true`. The first `false` stops
+there, as TWP's `acceptConditions` does. A condition giving anything but
+`true` or `false` is an error: Zak has no truthiness.
+-}
+passes : Yack Value -> Conversation -> Statement Value -> World Game -> Result String ( Bool, World Game )
+passes yack conversation statement world =
+    let
+        spent =
+            case statement.once of
+                Just TempOnce ->
+                    Set.member conversation.next conversation.tempOnce
+
+                Just _ ->
+                    Set.member (onceKey yack conversation statement (Zak.game world)) (Zak.game world).yackOnce
+
+                Nothing ->
+                    False
+    in
+    if spent then
+        Ok ( False, world )
 
     else
-        case ( statement.command, conversation.menu ) of
-            ( Choice choice, menu ) ->
-                if List.any (\shown -> shown.slot == choice.slot) menu then
-                    -- Each slot shows its first choice.
-                    Continue { conversation | next = conversation.next + 1 } world
+        conditionsHold statement statement.conditions world
 
-                else
-                    case callForString statement choice.text world of
-                        Ok ( text, called ) ->
-                            Continue
-                                { conversation
-                                    | next = conversation.next + 1
-                                    , menu = menu ++ [ { slot = choice.slot, text = text, target = Yack.labelIndex yack choice.target } ]
-                                }
-                                called
 
-                        Err message ->
-                            Stop (fail yack message world)
+conditionsHold : Statement Value -> List Value -> World Game -> Result String ( Bool, World Game )
+conditionsHold statement conditions world =
+    case conditions of
+        [] ->
+            Ok ( True, world )
 
-            ( _, _ :: _ ) ->
-                Stop (save { conversation | waiting = Pick } world)
+        condition :: rest ->
+            case Zak.call condition [] world of
+                Ok ( Bool True, called ) ->
+                    conditionsHold statement rest called
 
-            ( Label _, [] ) ->
-                Continue { conversation | next = conversation.next + 1 } world
+                Ok ( Bool False, called ) ->
+                    Ok ( False, called )
 
-            ( Say _, [] ) ->
-                Continue { conversation | waiting = Silence } world
+                Ok _ ->
+                    Err (atLine statement "This condition isn't `true` or `false`.")
 
-            ( Goto target, [] ) ->
-                Continue { conversation | next = Yack.labelIndex yack target } world
+                Err error ->
+                    Err (zakMessage error)
 
-            ( Parrot on, [] ) ->
-                Continue { conversation | next = conversation.next + 1, parrot = on } world
 
-            ( Code _, [] ) ->
-                unsupported "Code blocks (`{ }`) aren't supported yet."
+{-| Shows the menu: the player picks from it next (`choose`). Its
+`[showonce]` and `[temponce]` choices are spent from now on.
+-}
+showMenu : Yack Value -> Conversation -> World Game -> World Game
+showMenu yack conversation world =
+    let
+        shown =
+            List.filterMap (\choice -> Array.get choice.statement yack.statements |> Maybe.map (Tuple.pair choice.statement)) conversation.menu
+    in
+    world
+        |> (\w -> List.foldl (\( _, statement ) -> spend ShowOnce yack conversation statement) w shown)
+        |> save
+            { conversation
+                | waiting = Pick
+                , tempOnce =
+                    shown
+                        |> List.filter (\( _, statement ) -> statement.once == Just TempOnce)
+                        |> List.map Tuple.first
+                        |> Set.fromList
+                        |> Set.union conversation.tempOnce
+            }
 
-            ( Pause _, [] ) ->
-                unsupported "`pause` isn't supported yet."
 
-            ( WaitFor _, [] ) ->
-                unsupported "`waitfor` isn't supported yet."
+{-| Spends a statement's `[once]`: when it runs, or, for a choice, when
+it's picked (`choose`). TWP only spends a choice's (`CondStateVisitor`),
+so there a `[once]` say line comes back every conversation.
+-}
+spendOnce : Yack Value -> Conversation -> Statement Value -> World Game -> World Game
+spendOnce =
+    spend Once
 
-            ( If _, [] ) ->
-                unsupported "`if` isn't supported yet."
 
-            ( Else _, [] ) ->
-                unsupported "`else` isn't supported yet."
+{-| Sets `statement`'s flag in `Game.yackOnce` if its once is `mode`.
+-}
+spend : Once -> Yack Value -> Conversation -> Statement Value -> World Game -> World Game
+spend mode yack conversation statement world =
+    if statement.once == Just mode then
+        Zak.updateGame (\game -> { game | yackOnce = Set.insert (onceKey yack conversation statement game) game.yackOnce }) world
+
+    else
+        world
+
+
+onceKey : Yack Value -> Conversation -> Statement Value -> Game -> OnceKey
+onceKey yack conversation statement game =
+    ( yack.name
+    , Game.actor conversation.actor game |> Maybe.map .name |> Maybe.withDefault ""
+    , ( statement.label, statement.position )
+    )
 
 
 {-| A say line: its speaker says its text, in the speaker's talk color,

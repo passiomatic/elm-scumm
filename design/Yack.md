@@ -537,14 +537,14 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 
 ### Open
 
-* **The once-flag key for save games.** Our files have no text ids. `( yack, actor, statement index )` works in memory, but indexes shift with edits. Proposed: yack, label, position in the label, and the actor by name, not number.
+* ~~**The once-flag key for save games.**~~ Yack, actor name, label, and position in the label (decided 2026-10-23, built in Phase 3). Saving the flags waits for save games to be hooked up (`Engine.SaveGame`).
 * ~~**`Yack.start` while a conversation runs.**~~ An error, as a cutscene inside a cutscene would be (decided 2026-10-23).
 
 ## Roadmap
 
 1. **Parser and compiler** (`src/Engine/Yack.elm`). Done; see below.
 2. **Minimal runtime, piloted on Willie.** Done; see "Phase 2: as built". First `toZak` gives way to `compile` (the type parameter above). Then labels, fall-through, say lines that wait for earlier speech, the choice menu (`Engine.Ui.ChoiceMenu`), parrot and `-> exit`. On the script side: `Yack.start`, `Yack.stop`, `Thread.wait_while_yacking` and the `Game.on_yack_started`/`on_yack_ended` handlers. Dave's file comes next.
-3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Chuckie's talk-to should also fix his missing default-verb boot warning.
+3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Done; see "Phase 3: as built". Chuckie's and Dave's yacks only have conditions: every yack with a `[once]` also has code blocks, so once-tracking is unit-tested only, and Sandy's yack in Phase 4 is its first live use.
 4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** This unlocks her glass and retires the "Photograph Ransome Poster" debug stand-in.
 5. **The remaining files, in puzzle order:** Leonard, Natalie, Lenore, Sheriff and Coroner, Morena.
    * Natalie's turn-in waits for somewhere to store completed stories between sessions.
@@ -589,4 +589,14 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **Input:** `Main.isInputOff` is `Engine.isInputLocked` or a conversation running. It gates the scene's clicks, hover and drag; the inventory is hidden. The menu takes its own DOM clicks, and keys 1–9 go through `shortcutKey`.
 * **Delores:** `Yacks/Willie.yack`, `Game.on_yack_started` (the two face each other, `_face_toward`), and MainStreet's `meet_willie`, `WillieMeetTrigger` and Willie's placement. No `Game.on_yack_ended`: `_endYack` only calls hooks no ported actor or scene has.
 * **Checked live** in Chromium: Willie's conversation plays from the trigger to "Night Willie!", picking by key; the menu is at the bottom left in Delores's talk color, yellow under the mouse.
+
+## Phase 3: as built
+
+* **What DeloresDev and TWP do (checked in `engines/twp/dialog.cpp`):** conditions are ANDed left to right, stopping at the first false (`acceptConditions`). `once` is recorded when a choice is picked, `showonce` and `temponce` when the menu shows (`CondStateVisitor`, `updateChoiceStates`). TWP never records a non-choice's `once`, yet DeloresDev puts `[once]` on 13 say lines and gotos (Sandy's welcome, `-> skip_opening [once]`): ours records it when the statement runs.
+* **`Engine.Yack`:** a statement knows its `label` and its `position` there (the label's own line is 0), the stable part of its flag's key. `[showonce]` and `[temponce]` on anything but a choice are a parse error, `if showonce:` included: no file needs them elsewhere.
+* **State:** `Game.yackOnce`, a `Set` of `Conversation.OnceKey`, `( yack, actor name, ( label, position ) )`: the `once` and `showonce` flags, the player's side's own. `Conversation.tempOnce`: the `temponce` choices shown, by statement index, empty at each start. `Choice.statement` is back, for the flag a pick spends.
+* **Running:** `passes` checks the flag, then the conditions; a condition giving anything but a boolean ends the conversation with an error naming the line. A non-choice statement spends its `once` when it runs, not when it's only passed over for the menu; `choose` spends a choice's; `showMenu` spends the menu's `showonce` and `temponce`.
+* **Not saved yet:** `Engine.SaveGame` doesn't capture `Game.yackOnce`; that waits for save games to be hooked up.
+* **Delores:** `Yacks/Chuckie.yack` (`[Scene.current() == AStreet]`, `[Scene.current() == Bank]`) and `Yacks/Dave.yack` (`[Alleyway.valve.position == "normal"]` and `!=`), started by their talk-to. `no_yack_face` is ported: Chuckie has it, as in DeloresDev, and so does Dave, since his `beginYack` replaces the turn in `_startYack` and only moves his eyes. Chuckie's talk-to ends the "Default verb for Chuckie" boot warning.
+* **Checked live** in Chromium: Chuckie on AStreet and in the Bank ("Lenore in bank"), Dave with the valve normal and cranked, each saying the right lines, with no warnings.
 

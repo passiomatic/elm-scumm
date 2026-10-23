@@ -115,7 +115,9 @@ type alias Yack code =
     }
 
 
-{-| One statement, with the line it's on.
+{-| One statement, with the line it's on, and the `label` it's under
+and its `position` there (the label's own line is 0): where it is in a
+way that only edits to that label change, the key of its `once` flag.
 
 `once` and `conditions` are the `[ ]` at the end of the line:
 `conditions` holds the Zak expressions, in order, and the statement
@@ -124,6 +126,8 @@ only runs when they're all `true`.
 -}
 type alias Statement code =
     { line : Int
+    , label : String
+    , position : Int
     , once : Maybe Once
     , conditions : List code
     , command : Command code
@@ -135,6 +139,8 @@ type alias Statement code =
   - `Once`: until the choice is picked (or the line has run).
   - `ShowOnce`: until the choice has been in a menu once.
   - `TempOnce`: as `ShowOnce`, but only for this conversation.
+
+`ShowOnce` and `TempOnce` are about the menu, so only a choice has one.
 
 -}
 type Once
@@ -315,6 +321,8 @@ expectation problem =
 
 type alias State =
     { statements : Array (Statement String)
+    , label : String
+    , labelAt : Int
     , labels : Dict String Int
     , targets : List ( Int, String )
     , errors : List Error
@@ -324,6 +332,8 @@ type alias State =
 emptyState : State
 emptyState =
     { statements = Array.empty
+    , label = ""
+    , labelAt = 0
     , labels = Dict.empty
     , targets = []
     , errors = []
@@ -425,7 +435,9 @@ addLabel number name state =
                 Ok
                     { state
                         | labels = Dict.insert name (Array.length state.statements) state.labels
-                        , statements = Array.push { line = number, once = Nothing, conditions = [], command = Label name } state.statements
+                        , label = name
+                        , labelAt = Array.length state.statements
+                        , statements = Array.push { line = number, label = name, position = 0, once = Nothing, conditions = [], command = Label name } state.statements
                     }
 
 
@@ -436,10 +448,37 @@ push number conditions command state =
 
     else
         readConditions conditions
+            |> Result.andThen
+                (\( once, tests ) ->
+                    case ( once, command ) of
+                        ( Just ShowOnce, Choice _ ) ->
+                            Ok ( once, tests )
+
+                        ( Just TempOnce, Choice _ ) ->
+                            Ok ( once, tests )
+
+                        ( Just ShowOnce, _ ) ->
+                            Err "Only a choice can have `[showonce]`: it's about the menu."
+
+                        ( Just TempOnce, _ ) ->
+                            Err "Only a choice can have `[temponce]`: it's about the menu."
+
+                        _ ->
+                            Ok ( once, tests )
+                )
             |> Result.map
                 (\( once, tests ) ->
                     { state
-                        | statements = Array.push { line = number, once = once, conditions = tests, command = command } state.statements
+                        | statements =
+                            Array.push
+                                { line = number
+                                , label = state.label
+                                , position = Array.length state.statements - state.labelAt
+                                , once = once
+                                , conditions = tests
+                                , command = command
+                                }
+                                state.statements
                         , targets =
                             case command of
                                 Goto target ->
@@ -1025,7 +1064,7 @@ compileStatement statement state =
                 Else jump ->
                     ( Else jump, conditionsState )
     in
-    ( { line = statement.line, once = statement.once, conditions = conditions, command = command }, commandState )
+    ( { line = statement.line, label = statement.label, position = statement.position, once = statement.once, conditions = conditions, command = command }, commandState )
 
 
 {-| The function `wrap source` gives back once run, with the source

@@ -1,15 +1,16 @@
-module Engine.Conversation exposing (Conversation, Choice, Waiting(..), init)
+module Engine.Conversation exposing (Conversation, Choice, Waiting(..), OnceKey, init)
 
 {-| The conversation that's running (`Game.conversation`): which yack
 (`Engine.Yack`), where in it, and what it's waiting for. Started by
 `Yack.start(actor, other, yack, label)`; `Engine.Natives.Yack` runs it,
 a step every frame. See `design/Yack.md`, "The runtime".
 
-@docs Conversation, Choice, Waiting, init
+@docs Conversation, Choice, Waiting, OnceKey, init
 
 -}
 
 import Engine exposing (ActorId)
+import Set exposing (Set)
 import Zak exposing (Value)
 
 
@@ -27,6 +28,9 @@ import Zak exposing (Value)
     file.
   - `parrot`: whether the player says the picked choice before the
     jump (`parrot on|off`). On by default, as in TWP.
+  - `tempOnce`: the `[temponce]` choices already shown, by statement
+    index. They last one conversation, so they live here; the `[once]`
+    and `[showonce]` flags outlive it, in `Game.yackOnce`.
   - `waiting`: what the runner is waiting for before it carries on.
 
 -}
@@ -37,19 +41,32 @@ type alias Conversation =
     , next : Int
     , menu : List Choice
     , parrot : Bool
+    , tempOnce : Set Int
     , waiting : Waiting
     }
 
 
 {-| A choice in the menu: its `slot` (1 to 9, the number key that picks
-it), its `text` (already evaluated, as shown), and the statement index
-it jumps to (one past the last statement for `-> exit`).
+it), its `text` (already evaluated, as shown), the statement index it
+jumps to (one past the last statement for `-> exit`), and its own
+statement index, for its once flag.
 -}
 type alias Choice =
     { slot : Int
     , text : String
     , target : Int
+    , statement : Int
     }
+
+
+{-| A `[once]` or `[showonce]` flag that's set, in `Game.yackOnce`: the
+yack's name, the name of the actor it's set for (the player's side,
+`Conversation.actor`), and where the statement is: its label and its
+position there (`Engine.Yack.Statement`), so editing a yack only moves
+the flags of the label edited.
+-}
+type alias OnceKey =
+    ( String, String, ( String, Int ) )
 
 
 {-| What the runner waits for:
@@ -80,5 +97,6 @@ init yack actor other next waiting =
     , next = next
     , menu = []
     , parrot = True
+    , tempOnce = Set.empty
     , waiting = waiting
     }

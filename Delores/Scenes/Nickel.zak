@@ -16,8 +16,6 @@
 #    - the newspaper close-up (`Newspaper.genericNewspaper`): the close-up
 #      scenes aren't ported. Reading a headline has Delores say the
 #      article instead, as AStreet's notes do.
-#    - `heardAbout("franklin")`, the clue: no story globals yet. The lines
-#      that go with it are ported.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #    - Natalie's dialogue: a yack, and yacks aren't ported (`Actors.zak`).
 #      Giving her a photo or the assignment still runs `check_photos`, as
@@ -110,7 +108,7 @@ let defineNickel = function():
             self.start_typing(self)
             if self.seen_story == 1:
                 self.seen_story = 2
-                # heardAbout("franklin") -- not ported: no story globals yet
+                heard_about("franklin")
                 Actor.say_line(Actor.current(), "Dad? Dead? A ghost?", "That can't be, I had breakfast with him this morning.")
             end
 

@@ -23,8 +23,6 @@
 #      and the Coroner's yacks, and yacks aren't ported. The checks on
 #      where the Coroner is are kept: he's never here yet, so they never
 #      pass.
-#    - `heardAbout("circus")`, the clue: no story globals yet. The lines
-#      that go with it are ported.
 #    - the radio's `verb_empty` (pouring the glass on it shocks Delores,
 #      through the screwdriver's `verb_jab_with`, a cutscene) and
 #      `verb_dance` (`Diner.deloresDance`, a cutscene): no cutscenes yet.
@@ -81,7 +79,7 @@ let defineSheriffsOffice = function():
                     SheriffsOffice.lookin_drawers = SheriffsOffice.lookin_drawers + 1
                     if SheriffsOffice.lookin_drawers == 4:
                         self.circus_drawer = true
-                        # heardAbout("circus") -- not ported: no story globals yet
+                        heard_about("circus")
                         Actor.say_line(Delores, "That's odd? There is a police report for trouble at the abandoned circus?", "The circus isn't abandoned? Ransome has never been more popular.")
                     else:
                         self.empty_drawer = true

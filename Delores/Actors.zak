@@ -21,9 +21,6 @@
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
 #  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
 #    ported yet (Chuckie's, Dave's and Sandy's are);
-#  - `no_yack_face`: an actor who mustn't turn to whoever talks to it has
-#    its facing locked instead (`Actor.lock_facing`), as Chuckie is where
-#    he sits;
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -36,13 +33,6 @@
 #  `(x1, y1), (x2, y2)` becomes `{ x = x1, y = 45 - y2 }, { x = x2, y = 45 - y1 }`.
 #
 # ----------------------------------------------------------------------------
-
-# Real `GLOBAL(hired_lenore_state)` (`Globals.dinky:37`): 0 before Lenore
-# takes the bank teller job, 1 once she's thinking about it, 2 once she
-# works at the Bank. Her yack hires her, which isn't ported; for now only
-# the "Lenore in bank" debug scenario does (`Boot.zak`). Read by the Bank,
-# AStreet and Lenore herself.
-let hired_lenore_state = 0
 
 let define_all_actors = function():
     define_actor("Delores", {
@@ -354,6 +344,9 @@ let define_all_actors = function():
         article = "",
         gave_toy = false,
         for_story = "poverty",
+        # Seated, so he doesn't turn to whoever talks to him
+        # (`Game.on_yack_started`).
+        no_yack_face = true,
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):

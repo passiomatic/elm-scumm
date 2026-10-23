@@ -597,7 +597,7 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **State:** `Game.yackOnce`, a `Set` of `Conversation.OnceKey`, `( yack, actor name, ( label, position ) )`: the `once` and `showonce` flags, the player's side's own. `Conversation.tempOnce`: the `temponce` choices shown, by statement index, empty at each start. `Choice.statement` is back, for the flag a pick spends.
 * **Running:** `passes` checks the flag, then the conditions; a condition giving anything but a boolean ends the conversation with an error naming the line. A non-choice statement spends its `once` when it runs, not when it's only passed over for the menu; `choose` spends a choice's; `showMenu` spends the menu's `showonce` and `temponce`.
 * **Not saved yet:** `Engine.SaveGame` doesn't capture `Game.yackOnce`; that waits for save games to be hooked up.
-* **Delores:** `Yacks/Chuckie.yack` (`[Scene.current() == AStreet]`, `[Scene.current() == Bank]`) and `Yacks/Dave.yack` (`[Alleyway.valve.position == "normal"]` and `!=`), started by their talk-to. DeloresDev's `no_yack_face` (don't turn this actor to whoever talks to it) isn't a field here: a facing lock (`Actor.lock_facing`) does the same, so Chuckie is locked to `FRONT` where he sits, as Peter already was. Dave's cooking already locks his facing, which also matches DeloresDev, where his `beginYack` replaces the turn. Chuckie's talk-to ends the "Default verb for Chuckie" boot warning.
+* **Delores:** `Yacks/Chuckie.yack` (`[Scene.current() == AStreet]`, `[Scene.current() == Bank]`) and `Yacks/Dave.yack` (`[Alleyway.valve.position == "normal"]` and `!=`), started by their talk-to. DeloresDev's `no_yack_face` (don't turn this actor to whoever talks to it) was first done with a facing lock (`Actor.lock_facing`), Chuckie locked to `FRONT` where he sits. Phase 5 brings the field back (see there). Dave's cooking already locks his facing, which also matches DeloresDev, where his `beginYack` replaces the turn. Chuckie's talk-to ends the "Default verb for Chuckie" boot warning.
 * **Checked live** in Chromium: Chuckie on AStreet and in the Bank ("Lenore in bank"), Dave with the valve normal and cranked, each saying the right lines, with no warnings.
 
 ## Phase 4: as built
@@ -610,3 +610,24 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **Found, not fixed:** after drinking, Delores turns right while her settled animation is `drinking_end`, which has no `_right` version, so nothing is drawn until her next walk. TWP keeps showing the old animation (`design/Unimplemented.md`, "Turning an actor mid-animation").
 * **Checked live** in Chromium: Sandy's welcome at boot; the specials, each `[once]` hot dog giving way to the next in slot 1; the water, glass in the inventory; "See ya!"; and, with the valve cranked, the early exit.
 
+## Phase 5: plan (2026-10-23)
+
+* **Order, one commit each:**
+  * 5a: the shared pieces.
+  * 5b: Leonard and Natalie, the light-switch chain.
+  * 5c: Lenore, the bank job.
+  * 5d: the Sheriff and the Coroner, seeing double.
+* **`no_yack_face` is a field again.** A facing lock suits Chuckie, who sits still, but not Leonard, who walks while he rambles, the Coroner, who walks out mid-yack, or Natalie, who keeps facing her desk only while she types. `Game.on_yack_started` skips the turn of an actor with the field, as `_startYack` does.
+* **A code block's threads stop with the conversation** (`Engine.yackThreadsOwner`). Leonard's ramble, which his yack restarts, goes through `Scene.start_thread` instead.
+* **Deferred:**
+  * The Coroner's fast walk (`actorFastWalk`). He walks at normal speed.
+  * Natalie's `start_assignment`, turn-in, `end_game` and `ok_quit`, until cutscenes, saving between sessions and the ending exist. Her turn-in keeps its stand-in.
+  * Morena, until the BookStore scene is ported.
+* **Lenore's dead code is dropped:** her first `weather` only shows when the menu is empty (`yackChoices() == 0`), which its conditions rule out, and line 40 repeats line 39.
+
+## Phase 5a: as built
+
+* **`Delores/Globals.zak`**, for `Globals.dinky`'s globals and the yacks' `YACK(x)`. `hired_lenore_state` moves there from `Actors.zak`.
+* **Clues:** `heard_about(subject, force = false)` flashes the screen half white and plays `learn_clue` the first time, or every time with `force` (the flashbacks). It's called where the seven ported scene stubs were: hydrant, phone, willie1, franklin, boris, ai and circus. `hasHeardAbout` and `heard_about_count` come with the yacks that read them.
+* **`no_yack_face`:** Chuckie has the field, and his facing locks on AStreet and in the Bank are gone.
+* **The yack hooks** (`beginYack`, `endYack`) come with 5d: only the Sheriff, the Coroner and the Sheriff's office have ones that do something.

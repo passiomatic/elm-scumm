@@ -71,6 +71,10 @@ include("Items.zak")
 # (real `Note.dinky`, a room there, a plain table here).
 include("Note.zak")
 
+# The story's globals (real `Globals.dinky`), which scenes, actors and
+# yacks share.
+include("Globals.zak")
+
 # Every character (real `DefineActors.dinky`). Like the scenes below, the
 # file only defines `define_all_actors`; `main()` calls it.
 include("Actors.zak")

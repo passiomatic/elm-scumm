@@ -6,7 +6,7 @@
 #  `Scripts/Rooms/Bank.dinky`; every line is the real game's own text.
 #
 #  Ported: Lenore, Peter and Chuckie once she's hired
-#  (`hired_lenore_state`, Actors.zak), the burning trash can, the clock,
+#  (`hired_lenore_state`, Globals.zak), the burning trash can, the clock,
 #  the painting, the sign, the flyers, the phone, the strange device, the
 #  door, the stars' offset, the music and the ambience.
 #
@@ -51,9 +51,6 @@ let defineBank = function():
                 Actor.play_animation(Peter, "sit")
                 Actor.place_at(Chuckie, self, self.ChuckieSpot)
                 Actor.set_use_position(Chuckie, self.ChuckieTalkSpot)
-                # Seated, so a conversation doesn't turn him (DeloresDev's
-                # `no_yack_face`, done here as for Peter).
-                Actor.lock_facing(Chuckie, FRONT)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)
                 Actor.set_state(self.guestChair, GONE)

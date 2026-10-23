@@ -20,7 +20,6 @@
 #      so it always leaks.
 #    - Willie's shop's flashback (`willieTrigger`), and the bullet
 #      hole's (`flashBulletHole`).
-#    - `heardAbout`, the flashbacks' clue.
 #    - `BStreetDoor` and `highwayDoor` are dead ends by design.
 #
 #  Objects with no script in the real game either (the stars, the spots,
@@ -176,7 +175,7 @@ let defineMainStreet = function():
                 if Random.odds(FLASHBACK_ODDS):
                     return nil
                 end
-                # heardAbout("hydrant", YES, YES) -- not ported: no story globals yet
+                heard_about("hydrant", true)
                 let hydrant = MainStreet.fireHydrant
                 let water = MainStreet.fireHydrantWater
                 let green = MainStreet.greenFireHydrant

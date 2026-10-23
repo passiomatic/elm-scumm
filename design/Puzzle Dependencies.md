@@ -252,7 +252,7 @@ These need the subject's scene and the story to be active, nothing else.
   - boris: the Coroner;
   - two or more clues: Morena's "anything odd?".
 
-  None gates a story or the ending.
+  None gates a story or the ending. Ported: the flash (`heard_about`, `Globals.zak`) for all but willie2 and bullet_hole, whose MainStreet flashbacks aren't ported; the yacks' reads aren't yet.
 - **Optional detours:**
   - Morena's hint about the Fortran book;
   - tightening or loosening the hydrant with the screwdriver (tight, it gives no water);

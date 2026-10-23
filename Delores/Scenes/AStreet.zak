@@ -9,8 +9,6 @@
 #    - `objectUseLighting` and the stars' `twinkleStar`: kept as
 #      commented lines where they belong.
 #    - Lenore, Peter and Chuckie's idle animations (`startActorIdle`).
-#    - `heardAbout` (the flashbacks' clue): no story globals yet. The
-#      flashbacks' glitch itself is ported.
 #    - The bookstore doesn't exist yet, so its door opens and closes but
 #      doesn't lead anywhere (no `to_door`).
 #
@@ -120,7 +118,7 @@ let defineAStreet = function():
             if Random.odds(FLASHBACK_ODDS):
                 return nil
             end
-            # heardAbout("phone", YES, YES) -- not ported: no story globals yet
+            heard_about("phone", true)
             let phone = self.phone
             let phone_book = self.phoneBook
             Thread.start(function():
@@ -164,9 +162,6 @@ let defineAStreet = function():
                 Actor.lock_facing(Peter, LEFT)
                 Actor.play_animation(Peter, "sit")
                 Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
-                # Seated, so a conversation doesn't turn him (DeloresDev's
-                # `no_yack_face`, done here as for Peter).
-                Actor.lock_facing(Chuckie, FRONT)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)
             else:
@@ -361,7 +356,7 @@ let defineAStreet = function():
                 if hired_lenore_state != 0 or Random.odds(FLASHBACK_ODDS):
                     return nil
                 end
-                # heardAbout("willie1", YES, YES) -- not ported: no story globals yet
+                heard_about("willie1", true)
                 let chair = AStreet.leatherChair
                 let willie = AStreet.willie
                 Thread.start(function():

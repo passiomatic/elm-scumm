@@ -88,7 +88,9 @@ the scene named `name` takes `table` as its own. Gives the table back.
 The scene itself, with its objects, comes from its file and is in the game
 before any script runs; this gives it its script side:
 
-  - the table gets the scene's id (`_id`);
+  - the table gets the scene's id (`_id`), as in TWP, and its name
+    (`_key`), as DeloresDev's rooms have one (its `_enterRoom` prints
+    `room?._key`);
   - each object table among its fields (one with a `_key`) gets its
     object's id (`_id`) and the scene's (`_scene_id`), and becomes the
     object's own, in the state its `initial_state` gives;
@@ -126,8 +128,9 @@ define args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `define`'s work on a scene the game has: ids stamped, objects the
-table doesn't define added, then everything attached.
+{-| `define`'s work on a scene the game has: ids and the scene's name
+stamped, objects the table doesn't define added, then everything
+attached.
 -}
 defineScene : Scene -> Value -> World Game -> World Game
 defineScene scene table world =
@@ -174,6 +177,7 @@ defineScene scene table world =
     in
     world
         |> Zak.setField "_id" (Engine.idValue scene.id) table
+        |> Zak.setField "_key" (String scene.name) table
         |> (\w -> Dict.foldl stamp w fields)
         |> (\w -> List.foldl addUndefined w objects)
         |> attach scene.id table

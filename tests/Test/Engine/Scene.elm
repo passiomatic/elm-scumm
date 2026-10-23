@@ -1214,7 +1214,7 @@ suite =
                         |> Expect.equal (Err (Problem "Scene.current: no scene has been entered yet"))
             ]
         , describe "Scene.define(name, table) -- the engine's half of TWP's defineRoom" <|
-            [ test "gives the table the scene's id, its objects' tables their ids, and binds the name as a global" <|
+            [ test "gives the table the scene's id and name, its objects' tables their ids, and binds the name as a global" <|
                 \_ ->
                     runWithStateResult
                         """
@@ -1223,10 +1223,10 @@ suite =
                             return nil
                         end
                         setup()
-                        return String.format("%d %d %d", [Diner._id, Diner.radio._id, Diner.radio._scene_id])
+                        return String.format("%d %s %d %d", [Diner._id, Diner._key, Diner.radio._id, Diner.radio._scene_id])
                         """
                         |> Result.map Tuple.first
-                        |> Expect.equal (Ok (String "3 3001 3"))
+                        |> Expect.equal (Ok (String "3 Diner 3001 3"))
             , test "an object of the scene the table doesn't define gets a table of its own, and can't be clicked" <|
                 \_ ->
                     runWithStateResult

@@ -10,7 +10,7 @@ A **color** is a `"#rrggbb"` or `"#rrggbbaa"` string, the way an actor's `talk_c
 
 Gives the scene named `name` its table, and gives `table` back. The scene itself, with its objects, comes from its data file and is in the game before any script runs; this gives it its script side:
 
-- `table` gets the scene's id (`_id`), and `name` becomes a global;
+- `table` gets the scene's id (`_id`) and its name (`_key`), and `name` becomes a global;
 - each object table among its fields (one with a `_key` naming an object of the scene) gets the object's id (`_id`) and the scene's (`_scene_id`); its `initial_state`, if any, is the state the object starts in;
 - each object of the scene that `table` doesn't have gets a table of its own, so scripts still reach it (`Kitchen.stove`), and can't be clicked.
 

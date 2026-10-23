@@ -57,9 +57,7 @@ def bucket_for(path):
     suffix = path.suffix
     stem = path.stem
 
-    # A .yack dialogue is Zak source too, once Engine.Boot has compiled it
-    # (`Boot.compileYacks`), so it goes with the .zak files.
-    if suffix in (".zak", ".yack"):
+    if suffix == ".zak":
         return "sources", path.as_posix()
 
     if len(parts) == 2 and parts[0] == "Scenes" and suffix == ".json":

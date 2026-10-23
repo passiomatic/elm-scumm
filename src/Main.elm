@@ -29,7 +29,6 @@ import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
-import Engine.Ui.YackMenu as YackMenu
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events as Events
@@ -551,9 +550,6 @@ type Msg
     | SoundReceived String (Result Audio.LoadError Audio.Source)
     | ReadyToPlay Posix
     | DebugOverlayToggled
-      -- A choice in a conversation's menu, by its number from 1
-      -- (`Engine.Ui.YackMenu`): clicked, or its number key pressed.
-    | YackChoiceChosen Int
 
 
 {-| Every console line goes out as *one* ordered list per call, not
@@ -1269,12 +1265,7 @@ tryStartPlaying startTime loading =
                         ( Just textures, Just costumes, True ) ->
                             case startTime of
                                 Just time ->
-                                    case Boot.compileYacks sourceTexts of
-                                        Ok compiledSources ->
-                                            startPlaying time loading compiledSources scenes spriteSheetData textures costumes
-
-                                        Err message ->
-                                            ( BootFailed message, Cmd.none )
+                                    startPlaying time loading sourceTexts scenes spriteSheetData textures costumes
 
                                 Nothing ->
                                     ( Loading loading, Task.perform ReadyToPlay Time.now )
@@ -1577,9 +1568,6 @@ playingUpdate msg model =
 
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
-
-        YackChoiceChosen number ->
-            ( { model | world = YackMenu.choose number model.world }, Cmd.none )
 
         SoundReceived file result ->
             let
@@ -2737,14 +2725,12 @@ sceneView model =
                                 |> Maybe.map (\( slot, at ) -> [ { slot | center = at } ])
                                 |> Maybe.withDefault []
 
-                        -- Hidden in a conversation, as DeloresDev's
-                        -- `_startYack` hides it: its menu takes the place.
                         inventoryEntities =
-                            case ( inventoryAssets model, Engine.isYacking model.world ) of
-                                ( Just ( _, inventoryTexture ), False ) ->
+                            case inventoryAssets model of
+                                Just ( _, inventoryTexture ) ->
                                     Inventory.entities (projection (toFloat physicalWidth) (toFloat physicalHeight)) inventoryTexture (model.inventory ++ draggedIcon)
 
-                                _ ->
+                                Nothing ->
                                     []
 
                         -- Background tiles are never lit: their art is
@@ -2766,7 +2752,6 @@ sceneView model =
             , model.hoverText |> Maybe.map HoverText.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
-            , YackMenu.view YackChoiceChosen (currentTalkColor model) (YackMenu.choices model.world)
             , if model.showDebugOverlay then
                 DebugOverlay.view
                     { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
@@ -2833,24 +2818,12 @@ viewSayLines model =
         (Actor.actorsInScene (Just (Zipper.current model.scenes).id) model.actors)
 
 
-{-| The selected actor's talk color, which a conversation's menu is
-drawn in, as DeloresDev's `_showYackChoices` does.
--}
-currentTalkColor : PlayingModel -> Color
-currentTalkColor model =
-    model.currentActorId
-        |> Maybe.andThen (\id -> Dict.get id model.actors)
-        |> Maybe.map (Actor.talkColor model.world)
-        |> Maybe.withDefault Color.white
-
-
-{-| The game's keys, each only on its own, so a held key doesn't repeat
+{-| The debug keys, each only on its own, so a held key doesn't repeat
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
-toggles the debug overlay (`Engine.Ui.DebugOverlay`), and 1 to 9 pick a
-choice in a conversation's menu (DeloresDev's `onKeyYack`).
+toggles the debug overlay (`Engine.Ui.DebugOverlay`).
 -}
-gameKey : Decode.Decoder Msg
-gameKey =
+debugKey : Decode.Decoder Msg
+debugKey =
     Decode.map5
         (\key repeat ctrl meta alt ->
             if repeat || ctrl || meta || alt then
@@ -2862,15 +2835,7 @@ gameKey =
                         Just DebugOverlayToggled
 
                     _ ->
-                        String.toInt key
-                            |> Maybe.andThen
-                                (\number ->
-                                    if number >= 1 && number <= 9 then
-                                        Just (YackChoiceChosen number)
-
-                                    else
-                                        Nothing
-                                )
+                        Nothing
         )
         (Decode.field "key" Decode.string)
         (Decode.field "repeat" Decode.bool)
@@ -2884,7 +2849,7 @@ gameKey =
                         Decode.succeed msg
 
                     Nothing ->
-                        Decode.fail "not a game key"
+                        Decode.fail "not a debug key"
             )
 
 
@@ -2935,7 +2900,7 @@ subscriptions model =
         Playing _ ->
             Sub.batch
                 [ E.onAnimationFrame AnimationFrame
-                , E.onKeyDown gameKey
+                , E.onKeyDown debugKey
                 ]
 
         Loading _ ->

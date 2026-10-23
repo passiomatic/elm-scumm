@@ -238,31 +238,6 @@ main{
     color: yellow;
 }
 
-/* A conversation's menu of choices (`Engine.Ui.YackMenu`): at the bottom
-   left of the scene, growing upward, each line in the selected actor's
-   talk color (`--talk-color`) with a black outline, as DeloresDev's
-   `_addYackChoice` draws it; the one under the mouse turns yellow. */
-.yack-menu {
-    position: absolute;
-    left: 1rem;
-    bottom: 1rem;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-}
-
-.yack-menu__choice {
-    white-space: nowrap;
-    font-family: Savior1, sans-serif;
-    font-size: 2rem;
-    color: var(--talk-color);
-    text-shadow: 0 0 1px black, 0 0 2px black, 0 0 3px black, 0 0 4px black;
-}
-
-.yack-menu__choice:hover {
-    color: yellow;
-}
-
 .btn {
     background: var(--color-silver);   
     border: 0;

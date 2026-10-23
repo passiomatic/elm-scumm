@@ -917,14 +917,13 @@ isNameChar char =
 -- RUNNING
 
 
-{-| The conversation as Zak source, for the runner. Running it adds a
-table to the `Yacks` table, under the conversation's name, so a script
-starts it as `Yacks.Sandy`:
+{-| The conversation as Zak source, for the runner. Running it gives
+back a table:
 
-    Table.set(Yacks, "Sandy", { name = "Sandy"
+    { name = "Sandy"
     , labels = { start = 0, main = 3 }
     , statements = [ { line = 1, kind = "label", name = "start" }, ... ]
-    })
+    }
 
 Each statement has its `line` and `kind`, plus `once` (`"once"`,
 `"showonce"` or `"temponce"`) and `test` (a function giving whether its
@@ -994,9 +993,9 @@ toZak yack =
                     )
     in
     layout
-        (( 1, "Table.set(Yacks, " ++ quote yack.name ++ ", { name = " ++ quote yack.name ++ ", labels = " ++ labels ++ ", statements = [" )
+        (( 1, "return { name = " ++ quote yack.name ++ ", labels = " ++ labels ++ ", statements = [" )
             :: statements
-            ++ [ ( 0, "] })" ) ]
+            ++ [ ( 0, "] }" ) ]
         )
 
 

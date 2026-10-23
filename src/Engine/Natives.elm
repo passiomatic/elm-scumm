@@ -1,7 +1,7 @@
 module Engine.Natives exposing (natives, setTime)
 
 {-| The engine's global natives: `time()` (see `setTime`),
-`_start_input_off` and `_start_yack` (see `startOwned`), and the two genuinely irreducible primitives `define_actor`/`define_scene`
+`_start_input_off` (see `startInputOff`), and the two genuinely irreducible primitives `define_actor`/`define_scene`
 need, and can't get from Zak itself — everything else that used to live
 here (`_base_actor`, `define_actor`, `define_scene`, `define_object`, all
 `Zak.nativeExpression` string literals) has moved to real `.zak` files
@@ -67,8 +67,7 @@ natives =
     -- default (a world with no scenes loaded, as in the tests); the
     -- game seeds the real one over it (`Engine.Boot.seedScenes`).
     , ( "_scenes", Zak.nativeExpression "{}" )
-    , ( "_start_input_off", Zak.nativeFunction (startOwned Engine.inputOffThreadsOwner) )
-    , ( "_start_yack", Zak.nativeFunction (startOwned Engine.yackThreadsOwner) )
+    , ( "_start_input_off", Zak.nativeFunction startInputOff )
 
     -- `time()`: the seconds the game has been running (`setTime`).
     , ( "time", Zak.nativeExpression "function(): return _time end" )
@@ -90,24 +89,18 @@ setTime seconds world =
     Zak.setGlobal "_time" (Number seconds) world
 
 
-{-| `_start_input_off(body)` and `_start_yack(body)`: start `body` as a
-thread `owner` owns, and give back its id.
-
-  - `_start_input_off`: `Engine.inputOffThreadsOwner`, so the player's
-    input is off while it runs (`Engine.isInputLocked`).
-    `Thread.with_input_off` (`Game/SystemHelpers.zak`) joins it: an engine
-    native can't add a field to Zak's own `Thread` namespace, as the
-    `Thread.wait_while_*` helpers there explain.
-  - `_start_yack`: `Engine.yackThreadsOwner`, a conversation's runner
-    (`start_yack`, `Game/YackHelpers.zak`), so the engine knows one is
-    running (`Engine.isYacking`).
-
+{-| `_start_input_off(body)`: starts `body` as a thread owned by
+`Engine.inputOffThreadsOwner`, so the player's input is off while it runs
+(`Engine.isInputLocked`), and gives back its id. `Thread.with_input_off`
+(`Game/SystemHelpers.zak`) joins it: an engine native can't add a field
+to Zak's own `Thread` namespace, as the `Thread.wait_while_*` helpers
+there explain.
 -}
-startOwned : Zak.ThreadOwner -> List Value -> World -> Result Problem ( Value, World )
-startOwned owner args world =
+startInputOff : List Value -> World -> Result Problem ( Value, World )
+startInputOff args world =
     case args of
         [ body ] ->
-            Zak.startThread owner body [] world
+            Zak.startThread Engine.inputOffThreadsOwner body [] world
                 |> Result.mapError Zak.errorProblem
 
         _ ->

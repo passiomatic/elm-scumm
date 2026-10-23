@@ -409,8 +409,8 @@ end
 #
 #  `breakwhileanimating` is `Thread.wait_while_animating`, on the stamped
 #  `_is_animating`, and `breakwhilesound` is `Thread.wait_while_sound`,
-#  on `Sound.is_playing`. `breakwhileyacking` is
-#  `Thread.join(start_yack(...))` (`YackHelpers.zak`).
+#  on `Sound.is_playing`. `breakwhileyacking` isn't ported: the Yack
+#  dialogue-tree system doesn't exist at all.
 #
 # ----------------------------------------------------------------------------
 

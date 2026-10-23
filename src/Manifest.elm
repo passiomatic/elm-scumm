@@ -45,8 +45,6 @@ sources =
     , ( "SoundHelpers.zak", "SoundHelpers.zak" )
     , ( "Sounds.zak", "Sounds.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
-    , ( "YackHelpers.zak", "YackHelpers.zak" )
-    , ( "Yacks/Willie.yack", "Yacks/Willie.yack" )
     ]
 
 
@@ -173,4 +171,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    122
+    120

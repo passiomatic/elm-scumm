@@ -395,7 +395,7 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
 ## Roadmap
 
 1. **Parser and compiler** (`src/Engine/Yack.elm`). Done; see below.
-2. **Minimal runtime, piloted on Willie.** Done; see below. Dave's file comes next.
+2. **Minimal runtime, piloted on Willie.** Labels, fall-through, say lines that wait for earlier speech, the choice menu, parrot and `-> exit`. On the script side: `start_yack`, `end_yack`, waiting for a dialogue to end, and the start and end hooks. Dave's file comes next.
 3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Chuckie's talk-to should also fix his missing default-verb boot warning.
 4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** This unlocks her glass and retires the "Photograph Ransome Poster" debug stand-in.
 5. **The remaining files, in puzzle order:** Leonard, Natalie, Lenore, Sheriff and Coroner, Morena.
@@ -412,7 +412,7 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
   * A `Yack` is `{ name, statements : Array Statement, labels : Dict String Int }`.
 * **Statements are one flat list,** the way the conversation runs. A label is a statement of its own, and it ends the menu being built. `if` and `else` become `If { otherwise }` and `Else { endif }` jumps by index.
 * **How it reads:** with elm/parser, modeled on elm-zak's own parser. It keeps the Zak inside each line (texts, conditions, code blocks) as source, skipping over strings, comments and brackets. A line that can't be read stops the reading, as a syntax error does in Zak. Mistakes in how the lines fit together are all reported at once, by line.
-* **What `toZak` builds:** one Zak source that adds `{ name, labels, statements }` to the `Yacks` table, under the conversation's name (Phase 2). Texts, speakers, conditions and code are wrapped in functions. Each piece sits on its `.yack` line, so a Zak error, whether at load or when a function is called, reports the `.yack` line. `-> exit` jumps one past the last statement.
+* **What `toZak` builds:** one Zak source that returns `{ name, labels, statements }`. Texts, speakers, conditions and code are wrapped in functions. Each piece sits on its `.yack` line, so a Zak error, whether at load or when a function is called, reports the `.yack` line. `-> exit` jumps one past the last statement.
 
 ### Rules beyond section 8
 
@@ -423,26 +423,3 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
 * **`parrot` takes `on` or `off`.** `#` comments can also end a line, and `//` is an error.
 * **Strings in yack lines and code blocks stay on one line.** Zak allows multi-line strings, but no yack needs one.
 * **A code block that never closes is reported at the end of the file,** where the reading stopped, not at its `{`.
-
-## Phase 2: the runtime, piloted on Willie
-
-Walking into MainStreet's `WillieMeetTrigger` plays Willie's conversation as in DeloresDev: Delores walks over, they talk, the player picks one of two choices, Delores repeats it, then Willie walks off and she says "Night Willie!". Verified live in Chromium, with both a click and a number key.
-
-* **Loading.** A `.yack` file sits in `Game/Yacks/` and is fetched with the `.zak` sources (`scripts/manifest.py`). At boot, `Engine.Boot.compileYacks` turns each one into Zak with `Engine.Yack.toZak`, before any Zak runs. A file with mistakes fails the boot, with its path and lines. `Boot.zak` then includes it like a `.zak` file: `include("Yacks/Willie.yack")`.
-* **Naming.** Including a conversation adds it to the `Yacks` table under its file's name, so a script refers to it as `Yacks.Willie`, apart from the actor `Willie`. The compiled source is `Table.set(Yacks, "Willie", { ... })`, which is valid Zak whatever the file is named.
-* **Starting.** `start_yack(actor1, actor2, Yacks.Willie, label = "start")` (`Game/YackHelpers.zak`) starts the runner as a thread of its own owner, `Engine.yackThreadsOwner`, through the `_start_yack` native. It doesn't wait: it gives back the thread, so `Thread.join(start_yack(...))` is DeloresDev's `startYack(...)` followed by `breakwhileyacking()`. A missing label is an error naming the conversation and the label.
-* **Input.** While a conversation runs (`Engine.isYacking`), input counts as off (`Engine.isInputLocked`): no walking, no verbs, no hover text. The inventory is hidden, as DeloresDev's `_startYack` hides it.
-* **The runner** is Zak (`_run_yack`). It goes through the statements from the label, falling into the next label at the end of one. A label ends the choices gathered so far, and so does the end of the statements. When the menu shows:
-  1. It waits for the last line to end.
-  2. It shows the menu and waits for a pick.
-  3. The player repeats the picked choice.
-  4. It jumps to the choice's label.
-
-  Only the first choice per slot is shown. A say line waits for the conversation's line before it; nothing waits for the last one, so a script after the conversation can walk the actor off while the line is still being said. At the start, the two actors face each other (`_face_toward`).
-* **The menu** (`Engine.Ui.YackMenu`) is HTML at the bottom left of the scene, growing upward, in the selected actor's talk color, with the line under the mouse in yellow. It isn't an effect: the runner keeps the texts it shows in the global `_yack_choices`, which Elm reads, and waits for `_yack_chosen`, which a click or a number key from 1 to 9 sets. It only shows while a conversation's thread is running, so a runner that fails doesn't leave it up.
-* **Not yet:**
-  * Statements a later phase brings (conditions and once-markers, code blocks, `pause`, `waitfor`, `parrot`, `if`) stop the conversation with an error naming the statement and its line.
-  * Also left out until a file needs them: `end_yack`, the `player`/`other` globals, and the `beginYack`/`endYack` hooks.
-  * DeloresDev sends Willie to `Void` at the end; Zak has no table for it, so `meet_willie` hides him with `Actor.set_visible(Willie, false)`.
-  * `meetWillie`'s wait for a photo being taken (`breakwhile(GLOBAL(taking_photo))`) isn't ported.
-

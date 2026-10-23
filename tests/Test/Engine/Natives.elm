@@ -345,28 +345,6 @@ suite =
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_object"))
             ]
-        , describe "_start_yack(body): a conversation's runner" <|
-            [ test "it runs as a thread of the yack owner: the engine knows a conversation is running" <|
-                \_ ->
-                    let
-                        ( _, started ) =
-                            Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.join(_start_yack(function(): Thread.wait_for(1) end))")
-                    in
-                    ( Zak.hasThreads Engine.yackThreadsOwner started, Engine.isYacking started )
-                        |> Expect.equal ( True, True )
-            , test "input is off while it runs; joining it waits for the conversation to end" <|
-                \_ ->
-                    inputOffSteps [ 1, 0 ]
-                        """
-                        Thread.join(_start_yack(function():
-                            log.value = "talking"
-                            Thread.wait_for(1)
-                            log.value = "done"
-                        end))
-                        log.value = "after"
-                        """
-                        |> Expect.equal [ ( True, "talking" ), ( False, "done" ), ( False, "after" ) ]
-            ]
         , describe "Thread.with_input_off(body), on _start_input_off" <|
             [ test "the caller waits for the body; input is off while the body runs, and back on when it ends" <|
                 \_ ->

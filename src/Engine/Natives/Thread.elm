@@ -2,7 +2,8 @@ module Engine.Natives.Thread exposing (natives)
 
 {-| What the engine adds to Zak's own `Thread`, next to `Thread.wait_for`:
 waits on what only the engine knows, and `Thread.with_input_off`. What
-waits is the thread, not the actor, so they're `Thread.*`.
+waits is the thread, not the actor or the conversation, so they're
+`Thread.*`.
 -}
 
 import Engine
@@ -20,6 +21,7 @@ natives =
             [ ( "wait_while_walking", waitWhile Motor.isWalking )
             , ( "wait_while_talking", waitWhile Motor.isTalking )
             , ( "wait_while_animating", waitWhile Actor.isAnimating )
+            , ( "wait_while_yacking", Zak.nativeWaitingFunction waitWhileYacking )
             , ( "with_input_off", Zak.nativeWaitingFunction withInputOff )
             ]
       )
@@ -56,6 +58,20 @@ waitWhile isBusy =
                 _ ->
                     Err (WrongArgCount { expected = 1, got = List.length args })
         )
+
+
+{-| `Thread.wait_while_yacking()`, DeloresDev's `breakwhileyacking()`: the
+calling thread waits while a conversation is running (`Yack.start`), as
+the waits above do, from the next frame.
+-}
+waitWhileYacking : List Value -> World Game -> Result Problem ( World Game -> Bool, World Game )
+waitWhileYacking args world =
+    case args of
+        [] ->
+            Ok ( \w -> (Zak.game w).conversation /= Nothing, world )
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
 
 
 {-| `Thread.with_input_off(body)`, DeloresDev's `inputOff(code)`

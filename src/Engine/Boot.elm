@@ -1,6 +1,7 @@
 module Engine.Boot exposing
     ( BootError(..)
     , bootFile
+    , compileYacks
     , natives
     , run
     )
@@ -49,7 +50,8 @@ properly lexically scoped and couldn't do this alone.
 
 import Dict exposing (Dict)
 import Engine
-import Zak exposing (World)
+import Engine.Yack as Yack exposing (Yack)
+import Zak exposing (Value, World)
 
 
 {-| The one file `run` actually runs via `runIncremental` --
@@ -67,11 +69,13 @@ ordinary `Zak.Error` (a `.zak` file, including a missing
 missing `main` deliberately isn't its own case here). `BootFileNotFound`
 (`bootFile` itself wasn't in the fetched map, a `Main.elm`-side wiring
 bug) is the one real failure mode that's genuinely this module's own,
-not the interpreter's.
+not the interpreter's. `YackErrors` are a `.yack` file's mistakes
+(`compileYacks`), by the yack's name.
 -}
 type BootError
     = ScriptError Zak.Error
     | BootFileNotFound
+    | YackErrors String (List Yack.Error)
 
 
 {-| The one native this module contributes to the world `Zak.init`
@@ -92,6 +96,28 @@ chicken-and-egg gap to work around.
 natives : Dict String String -> List ( String, Zak.Native game )
 natives sourceTexts =
     [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
+
+
+{-| Reads and compiles every `.yack` file in `yackTexts`, by name
+(`Manifest.yacks`), into `world` (`Engine.Yack`). Run before `run`, so
+`main()` could already start a conversation. The first yack with
+mistakes fails the boot, with all of them.
+-}
+compileYacks : Dict String String -> World game -> Result BootError ( Dict String (Yack Value), World game )
+compileYacks yackTexts world =
+    Dict.foldl
+        (\name source result ->
+            Result.andThen
+                (\( yacks, compiling ) ->
+                    Yack.parse name source
+                        |> Result.andThen (\yack -> Yack.compile yack compiling)
+                        |> Result.map (\( yack, compiled ) -> ( Dict.insert name yack yacks, compiled ))
+                        |> Result.mapError (YackErrors name)
+                )
+                result
+        )
+        (Ok ( Dict.empty, world ))
+        yackTexts
 
 
 {-| Runs `main()` as a thread the game owns (`Engine.gameThreadsOwner`),

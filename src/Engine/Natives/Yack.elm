@@ -1,0 +1,424 @@
+module Engine.Natives.Yack exposing (choose, natives, update)
+
+{-| Conversations: the `Yack` natives that start and stop them, the
+`Yacks` table naming them, and the runner (`update`, `choose`) that plays
+the one in `Game.conversation`, DeloresDev's `startYack`/`endYack`/
+`yackChoice` (`design/Yack.md`, "The runtime").
+
+A conversation runs statement after statement, every frame, until one
+has to wait (`Engine.Conversation.Waiting`). Only what Willie's yack uses
+runs yet: labels, say lines, choices, gotos and `parrot`. Anything else
+ends the conversation with an error.
+
+-}
+
+import Array
+import Dict
+import Engine exposing (ActorId)
+import Engine.Actor as Actor
+import Engine.Conversation as Conversation exposing (Conversation, Waiting(..))
+import Engine.Game as Game exposing (Game)
+import Engine.Motor as Motor
+import Engine.Natives.Shared as Shared
+import Engine.Yack as Yack exposing (Command(..), Statement, Yack)
+import List.Extra
+import List.Zipper as Zipper
+import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
+
+
+{-| The most steps (`step`: a statement, or a wait that's over) a
+conversation takes in one frame, so a loop of gotos with nothing in it to
+wait on stops with an error, not a hang.
+-}
+maxStepsPerFrame : Int
+maxStepsPerFrame =
+    1000
+
+
+{-| `Yack.start`, `Yack.stop`, and `Yacks`, one field per yack in
+`yackNames`, each holding its name: `Yacks.Willie` is `"Willie"`.
+-}
+natives : List String -> List ( String, Zak.Native Game )
+natives yackNames =
+    [ ( "Yack"
+      , Zak.nativeTable
+            [ ( "start", Zak.nativeFunction start )
+            , ( "stop", Zak.nativeFunction stop )
+            ]
+      )
+    , ( "Yacks", Zak.nativeTable (List.map (\name -> ( name, Zak.nativeConstant (String name) )) yackNames) )
+    ]
+
+
+
+-- NATIVES
+
+
+{-| `Yack.start(actor, other, yack)` or `Yack.start(actor, other, yack,
+label)`, DeloresDev's `startYack(actor1, actor2, "Yack:label")`: starts
+the conversation `yack` (`Yacks.Willie`) between `actor`, the player's
+side, and `other`, from `label`, or from `start`. It doesn't wait: the
+caller waits with `Thread.wait_while_yacking()`.
+
+The game's `Game.on_yack_started(actor, other)` runs first, as a thread
+of `Engine.yackThreadsOwner`, and the conversation waits for it, so the
+actors are done turning to each other before the first line. Starting a
+conversation while one is running is an error, as a cutscene inside a
+cutscene would be.
+
+-}
+start : List Value -> World Game -> Result Problem ( Value, World Game )
+start args world =
+    case args of
+        [ actorValue, otherValue, String name ] ->
+            startAt actorValue otherValue name "start" world
+
+        [ actorValue, otherValue, String name, String label ] ->
+            startAt actorValue otherValue name label world
+
+        [ _, _, other ] ->
+            Err (TypeError { expected = "a yack's name (Yacks.Willie)", got = other })
+
+        [ _, _, _, other ] ->
+            Err (TypeError { expected = "a label's name", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+startAt : Value -> Value -> String -> String -> World Game -> Result Problem ( Value, World Game )
+startAt actorValue otherValue name label world =
+    let
+        game =
+            Zak.game world
+    in
+    if game.conversation /= Nothing then
+        Err (Problem "a conversation is already running")
+
+    else
+        Result.map3
+            (\actor other yack -> ( actor.id, other.id, yack ))
+            (Shared.gameActor world actorValue)
+            (Shared.gameActor world otherValue)
+            (Dict.get name game.yacks |> Result.fromMaybe (Problem ("there's no yack named " ++ name)))
+            |> Result.andThen
+                (\( actor, other, yack ) ->
+                    case Dict.get label yack.labels of
+                        Just next ->
+                            startedHandler actorValue otherValue world
+                                |> Result.map
+                                    (\( waiting, started ) ->
+                                        ( Nil
+                                        , Zak.updateGame (\g -> { g | conversation = Just (Conversation.init name actor other next waiting) }) started
+                                        )
+                                    )
+
+                        Nothing ->
+                            Err (Problem (name ++ " has no label named " ++ label))
+                )
+
+
+{-| Starts `Game.on_yack_started(actor, other)`, if the game set one, and
+what the conversation waits for: its thread, or nothing. An error before
+its first wait is `Yack.start`'s, as `Thread.with_input_off`'s body's is.
+-}
+startedHandler : Value -> Value -> World Game -> Result Problem ( Waiting, World Game )
+startedHandler actorValue otherValue world =
+    case Engine.handler "Game" "on_yack_started" world of
+        Just handler ->
+            Zak.startThread Engine.yackThreadsOwner handler [ actorValue, otherValue ] world
+                |> Result.map (Tuple.mapFirst ThreadEnd)
+                |> Result.mapError Zak.errorProblem
+
+        Nothing ->
+            Ok ( Ready, world )
+
+
+{-| `Yack.stop()`, DeloresDev's `endYack()`: ends the conversation that's
+running, if one is.
+-}
+stop : List Value -> World Game -> Result Problem ( Value, World Game )
+stop args world =
+    case args of
+        [] ->
+            Ok ( Nil, end world )
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+
+-- RUNNING
+
+
+{-| Runs the conversation, if one is running, until it has to wait or
+ends. Every frame, after the threads have run, so it sees a thread that
+ended this frame, and a `Yack.start` a script just called.
+-}
+update : World Game -> World Game
+update world =
+    let
+        game =
+            Zak.game world
+    in
+    case game.conversation |> Maybe.andThen (\conversation -> Dict.get conversation.yack game.yacks |> Maybe.map (Tuple.pair conversation)) of
+        Just ( conversation, yack ) ->
+            run maxStepsPerFrame yack conversation world
+
+        Nothing ->
+            world
+
+
+{-| The player picks the choice in `slot` (keys 1 to 9, or a click): the
+player says it, if `parrot` is on, and the conversation jumps to its
+label. Nothing happens while no menu is showing, or for a slot it
+doesn't have.
+-}
+choose : Int -> World Game -> World Game
+choose slot world =
+    case (Zak.game world).conversation of
+        Just conversation ->
+            case ( conversation.waiting, List.Extra.find (\choice -> choice.slot == slot) conversation.menu ) of
+                ( Pick, Just choice ) ->
+                    (if conversation.parrot then
+                        say conversation.actor choice.text world
+
+                     else
+                        world
+                    )
+                        |> save { conversation | menu = [], next = choice.target, waiting = Ready }
+
+                _ ->
+                    world
+
+        Nothing ->
+            world
+
+
+{-| What one statement leaves the runner with: carry on, at the
+conversation as it now is, or stop for this frame (waiting, ended or
+failed).
+-}
+type Step
+    = Continue Conversation (World Game)
+    | Stop (World Game)
+
+
+{-| Runs the conversation step after step, until one stops it, at most
+`steps` of them. It only calls itself, so a long run doesn't grow the
+stack.
+-}
+run : Int -> Yack Value -> Conversation -> World Game -> World Game
+run steps yack conversation world =
+    if steps <= 0 then
+        fail yack (": it took " ++ String.fromInt maxStepsPerFrame ++ " steps in one frame. Is there a loop with no say line or menu in it?") world
+
+    else
+        case step yack conversation world of
+            Continue next stepped ->
+                run (steps - 1) yack next stepped
+
+            Stop stopped ->
+                stopped
+
+
+step : Yack Value -> Conversation -> World Game -> Step
+step yack conversation world =
+    case conversation.waiting of
+        Pick ->
+            Stop (save conversation world)
+
+        ThreadEnd thread ->
+            if Zak.isThreadRunning thread world then
+                Stop (save conversation world)
+
+            else
+                Continue { conversation | waiting = Ready } world
+
+        Silence ->
+            if List.any Motor.isTalking (Dict.values (Zak.game world).actors) then
+                Stop (save conversation world)
+
+            else
+                case Array.get conversation.next yack.statements |> Maybe.map (\statement -> ( statement, statement.command )) of
+                    Just ( statement, Say line ) ->
+                        case speak statement line world of
+                            Ok spoken ->
+                                Continue { conversation | next = conversation.next + 1, waiting = Ready } spoken
+
+                            Err message ->
+                                Stop (fail yack message world)
+
+                    _ ->
+                        Continue { conversation | waiting = Ready } world
+
+        Ready ->
+            case Array.get conversation.next yack.statements of
+                Just statement ->
+                    runStatement yack conversation statement world
+
+                Nothing ->
+                    -- Off the end, or `-> exit`.
+                    if List.isEmpty conversation.menu then
+                        Stop (end world)
+
+                    else
+                        Stop (save { conversation | waiting = Pick } world)
+
+
+{-| Runs the statement at `conversation.next`. A choice adds itself to
+the menu; anything else shows the menu if there is one, as a label does,
+instead of running.
+-}
+runStatement : Yack Value -> Conversation -> Statement Value -> World Game -> Step
+runStatement yack conversation statement world =
+    let
+        unsupported message =
+            Stop (fail yack (atLine statement message) world)
+    in
+    if statement.once /= Nothing || not (List.isEmpty statement.conditions) then
+        unsupported "Conditions (`[ ]`) aren't supported yet."
+
+    else
+        case ( statement.command, conversation.menu ) of
+            ( Choice choice, menu ) ->
+                if List.any (\shown -> shown.slot == choice.slot) menu then
+                    -- Each slot shows its first choice.
+                    Continue { conversation | next = conversation.next + 1 } world
+
+                else
+                    case callForString statement choice.text world of
+                        Ok ( text, called ) ->
+                            Continue
+                                { conversation
+                                    | next = conversation.next + 1
+                                    , menu = menu ++ [ { slot = choice.slot, text = text, target = Yack.labelIndex yack choice.target } ]
+                                }
+                                called
+
+                        Err message ->
+                            Stop (fail yack message world)
+
+            ( _, _ :: _ ) ->
+                Stop (save { conversation | waiting = Pick } world)
+
+            ( Label _, [] ) ->
+                Continue { conversation | next = conversation.next + 1 } world
+
+            ( Say _, [] ) ->
+                Continue { conversation | waiting = Silence } world
+
+            ( Goto target, [] ) ->
+                Continue { conversation | next = Yack.labelIndex yack target } world
+
+            ( Parrot on, [] ) ->
+                Continue { conversation | next = conversation.next + 1, parrot = on } world
+
+            ( Code _, [] ) ->
+                unsupported "Code blocks (`{ }`) aren't supported yet."
+
+            ( Pause _, [] ) ->
+                unsupported "`pause` isn't supported yet."
+
+            ( WaitFor _, [] ) ->
+                unsupported "`waitfor` isn't supported yet."
+
+            ( If _, [] ) ->
+                unsupported "`if` isn't supported yet."
+
+            ( Else _, [] ) ->
+                unsupported "`else` isn't supported yet."
+
+
+{-| A say line: its speaker says its text, in the speaker's talk color,
+as `Actor.say_line` does. It doesn't wait for the line to end.
+-}
+speak : Statement Value -> { actor : Value, text : Value } -> World Game -> Result String (World Game)
+speak statement line world =
+    Zak.call line.actor [] world
+        |> Result.mapError zakMessage
+        |> Result.andThen
+            (\( speaker, called ) ->
+                Shared.actorArg called speaker
+                    |> Result.mapError (\_ -> atLine statement "The speaker isn't an actor.")
+                    |> Result.andThen
+                        (\id ->
+                            callForString statement line.text called
+                                |> Result.map (\( text, spoken ) -> say id text spoken)
+                        )
+            )
+
+
+{-| Calls a text's function, for the string it gives back, or the error
+`fail` logs.
+-}
+callForString : Statement Value -> Value -> World Game -> Result String ( String, World Game )
+callForString statement function world =
+    case Zak.call function [] world of
+        Ok ( String text, called ) ->
+            Ok ( text, called )
+
+        Ok _ ->
+            Err (atLine statement "This text isn't a string.")
+
+        Err error ->
+            Err (zakMessage error)
+
+
+say : ActorId -> String -> World Game -> World Game
+say id text world =
+    case Game.actor id (Zak.game world) of
+        Just actor ->
+            Zak.updateGame (Game.updateActor id (Motor.say (Actor.talkColor world actor) text [])) world
+
+        Nothing ->
+            world
+
+
+save : Conversation -> World Game -> World Game
+save conversation =
+    Zak.updateGame (\g -> { g | conversation = Just conversation })
+
+
+{-| Logs `message`, which says where in the yack (`atLine`,
+`zakMessage`), then ends the conversation.
+-}
+fail : Yack Value -> String -> World Game -> World Game
+fail yack message world =
+    world
+        |> Zak.log LogError ("Yack error in " ++ yack.name ++ ".yack" ++ message)
+        |> end
+
+
+atLine : Statement Value -> String -> String
+atLine statement message =
+    " at line " ++ String.fromInt statement.line ++ ": " ++ message
+
+
+zakMessage : Zak.Error -> String
+zakMessage error =
+    ": " ++ Zak.errorToString "" error
+
+
+{-| Ends the conversation that's running, if one is: stops its threads,
+and starts the game's `Game.on_yack_ended(actor, other)` as a thread of
+the current scene, as `Game.on_entered_scene` is.
+-}
+end : World Game -> World Game
+end world =
+    let
+        game =
+            Zak.game world
+    in
+    case game.conversation of
+        Just conversation ->
+            world
+                |> Zak.updateGame (\g -> { g | conversation = Nothing })
+                |> Zak.stopThreads Engine.yackThreadsOwner
+                |> Engine.startHandler (Engine.sceneThreadsOwner (Zipper.current game.scenes).id)
+                    "Game"
+                    "on_yack_ended"
+                    (List.filterMap (\id -> Game.actor id game |> Maybe.andThen .zakBehavior) [ conversation.actor, conversation.other ])
+
+        Nothing ->
+            world

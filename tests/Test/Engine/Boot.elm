@@ -598,6 +598,23 @@ suite =
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
+        , describe "compileYacks"
+            [ test "every yack, by name" <|
+                \_ ->
+                    Boot.compileYacks (Dict.fromList [ ( "Willie", "=== start ===\nWillie: \"Hi\"\n" ), ( "Sandy", "=== start ===\n-> exit\n" ) ]) (Zak.init () [])
+                        |> Result.map (Tuple.first >> Dict.keys)
+                        |> Result.mapError (\_ -> ())
+                        |> Expect.equal (Ok [ "Sandy", "Willie" ])
+            , test "a yack's mistakes fail the boot, by its name and line" <|
+                \_ ->
+                    case Boot.compileYacks (Dict.fromList [ ( "Willie", "=== start ===\nWillie: \"Hi\" +\n-> start [1 <]\n" ) ]) (Zak.init () []) of
+                        Err (Boot.YackErrors name errors) ->
+                            ( name, List.map .line errors )
+                                |> Expect.equal ( "Willie", [ 2, 3 ] )
+
+                        _ ->
+                            Expect.fail "expected YackErrors"
+            ]
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->

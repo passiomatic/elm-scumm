@@ -1,7 +1,7 @@
 module Engine.Yack exposing
     ( Yack, Statement, Command(..), Once(..)
     , parse, Error, errorToString
-    , toZak
+    , compile, labelIndex
     )
 
 {-| A Yack: one conversation, read from a `.yack` file. See
@@ -55,8 +55,8 @@ Zak never sees the yack lines themselves, only what's inside them: a
 speaker, a `text` and a condition are Zak expressions, and a `{ }`
 block is Zak statements. [`parse`](#parse) finds where each one starts
 and ends (skipping over Zak strings, brackets and comments) and keeps
-its source as it is; [`toZak`](#toZak) wraps each one in a Zak function
-for the conversation's runner to call.
+its source as it is; [`compile`](#compile) turns each one into a Zak
+function for the conversation's runner (`Engine.Conversation`) to call.
 
 
 # Yack
@@ -71,7 +71,7 @@ for the conversation's runner to call.
 
 # Running
 
-@docs toZak
+@docs compile, labelIndex
 
 -}
 
@@ -80,10 +80,10 @@ import Dict exposing (Dict)
 import List.Extra
 import Parser as P exposing ((|.), (|=), Parser)
 import Set
+import Zak exposing (Value(..), World)
 
 
-{-| Words a label can't be named, since a label becomes a field name in
-the table [`toZak`](#toZak) builds.
+{-| Words a label can't be named: a label is a Zak name.
 -}
 zakKeywords : List String
 zakKeywords =
@@ -95,7 +95,9 @@ zakKeywords =
 
 
 {-| A conversation: its name (the file's, as `"Sandy"`), its statements
-in file order, and where each label is.
+in file order, and where each label is. `code` is how the Zak inside the
+statements is kept: its source (`Yack String`, from [`parse`](#parse)),
+then the Zak functions [`compile`](#compile) makes of it (`Yack Value`).
 
 The statements are one flat list, the way the conversation runs: it
 carries on from one statement to the next, across labels too (a label
@@ -106,9 +108,9 @@ goto, a choice, an `if` or an `else`. Running off the end ends it.
 `start_yack(..., "Sandy:returning")` begins.
 
 -}
-type alias Yack =
+type alias Yack code =
     { name : String
-    , statements : Array Statement
+    , statements : Array (Statement code)
     , labels : Dict String Int
     }
 
@@ -120,11 +122,11 @@ type alias Yack =
 only runs when they're all `true`.
 
 -}
-type alias Statement =
+type alias Statement code =
     { line : Int
     , once : Maybe Once
-    , conditions : List String
-    , command : Command
+    , conditions : List code
+    , command : Command code
     }
 
 
@@ -142,7 +144,8 @@ type Once
 
 
 {-| What a statement does. `actor`, `text` and the `WaitFor` actor are
-Zak expressions, `Code` is Zak statements, kept as written.
+Zak expressions, `Code` is Zak statements: their source, or the
+functions [`compile`](#compile) makes of them.
 
   - `Label`: a label's own line. It does nothing, but ends the menu
     being built: the choices before it are shown.
@@ -163,14 +166,14 @@ Zak expressions, `Code` is Zak statements, kept as written.
 own: they don't end the menu being built, as a `Say` would.
 
 -}
-type Command
+type Command code
     = Label String
-    | Say { actor : String, text : String }
-    | Choice { slot : Int, text : String, target : String }
+    | Say { actor : code, text : code }
+    | Choice { slot : Int, text : code, target : String }
     | Goto String
-    | Code String
+    | Code code
     | Pause Float
-    | WaitFor String
+    | WaitFor code
     | Parrot Bool
     | If { otherwise : Int }
     | Else { endif : Int }
@@ -196,7 +199,7 @@ together (a jump to a label that isn't there, an `if` with no `endif`)
 are given back, by line.
 
 -}
-parse : String -> String -> Result (List Error) Yack
+parse : String -> String -> Result (List Error) (Yack String)
 parse name source =
     case P.run yackFile (String.replace "\u{000D}\n" "\n" source) of
         Ok lines ->
@@ -311,7 +314,7 @@ expectation problem =
 
 
 type alias State =
-    { statements : Array Statement
+    { statements : Array (Statement String)
     , labels : Dict String Int
     , targets : List ( Int, String )
     , errors : List Error
@@ -426,7 +429,7 @@ addLabel number name state =
                     }
 
 
-push : Int -> List String -> Command -> State -> Result String State
+push : Int -> List String -> Command String -> State -> Result String State
 push number conditions command state =
     if Dict.isEmpty state.labels then
         Err "Every line has to come after a label, like `=== start ===`."
@@ -503,7 +506,7 @@ conditions. An `if` holds the lines of its block and of its `else`
 -}
 type Line
     = LabelLine String
-    | StatementLine (List String) Command
+    | StatementLine (List String) (Command String)
     | IfLine String (List ( Int, Line )) (List ( Int, Line ))
 
 
@@ -695,7 +698,7 @@ blockHelp revLines =
 
 {-| A statement line: what it does, then its conditions.
 -}
-statementLine : (a -> Command) -> Parser a -> Parser Line
+statementLine : (a -> Command String) -> Parser a -> Parser Line
 statementLine toCommand argument =
     P.succeed (\found conditionsFound -> StatementLine conditionsFound (toCommand found))
         |= argument
@@ -705,7 +708,7 @@ statementLine toCommand argument =
 {-| `1 text -> label`: the text is Zak source up to the first `->`
 outside strings and brackets.
 -}
-choiceCommand : Parser Command
+choiceCommand : Parser (Command String)
 choiceCommand =
     P.succeed (\slot text target -> Choice { slot = slot, text = text, target = target })
         |= (P.getChompedString (P.chompIf Char.isDigit) |> P.andThen slotNumber)
@@ -917,204 +920,136 @@ isNameChar char =
 -- RUNNING
 
 
-{-| The conversation as Zak source, for the runner. Running it gives
-back a table:
+{-| Turns the Zak inside `yack` into functions, run into `world`: one
+giving each speaker, text and `waitfor` actor, one giving each
+condition's value, and one running each code block. Zak looks names up
+only when a function is called, so this can run before the game has
+defined the actors and globals the pieces name.
 
-    { name = "Sandy"
-    , labels = { start = 0, main = 3 }
-    , statements = [ { line = 1, kind = "label", name = "start" }, ... ]
+Each piece is compiled on its own, starting on its line of the `.yack`
+file, so an error Zak reports, now or when the function is called, has
+the `.yack` line. Its column is off by what wraps the piece. Every
+piece Zak can't read is given back, by line.
+
+-}
+compile : Yack String -> World game -> Result (List Error) ( Yack Value, World game )
+compile yack world =
+    let
+        ( statements, compiled ) =
+            Array.foldl
+                (\statement ( done, state ) ->
+                    let
+                        ( next, nextState ) =
+                            compileStatement statement state
+                    in
+                    ( Array.push next done, nextState )
+                )
+                ( Array.empty, { errors = [], world = world } )
+                yack.statements
+    in
+    if List.isEmpty compiled.errors then
+        Ok ( { name = yack.name, statements = statements, labels = yack.labels }, compiled.world )
+
+    else
+        Err (List.sortBy .line compiled.errors)
+
+
+{-| The index of the statement the label `name` is at, where a goto or a
+choice to it jumps. `exit`, like running off the end, is one past the
+last statement.
+-}
+labelIndex : Yack code -> String -> Int
+labelIndex yack name =
+    Dict.get name yack.labels
+        |> Maybe.withDefault (Array.length yack.statements)
+
+
+type alias Compiling game =
+    { errors : List Error
+    , world : World game
     }
 
-Each statement has its `line` and `kind`, plus `once` (`"once"`,
-`"showonce"` or `"temponce"`) and `test` (a function giving whether its
-conditions are all true) when it has them. By kind, it also has:
 
-| `kind` | Fields |
-| ----------- | --------------------------------------------------------- |
-| `"label"` | `name` |
-| `"say"` | `actor` and `text`, functions giving each |
-| `"choice"` | `slot`, `text` (a function), `target` |
-| `"goto"` | `target` |
-| `"code"` | `run`, a function to call from the runner's thread |
-| `"pause"` | `seconds` |
-| `"waitfor"` | `actor`, a function giving it |
-| `"parrot"` | `on` |
-| `"if"` | `otherwise` |
-| `"else"` | `target` |
-
-Every index (`labels`, `target`, `otherwise`) counts from 0, into
-`statements`. `-> exit` jumps to one past the last statement, which
-ends the conversation like running off the end does.
-
-Each statement's Zak sits on the same line it has in the `.yack` file,
-so an error Zak reports, when this runs or when a function in it is
-called, has the `.yack` line.
-
--}
-toZak : Yack -> String
-toZak yack =
+compileStatement : Statement String -> Compiling game -> ( Statement Value, Compiling game )
+compileStatement statement state =
     let
-        count =
-            Array.length yack.statements
+        expression =
+            compilePiece (\source -> "return function(): return (" ++ source ++ ") end") statement.line
 
-        index label =
-            if label == "exit" then
-                count
+        ( conditions, conditionsState ) =
+            List.foldr
+                (\condition ( done, s ) -> Tuple.mapFirst (\value -> value :: done) (expression condition s))
+                ( [], state )
+                statement.conditions
 
-            else
-                Dict.get label yack.labels |> Maybe.withDefault count
+        ( command, commandState ) =
+            case statement.command of
+                Say say ->
+                    let
+                        ( actor, s1 ) =
+                            expression say.actor conditionsState
 
-        labels =
-            if Dict.isEmpty yack.labels then
-                "{}"
+                        ( text, s2 ) =
+                            expression say.text s1
+                    in
+                    ( Say { actor = actor, text = text }, s2 )
 
-            else
-                "{ "
-                    ++ (Dict.toList yack.labels
-                            |> List.map (\( name, at ) -> name ++ " = " ++ String.fromInt at)
-                            |> String.join ", "
-                       )
-                    ++ " }"
+                Choice choice ->
+                    Tuple.mapFirst (\text -> Choice { slot = choice.slot, text = text, target = choice.target })
+                        (expression choice.text conditionsState)
 
-        statements =
-            yack.statements
-                |> Array.toList
-                |> List.indexedMap
-                    (\at statement ->
-                        ( statement.line
-                        , statementToZak index statement
-                            ++ (if at < count - 1 then
-                                    ","
+                Code code ->
+                    -- `end` goes on a line of its own, in case the code's
+                    -- last line ends in a comment.
+                    Tuple.mapFirst Code
+                        (compilePiece (\source -> "return function():" ++ source ++ "\nend") statement.line code conditionsState)
 
-                                else
-                                    ""
-                               )
-                        )
-                    )
+                WaitFor actor ->
+                    Tuple.mapFirst WaitFor (expression actor conditionsState)
+
+                Label name ->
+                    ( Label name, conditionsState )
+
+                Goto name ->
+                    ( Goto name, conditionsState )
+
+                Pause seconds ->
+                    ( Pause seconds, conditionsState )
+
+                Parrot on ->
+                    ( Parrot on, conditionsState )
+
+                If jump ->
+                    ( If jump, conditionsState )
+
+                Else jump ->
+                    ( Else jump, conditionsState )
     in
-    layout
-        (( 1, "return { name = " ++ quote yack.name ++ ", labels = " ++ labels ++ ", statements = [" )
-            :: statements
-            ++ [ ( 0, "] }" ) ]
-        )
+    ( { line = statement.line, once = statement.once, conditions = conditions, command = command }, commandState )
 
 
-statementToZak : (String -> Int) -> Statement -> String
-statementToZak index statement =
-    let
-        ( kind, fields ) =
-            commandFields index statement.command
-
-        once =
-            case statement.once of
-                Just Once ->
-                    [ "once = \"once\"" ]
-
-                Just ShowOnce ->
-                    [ "once = \"showonce\"" ]
-
-                Just TempOnce ->
-                    [ "once = \"temponce\"" ]
-
-                Nothing ->
-                    []
-
-        test =
-            if List.isEmpty statement.conditions then
-                []
-
-            else
-                [ "test = " ++ thunk (String.join " and " (List.map (\condition -> "(" ++ condition ++ ")") statement.conditions)) ]
-    in
-    "{ "
-        ++ String.join ", "
-            (("line = " ++ String.fromInt statement.line)
-                :: ("kind = " ++ quote kind)
-                :: once
-                ++ test
-                ++ fields
-            )
-        ++ " }"
-
-
-commandFields : (String -> Int) -> Command -> ( String, List String )
-commandFields index command =
-    case command of
-        Label name ->
-            ( "label", [ "name = " ++ quote name ] )
-
-        Say say ->
-            ( "say", [ "actor = " ++ thunk say.actor, "text = " ++ thunk say.text ] )
-
-        Choice choice ->
-            ( "choice", [ "slot = " ++ String.fromInt choice.slot, "text = " ++ thunk choice.text, "target = " ++ String.fromInt (index choice.target) ] )
-
-        Goto target ->
-            ( "goto", [ "target = " ++ String.fromInt (index target) ] )
-
-        Code code ->
-            -- `end` goes on a line of its own, in case the code's last
-            -- line ends in a comment.
-            ( "code", [ "run = function():" ++ code ++ "\nend" ] )
-
-        Pause seconds ->
-            ( "pause", [ "seconds = " ++ String.fromFloat seconds ] )
-
-        WaitFor actor ->
-            ( "waitfor", [ "actor = " ++ thunk actor ] )
-
-        Parrot on ->
-            ( "parrot"
-            , [ "on = "
-                    ++ (if on then
-                            "true"
-
-                        else
-                            "false"
-                       )
-              ]
-            )
-
-        If { otherwise } ->
-            ( "if", [ "otherwise = " ++ String.fromInt otherwise ] )
-
-        Else { endif } ->
-            ( "else", [ "target = " ++ String.fromInt endif ] )
-
-
-thunk : String -> String
-thunk expression =
-    "function(): return (" ++ expression ++ ") end"
-
-
-quote : String -> String
-quote text =
-    "\"" ++ (text |> String.replace "\\" "\\\\" |> String.replace "\"" "\\\"") ++ "\""
-
-
-{-| Joins the pieces, each starting on its line, or on the line the one
-before ends on when that's already past it (line 0 is never ahead).
+{-| The function `wrap source` gives back once run, with the source
+starting on `line`.
 -}
-layout : List ( Int, String ) -> String
-layout pieces =
-    pieces
-        |> List.foldl
-            (\( line, text ) ( current, parts ) ->
-                let
-                    padding =
-                        max 0 (line - current)
+compilePiece : (String -> String) -> Int -> String -> Compiling game -> ( Value, Compiling game )
+compilePiece wrap line source state =
+    case Zak.run (String.repeat (line - 1) "\n" ++ wrap source) state.world of
+        Ok ( value, world ) ->
+            ( value, { state | world = world } )
 
-                    gap =
-                        if padding == 0 then
-                            " "
+        Err error ->
+            ( Nil
+            , { state
+                | errors =
+                    { line = Zak.errorPosition error |> Maybe.map .row |> Maybe.withDefault line
+                    , message =
+                        case Zak.errorProblem error of
+                            Zak.SyntaxError message ->
+                                message
 
-                        else
-                            String.repeat padding "\n"
-                in
-                ( current + padding + List.length (String.indexes "\n" text), text :: gap :: parts )
+                            _ ->
+                                Zak.errorToString "" error
+                    }
+                        :: state.errors
+              }
             )
-            ( 1, [] )
-        |> Tuple.second
-        |> List.reverse
-        |> String.concat
-        |> String.dropLeft 1

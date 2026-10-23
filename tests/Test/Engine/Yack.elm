@@ -81,12 +81,12 @@ waitfor Coroner
 """
 
 
-parsed : String -> Result (List Yack.Error) Yack
+parsed : String -> Result (List Yack.Error) (Yack String)
 parsed =
     Yack.parse "Test"
 
 
-commands : String -> Result (List Yack.Error) (List Command)
+commands : String -> Result (List Yack.Error) (List (Command String))
 commands source =
     parsed source |> Result.map (.statements >> Array.toList >> List.map .command)
 
@@ -114,62 +114,36 @@ errorsOf source =
             List.map (\error -> ( error.line, error.message )) errors
 
 
-{-| Runs the conversation's Zak, and gives back its statements' tables.
+{-| The conversation, compiled into a fresh world.
 -}
-compiled : String -> Result String ( List Zak.Value, Zak.World () )
+compiled : String -> Result String ( Yack Zak.Value, Zak.World () )
 compiled source =
     parsed source
+        |> Result.andThen (\yack -> Yack.compile yack (Zak.init () []))
         |> Result.mapError (List.map (Yack.errorToString source) >> String.join "\n")
-        |> Result.andThen
-            (\yack ->
-                Zak.run (Yack.toZak yack) (Zak.init () [])
-                    |> Result.mapError (Zak.errorToString (Yack.toZak yack))
-            )
-        |> Result.andThen
-            (\( value, world ) ->
-                Zak.getField "statements" value world
-                    |> Maybe.andThen (\statements -> Zak.items statements world)
-                    |> Maybe.map (\statements -> ( statements, world ))
-                    |> Result.fromMaybe "no statements"
-            )
 
 
-field : String -> Int -> String -> Maybe Zak.Value
-field name at source =
-    compiled source
-        |> Result.toMaybe
-        |> Maybe.andThen
-            (\( statements, world ) ->
-                statements
-                    |> List.drop at
-                    |> List.head
-                    |> Maybe.andThen (\statement -> Zak.getField name statement world)
-            )
-
-
-{-| Calls the function in a statement's field, and gives back the row
-of the error it stops with.
+{-| The statement at `at`, and the world it was compiled into.
 -}
-errorRow : String -> Int -> String -> Maybe Int
-errorRow name at source =
+statementAt : Int -> String -> Result String ( Yack.Statement Zak.Value, Zak.World () )
+statementAt at source =
     compiled source
-        |> Result.toMaybe
-        |> Maybe.andThen
-            (\( statements, world ) ->
-                statements
-                    |> List.drop at
-                    |> List.head
-                    |> Maybe.andThen (\statement -> Zak.getField name statement world)
-                    |> Maybe.andThen
-                        (\function ->
-                            case Zak.call function [] world of
-                                Ok _ ->
-                                    Nothing
-
-                                Err error ->
-                                    Zak.errorPosition error |> Maybe.map .row
-                        )
+        |> Result.andThen
+            (\( yack, world ) ->
+                Array.get at yack.statements
+                    |> Maybe.map (\statement -> ( statement, world ))
+                    |> Result.fromMaybe "no such statement"
             )
+
+
+{-| Calls a compiled piece: what it gives back, or the row of the error
+it stops with.
+-}
+callPiece : Zak.World () -> Zak.Value -> Result (Maybe Int) Zak.Value
+callPiece world function =
+    Zak.call function [] world
+        |> Result.map Tuple.first
+        |> Result.mapError (Zak.errorPosition >> Maybe.map .row)
 
 
 suite : Test
@@ -402,58 +376,71 @@ suite =
                     Yack.errorToString "=== start ===\n  -> nowhere\n" { line = 2, message = "There's no label named `nowhere`." }
                         |> Expect.equal "Yack error at line 2:\n\n    -> nowhere\n\nThere's no label named `nowhere`."
             ]
-        , describe "toZak"
-            [ test "Coroner runs as Zak, one table per statement" <|
+        , describe "compile"
+            [ test "Coroner compiles, with every statement" <|
                 \_ ->
                     compiled coroner
-                        |> Result.map (Tuple.first >> List.length)
+                        |> Result.map (\( yack, _ ) -> Array.length yack.statements)
                         |> Expect.equal (Ok 28)
-            , test "a statement's kind and fields" <|
+            , test "a say's speaker and text are functions giving each" <|
                 \_ ->
-                    [ field "kind" 3 willie, field "slot" 3 willie, field "target" 3 willie ]
-                        |> Expect.equal [ Just (Zak.String "choice"), Just (Zak.Number 1), Just (Zak.Number 5) ]
-            , test "`-> exit` jumps one past the last statement" <|
-                \_ ->
-                    field "target" 11 willie
-                        |> Expect.equal (Just (Zak.Number 12))
-            , test "a statement's conditions are one function" <|
-                \_ ->
-                    compiled "=== start ===\n-> start [once] [1 < 2] [\"a\" in [\"a\"]]\n"
-                        |> Result.andThen
-                            (\( statements, world ) ->
-                                case List.drop 1 statements of
-                                    statement :: _ ->
-                                        Zak.getField "test" statement world
-                                            |> Result.fromMaybe "no test"
-                                            |> Result.andThen (\function -> Zak.call function [] world |> Result.mapError (Zak.errorToString ""))
-                                            |> Result.map Tuple.first
-                                            |> Result.map (\result -> ( Zak.getField "once" statement world, result ))
+                    statementAt 1 "=== start ===\nSandy: String.format(\"Hi %s\", [\"Delores\"])\n"
+                        |> Result.map
+                            (\( statement, world ) ->
+                                case statement.command of
+                                    Say say ->
+                                        [ callPiece world say.text ]
 
-                                    [] ->
-                                        Err "no statement"
+                                    _ ->
+                                        []
                             )
-                        |> Expect.equal (Ok ( Just (Zak.String "once"), Zak.Bool True ))
+                        |> Expect.equal (Ok [ Ok (Zak.String "Hi Delores") ])
+            , test "each condition is a function giving its value" <|
+                \_ ->
+                    statementAt 1 "=== start ===\n-> start [once] [1 < 2] [\"a\" in [\"b\"]]\n"
+                        |> Result.map (\( statement, world ) -> ( statement.once, List.map (callPiece world) statement.conditions ))
+                        |> Expect.equal (Ok ( Just Once, [ Ok (Zak.Bool True), Ok (Zak.Bool False) ] ))
+            , test "a code block is a function running it" <|
+                \_ ->
+                    statementAt 1 "=== start ===\n{ let a = 1\n  return a + 1 }\n"
+                        |> Result.map
+                            (\( statement, world ) ->
+                                case statement.command of
+                                    Code code ->
+                                        callPiece world code
+
+                                    _ ->
+                                        Err Nothing
+                            )
+                        |> Expect.equal (Ok (Ok (Zak.Number 2)))
+            , test "`-> exit` is one past the last statement" <|
+                \_ ->
+                    parsed willie
+                        |> Result.map (\yack -> ( Yack.labelIndex yack "exit", Yack.labelIndex yack "late" ))
+                        |> Expect.equal (Ok ( 12, 5 ))
             , test "a Zak syntax error has the `.yack` line" <|
                 \_ ->
-                    parsed "=== start ===\nSandy: \"Hi\"\n\n-> start [1 +]\n"
-                        |> Result.toMaybe
-                        |> Maybe.andThen
-                            (\yack ->
-                                case Zak.run (Yack.toZak yack) (Zak.init () []) of
-                                    Ok _ ->
-                                        Nothing
-
-                                    Err error ->
-                                        Zak.errorPosition error |> Maybe.map .row
-                            )
-                        |> Expect.equal (Just 4)
+                    compiled "=== start ===\nSandy: \"Hi\"\n\n-> start [1 +]\nSandy: (\"a\" \"b\")\n"
+                        |> Result.map (always [])
+                        |> Result.mapError (String.lines >> List.filter (String.startsWith "Yack error"))
+                        |> Expect.equal (Err [ "Yack error at line 4:", "Yack error at line 5:" ])
             , test "a runtime error in a condition has the `.yack` line" <|
                 \_ ->
-                    errorRow "test" 2 "=== start ===\nSandy: \"Hi\"\n-> start [not_defined]\n"
-                        |> Expect.equal (Just 3)
+                    statementAt 2 "=== start ===\nSandy: \"Hi\"\n-> start [not_defined]\n"
+                        |> Result.map (\( statement, world ) -> List.map (callPiece world) statement.conditions)
+                        |> Expect.equal (Ok [ Err (Just 3) ])
             , test "a runtime error in a code block has the `.yack` line, after a block across lines" <|
                 \_ ->
-                    errorRow "run" 2 "=== start ===\n{\n    let t = {\n        x = 1\n    }\n}\n{\n    let a = 1\n    not_defined()\n}\n"
-                        |> Expect.equal (Just 9)
+                    statementAt 2 "=== start ===\n{\n    let t = {\n        x = 1\n    }\n}\n{\n    let a = 1\n    not_defined()\n}\n"
+                        |> Result.map
+                            (\( statement, world ) ->
+                                case statement.command of
+                                    Code code ->
+                                        callPiece world code
+
+                                    _ ->
+                                        Ok Zak.Nil
+                            )
+                        |> Expect.equal (Ok (Err (Just 9)))
             ]
         ]

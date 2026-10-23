@@ -14,6 +14,7 @@ nav:
       - Actor: Actor.md
       - Scene: Scene.md
       - Thread: Thread.md
+      - Yack: Yack.md
       - Inventory: Inventory.md
       - Input: Input.md
 exclude_docs: |

@@ -3,7 +3,7 @@
 -- adding/removing/renaming a file under Delores/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles)
+module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles, yacks)
 
 {-| Every real game asset under `Delores/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
@@ -169,6 +169,12 @@ soundTable =
     ]
 
 
+yacks : List ( String, String )
+yacks =
+    [ ( "Willie", "Yacks/Willie.yack" )
+    ]
+
+
 totalFiles : Int
 totalFiles =
-    120
+    121

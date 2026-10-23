@@ -17,14 +17,16 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
+import Engine.Conversation exposing (Conversation)
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)
+import Engine.Yack exposing (Yack)
 import List.Zipper as Zipper exposing (Zipper)
 import Random
 import Time exposing (Posix)
-import Zak exposing (World)
+import Zak exposing (Value, World)
 
 
 {-| The game the scripts act on, which Zak's world carries (`Zak.World
@@ -41,7 +43,9 @@ seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumeSizes` are
 the costumes' sizes in pixels, by name (`actorSize`), known once every
-costume has loaded, before the game starts.
+costume has loaded, before the game starts. `yacks` are the game's
+conversations (`Engine.Yack`), by name, compiled at boot, and
+`conversation` the one running (`Engine.Conversation`), if any.
 
 -}
 type alias Game =
@@ -56,12 +60,14 @@ type alias Game =
     , gameTime : Float
     , lastFrameTime : Posix
     , costumeSizes : Dict String Vec2
+    , yacks : Dict String (Yack Value)
+    , conversation : Maybe Conversation
     }
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
 with these costume sizes: nothing selected, no trigger armed, no effect,
-no sound and no sound table, the time at 0.
+no sound and no sound table, the time at 0, no conversation.
 -}
 init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
 init scenes camera costumeSizes =
@@ -76,6 +82,8 @@ init scenes camera costumeSizes =
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
     , costumeSizes = costumeSizes
+    , yacks = Dict.empty
+    , conversation = Nothing
     }
 
 

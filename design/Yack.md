@@ -7,7 +7,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 
 This is a research log, not a finished spec. It separates what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior.
 
-Status: nothing is implemented yet. `Delores/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
+Status: the parser (`Engine.Yack`, Phase 1) is built. The runtime is designed (section 9, "The runtime") but not built. `Delores/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
 
 # Summary
 
@@ -306,6 +306,8 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
 
 # 7. Proposed shape (not decided)
 
+The first sketch, kept for the record. Section 9 supersedes it: the API and the runtime as decided are in "The runtime".
+
 * **Parser:** line-based, with one matcher per row of the section 2 table (minus the constructs section 8 drops). `if` is written as in Zak and turned into conditional jumps. Condition text and `{…}` code are found by bracket matching and compiled by Zak itself (section 8, "Reusing Zak without new API"). As built, see section 9.
 * **Runtime:** modeled on TWP's loop (section 4), with the section 5 bugs fixed:
   * Once-tracking on every statement type.
@@ -313,10 +315,10 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
   * Code blocks run as awaited Zak threads.
   * A working `waitfor`.
   * Only say lines wait for earlier speech (section 6, question 1).
-* **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`.
+* **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`. (Dropped: the menu is an Elm view, and the natives are `Yack.*`; section 9.)
 * **Save games** (`design/Save Games.md`, "Yacks"): the once-flags must be saved, except `temponce`.
   * They're typed engine state, not a Zak global.
-  * Their key must not be the source line, which shifts with every edit. Proposed: dialog name, text id (`SAY(12006, …)`), mode and actor, with label plus position for a choice that has no text id.
+  * Their key must not be the source line, which shifts with every edit. Proposed: dialog name, text id (`SAY(12006, …)`), mode and actor, with label plus position for a choice that has no text id. (Our format has no text ids, so this is open again; section 9.)
 * **Before designing the runtime:** open question 2 (choice index base) needs an answer, ideally by testing the real DeloresDev app. The minor parts of question 1 can be checked in the same session.
 
 # 8. Fit with Zak
@@ -382,23 +384,166 @@ The elm-zak public API has `run`, `call` and `startThread`, and no way to parse 
 * a code block becomes `function(): <code> end`
 * a say or choice text becomes `function(): return (<expr>) end`
 
-The whole file is emitted as one Zak source that returns a table of these functions (`return` at the top level hands the value to the host), and `Zak.run` runs it once at load. Zak does the parsing and reports the errors. If each snippet is emitted on the same line number it had in the `.yack` file, padded with blank lines, Zak's error lines point straight at the yack line. Columns are off by the wrapper.
+Each wrapped snippet is compiled on its own with `Zak.run "return function(): ... end"`, which hands the function value back to Elm (`return` at the top level gives the value to the host). Zak does the parsing and reports the errors; adding the snippet's starting line to the error's line points it at the `.yack` line. Columns are off by the wrapper.
 
-Threads constrain the runtime. A Zak function can only wait when it is called as a statement inside a thread (guide, `Threads.md`), so a code block called through `Zak.call` from Elm can't wait. This points toward running the dialog itself as a Zak thread: code blocks are then just called, `breakwhileyacking` becomes `Thread.join` and `endYack` becomes `Thread.stop`. Decided: the runner is a Zak thread (section 9).
+Threads constrain the runtime. A Zak function can only wait when it runs inside a thread (guide, `Threads.md`), so a code block called through `Zak.call` from Elm can't wait. Conditions, texts and speakers don't need to, so they're called. A code block is started as a thread (`Zak.startThread`), and the runner waits until it ends (`Zak.isThreadRunning`), as `Thread.with_input_off` waits for its body. Section 9 has the runtime.
+
+The first design ran the dialog itself as a Zak thread and emitted the whole file as one Zak source to include back. It was built and reverted (`df4b196`, reverted in `4fa6db5`): the source round trip and the runner's state in Zak globals were workarounds for that choice.
 
 # 9. Decisions and roadmap
 
 ## Decisions (2026-10-19)
 
-1. **The runner is a Zak thread.** Elm only reads and compiles `.yack` files. Code blocks are called as statements inside the thread, so they can wait. `breakwhileyacking` becomes `Thread.join`, and `endYack` becomes `Thread.stop`.
+1. ~~**The runner is a Zak thread.**~~ Replaced on 2026-10-23 by an Elm runner ("The runtime", below). Built this way, it forced a Zak source round trip and runner state in Zak globals (section 8, end of "Reusing Zak without new API").
 2. **The menu is an HTML view** placed at the bottom of the scene, growing upward. It lives in Elm next to the other `Ui/` views, not drawn by script as in `YackHelpers.dinky`.
 3. **Choice indexes are 1-based**, as the `_addYackChoice` docs say. We build both ends, so open question 2 no longer blocks anything.
 4. **Our files go in `Delores/Yacks/*.yack`**, in the format from section 8.
 
+## The runtime (2026-10-23)
+
+### Where conversations live: in `Game`
+
+`Yack.start` is a native, and natives only see `World Game`, so the yacks live in `Engine.Game`, which the Zak world carries. Scenes and actors live there for the same reason; `PlayingModel` holds only rendering assets. `Game` gains three fields:
+
+```elm
+, yacks : Dict String (Yack Value)          -- every .yack file, compiled at boot
+, conversation : Maybe Conversation         -- the one running, if any
+, yackOnce : Set ( String, ActorId, Int )   -- the once and showonce flags: yack, actor, statement
+```
+
+The `once` and `showonce` flags outlive a conversation and must be saved, so they're in `Game`. The `temponce` flags are cleared by each start, so they're in the conversation. Nothing about a yack is kept in Zak.
+
+### Who runs them: `Engine.Conversation`
+
+An Elm state machine. A step in `Main`'s per-frame pipeline, next to `updateTriggers`, runs statements until one has to wait. As built, `Engine.Conversation` holds the types below, which `Engine.Game` imports, and the runner, which needs `Game`, is in `Engine.Natives.Yack`, next to the natives it backs (see "Phase 2: as built").
+
+```elm
+{-| The conversation that's running (`Game.conversation`), started by
+`Yack.start(actor, other, yack, label)`.
+-}
+type alias Conversation =
+    { -- Which yack is running: its key in `Game.yacks`.
+      yack : String
+
+    -- DeloresDev's actor1: the player's side. It says the picked choice
+    -- while parrot is on, and the `once`/`showonce` flags are its own.
+    , actor : ActorId
+
+    -- DeloresDev's actor2, for the start and end handlers.
+    , other : ActorId
+
+    -- The index of the statement to run next, in `Yack.statements`.
+    , next : Int
+
+    -- The choices collected so far, in source order: at most one per slot.
+    -- Shown when the runner reaches a label or the end of the file.
+    , menu : List Choice
+
+    -- Whether the player says the picked choice before the jump (`parrot
+    -- on|off`). On by default, as in TWP.
+    , parrot : Bool
+
+    -- The `temponce` statements already seen, by index.
+    , tempOnce : Set Int
+
+    -- What the runner is waiting for before it carries on.
+    , waiting : Waiting
+    }
+
+
+type alias Choice =
+    { slot : Int -- 1 to 9, the number key that picks it
+    , text : String -- already evaluated, as shown
+    , target : Int -- the statement index of the choice's label, or one past the end for `-> exit`
+    , statement : Int -- the choice's own index, for its `once` flag
+    }
+
+
+type Waiting
+    = Ready -- run statements this frame
+    | Silence -- a say whose conditions held, until no one is talking
+    | ThreadEnd Value -- a code block's thread, or `Game.on_yack_started`'s
+    | Pause Float -- `pause`: the seconds left
+    | ActorIdle ActorId -- `waitfor`: until the actor stops walking and talking
+    | Pick -- the menu is showing, until the player picks
+```
+
+* **No current label.** `next` is enough: a label is a statement. Reaching one ends the menu being built, or, with no menu, falls through to the next label.
+* **`Silence` is its own state** so that a waiting say checks its conditions once. Its speaker and text are evaluated when it runs, not before.
+* **Each statement:**
+
+| Statement | What the runner does |
+|---|---|
+| Say | Waits for `Silence`, then evaluates speaker and text and calls `Motor.say` directly, as `Actor.say_line` does. Doesn't wait for its own line (section 6, question 1). |
+| Choice | If its conditions hold and its slot is free, adds it to `menu` (section 4: each slot shows its first passing choice). |
+| Label, end of file | With a `menu`, waits for `Pick`; otherwise carries on. |
+| Code `{ }` | Starts it as a thread of `Engine.yackThreadsOwner` and waits for `ThreadEnd`, so `Thread.wait_for` and the other waits work inside it. |
+| `pause`, `waitfor` | `Pause`, `ActorIdle`. |
+| `parrot`, `if`/`else`, goto | Handled on the spot. |
+
+* **Picking** records the choice's `once` flag, has the player say its text if parrot is on, and jumps to its target. The next say waits for the parroted line.
+* **Once-tracking:** `once` is recorded when the statement runs or the choice is picked, `showonce` and `temponce` when the menu is shown.
+* **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending sets `conversation = Nothing`, stops `Engine.yackThreadsOwner`'s threads and starts `Game.on_yack_ended`.
+* **A runtime error** in a condition, text, speaker or code block is logged with the yack's name and the statement's line, and ends the conversation.
+* **Input:** while a conversation runs, `Main` ignores clicks on the scene and hides the inventory, but the menu still takes clicks. `Engine.isInputLocked` stays as it is.
+
+### How the Zak pieces become callable: compiled one by one
+
+`toZak` goes. Each condition, text, speaker and code block is compiled on its own (section 8, "Reusing Zak without new API"):
+
+```
+Zak.run "return function(): return (<expr>) end"   -- condition, text, speaker
+Zak.run "return function():\n<code>\nend"          -- code block
+```
+
+* `Engine.Yack`'s type gains a parameter for the Zak pieces: `parse` gives `Yack String`, and `compile` turns it into `Yack Value`. The parser stays as it is.
+* Zak looks names up only when the code runs, so the pieces can be compiled before `main()` has defined `Sheriff` and the rest.
+* A compile error's line is offset by the piece's starting line, so it reports the `.yack` line.
+* Boot fetches the `.yack` files listed in the manifest, then parses and compiles them. A yack error stops the boot as a script error does.
+
+### How scripts start a conversation and wait for it: `Yack.*`
+
+```
+Yack.start(Delores, Willie, Yacks.Willie)                 # from "start"
+Yack.start(Delores, Natalie, Yacks.Natalie, "returning")
+Thread.wait_while_yacking()                               # breakwhileyacking
+Yack.stop()                                               # endYack
+```
+
+* **`Yacks`** is a constant table with one field per file, each holding the file's name. A typo (`Yacks.Wilie`) fails at the field read.
+* **`Thread.wait_while_yacking()`** is a waiting native, like `Thread.wait_while_talking`, that checks `Game.conversation`.
+* **`Yack.stop()`** ends the conversation; cutscene override will use it.
+
+### The start and end handlers: `Game.on_yack_started`, `Game.on_yack_ended`
+
+```
+Game.on_yack_started = function(actor, other): ... end
+Game.on_yack_ended = function(actor, other): ... end
+```
+
+They follow the `Game` table's rule (`design/Event API cleanup.md`, step 3): a world event the game reacts to game-wide, named in the past tense. Native tables like `Yack` hold only engine functions. They're DeloresDev's `_startYack`/`_endYack` (section 3): closing the verbs, making the actors face each other. The conversation waits for `on_yack_started`'s thread (`ThreadEnd`) before its first statement, so the first line doesn't start while the actors are still turning.
+
+### The menu: `Engine.Ui.ChoiceMenu`
+
+```elm
+view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Html msg
+```
+
+* Named after the widget, as `VerbMenu` and `SayLine` are. It owns no state; `Main` draws it while `waiting == Pick`.
+* Clicks are DOM `onClick` events, not hit tests: the browser places the menu and finds the row.
+* The hovered row turns yellow in CSS (`:hover`), as in DeloresDev. The CSS is `.choice-menu` in `Misc/app.css`.
+* Keys 1–9 go through `Main`'s `shortcutKey`, as the same message as a click.
+* The rows use the player's talk color (`color`), or white without one: verified, `_showYackChoices` (`YackHelpers.dinky:239-274`). The font is the say lines' (`YACK_FONT`, NokiaSmallBold, `Boot.dinky:107-108`).
+
+### Open
+
+* **The once-flag key for save games.** Our files have no text ids. `( yack, actor, statement index )` works in memory, but indexes shift with edits. Proposed: yack, label, position in the label, and the actor by name, not number.
+* ~~**`Yack.start` while a conversation runs.**~~ An error, as a cutscene inside a cutscene would be (decided 2026-10-23).
+
 ## Roadmap
 
 1. **Parser and compiler** (`src/Engine/Yack.elm`). Done; see below.
-2. **Minimal runtime, piloted on Willie.** Labels, fall-through, say lines that wait for earlier speech, the choice menu, parrot and `-> exit`. On the script side: `start_yack`, `end_yack`, waiting for a dialogue to end, and the start and end hooks. Dave's file comes next.
+2. **Minimal runtime, piloted on Willie.** Done; see "Phase 2: as built". First `toZak` gives way to `compile` (the type parameter above). Then labels, fall-through, say lines that wait for earlier speech, the choice menu (`Engine.Ui.ChoiceMenu`), parrot and `-> exit`. On the script side: `Yack.start`, `Yack.stop`, `Thread.wait_while_yacking` and the `Game.on_yack_started`/`on_yack_ended` handlers. Dave's file comes next.
 3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Chuckie's talk-to should also fix his missing default-verb boot warning.
 4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** This unlocks her glass and retires the "Photograph Ransome Poster" debug stand-in.
 5. **The remaining files, in puzzle order:** Leonard, Natalie, Lenore, Sheriff and Coroner, Morena.
@@ -410,12 +555,12 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
 
 * **API:**
   * `parse : String -> String -> Result (List Error) Yack`, given the file's name and its source.
-  * `toZak : Yack -> String`.
+  * `toZak : Yack -> String`. Replaced in Phase 2 by `compile` ("The runtime").
   * `errorToString`.
   * A `Yack` is `{ name, statements : Array Statement, labels : Dict String Int }`.
 * **Statements are one flat list,** the way the conversation runs. A label is a statement of its own, and it ends the menu being built. `if` and `else` become `If { otherwise }` and `Else { endif }` jumps by index.
 * **How it reads:** with elm/parser, modeled on elm-zak's own parser. It keeps the Zak inside each line (texts, conditions, code blocks) as source, skipping over strings, comments and brackets. A line that can't be read stops the reading, as a syntax error does in Zak. Mistakes in how the lines fit together are all reported at once, by line.
-* **What `toZak` builds:** one Zak source that returns `{ name, labels, statements }`. Texts, speakers, conditions and code are wrapped in functions. Each piece sits on its `.yack` line, so a Zak error, whether at load or when a function is called, reports the `.yack` line. `-> exit` jumps one past the last statement.
+* **What `toZak` builds** (as built in Phase 1; goes in Phase 2): one Zak source that returns `{ name, labels, statements }`. Texts, speakers, conditions and code are wrapped in functions. Each piece sits on its `.yack` line, so a Zak error, whether at load or when a function is called, reports the `.yack` line. `-> exit` jumps one past the last statement.
 
 ### Rules beyond section 8
 
@@ -426,3 +571,22 @@ Threads constrain the runtime. A Zak function can only wait when it is called as
 * **`parrot` takes `on` or `off`.** `#` comments can also end a line, and `//` is an error.
 * **Strings in yack lines and code blocks stay on one line.** Zak allows multi-line strings, but no yack needs one.
 * **A code block that never closes is reported at the end of the file,** where the reading stopped, not at its `{`.
+
+## Phase 2: as built
+
+* **Modules:**
+  * `Engine.Conversation`: `Conversation`, `Choice`, `Waiting` and `init`, with no `Game` import, so `Engine.Game` can hold a conversation.
+  * `Engine.Natives.Yack`: the `Yack` and `Yacks` natives and the runner (`update`, called every frame after `tickZak`, and `choose`), which work on `World Game`.
+  * `Engine.Ui.ChoiceMenu`, `Thread.wait_while_yacking` in `Engine.Natives.Thread`, and `Engine.yackThreadsOwner`. `Engine.handler` is exported so `Yack.start` starts `Game.on_yack_started` itself and gets its thread, as `Thread.with_input_off` does with its body.
+* **Only what this phase uses is in the types.** `Waiting` has `Ready`, `Silence`, `ThreadEnd` and `Pick`. `Pause` and `ActorIdle` come with Phase 4. `tempOnce`, `Choice.statement` and `Game.yackOnce` come with Phase 3.
+* **Loading:** the manifest has a `yacks` bucket (`Yacks/*.yack`, by name), fetched as text. `Boot.compileYacks` parses and compiles them before `Boot.run`, into `Game.yacks`. A mistake is `BootError.YackErrors`, which skips `Boot.run`, so the game stops at boot.
+* **Compiling:** each piece is padded with newlines so it starts on its `.yack` line; Zak's positions are then the `.yack` lines, at compile time and when the function runs.
+* **Running:**
+  * The runner only calls itself (`run` over `step`), so its cap, `maxStepsPerFrame` (1000), can't overflow the stack.
+  * A statement the phase doesn't support (conditions, code, `pause`, `waitfor`, `if`, `else`) ends the conversation with an error naming the line.
+  * The menu shows at the first non-choice statement, a label or the end, while the last line is still playing; picking parrots at once. That is TWP's order (`Dialog::running` checks `choicesReady()` before `isSomeoneTalking()`; `Dialog::choose`), checked in `engines/twp/dialog.cpp`.
+  * `-> exit` doesn't cut off a line still playing: `meetWillie` waits for Willie's last line after `breakwhileyacking()`.
+* **Input:** `Main.isInputOff` is `Engine.isInputLocked` or a conversation running. It gates the scene's clicks, hover and drag; the inventory is hidden. The menu takes its own DOM clicks, and keys 1–9 go through `shortcutKey`.
+* **Delores:** `Yacks/Willie.yack`, `Game.on_yack_started` (the two face each other, `_face_toward`), and MainStreet's `meet_willie`, `WillieMeetTrigger` and Willie's placement. No `Game.on_yack_ended`: `_endYack` only calls hooks no ported actor or scene has.
+* **Checked live** in Chromium: Willie's conversation plays from the trigger to "Night Willie!", picking by key; the menu is at the bottom left in Delores's talk color, yellow under the mouse.
+

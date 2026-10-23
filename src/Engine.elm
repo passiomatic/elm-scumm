@@ -12,6 +12,7 @@ module Engine exposing
     , isObject
     , actionThreadsOwner
     , gameThreadsOwner
+    , handler
     , inputOffThreadsOwner
     , isInputLocked
     , sceneThreadsOwner
@@ -21,6 +22,7 @@ module Engine exposing
     , queryGlobal
     , queryField
     , sceneId
+    , yackThreadsOwner
     )
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
@@ -129,6 +131,14 @@ player's input is off while it has threads (`isInputLocked`).
 inputOffThreadsOwner : Zak.ThreadOwner
 inputOffThreadsOwner =
     "input_off"
+
+
+{-| A conversation (`Yack.start`): its `Game.on_yack_started` handler and
+what that starts. Ending the conversation stops them.
+-}
+yackThreadsOwner : Zak.ThreadOwner
+yackThreadsOwner =
+    "yack"
 
 
 {-| Whether the player's input is off: a `Thread.with_input_off` block is
@@ -262,7 +272,8 @@ startHandler owner tableName fieldName args world =
             world
 
 
-{-| The game's handler at `tableName.fieldName`, if it set one.
+{-| The game's handler at `tableName.fieldName`, if it set one: for a
+native that starts it as a thread and waits for it (`Yack.start`).
 -}
 handler : String -> String -> World game -> Maybe Value
 handler tableName fieldName world =

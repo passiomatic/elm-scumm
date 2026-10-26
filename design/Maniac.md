@@ -60,6 +60,26 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 
 ## Open
 
+### Clickable AGS hotspots
+
+AGS hotspots that aren't merged with a same-named object (Room24's light switch and hatch) are extracted as `Spot`s, which the engine never makes clickable, so they can't be hovered or clicked yet. Their click areas exist: every `.crm` has a full-resolution hotspot mask, which `decode_room_crm.py` already reads and throws away — 266 hotspots over 53 rooms. Their walk-to points don't: MMD leaves them unset, each script's `MovePlayer` has the real one.
+
+The engine only knows rectangles (`Engine.Actor.findAt`), and AGS hotspot shapes don't fit them, measured over every room:
+
+| | Rectangles (bounding box, smaller box wins) | Exact shapes |
+|---|---|---|
+| Hotspot pixels given to the wrong hotspot | 3,798 (0.5%, 11 rooms) | 0 |
+| Empty pixels that would hit a hotspot | 124,760 (≈16% extra clickable area) | 0 |
+
+With rectangles, empty floor inside a box names a hotspot on hover and runs a verb on click instead of walking (Room6's `wall lamp` fills 3% of its box).
+
+**Not decided:**
+
+- **Exact shapes** need an engine change: an optional polygon hotspot on an object, tested by `findAt` (Walkbox already has the point-in-polygon test). That's shared engine code under Delores too, which is why it isn't done; Delores itself wouldn't use it.
+- **Rectangles** need no engine change — each hotspot a frameless `Default` object with its box as `hotspot`, behind every object and character as in AGS — but come with the false hits above.
+
+Either way, the extraction side is the same: trace each hotspot's mask (the walk-area tracer, keeping holes), give the 6 hotspots merged with an object their mask as click area, and recompute Room24's hand-set hatch `usePosition` once the hatch has a real position.
+
 ### Duplicate object names from extraction
 
 Two distinct issues found by testing, both in the asset-extraction tooling, not the engine:

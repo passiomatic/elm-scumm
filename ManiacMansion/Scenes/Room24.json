@@ -48,7 +48,12 @@
       "room24_680"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -1.0,
+    "y": 34.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "boarded up window",

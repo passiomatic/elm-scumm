@@ -1,145 +1,57 @@
 # ----------------------------------------------------------------------------
 #
-#  Delores's verbs: DeloresDev's own lists from `Scripts/Helpers/
-#  VerbHelpers.dinky`, underscored like the verb names (`verb_look_at`,
-#  not `verb_lookat`) -- every verb in pop-up order, their labels, the
-#  two-object verbs, and the ones that skip walking, reaching or the
-#  distance check. Game data: VerbHelpers.zak, the code that reads them,
-#  is the same in every game. See `design/Verb System.md`.
+#  Maniac Mansion Deluxe's verbs, the same lists as Delores/Verbs.zak, read
+#  by the shared VerbHelpers.zak. MMD has ten verbs, not DeloresDev's 57:
+#  the global script's `TranslateAction` builds one sentence per verb
+#  number, in this order, and its `UsedAction` makes Use on a selected
+#  item the two-object "Use ... with" (`A_USE_INV`). `design/Maniac.md`.
 #
 # ----------------------------------------------------------------------------
 
-# The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:12-70`),
-# ported verbatim -- same 57 entries, same order, just underscored per this
-# project's own naming convention (`verb_look_at`, not `verb_lookat`).
-# Only read to order the right-click verb pop-up (`_verbs_for`), as in the
-# real one. Availability of a verb on an object is never gated by this
-# list, in either engine -- it's purely presence of a `verb_`-prefixed
-# field.
+# Every verb, in MMD's own numbering (0 Walk to ... 9 Pull), which is also
+# the pop-up's order.
 const master_verb_list = [
-    "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
-    "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
-    "verb_enter", "verb_read", "verb_unlock", "verb_kick", "verb_open",
-    "verb_pry_open", "verb_close", "verb_fill", "verb_empty", "verb_take_photo",
-    "verb_pick_up", "verb_take", "verb_talk_to", "verb_give_to", "verb_instant",
-    "verb_flip", "verb_put_on", "verb_burn_in", "verb_dial", "verb_push",
-    "verb_pull", "verb_pull_down", "verb_push_right", "verb_push_left", "verb_turn_on",
-    "verb_turn_off", "verb_climb", "verb_spin", "verb_turn", "verb_flush",
-    "verb_unlock_with", "verb_vandalize_with", "verb_smell", "verb_activate", "verb_jab_with",
-    "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show", "verb_take_from",
-    "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
-    "verb_eat", "verb_dance"
+    "verb_walk_to", "verb_look_at", "verb_talk_to", "verb_give_to", "verb_pick_up",
+    "verb_use", "verb_use_with", "verb_open", "verb_close", "verb_push", "verb_pull"
 ]
 
-# The real `ROOT(verb_usewith_list)` (`VerbHelpers.dinky:140-159`),
-# underscored like the verb names: the two-noun verbs, which the pop-up
-# never offers (they only work by dropping one object on another).
-const verb_use_with_list = [
-    "verb_give_to", "verb_drop_in", "verb_take_photo", "verb_fill", "verb_empty",
-    "verb_put_on", "verb_burn_in", "verb_unlock_with", "verb_vandalize_with",
-    "verb_jab_with", "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show",
-    "verb_take_from", "verb_scrape", "verb_toss", "verb_repair"
-]
+# The two-object verbs, only made by dropping an item on something:
+# "Give !s to %s" and "Use !s with %s". The target owns the verb (AGS runs
+# the receiver's or the used-on thing's handler), so `$NOUN1$` is the
+# target and `$NOUN2$` the item.
+const verb_use_with_list = ["verb_give_to", "verb_use_with"]
 
-# The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
-# -> label, plain strings (no `TEXT(...)` -- no localization yet). The
-# two-noun entries are `_replace_object_item` templates, where `$NOUN1$` is
-# always whichever object *owns* the verb.
+# `TranslateAction`'s sentences.
 const master_verb_names = {
-    verb_default = "NEVER SEEN",
     verb_walk_to = "Walk to",
     verb_look_at = "Look at",
-    verb_use = "Use",
-    verb_look_in = "Look in",
-    verb_check = "Check",
-    verb_look_at_far = "Look at",
-    verb_examine = "Examine",
-    verb_leave = "Leave",
-    verb_enter = "Enter",
-    verb_read = "Read",
     verb_talk_to = "Talk to",
-    verb_unlock = "Unlock",
-    verb_kick = "Kick",
+    verb_pick_up = "Pick up",
+    verb_use = "Use",
     verb_open = "Open",
     verb_close = "Close",
-    verb_pry_open = "Pry open",
-    verb_pick_up = "Pick up",
-    verb_take = "Take",
-    verb_flip = "Flip",
-    verb_dial = "Dial",
     verb_push = "Push",
     verb_pull = "Pull",
-    verb_pull_down = "Pull down",
-    verb_push_right = "Push right",
-    verb_push_left = "Push left",
-    verb_turn_on = "Turn on",
-    verb_turn_off = "Turn off",
-    verb_climb = "Climb",
-    verb_spin = "Spin",
-    verb_turn = "Turn",
-    verb_flush = "Flush",
-    verb_smell = "Smell",
-    verb_activate = "Activate",
-    verb_drink = "Drink",
-    verb_lick = "Lick",
-    verb_eat = "Eat",
-    verb_dance = "Dance",
-    verb_instant = "",
-    verb_take_from = "Give to $NOUN1$",
-    verb_give_to = "Give to $NOUN2$",
-    verb_burn_in = "Burn $NOUN1$ in $NOUN2$",
-    verb_drop_in = "Drop in $NOUN2$",
-    verb_fill = "Fill $NOUN2$",
-    verb_empty = "Empty $NOUN2$ in $NOUN1$",
-    verb_take_photo = "Take photo of $NOUN2$",
-    verb_put_on = "Put $NOUN1$ on $NOUN2$",
-    verb_unlock_with = "Unlock $NOUN1$ with $NOUN2$",
-    verb_vandalize_with = "Vandalize $NOUN1$ with $NOUN2$",
-    verb_jab_with = "Jab $NOUN2$ with $NOUN1$",
-    verb_dissolve = "Dissolve poster glue with $NOUN2$",
-    verb_loosen = "Loosen $NOUN1$ with $NOUN2$",
-    verb_tighten = "Tighten $NOUN1$ with $NOUN2$",
-    verb_show = "Show $NOUN1$ the $NOUN2$",
-    verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
-    verb_toss = "Toss $NOUN1$ in $NOUN2$",
-    verb_repair = "Repair $NOUN1$ with $NOUN2$"
+    verb_give_to = "Give $NOUN2$ to $NOUN1$",
+    verb_use_with = "Use $NOUN2$ with $NOUN1$"
 }
 
-# Real `VerbHelpers.dinky:190-192`'s own `verb_not_close` list, ported
-# verbatim (one entry, same name underscored per this project's own
-# convention -- `verb_look_at`, not `verb_lookat`):
-#
-#     // Verbs where you don't have to be close to the object
-#     ROOT(verb_not_close) <- [
-#         "verb_lookat"
-#     ]
-#
-# Every verb in this list skips `Game.on_actor_arrived`'s distance check
-# entirely (see `MIN_USE_DIST`'s own doc and the check itself, in
-# SystemHelpers.zak) -- the actor still walks toward the target exactly as for any
-# other verb (this is *not* `verb_no_walk_to`, below, for verbs that
-# never walk at all), the verb just fires wherever the walkbox actually let
-# them stop, never "I can't reach that.".
-const verb_not_close = ["verb_look_at"]
+# Verbs that walk but skip the distance check: none (Look at doesn't walk).
+const verb_not_close = []
 
-# Real `ROOT(verb_no_walkto)` (`VerbHelpers.dinky:162-168`), underscored
-# like the verb names: verbs the actor runs from where it stands, turned
-# toward the object (`exec_sentence`).
-const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
+# Verbs run from where the kid stands: Look at, as in MMD, whose room
+# scripts never walk the kid anywhere to look.
+const verb_no_walk_to = ["verb_look_at"]
 
-# Real `ROOT(verb_no_reach)` (`VerbHelpers.dinky:171-187`), underscored
-# like the verb names: verbs `_call_verb` runs without the actor reaching
-# for the object first.
+# Every verb: MMD's kids have no reach animations.
 const verb_no_reach = [
-    "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
-    "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
-    "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
+    "verb_walk_to", "verb_look_at", "verb_talk_to", "verb_give_to", "verb_pick_up",
+    "verb_use", "verb_use_with", "verb_open", "verb_close", "verb_push", "verb_pull"
 ]
 
-# The real `registerVerbs` fallback (`VerbHelpers.dinky:219-265`): with
-# no `default_verb` of its own, an object's default is the first of these
-# it defines.
-const default_verb_chain = [
-    "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
-    "verb_instant", "verb_walk_to"
-]
+# With no `default_verb` of its own, an object's default is the first of
+# these it defines: MMD's `CheckDefaultAction` gives a character Talk to
+# and anything else Look at. An AGS name's suffix sets an object's own
+# (`light>u` is Use: l Look at, t Talk to, g Give, p Pick up, u Use,
+# o Open, c Close, s Push, y Pull; v is a door's Open-or-Walk to).
+const default_verb_chain = ["verb_talk_to", "verb_look_at", "verb_walk_to"]

@@ -32,7 +32,19 @@ What was actually unresolved, and the reason Room24.zak first left its wires unp
 
 **Decision: moot for Maniac.** That open question is about matching DeloresDev's own reference fidelity — irrelevant here, since Maniac already adapts to this engine's existing conventions, not to AGS's or DeloresDev's own source internals (see "Verb UI" below).
 
-There is no generic "use with" verb, though. Delores's two-object verbs are specific (`verb_use_with_list` in `VerbHelpers.zak`), each with its sentence (`"Repair $NOUN1$ with $NOUN2$"`), and a target only accepts the items its `can_*` names. AGS's single `A_USE_INV` branch becomes the verb that fits: the tools on Room24's wires are `verb_repair` ("Repair wires with tools"), batteries into the flashlight are the batteries' `verb_drop_in` ("Drop in flashlight"). A new verb only if none fits — `VerbHelpers.zak` is Delores's, shared verbatim.
+MMD's own two-object verbs are "Use with" and "Give to" (see "Maniac's own verbs" below): AGS's `A_USE_INV` branch is the target's `verb_use_with`, with a `can_use_with` naming the items it takes ("Use tools with wires", "Use batteries with flashlight").
+
+### Maniac's own verbs
+
+DeloresDev has 57 verbs; MMD has ten, the ones its global script's `TranslateAction` builds a sentence for: Walk to, Look at, Talk to, Give, Pick up, Use, Open, Close, Push, Pull — plus "Use !s with %s", which its `UsedAction` makes of Use with an item selected (`A_USE_INV`), and "Give !s to %s".
+
+**Decision: each game brings its own verb lists.** The lists `VerbHelpers.zak` reads (every verb in pop-up order, their labels, the two-object verbs, the walk/reach/distance exceptions, the default chain) are game data in each game's `Verbs.zak`; the code stays one shared file, as do all the helpers. Maniac's lists follow MMD:
+
+- the pop-up lists its verbs in MMD's own numbering (0 Walk to … 9 Pull);
+- the two-object verbs are owned by their target, as AGS runs the target's handler: "Use $NOUN2$ with $NOUN1$", "Give $NOUN2$ to $NOUN1$";
+- Look at doesn't walk (`verb_no_walk_to`): MMD's room scripts never move the kid to look;
+- no verb reaches: MMD's kids have no reach animations;
+- the default verb is Talk to on a character, Look at otherwise (`CheckDefaultAction`); an AGS name's suffix (`light>u`) gives an object its own `default_verb` when its room is ported.
 
 ### Objects' starting art, and AGS's `ObjectOn`/`ObjectOff`
 
@@ -59,4 +71,4 @@ Two distinct issues found by testing, both in the asset-extraction tooling, not 
 
 Not a design gap, but worth a pointer here: AGS's global script (door/light-switch helpers, inventory-item behavior, dialog topics, cross-room flags) ships only as `SCOM` bytecode in `ac2game.dta`, no source text. `tools/decode_global_script.py` (Assets repo) disassembles it — names resolved, fixups annotated, readable pseudo-asm — so any of its functions can be read on demand as a room's port actually needs one. No structured control-flow reconstruction; read by hand at the opcode level, same incremental approach as everything else in this port.
 
-Reading it: item N's handlers are `inventoryN_a`, `_b`, …; arguments are pushed last first; the verb numbers `UsedAction` takes, recovered by pairing the compiled room scripts (`ManiacObj/roomN.s`) with their source, are `A_WALK_TO` 0, `A_LOOK_AT` 1, `A_USE_INV` 3, `A_PICK_UP` 4, `A_USE` 5, `A_OPEN` 6, `A_CLOSE` 7, `A_PUSH` 8.
+Reading it: item N's handlers are `inventoryN_a`, `_b`, …; arguments are pushed last first; the verb numbers are `TranslateAction`'s (0 Walk to, 1 Look at, 2 Talk to, 3 Give, 4 Pick up, 5 Use, 6 Open, 7 Close, 8 Push, 9 Pull), and `UsedAction(A_USE_INV)` is −3: Use with an item selected.

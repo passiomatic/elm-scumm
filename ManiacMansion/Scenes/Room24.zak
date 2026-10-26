@@ -127,10 +127,10 @@ let defineRoom24 = function():
             # with the power on they shock; off, the flashlight has to be
             # on to see, and its old batteries die doing it. Like the
             # real one, any other case says nothing.
-            can_repair = function(self, noun2 = nil):
+            can_use_with = function(self, noun2 = nil):
                 return not Flags.wiresFixed and noun2 == Items.tools
             end,
-            verb_repair = function(self, noun2):
+            verb_use_with = function(self, noun2):
                 let flashlight = Items.flashlight
                 if Flags.powerOn:
                     # PlaySound (40) -- not ported, no audio.

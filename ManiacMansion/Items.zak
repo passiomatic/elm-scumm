@@ -72,13 +72,16 @@ const Items = {
         # Real `inventory8_b` (an item used on the flashlight), for both
         # kinds of batteries: in they go, and the ones already inside come
         # back out, switching the flashlight off.
-        put_in = function(self, batteries):
-            remove_inventory(batteries)
+        can_use_with = function(self, noun2 = nil):
+            return noun2 == Items.batteries or noun2 == Items.old_batteries
+        end,
+        verb_use_with = function(self, noun2):
+            remove_inventory(noun2)
             if self.batteries_in != nil:
                 pickup_object(self.batteries_in, Actor.current(), true)
                 self.on = false
             end
-            self.batteries_in = batteries
+            self.batteries_in = noun2
             return nil
         end
     }),
@@ -89,13 +92,6 @@ const Items = {
         icon = "batteries",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I think they're new.")
-            return nil
-        end,
-        can_drop_in = function(self, noun2 = nil):
-            return noun2 == Items.flashlight
-        end,
-        verb_drop_in = function(self, noun2):
-            Items.flashlight.put_in(Items.flashlight, self)
             return nil
         end
     }),
@@ -109,17 +105,10 @@ const Items = {
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I doubt these would last long.")
             return nil
-        end,
-        can_drop_in = function(self, noun2 = nil):
-            return noun2 == Items.flashlight
-        end,
-        verb_drop_in = function(self, noun2):
-            Items.flashlight.put_in(Items.flashlight, self)
-            return nil
         end
     }),
 
-    # Real item 22, `tools`. They fix Room24's wires (its `verb_repair`).
+    # Real item 22, `tools`. They fix Room24's wires (its `verb_use_with`).
     tools = define_inventory("tools", {
         name = "tools",
         icon = "tools",

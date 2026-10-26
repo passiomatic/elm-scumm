@@ -23,7 +23,7 @@ Cook: "Hot dogs. Always hot dogs."
 - `Speaker: text` makes `Speaker` say `text`. Both are Zak expressions, so the text can be `String.format(...)` too. A line waits for everyone to stop talking before it starts.
 - `1 text -> label` is a choice in slot 1 of the menu (slots 1 to 9). The menu shows at the next label, or at the end of the file, with the first choice of each slot. Picking one, with a click or its number key, has the player's character say it, then jumps to its label.
 - `-> label` jumps to a label; `-> exit` ends the conversation.
-- `{ ... }` runs Zak statements, on one line or several. The conversation waits until they're done, so they can walk an actor somewhere and wait for it (see [Thread](Thread.md)). They start right away, without waiting for a line still being said.
+- `{ ... }` runs Zak statements, on one line or several. The conversation waits until they're done, so they can walk an actor somewhere and wait for it (see [Thread](Thread.md)). They start right away, without waiting for a line still being said. A thread they start stops when the conversation ends; start one that must keep going with `Scene.start_thread`.
 - `pause 0.5` waits that many seconds.
 - `waitfor Cook` waits until `Cook` stops walking and talking.
 - `if`, `else if`, `else` and `end` play some lines or skip them, as in Zak. The condition is a Zak expression, or `once` on its own: the first time only. An `if` can hold choices.

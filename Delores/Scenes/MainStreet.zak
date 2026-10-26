@@ -336,8 +336,8 @@ let defineMainStreet = function():
         # Real `meetWillie` (MainStreet.dinky:364-380): Willie, closing up
         # his shop, talks with Delores (Yacks/Willie.yack), then goes home.
         # Not ported: waiting for a photo being taken first
-        # (`breakwhile(GLOBAL(taking_photo))`). The real one then sends him
-        # to `Void`, which Zak has no table for; hiding him does the same.
+        # (`breakwhile(GLOBAL(taking_photo))`). He then leaves the scene for
+        # good (DeloresDev's `actorAt(willie, Void, ...)`).
         meet_willie = function(self):
             Thread.with_input_off(function():
                 Actor.face(Willie, FRONT)
@@ -351,7 +351,7 @@ let defineMainStreet = function():
                 Thread.wait_while_talking(Willie)
                 Actor.say_line(Delores, "Night Willie!")
                 Thread.wait_while_walking(Willie)
-                Actor.hide(Willie)
+                Actor.remove(Willie)
             end)
             return nil
         end,

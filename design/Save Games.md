@@ -145,17 +145,17 @@ If a reference would replace a table that the engine holds in a `zakBehavior`, t
 
 ### Yacks
 
-Yacks aren't built yet (`design/Yack.md`), but a save must keep what they remember. A yack has three kinds of state, and each one is saved differently.
+A save must keep what the yacks remember (`design/Yack.md`). A yack has three kinds of state, and each one is saved differently.
 
 **Once-flags (`[once]`, `[showonce]`, `[onceever]`, `[showonceever]`) are saved.** Without them, a reload offers every used-up choice again.
 - TWP saves them under `dialog`, one string key per flag: the mode, the dialog name, the source line and the actor key, e.g. `#ChetAgentStreetDialog14reyes` (`savegame.cpp:884-903`, 528-546).
-- Following "engine features in Elm", they'd be typed engine state in `Game`, saved by `Engine.SaveGame` in their own `yacks` section of the file. They wouldn't be a Zak global.
-- **The key must survive edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it. Most Delores choices carry a text id (`SAY(12006, "…")`), which is stable. So the proposed key is: the mode, the dialog name, the text id, and the actor's name for the per-actor modes. A choice without a text id would fall back to its label plus its position in that label.
-- This is a constraint on the yack design (recorded in `design/Yack.md`, section 7).
+- Ours are typed engine state in `Game`, not a Zak global: `Conversation.onceFlags` (`Engine.Conversation`), for `Engine.SaveGame` to save in its own `yacks` section of the file. Only `[once]` and `[showonce]` exist; no yack uses the `ever` modes.
+- **The key survives edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it, and our files have no text ids (`SAY(12006, …)` is plain text). So the key is the yack's name, the actor's name, and the statement's label and position in that label (`Conversation.OnceKey`): editing a yack only moves the flags of the label edited.
+- Not saved yet: `Engine.SaveGame` doesn't capture them.
 
 **`[temponce]` flags are not saved,** as in TWP (`savegame.cpp:909`). They last one conversation.
 
-**`YACK(name)` variables** (`YACK(a_who_counter) <- 0`) are data the scripts set and test. If they live in a Zak table, the Zak walk saves them with everything else. If the yack runtime keeps them in Elm, they go in the `yacks` section next to the once-flags.
+**`YACK(name)` variables** (`YACK(a_who_counter) <- 0`) are data the scripts set and test. Ours are plain Zak globals (`Delores/Globals.zak`), so the Zak walk saves them with everything else.
 
 **A running yack is not saved** (settled). Like a thread, it holds a position inside a dialog and maybe a waiting code block, so saving is refused while one is running, as while input is off.
 

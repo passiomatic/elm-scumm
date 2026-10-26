@@ -166,9 +166,10 @@ let defineAStreet = function():
                 Actor.set_state(self.leatherChair, HERE)
             else:
                 # Lenore has the bank job, and the three of them have moved
-                # there, fire and chair too. The real one sends them to
-                # `Void`, a scene Zak has no table for; the Bank's `enter`
-                # seats them where they go anyway.
+                # there, fire and chair too. The real one takes them out of
+                # every scene (`Void`) and lets the Bank's `enter` seat them;
+                # putting them straight in the Bank, where that `enter` seats
+                # them again, comes to the same.
                 Actor.place_at(Lenore, Bank, Bank.bankTellerSpot)
                 Actor.place_at(Peter, Bank, Bank.PeterSpot)
                 Actor.place_at(Chuckie, Bank, Bank.ChuckieSpot)

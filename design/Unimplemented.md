@@ -33,7 +33,7 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ### A yack code block that fails after waiting
 
-**What it is.** A code block in a `.yack` file runs as a thread, and the conversation waits for it to end (`design/Yack.md`, "Phase 4: as built").
+**What it is.** A code block in a `.yack` file runs as a thread, and the conversation waits for it to end (`design/Yack.md`, section 8, "Running").
 
 **What we do.** An error before the block's first wait ends the conversation, naming the yack and its line. An error after a wait is dropped by `Zak.tick`, and `Main.tickZak` logs it with the `.yack` line but not the file name: a thread's error carries no file. The conversation then carries on as if the block had ended, since `Zak.isThreadRunning` can't tell a failure from an end.
 

@@ -14,6 +14,8 @@ AGS keeps room-spanning story state as numbered global ints (`GetGlobalInt(1) ==
 
 No engine mechanism needed: this stays a script-level convention, grown field by field as rooms need it, not a generalized "global flags" native.
 
+Only flags that span rooms go in `Flags`. A flag that belongs to one thing becomes that thing's field: the flashlight's batteries, on/off and dead-batteries flags (185, 198, 320) are `Items.flashlight.batteries_in`, `.on` and `Items.old_batteries.dead`.
+
 ### An object's use position to an arbitrary point
 
 `Actor.set_use_position(actor, target)` only **copies** a place from another object already placed in the scene's own JSON (a `Spot`, in DeloresDev's own naming: `Diner.daveTalkSpot`, `AStreet.LenoreTalkSpot`, …) — `target` must be a real actor/object the game has (`Engine.Natives.Shared.gameActor`). It can't set a literal `{x, y}`. The real DeloresDev engine's own `actorUsePos(actor, pos[, facing])` is more general (`pos` can be a bare point), but every real call site in the shipped game still only ever passes a `Spot` — the engine allows more than the content ever uses.
@@ -24,11 +26,19 @@ This engine briefly had the literal-point form too (`Actor.set_use_position(acto
 
 ### `verb_use_with`/`noun2` (two-object verbs)
 
-Delores already has real, working two-object verb dispatch: `Delores/SystemHelpers.zak`'s `_can_use_with`/`_drop_sentence`/`exec_sentence` (built for dragging inventory items onto a target) end in `_call_verb`, which calls the verb function as `fn(noun1, noun2)` — an explicit second parameter is this engine's own real, shipped convention, proven by Delores's own content (the camera on Chuckie, item drops, …).
+Delores already has real, working two-object verb dispatch: dragging an inventory item onto a target finds its sentence (`_drop_sentence`, `InventoryHelpers.zak`), and `exec_sentence`/`_call_verb` (`SystemHelpers.zak`) call the verb function as `fn(noun1, noun2)` — an explicit second parameter is this engine's own real, shipped convention, proven by Delores's own content (the camera on Chuckie, item drops, …).
 
-What was actually unresolved, and the reason Room24.zak left its wires' `verb_use_with` unported, is narrower: whether `fn(noun1, noun2)` also matches *DeloresDev's own reference source's* calling convention. Two real `.dinky` files gave conflicting evidence (`CoronersOffice.dinky`'s `VERB_OK(loosen)` reads `noun2` as a bare global, never a declared parameter; another file has an always-unused `use_with=null` parameter, hinting every verb might get one silently) — `design/Zak Language Implementation.md` still marks this "not confirmed." `MainStreet.zak`'s port already guessed an explicit parameter once, flagged as a guess; Room24 didn't want to repeat that guess a third time, from a different game's content, before the question settles on its own merits.
+What was actually unresolved, and the reason Room24.zak first left its wires unported, is narrower: whether `fn(noun1, noun2)` also matches *DeloresDev's own reference source's* calling convention. Two real `.dinky` files gave conflicting evidence (`CoronersOffice.dinky`'s `VERB_OK(loosen)` reads `noun2` as a bare global, never a declared parameter; another file has an always-unused `use_with=null` parameter, hinting every verb might get one silently) — `design/Zak Language Implementation.md` still marks this "not confirmed."
 
-**Decision: moot for Maniac.** That open question is about matching DeloresDev's own reference fidelity — irrelevant here, since Maniac already adapts to this engine's existing conventions, not to AGS's or DeloresDev's own source internals (see "Verb UI" below). `fn(noun1, noun2)` isn't a guess from this engine's side; it's the real, tested dispatch every two-object interaction already goes through. Room24's wires can use `verb_use_with = function(self, noun2): ... end`, exactly like Delores's own ported items, whenever the port gets back to it — unblocked, not a design gap.
+**Decision: moot for Maniac.** That open question is about matching DeloresDev's own reference fidelity — irrelevant here, since Maniac already adapts to this engine's existing conventions, not to AGS's or DeloresDev's own source internals (see "Verb UI" below).
+
+There is no generic "use with" verb, though. Delores's two-object verbs are specific (`verb_use_with_list` in `VerbHelpers.zak`), each with its sentence (`"Repair $NOUN1$ with $NOUN2$"`), and a target only accepts the items its `can_*` names. AGS's single `A_USE_INV` branch becomes the verb that fits: the tools on Room24's wires are `verb_repair` ("Repair wires with tools"), batteries into the flashlight are the batteries' `verb_drop_in` ("Drop in flashlight"). A new verb only if none fits — `VerbHelpers.zak` is Delores's, shared verbatim.
+
+### Objects' starting art, and AGS's `ObjectOn`/`ObjectOff`
+
+Each `.crm` room object has a starting sprite and starts on (shown) or off. The extraction once kept only the graphics scripts set later, so 198 of 244 objects had no art at all.
+
+**Decision: the starting sprite is a state, named after AGS's own on/off.** An object that starts on shows its sprite as `default`; one that starts off gets a frameless `default` and the sprite as `on`, so `ObjectOn (n)` ports as `Actor.set_state(object, "on")` — the same pattern as Delores's frameless `gone` state, no engine change (`decode_room_crm.py`'s `object_animations`). Until its room is ported, an off object is invisible but still clickable; its scene's script makes it non-interactive. For an object merged with a same-named hotspot (Room24's `wires`: the broken wires are background art, the fixed ones object1's sprite), staying clickable is right.
 
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
@@ -48,3 +58,5 @@ Two distinct issues found by testing, both in the asset-extraction tooling, not 
 ### The global script (AGS's shared logic)
 
 Not a design gap, but worth a pointer here: AGS's global script (door/light-switch helpers, inventory-item behavior, dialog topics, cross-room flags) ships only as `SCOM` bytecode in `ac2game.dta`, no source text. `tools/decode_global_script.py` (Assets repo) disassembles it — names resolved, fixups annotated, readable pseudo-asm — so any of its functions can be read on demand as a room's port actually needs one. No structured control-flow reconstruction; read by hand at the opcode level, same incremental approach as everything else in this port.
+
+Reading it: item N's handlers are `inventoryN_a`, `_b`, …; arguments are pushed last first; the verb numbers `UsedAction` takes, recovered by pairing the compiled room scripts (`ManiacObj/roomN.s`) with their source, are `A_WALK_TO` 0, `A_LOOK_AT` 1, `A_USE_INV` 3, `A_PICK_UP` 4, `A_USE` 5, `A_OPEN` 6, `A_CLOSE` 7, `A_PUSH` 8.

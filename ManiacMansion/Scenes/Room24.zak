@@ -10,40 +10,18 @@
 #  AGS's own editor keeps around unencrypted-but-for-that-cipher). Every
 #  line of dialogue below is the real game's own text.
 #
-#  Content: broken electrical wires (fixable with a flashlight once the
-#  power's on -- see below), a light switch, a boarded-up window, an
-#  unscripted "dummy" prop, and a hatch to Room22.
+#  Content: broken electrical wires (fixed with the tools, with the power
+#  off and a flashlight on -- see `wires`), a light switch, a boarded-up
+#  window, an unscripted "dummy" prop, and a hatch to Room22.
 #
 #  Not ported, and why:
-#    - The wires' `verb_use_with` (AGS's `A_USE_INV` branch, flashlight on
-#      wires) -- real content exists (fixing them changes the dialogue,
-#      disables the hotspot, flips `self.fixed`, the scaffolding below is
-#      already shaped for it) but porting it now means taking a side on an
-#      open, flagged design question this file shouldn't settle as a side
-#      effect: whether/how a verb handler receives "what this was used
-#      with" at all is marked "not confirmed" in `design/Zak Language
-#      Implementation.md` (two existing ports already disagree on the
-#      mechanism). `MainStreet.zak`'s own port guessed an explicit `noun2`
-#      parameter and flagged it as a guess; this file doesn't repeat that
-#      guess a third time without the question actually being settled.
-#    - No flashlight `Inventory` item either, for the same reason (nothing
-#      to use it on yet) -- also, MM has no inventory-icon spritesheet
-#      extracted at all yet, a separate real gap.
 #    - Sounds (`PlaySound`, `AlarmSound`) and music (`PlayMusic`,
 #      `SetMusicVolume`) -- no audio engine, as in every DeloresDev port;
 #      kept as commented lines where they belong.
-#    - The light switch's real room-dimming effect (AGS's
-#      `any_click_on_light_switch`) -- only the *logical* flag flips
-#      (`Flags.powerOn`); no toggleable scene lighting yet, the same gap
-#      `Alleyway.zak`'s own `flicker_light` already documents.
-#    - Flag 185's three-way branch (gating which of three "fix the wires"
-#      messages plays): no accessible source ever sets it (not this room,
-#      not any other room's own script -- confirmed by grep across all 53
-#      decrypted scripts), so its real intent can't be verified. Moot for
-#      now since it only matters inside the deferred `verb_use_with`.
-#    - `SetGlobalInt (320, 1)` (room_a... no, hotspot5's own fix branch):
-#      write-only everywhere searched, no observable reader -- not ported,
-#      moot for the same reason as flag 185.
+#    - The room going dark or lit (the global script's `AdjustLights`,
+#      after the light switch or when the batteries die) -- no
+#      toggleable scene lighting yet, the same gap `Alleyway.zak`'s own
+#      `flicker_light` already documents.
 #
 #  `Flags` (this file's own `powerOn`/`wiresFixed`, defined in
 #  `ManiacMansion/Boot.zak`) is a NEW, proposed mechanism, not an agreed
@@ -53,7 +31,9 @@
 #  12 different rooms with the same "it's dark"/"the power's off" meaning)
 #  and `wiresFixed` (AGS flag 208, set here, read by Room11) are both
 #  genuinely cross-room, confirmed by grepping every extracted room
-#  script, not scene-local state like a plain `self.field` would be.
+#  script, not scene-local state like a plain `self.field` would be. The
+#  flashlight's own flags (185, 198, 320) are fields of its items
+#  instead (`Items.zak`).
 #
 #  The hatch's `to_door` points at `Room22.door`, which doesn't exist yet
 #  (Room22 isn't ported) -- a forward reference, the same shape
@@ -120,14 +100,13 @@ let defineRoom24 = function():
         # Real object1/hotspot5 (AGS gives the same real-world thing two
         # ids, an object for its sprite and a hotspot for its click
         # region -- merged into one object here, as everywhere in this
-        # port). `fixed` previews the state `verb_use_with` will one day
-        # set; nothing can set it true yet (see header), so only the
-        # "broken" branch is currently reachable.
+        # port). Broken, the wires are part of the background and the
+        # object shows nothing; fixed, it shows object1's sprite (its
+        # `on` state, AGS's `ObjectOn (1)`).
         wires = define_object("wires", {
             name = "wires",
-            fixed = false,
             verb_look_at = function(self):
-                if self.fixed:
+                if Flags.wiresFixed:
                     Actor.say_line(Actor.current(), "The wires are fixed now.")
                 else:
                     Actor.say_line(Actor.current(), "It's broken electrical wires.")
@@ -138,13 +117,37 @@ let defineRoom24 = function():
             # branch in the source) -- an original-game quirk, kept as is
             # rather than "fixed" into giving feedback it never gave.
             verb_pick_up = function(self):
-                if not self.fixed and Flags.powerOn:
+                if not Flags.wiresFixed and Flags.powerOn:
                     # PlaySound (40) -- not ported, no audio.
                     Actor.say_line(Actor.current(), "YOWL!")
                 end
                 return nil
+            end,
+            # Real hotspot5's `A_USE_INV` branch, for the tools (item 22):
+            # with the power on they shock; off, the flashlight has to be
+            # on to see, and its old batteries die doing it. Like the
+            # real one, any other case says nothing.
+            can_repair = function(self, noun2 = nil):
+                return not Flags.wiresFixed and noun2 == Items.tools
+            end,
+            verb_repair = function(self, noun2):
+                let flashlight = Items.flashlight
+                if Flags.powerOn:
+                    # PlaySound (40) -- not ported, no audio.
+                    Actor.say_line(Actor.current(), "YOWL!")
+                else if not flashlight.on:
+                    Actor.say_line(Actor.current(), "It's kind of dark,", "but I think I fixed it.")
+                else if flashlight.batteries_in == Items.old_batteries:
+                    flashlight.on = false
+                    Items.old_batteries.dead = true
+                    Actor.say_line(Actor.current(), "Looks like the batteries went dead.", "Maybe I can find some others.")
+                else if flashlight.batteries_in == Items.batteries:
+                    Actor.set_state(self, "on")
+                    Flags.wiresFixed = true
+                    Actor.say_line(Actor.current(), "There, that should do it.")
+                end
+                return nil
             end
-            # verb_use_with (flashlight) -- deferred, see header.
         }),
 
         # Real object2/hotspot4, merged the same way as `wires`. AGS
@@ -171,15 +174,24 @@ let defineRoom24 = function():
         # Scenes/Room24.json entry, just with no bespoke behavior.
         # (dummy)
 
-        # Real hotspot2 ("light>u"): `any_click_on_light_switch` is a
-        # shared AGS helper, its own body isn't in any extracted room
-        # script -- only the logical effect (the shared `powerOn` flag)
-        # is ported, not the dimming itself (see header).
+        # Real hotspot2 ("light>u"), the global script's
+        # `any_click_on_light_switch`: it flips this room's light (a flag
+        # AGS names in the hotspot's "lightsource" property; `light_on`
+        # here, starting off like any unset AGS flag), complaining when
+        # the power's off -- and, like the real one, flips it anyway, so
+        # the light comes on with the power. Not the mansion's power: a
+        # timer turns that off (`Flags.powerOn`). The room's light itself
+        # isn't shown (see header).
         lightSwitch = define_object("light>u", {
             name = "light switch",
             default_verb = "verb_use",
+            light_on = false,
             verb_use = function(self):
-                Flags.powerOn = not Flags.powerOn
+                # PlaySound (93) -- not ported, no audio.
+                if not self.light_on and not Flags.powerOn:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                end
+                self.light_on = not self.light_on
                 return nil
             end
         }),

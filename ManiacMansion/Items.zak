@@ -3,9 +3,129 @@
 #  Maniac Mansion Deluxe's inventory items, as `Delores/Items.zak`: an
 #  `Items` table of `define_inventory(...)` entries, each `icon` a frame of
 #  `SpriteSheets/Inventory.json` (built by the Assets repo's
-#  `build_inventory_sheet.py` from the game's own item list). Empty until a
-#  ported scene needs an item.
+#  `build_inventory_sheet.py` from the game's own item list). Only the
+#  items a ported scene needs so far.
+#
+#  The behavior comes from the global script (`tools/decode_global_script.py`
+#  in the Assets repo), whose `inventoryN_*` functions are item N's
+#  handlers. Its numbered flags become fields of the item they belong to.
+#  Not ported: the sounds (`PlaySound`, no audio yet) and `SetCursorMode`
+#  (AGS's own cursor).
 #
 # ----------------------------------------------------------------------------
 
-const Items = {}
+const Items = {
+    # Real item 8, `flashlight>u`. `batteries_in` is flag 185 (none, old,
+    # new), as the batteries item inside; `on` is flag 198, its icon
+    # sprite 93 or 94 (`SetInvItemPic(8, 93 + on)`).
+    flashlight = define_inventory("flashlight", {
+        name = "flashlight",
+        batteries_in = nil,
+        on = false,
+
+        icon = function(self):
+            if self.on:
+                return "flashlight_on"
+            end
+            return "flashlight"
+        end,
+
+        # Real `inventory8_d`.
+        verb_look_at = function(self):
+            if self.batteries_in == nil:
+                Actor.say_line(Actor.current(), "It needs batteries.")
+            else if self.batteries_in == Items.old_batteries:
+                if Items.old_batteries.dead:
+                    Actor.say_line(Actor.current(), "Looks like the batteries went dead.")
+                else:
+                    Actor.say_line(Actor.current(), "I doubt these would last long.")
+                end
+            else:
+                Actor.say_line(Actor.current(), "I think they're new.")
+            end
+            return nil
+        end,
+
+        # Real `inventory8_a` (`A_USE`): switches it on or off.
+        verb_use = function(self):
+            if self.batteries_in == nil:
+                Actor.say_line(Actor.current(), "It needs batteries.")
+            else if self.batteries_in == Items.old_batteries and Items.old_batteries.dead:
+                Actor.say_line(Actor.current(), "Looks like the batteries went dead.")
+            else:
+                self.on = not self.on
+            end
+            return nil
+        end,
+
+        # Real `inventory8_c` (`A_OPEN`): takes the batteries out. Like the
+        # real one, it leaves a lit flashlight lit.
+        can_open = function(self, noun2 = nil):
+            return self.batteries_in != nil
+        end,
+        verb_open = function(self):
+            pickup_object(self.batteries_in, Actor.current(), true)
+            self.batteries_in = nil
+            return nil
+        end,
+
+        # Real `inventory8_b` (an item used on the flashlight), for both
+        # kinds of batteries: in they go, and the ones already inside come
+        # back out, switching the flashlight off.
+        put_in = function(self, batteries):
+            remove_inventory(batteries)
+            if self.batteries_in != nil:
+                pickup_object(self.batteries_in, Actor.current(), true)
+                self.on = false
+            end
+            self.batteries_in = batteries
+            return nil
+        end
+    }),
+
+    # Real item 13, `batteries`.
+    batteries = define_inventory("batteries", {
+        name = "batteries",
+        icon = "batteries",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I think they're new.")
+            return nil
+        end,
+        can_drop_in = function(self, noun2 = nil):
+            return noun2 == Items.flashlight
+        end,
+        verb_drop_in = function(self, noun2):
+            Items.flashlight.put_in(Items.flashlight, self)
+            return nil
+        end
+    }),
+
+    # Real item 10, `old batteries`. `dead` is flag 320: they ran out
+    # while fixing Room24's wires.
+    old_batteries = define_inventory("old_batteries", {
+        name = "old batteries",
+        icon = "old_batteries",
+        dead = false,
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I doubt these would last long.")
+            return nil
+        end,
+        can_drop_in = function(self, noun2 = nil):
+            return noun2 == Items.flashlight
+        end,
+        verb_drop_in = function(self, noun2):
+            Items.flashlight.put_in(Items.flashlight, self)
+            return nil
+        end
+    }),
+
+    # Real item 22, `tools`. They fix Room24's wires (its `verb_repair`).
+    tools = define_inventory("tools", {
+        name = "tools",
+        icon = "tools",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a box of tools.")
+            return nil
+        end
+    })
+}

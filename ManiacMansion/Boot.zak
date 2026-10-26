@@ -38,30 +38,23 @@ include("Items.zak")
 #  slot numbers (matching this project's own preference for descriptive
 #  names over magic numbers elsewhere, e.g. direction/reach constants).
 #
-#  NEW, PROPOSED, NOT YET AGREED: DeloresDev's own Zak port has nothing
-#  like this (every scene's own state lives on its objects/actors, nothing
-#  spans scenes) -- `Room24.zak` is the first content that actually needs
-#  cross-scene state, so this is this port's own best first answer, not
-#  an established convention to copy elsewhere without review. A plain
-#  top-level `let` table, included before any scene, is enough for Zak's
-#  own "one shared world frame" rule (`Boot.zak`'s own doc on this) to make
-#  it visible everywhere as `Flags.<name>` -- no new engine mechanism
-#  needed, just a place to put the fields as rooms actually need them.
+#  Settled (`design/Maniac.md`): the same answer as `Delores/Globals.zak`'s
+#  plain globals, here in one table, included before any scene, so every
+#  scene sees `Flags.<name>` -- no engine mechanism, fields added as rooms
+#  need them.
 #
-#  Named here, not per-flag-number-ported: only the two `Room24.zak` (the
-#  first scene content) genuinely needs are listed. `powerOn` is AGS flag
-#  199 (read identically -- "it's dark"/"the power's off" -- by 12
-#  different rooms); `wiresFixed` is AGS flag 208 (set by Room24, read by
-#  Room11, not ported yet). Every other `GetGlobalInt` number seen so far
-#  turned out to be scene-local once checked against every extracted room
-#  script (confirmed by grep, not assumed) -- those become plain `self`
-#  fields on whichever scene/object actually owns them instead, same as
-#  any other scene-local state.
+#  Only flags that span rooms go here. `powerOn` is AGS flag 199 (read
+#  by 12 rooms -- "it's dark"/"the power's off"), on at the start
+#  (`game_start`) until a timer in `repeatedly_execute` cuts it, which
+#  Room19 starts -- not ported, so the power never goes off yet.
+#  `wiresFixed` is AGS flag 208 (set by Room24, read by Room11). A flag
+#  that belongs to one thing becomes that thing's field instead (the
+#  flashlight's 185/198/320, `Items.zak`).
 #
 # ----------------------------------------------------------------------------
 
 let Flags = {
-    powerOn = false,
+    powerOn = true,
     wiresFixed = false
 }
 
@@ -82,11 +75,35 @@ end
 
 include("Scenes/Room24.zak")
 
+# Debug scenarios, as `Delores/Boot.zak`'s: set `DEBUG_SCENARIO` to one of
+# the names `start_debug_scenario` knows to start the game in that state,
+# to try a puzzle without playing up to it; `nil` plays the game normally.
+#
+# "Fix the wires": the power off, which nothing ported can do yet, and
+# everything Room24's wires need.
+const DEBUG_SCENARIO = nil
+
+let start_debug_scenario = function(name):
+    if name == "Fix the wires":
+        Flags.powerOn = false
+        pickup_object(Items.tools, Dave, true)
+        pickup_object(Items.flashlight, Dave, true)
+        pickup_object(Items.batteries, Dave, true)
+        pickup_object(Items.old_batteries, Dave, true)
+    else:
+        Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
+    end
+    return nil
+end
+
 let main = function():
     print("ManiacMansion/Boot.zak: main() running...")
     defineDave()
     Actor.select(Dave)
     defineRoom24()
+    if DEBUG_SCENARIO != nil:
+        start_debug_scenario(DEBUG_SCENARIO)
+    end
     Scene.enter_from(Room24.hatch)
     return nil
 end

@@ -173,15 +173,17 @@ soundTable =
 yacks : List ( String, String )
 yacks =
     [ ( "Chuckie", "Yacks/Chuckie.yack" )
+    , ( "Coroner", "Yacks/Coroner.yack" )
     , ( "Dave", "Yacks/Dave.yack" )
     , ( "Lenore", "Yacks/Lenore.yack" )
     , ( "Leonard", "Yacks/Leonard.yack" )
     , ( "Natalie", "Yacks/Natalie.yack" )
     , ( "Sandy", "Yacks/Sandy.yack" )
+    , ( "Sheriff", "Yacks/Sheriff.yack" )
     , ( "Willie", "Yacks/Willie.yack" )
     ]
 
 
 totalFiles : Int
 totalFiles =
-    128
+    130

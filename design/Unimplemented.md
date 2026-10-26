@@ -47,6 +47,16 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** Resolving the time-based waits first, then checking every join against the threads that are left, until nothing changes within the tick. Nothing ported depends on it: DeloresDev's own `threadrunning` is only ever a check inside an `if`, never a wait.
 
+### Walking to a character with no use position
+
+**What it is.** TWP walks an actor to a character (`Object::walk`, `object.cpp:839-870`) and stops short of it, 30 px to the side or 15 px above or below, depending on where it comes from. DeloresDev's verbs walk to the noun itself (`execSentence`, `SystemHelpers.dinky:705-709`, `actorWalkTo(actor, noun1)`), so every verb on a character gets that distance.
+
+**Where Delores hits it.** The Sheriff, the only character Delores talks to who has no use position (DeloresDev never gives him one, `actorUsePos`). Talking to him, Delores walks onto his feet, behind his desk, and stands overlapping him.
+
+**What we do.** `Engine.Actor.approach` stops short as TWP does, but only when `Actor.walk_to` is given the character. `exec_sentence` (`SystemHelpers.zak`) walks to `Actor.use_position(place)` as a point, which for a character with no use position set is its own feet.
+
+**What it takes.** `exec_sentence` walking to the noun itself (`Actor.walk_to(actor, place)`), so the engine picks the use position or the approach, and checking that the verb still runs on arrival (`Game.on_actor_arrived`) and faces the use direction.
+
 ## Unimplemented
 
 ### Specks of dust (`createObject`)
@@ -122,6 +132,18 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 
 - A native setting `useLighting` directly on the actor in the game, shaped like `Actor.set_visible` and `Actor.set_interactive`, for characters and objects alike (say `Actor.set_lit(object, lit)`, after TWP's `objectLit`).
 - Uncommenting the two calls, and checking the chair against the fire's light in both scenes.
+
+### Fast walking (`actorFastWalk`)
+
+**Priority: low.** One walk, the Coroner's, at his usual speed.
+
+**What it is.** DeloresDev's `actorFastWalk(actor, state)` makes an actor walk faster, the same speed-up as the player's double click.
+
+**Where Delores uses it.** The Coroner hurrying out of his office to see the Sheriff (`Coroner.yack:69-75`).
+
+**What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalk`), with no native.
+
+**What it takes.** A native over it, say `Actor.set_fast_walk(actor, fast)`, and the two calls in the Coroner's walk-out.
 
 ### Camera bounds (`room_bounds`)
 

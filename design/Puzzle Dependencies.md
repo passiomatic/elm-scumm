@@ -110,10 +110,10 @@ flowchart TB
     %% ---------- Seeing double ----------
     KEY["Distract the Sheriff (open drawers, radio on),<br/>take the jail key; it only appears<br/>while seeing_double is an active story<br/><i>SheriffsOffice</i>"]:::done
     UNLOCK["Unlock the jail door"]:::done
-    ASK["Talk to the Sheriff until he asks you<br/>to fetch the Coroner"]:::todo
+    ASK["Talk to the Sheriff until he asks you<br/>to fetch the Coroner"]:::done
     LURE["Radio on: the Sheriff goes into the jail<br/>to turn it off; close the door on him"]:::done
-    FETCH["Tell the Coroner the Sheriff wants him<br/><i>CoronersOffice</i>"]:::todo
-    DOUBLE["Back in the office: Sheriff and Coroner<br/>argue through the bars"]:::todo
+    FETCH["Tell the Coroner the Sheriff wants him<br/><i>CoronersOffice</i>"]:::done
+    DOUBLE["Back in the office: Sheriff and Coroner<br/>argue through the bars"]:::done
     KEY --> UNLOCK --> LURE
     ASK -- "before he's locked in" --> LURE
     LURE --> FETCH --> DOUBLE
@@ -140,7 +140,7 @@ flowchart TB
         S_POVERTY{{"poverty"}}:::todo
         S_DEADLANG{{"dead_languages"}}:::todo
         S_BIRDEYE{{"birdeye_view"}}:::todo
-        S_DOUBLE{{"seeing_double"}}:::todo
+        S_DOUBLE{{"seeing_double"}}:::partial
         S_CLEANING{{"cleaning_up"}}:::todo
     end
 
@@ -230,20 +230,20 @@ These need the subject's scene and the story to be active, nothing else.
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
-- in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there. Asking him to fetch the Coroner, and the two arguing through the bars, are in their yacks.
+- in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`, as DeloresDev does when the intro is skipped; the Nickel's file cabinet and door are ported, but only reached once the intro is;
 - the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
 - the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 22 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
+- 23 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending; see `design/Close-ups.md`).
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
-- **Yacks:** Natalie's turn-in and the Sheriff/Coroner errand are dialogue. Sandy's glass, Leonard's letter, Natalie's stamps and film, and Lenore's job are ported.
+- **Yacks:** Natalie's turn-in is the only dialogue step left. Sandy's glass, Leonard's letter, Natalie's stamps and film, Lenore's job and the Sheriff/Coroner errand are ported.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 
 ## Not in the chart

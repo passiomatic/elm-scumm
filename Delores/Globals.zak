@@ -5,8 +5,8 @@
 #  declared once, so scenes, actors and yacks share them.
 #
 #  Not ported yet: the rest of `Globals.dinky`, which arrives with the
-#  code that reads it. That includes `hasHeardAbout` and
-#  `GLOBAL(heard_about_count)`, which only the yacks read.
+#  code that reads it. That includes `GLOBAL(heard_about_count)`, which
+#  only Morena's yack reads.
 #
 # ----------------------------------------------------------------------------
 
@@ -41,6 +41,20 @@ let knows_about_invicted = false
 # about the teller job.
 let heard_about_job = false
 
+# Real `YACK(a_reno_counter)` (`Sheriff.yack`) and `YACK(a_who_counter)`
+# (`Coroner.yack`): how far Delores has teased each about his catchphrase.
+let a_reno_counter = 0
+let a_who_counter = 0
+
+# Real `YACK(asked_for_coroner_time)` and `YACK(told_coroner_time)`, the
+# seeing double puzzle's clock (`Game.time()`, 0 for not yet): when the
+# Sheriff asked Delores to fetch the Coroner (`Sheriff.yack`), and when
+# the Coroner went over to him (`Coroner.yack`). CityHall and the
+# SheriffsOffice read them; `SheriffsOffice.reset_sheriff_coroner_puzzle`
+# zeroes them.
+let asked_for_coroner_time = 0
+let told_coroner_time = 0
+
 # Real `GLOBAL(heard_about)` (`Globals.dinky:33`): the clues Delores has
 # come across.
 let heard_about_subjects = []
@@ -58,4 +72,10 @@ let heard_about = function(subject, force = false):
         Array.push(heard_about_subjects, subject)
     end
     return nil
+end
+
+# Real `hasHeardAbout(subject)` (`Globals.dinky:21-23`). The Sheriff's and
+# the Coroner's yacks check it.
+let has_heard_about = function(subject):
+    return subject in heard_about_subjects
 end

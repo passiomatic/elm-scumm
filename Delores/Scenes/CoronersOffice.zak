@@ -10,9 +10,10 @@
 #  certificate, the three drawers (the third look in one finds Boris's
 #  autopsy report), the Coroner's place, the music and the ambience.
 #
+#  Talking to the Coroner is his yack (`Yacks/Coroner.yack`), which can
+#  send him over to the SheriffsOffice.
+#
 #  Not ported, and why:
-#    - talking to the Coroner: his dialogue is a yack, and yacks aren't
-#      ported. He says nothing yet (`Actors.zak`).
 #    - `enter`'s reset of the Sheriff/Coroner puzzle: commented out in the
 #      real game too.
 #

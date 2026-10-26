@@ -63,6 +63,14 @@ Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
 Actor.place_at(Guard, Lobby, { x = 210, y = 140 })
 ```
 
+## Actor.remove(actor)
+
+Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place_at` puts it somewhere again.
+
+```
+Actor.remove(Guard)   # gone on his break
+```
+
 ## Actor.in_scene(actor, scene)
 
 True if `actor` is in `scene`.

@@ -26,7 +26,8 @@
       "room9_736"
      ]
     }
-   ]
+   ],
+   "zOrder": 79
   },
   {
    "name": "object1",
@@ -46,7 +47,8 @@
       "room9_169"
      ]
     }
-   ]
+   ],
+   "zOrder": 79
   },
   {
    "name": "object2",
@@ -55,7 +57,7 @@
     "x": 573.5,
     "y": 18.5
    },
-   "zOrder": 155,
+   "zOrder": 45,
    "animations": [
     {
      "name": "default",

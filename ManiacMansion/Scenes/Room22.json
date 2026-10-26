@@ -15,7 +15,7 @@
     "x": 39.0,
     "y": 85.0
    },
-   "zOrder": 17,
+   "zOrder": 183,
    "animations": [
     {
      "name": "default",
@@ -38,7 +38,7 @@
     "width": 25,
     "height": 98
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -55,7 +55,7 @@
     "x": 337.0,
     "y": 84.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -82,7 +82,7 @@
     "width": 24,
     "height": 37
    },
-   "zOrder": 10,
+   "zOrder": 190,
    "animations": [
     {
      "name": "default",

@@ -22,7 +22,8 @@
       "room16_175"
      ]
     }
-   ]
+   ],
+   "zOrder": 59
   },
   {
    "name": "cassette tape",
@@ -37,7 +38,7 @@
     "width": 16,
     "height": 8
    },
-   "zOrder": 83,
+   "zOrder": 117,
    "animations": [
     {
      "name": "default",
@@ -64,7 +65,7 @@
     "width": 16,
     "height": 8
    },
-   "zOrder": 79,
+   "zOrder": 121,
    "animations": [
     {
      "name": "default",
@@ -98,7 +99,8 @@
       "room16_629"
      ]
     }
-   ]
+   ],
+   "zOrder": 123
   },
   {
    "name": "yellow key",
@@ -120,7 +122,8 @@
       "room16_633"
      ]
     }
-   ]
+   ],
+   "zOrder": 115
   },
   {
    "name": "record",
@@ -142,7 +145,8 @@
       "room16_632"
      ]
     }
-   ]
+   ],
+   "zOrder": 123
   },
   {
    "name": "cassette tape",
@@ -168,7 +172,8 @@
       "room16_631"
      ]
     }
-   ]
+   ],
+   "zOrder": 86
   },
   {
    "name": "object7",
@@ -190,7 +195,8 @@
       "room16_26"
      ]
     }
-   ]
+   ],
+   "zOrder": 151
   },
   {
    "name": "object8",

@@ -51,7 +51,8 @@
       "room41_38"
      ]
     }
-   ]
+   ],
+   "zOrder": 59
   },
   {
    "name": "object1",
@@ -60,7 +61,7 @@
     "x": 168.0,
     "y": 83.5
    },
-   "zOrder": 168,
+   "zOrder": 32,
    "animations": [
     {
      "name": "default",

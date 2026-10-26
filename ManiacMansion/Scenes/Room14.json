@@ -26,7 +26,8 @@
       "room14_176"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object1",
@@ -46,7 +47,8 @@
       "room14_176"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object2",
@@ -66,7 +68,8 @@
       "room14_176"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object3",
@@ -86,7 +89,8 @@
       "room14_176"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object4",
@@ -95,7 +99,7 @@
     "x": 600.5,
     "y": 86.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",

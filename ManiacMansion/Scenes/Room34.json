@@ -15,7 +15,7 @@
     "x": 40.0,
     "y": 87.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -36,7 +36,7 @@
     "x": 601.0,
     "y": 83.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -74,7 +74,8 @@
       "room34_539"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "radiation suit",
@@ -89,7 +90,7 @@
     "width": 22,
     "height": 67
    },
-   "zOrder": 129,
+   "zOrder": 71,
    "animations": [
     {
      "name": "default",
@@ -110,7 +111,7 @@
     "x": 300.0,
     "y": 57.0
    },
-   "zOrder": 154,
+   "zOrder": 46,
    "animations": [
     {
      "name": "default",
@@ -144,7 +145,8 @@
       "room34_949"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "Pepsi machine",

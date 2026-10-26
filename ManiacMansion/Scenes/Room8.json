@@ -15,7 +15,7 @@
     "x": 31.0,
     "y": 76.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -49,7 +49,8 @@
       "room8_424"
      ]
     }
-   ]
+   ],
+   "zOrder": 125
   },
   {
    "name": "cassette tape",
@@ -75,7 +76,8 @@
       "room8_425"
      ]
     }
-   ]
+   ],
+   "zOrder": 94
   },
   {
    "name": "old record",
@@ -90,7 +92,7 @@
     "width": 18,
     "height": 6
    },
-   "zOrder": 156,
+   "zOrder": 44,
    "animations": [
     {
      "name": "default",
@@ -113,7 +115,7 @@
     "width": 12,
     "height": 24
    },
-   "zOrder": 140,
+   "zOrder": 60,
    "animations": [
     {
      "name": "default",
@@ -153,7 +155,8 @@
       "room8_424"
      ]
     }
-   ]
+   ],
+   "zOrder": 125
   },
   {
    "name": "object6",
@@ -173,7 +176,8 @@
       "room8_682"
      ]
     }
-   ]
+   ],
+   "zOrder": 112
   },
   {
    "name": "dummy",
@@ -199,7 +203,8 @@
       "room8_763"
      ]
     }
-   ]
+   ],
+   "zOrder": 125
   },
   {
    "name": "door>v",

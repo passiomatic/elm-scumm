@@ -15,7 +15,7 @@
     "x": 508.5,
     "y": 73.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -32,7 +32,7 @@
     "x": 141.5,
     "y": 72.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -59,7 +59,7 @@
     "width": 70,
     "height": 90
    },
-   "zOrder": 121,
+   "zOrder": 79,
    "animations": [
     {
      "name": "default",
@@ -99,7 +99,8 @@
       "room32_534"
      ]
     }
-   ]
+   ],
+   "zOrder": 118
   },
   {
    "name": "bottom padlock",
@@ -121,7 +122,8 @@
       "room32_536"
      ]
     }
-   ]
+   ],
+   "zOrder": 86
   },
   {
    "name": "badge",
@@ -136,7 +138,7 @@
     "width": 12,
     "height": 4
    },
-   "zOrder": 6,
+   "zOrder": 194,
    "animations": [
     {
      "name": "default",
@@ -157,7 +159,7 @@
     "x": 43.5,
     "y": 80.0
    },
-   "zOrder": 4,
+   "zOrder": 196,
    "animations": [
     {
      "name": "default",

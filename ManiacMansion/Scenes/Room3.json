@@ -21,7 +21,7 @@
     "width": 57,
     "height": 125
    },
-   "zOrder": 15,
+   "zOrder": 185,
    "animations": [
     {
      "name": "default",
@@ -52,7 +52,8 @@
       "room3_149"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object2",
@@ -74,7 +75,8 @@
       "room3_955"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "door",
@@ -100,7 +102,8 @@
       "room3_153"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "object4",
@@ -126,7 +129,8 @@
       "room3_154"
      ]
     }
-   ]
+   ],
+   "zOrder": 59
   },
   {
    "name": "front door>v",

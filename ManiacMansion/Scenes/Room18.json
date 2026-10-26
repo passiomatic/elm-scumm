@@ -22,7 +22,8 @@
       "room18_641"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "painting",
@@ -44,7 +45,8 @@
       "room18_640"
      ]
     }
-   ]
+   ],
+   "zOrder": 96
   },
   {
    "name": "wall safe>o",
@@ -70,7 +72,8 @@
       "room18_637"
      ]
     }
-   ]
+   ],
+   "zOrder": 112
   },
   {
    "name": "painting>c",
@@ -96,7 +99,8 @@
       "room18_636"
      ]
     }
-   ]
+   ],
+   "zOrder": 100
   },
   {
    "name": "wall safe>c",
@@ -111,7 +115,7 @@
     "width": 47,
     "height": 40
    },
-   "zOrder": 106,
+   "zOrder": 94,
    "animations": [
     {
      "name": "default",
@@ -145,7 +149,8 @@
       "room18_638"
      ]
     }
-   ]
+   ],
+   "zOrder": 107
   },
   {
    "name": "sealed envelope",
@@ -160,7 +165,7 @@
     "width": 8,
     "height": 15
    },
-   "zOrder": 118,
+   "zOrder": 82,
    "animations": [
     {
      "name": "default",

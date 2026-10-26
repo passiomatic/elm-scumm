@@ -15,7 +15,7 @@
     "x": 36.0,
     "y": 96.0
    },
-   "zOrder": 30,
+   "zOrder": 170,
    "animations": [
     {
      "name": "default",
@@ -43,7 +43,8 @@
       "room36_229"
      ]
     }
-   ]
+   ],
+   "zOrder": 110
   },
   {
    "name": "puddle of developer",
@@ -58,7 +59,7 @@
     "width": 44,
     "height": 7
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",

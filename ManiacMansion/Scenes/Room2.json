@@ -34,7 +34,8 @@
       "room2_138"
      ]
     }
-   ]
+   ],
+   "zOrder": 89
   },
   {
    "name": "mailbox>v",
@@ -62,7 +63,8 @@
       "room2_140"
      ]
     }
-   ]
+   ],
+   "zOrder": 88
   },
   {
    "name": "grating>o",
@@ -88,7 +90,8 @@
       "room2_141"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "door mat",
@@ -103,7 +106,7 @@
     "width": 92,
     "height": 7
    },
-   "zOrder": 7,
+   "zOrder": 193,
    "animations": [
     {
      "name": "default",
@@ -141,7 +144,8 @@
       "room2_144"
      ]
     }
-   ]
+   ],
+   "zOrder": 105
   },
   {
    "name": "door mat",
@@ -156,7 +160,7 @@
     "width": 88,
     "height": 6
    },
-   "zOrder": 8,
+   "zOrder": 192,
    "animations": [
     {
      "name": "default",
@@ -190,7 +194,8 @@
       "room2_200"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "package",
@@ -222,7 +227,8 @@
       "room2_217"
      ]
     }
-   ]
+   ],
+   "zOrder": 56
   },
   {
    "name": "undeveloped film",
@@ -248,7 +254,8 @@
       "room2_219"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "stamps",
@@ -263,7 +270,7 @@
     "width": 6,
     "height": 4
    },
-   "zOrder": 150,
+   "zOrder": 50,
    "animations": [
     {
      "name": "default",
@@ -290,7 +297,7 @@
     "width": 5,
     "height": 7
    },
-   "zOrder": 163,
+   "zOrder": 37,
    "animations": [
     {
      "name": "default",
@@ -317,7 +324,7 @@
     "width": 5,
     "height": 7
    },
-   "zOrder": 160,
+   "zOrder": 40,
    "animations": [
     {
      "name": "default",
@@ -344,7 +351,7 @@
     "width": 22,
     "height": 8
    },
-   "zOrder": 14,
+   "zOrder": 186,
    "animations": [
     {
      "name": "default",

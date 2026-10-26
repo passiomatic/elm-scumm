@@ -15,7 +15,7 @@
     "x": 33.0,
     "y": 80.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -32,7 +32,7 @@
     "x": 441.0,
     "y": 79.5
    },
-   "zOrder": 17,
+   "zOrder": 183,
    "animations": [
     {
      "name": "default",
@@ -72,7 +72,8 @@
       "room20_462"
      ]
     }
-   ]
+   ],
+   "zOrder": 72
   },
   {
    "name": "Hunk-O-Matic Machine (TM)",
@@ -100,7 +101,8 @@
       "room20_464"
      ]
     }
-   ]
+   ],
+   "zOrder": 74
   },
   {
    "name": "pillow",
@@ -115,7 +117,7 @@
     "width": 18,
     "height": 12
    },
-   "zOrder": 129,
+   "zOrder": 71,
    "animations": [
     {
      "name": "default",
@@ -142,7 +144,7 @@
     "width": 17,
     "height": 18
    },
-   "zOrder": 129,
+   "zOrder": 71,
    "animations": [
     {
      "name": "default",

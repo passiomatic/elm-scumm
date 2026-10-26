@@ -22,7 +22,8 @@
       "room24_187"
      ]
     }
-   ]
+   ],
+   "zOrder": 65
   },
   {
    "name": "wires",
@@ -53,7 +54,8 @@
     "x": -1.0,
     "y": 34.5
    },
-   "useDirection": "Back"
+   "useDirection": "Back",
+   "zOrder": 96
   },
   {
    "name": "boarded up window",
@@ -79,7 +81,8 @@
       "room24_867"
      ]
     }
-   ]
+   ],
+   "zOrder": 111
   },
   {
    "name": "dummy",
@@ -105,7 +108,8 @@
       "room24_866"
      ]
     }
-   ]
+   ],
+   "zOrder": 101
   },
   {
    "name": "hatch>v",

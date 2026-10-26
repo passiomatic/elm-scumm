@@ -15,7 +15,7 @@
     "x": 31.0,
     "y": 83.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -47,7 +47,8 @@
       "room31_678"
      ]
     }
-   ]
+   ],
+   "zOrder": 104
   },
   {
    "name": "fuse box",
@@ -69,7 +70,8 @@
       "room31_679"
      ]
     }
-   ]
+   ],
+   "zOrder": 104
   },
   {
    "name": "object3",
@@ -78,7 +80,7 @@
     "x": 584.0,
     "y": 19.0
    },
-   "zOrder": 149,
+   "zOrder": 51,
    "animations": [
     {
      "name": "default",
@@ -108,7 +110,8 @@
       "room31_770"
      ]
     }
-   ]
+   ],
+   "zOrder": 117
   },
   {
    "name": "door>v",

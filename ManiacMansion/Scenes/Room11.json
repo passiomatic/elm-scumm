@@ -15,7 +15,7 @@
     "x": 124.5,
     "y": 73.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -51,7 +51,8 @@
       "room11_662"
      ]
     }
-   ]
+   ],
+   "zOrder": 83
   },
   {
    "name": "quarter",
@@ -66,7 +67,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 117,
+   "zOrder": 83,
    "animations": [
     {
      "name": "default",
@@ -106,7 +107,8 @@
       "room11_665"
      ]
     }
-   ]
+   ],
+   "zOrder": 86
   },
   {
    "name": "quarter",
@@ -121,7 +123,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 123,
+   "zOrder": 77,
    "animations": [
     {
      "name": "default",
@@ -161,7 +163,8 @@
       "room11_667"
      ]
     }
-   ]
+   ],
+   "zOrder": 83
   },
   {
    "name": "quarter",
@@ -176,7 +179,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 120,
+   "zOrder": 80,
    "animations": [
     {
      "name": "default",
@@ -216,7 +219,8 @@
       "room11_669"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "quarter",
@@ -231,7 +235,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 120,
+   "zOrder": 80,
    "animations": [
     {
      "name": "default",
@@ -271,7 +275,8 @@
       "room11_671"
      ]
     }
-   ]
+   ],
+   "zOrder": 83
   },
   {
    "name": "quarter",
@@ -286,7 +291,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 120,
+   "zOrder": 80,
    "animations": [
     {
      "name": "default",
@@ -326,7 +331,8 @@
       "room11_673"
      ]
     }
-   ]
+   ],
+   "zOrder": 83
   },
   {
    "name": "quarter",
@@ -341,7 +347,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 120,
+   "zOrder": 80,
    "animations": [
     {
      "name": "default",

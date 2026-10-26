@@ -15,7 +15,7 @@
     "x": 41.0,
     "y": 84.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -32,7 +32,7 @@
     "x": 433.0,
     "y": 83.0
    },
-   "zOrder": 15,
+   "zOrder": 185,
    "animations": [
     {
      "name": "default",
@@ -72,7 +72,8 @@
       "room35_232"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "door>v",

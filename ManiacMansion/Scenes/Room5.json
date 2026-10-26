@@ -15,7 +15,7 @@
     "x": 46.5,
     "y": 80.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -51,7 +51,8 @@
       "room5_453"
      ]
     }
-   ]
+   ],
+   "zOrder": 78
   },
   {
    "name": "loose panel",
@@ -79,7 +80,8 @@
       "room5_455"
      ]
     }
-   ]
+   ],
+   "zOrder": 96
   },
   {
    "name": "cassette tape",
@@ -94,7 +96,7 @@
     "width": 11,
     "height": 5
    },
-   "zOrder": 106,
+   "zOrder": 94,
    "animations": [
     {
      "name": "default",
@@ -115,7 +117,7 @@
     "x": 289.0,
     "y": 103.0
    },
-   "zOrder": 148,
+   "zOrder": 52,
    "animations": [
     {
      "name": "default",

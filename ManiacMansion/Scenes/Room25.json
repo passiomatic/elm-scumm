@@ -15,7 +15,7 @@
     "x": 39.0,
     "y": 83.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -32,7 +32,7 @@
     "x": 601.0,
     "y": 83.5
    },
-   "zOrder": 14,
+   "zOrder": 186,
    "animations": [
     {
      "name": "default",
@@ -64,7 +64,8 @@
       "room25_220"
      ]
     }
-   ]
+   ],
+   "zOrder": 125
   },
   {
    "name": "chainsaw",
@@ -86,7 +87,8 @@
       "room25_221"
      ]
     }
-   ]
+   ],
+   "zOrder": 113
   },
   {
    "name": "object4",
@@ -106,7 +108,8 @@
       "room25_222"
      ]
     }
-   ]
+   ],
+   "zOrder": 86
   },
   {
    "name": "flashlight",
@@ -128,7 +131,8 @@
       "room25_393"
      ]
     }
-   ]
+   ],
+   "zOrder": 109
   },
   {
    "name": "object6",
@@ -148,7 +152,8 @@
       "room25_394"
      ]
     }
-   ]
+   ],
+   "zOrder": 111
   },
   {
    "name": "cheese",
@@ -163,7 +168,7 @@
     "width": 14,
     "height": 10
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",
@@ -190,7 +195,7 @@
     "width": 11,
     "height": 10
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",
@@ -217,7 +222,7 @@
     "width": 15,
     "height": 11
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",
@@ -244,7 +249,7 @@
     "width": 8,
     "height": 11
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",
@@ -271,7 +276,7 @@
     "width": 17,
     "height": 13
    },
-   "zOrder": 119,
+   "zOrder": 81,
    "animations": [
     {
      "name": "default",
@@ -298,7 +303,7 @@
     "width": 8,
     "height": 11
    },
-   "zOrder": 82,
+   "zOrder": 118,
    "animations": [
     {
      "name": "default",
@@ -331,7 +336,7 @@
     "width": 8,
     "height": 15
    },
-   "zOrder": 80,
+   "zOrder": 120,
    "animations": [
     {
      "name": "default",
@@ -358,7 +363,7 @@
     "width": 21,
     "height": 8
    },
-   "zOrder": 81,
+   "zOrder": 119,
    "animations": [
     {
      "name": "default",

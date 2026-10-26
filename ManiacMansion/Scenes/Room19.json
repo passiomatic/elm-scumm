@@ -15,7 +15,7 @@
     "x": 235.0,
     "y": 70.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -38,7 +38,7 @@
     "width": 38,
     "height": 17
    },
-   "zOrder": 149,
+   "zOrder": 51,
    "animations": [
     {
      "name": "default",
@@ -67,7 +67,7 @@
     "width": 21,
     "height": 8
    },
-   "zOrder": 85,
+   "zOrder": 115,
    "animations": [
     {
      "name": "default",
@@ -90,7 +90,7 @@
     "width": 7,
     "height": 8
    },
-   "zOrder": 27,
+   "zOrder": 173,
    "animations": [
     {
      "name": "default",
@@ -113,7 +113,7 @@
     "width": 4,
     "height": 3
    },
-   "zOrder": 175,
+   "zOrder": 25,
    "animations": [
     {
      "name": "default",
@@ -140,7 +140,7 @@
     "width": 4,
     "height": 3
    },
-   "zOrder": 176,
+   "zOrder": 24,
    "animations": [
     {
      "name": "default",
@@ -167,7 +167,7 @@
     "width": 4,
     "height": 3
    },
-   "zOrder": 169,
+   "zOrder": 31,
    "animations": [
     {
      "name": "default",

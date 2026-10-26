@@ -15,7 +15,7 @@
     "x": 23.0,
     "y": 81.5
    },
-   "zOrder": 13,
+   "zOrder": 187,
    "animations": [
     {
      "name": "default",
@@ -43,7 +43,8 @@
       "room27_161"
      ]
     }
-   ]
+   ],
+   "zOrder": 80
   },
   {
    "name": "bottle of developer",
@@ -65,7 +66,8 @@
       "room27_400"
      ]
     }
-   ]
+   ],
+   "zOrder": 165
   },
   {
    "name": "tentacle chow",
@@ -87,7 +89,8 @@
       "room27_401"
      ]
     }
-   ]
+   ],
+   "zOrder": 149
   },
   {
    "name": "canned goods",
@@ -109,7 +112,8 @@
       "room27_402"
      ]
     }
-   ]
+   ],
+   "zOrder": 133
   },
   {
    "name": "fruit drinks",
@@ -131,7 +135,8 @@
       "room27_403"
      ]
     }
-   ]
+   ],
+   "zOrder": 101
   },
   {
    "name": "glass jar",
@@ -171,7 +176,8 @@
       "room27_958"
      ]
     }
-   ]
+   ],
+   "zOrder": 101
   },
   {
    "name": "object7",
@@ -180,7 +186,7 @@
     "x": 200.0,
     "y": 126.5
    },
-   "zOrder": 10,
+   "zOrder": 190,
    "animations": [
     {
      "name": "default",

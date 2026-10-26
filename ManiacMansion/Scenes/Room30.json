@@ -15,7 +15,7 @@
     "x": 43.5,
     "y": 83.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -63,7 +63,8 @@
       "room30_408"
      ]
     }
-   ]
+   ],
+   "zOrder": 63
   },
   {
    "name": "water faucet handle",
@@ -85,7 +86,8 @@
       "room30_421"
      ]
     }
-   ]
+   ],
+   "zOrder": 104
   },
   {
    "name": "object3",
@@ -100,7 +102,7 @@
     "width": 116,
     "height": 39
    },
-   "zOrder": 103,
+   "zOrder": 97,
    "animations": [
     {
      "name": "default",
@@ -127,7 +129,7 @@
     "width": 30,
     "height": 12
    },
-   "zOrder": 106,
+   "zOrder": 94,
    "animations": [
     {
      "name": "default",
@@ -154,7 +156,7 @@
     "width": 18,
     "height": 14
    },
-   "zOrder": 107,
+   "zOrder": 93,
    "animations": [
     {
      "name": "default",

@@ -28,7 +28,8 @@
       "room29_406"
      ]
     }
-   ]
+   ],
+   "zOrder": 62
   },
   {
    "name": "glowing key",
@@ -50,7 +51,8 @@
       "room29_781"
      ]
     }
-   ]
+   ],
+   "zOrder": 57
   },
   {
    "name": "ladder",

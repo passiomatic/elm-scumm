@@ -22,7 +22,8 @@
       "room10_171"
      ]
     }
-   ]
+   ],
+   "zOrder": 88
   },
   {
    "name": "object1",
@@ -42,7 +43,8 @@
       "room10_460"
      ]
     }
-   ]
+   ],
+   "zOrder": 92
   },
   {
    "name": "manuscript",
@@ -57,7 +59,7 @@
     "width": 23,
     "height": 4
    },
-   "zOrder": 124,
+   "zOrder": 76,
    "animations": [
     {
      "name": "default",

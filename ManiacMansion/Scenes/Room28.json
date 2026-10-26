@@ -21,7 +21,7 @@
     "width": 61,
     "height": 61
    },
-   "zOrder": 51,
+   "zOrder": 149,
    "animations": [
     {
      "name": "default",
@@ -42,7 +42,7 @@
     "x": 42.0,
     "y": 91.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -72,7 +72,8 @@
       "room28_405"
      ]
     }
-   ]
+   ],
+   "zOrder": 66
   },
   {
    "name": "pool chair",
@@ -87,7 +88,7 @@
     "width": 42,
     "height": 27
    },
-   "zOrder": 135,
+   "zOrder": 65,
    "animations": [
     {
      "name": "default",
@@ -110,7 +111,7 @@
     "width": 17,
     "height": 19
    },
-   "zOrder": 136,
+   "zOrder": 64,
    "animations": [
     {
      "name": "default",

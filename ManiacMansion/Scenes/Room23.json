@@ -15,7 +15,7 @@
     "x": 282.0,
     "y": 138.5
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -32,7 +32,7 @@
     "x": 221.0,
     "y": 20.5
    },
-   "zOrder": 10,
+   "zOrder": 190,
    "animations": [
     {
      "name": "default",
@@ -56,7 +56,8 @@
       "room23_39"
      ]
     }
-   ]
+   ],
+   "zOrder": 128
   },
   {
    "name": "object3",
@@ -72,7 +73,8 @@
       "room23_42"
      ]
     }
-   ]
+   ],
+   "zOrder": 122
   },
   {
    "name": "coin slot",

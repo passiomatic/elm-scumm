@@ -15,7 +15,7 @@
     "x": 15.5,
     "y": 87.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",
@@ -38,7 +38,7 @@
     "width": 13,
     "height": 3
    },
-   "zOrder": 148,
+   "zOrder": 52,
    "animations": [
     {
      "name": "default",
@@ -66,7 +66,8 @@
       "room17_930"
      ]
     }
-   ]
+   ],
+   "zOrder": 56
   },
   {
    "name": "perfume",
@@ -88,7 +89,8 @@
       "room17_931"
      ]
     }
-   ]
+   ],
+   "zOrder": 105
   },
   {
    "name": "dummy",
@@ -103,7 +105,7 @@
     "width": 8,
     "height": 6
    },
-   "zOrder": 159,
+   "zOrder": 41,
    "animations": [
     {
      "name": "default",

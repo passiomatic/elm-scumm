@@ -15,7 +15,7 @@
     "x": 38.5,
     "y": 79.0
    },
-   "zOrder": 17,
+   "zOrder": 183,
    "animations": [
     {
      "name": "default",
@@ -36,7 +36,7 @@
     "x": 601.0,
     "y": 82.0
    },
-   "zOrder": 16,
+   "zOrder": 184,
    "animations": [
     {
      "name": "default",

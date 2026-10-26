@@ -22,6 +22,14 @@ This engine briefly had the literal-point form too (`Actor.set_use_position(acto
 
 **Decision: stays narrowed, no engine change.** Room24's hatch — the one case that raised this — didn't actually need a *live* point setter either: it needed a one-time authoring correction, which belongs in the scene's own `.json` (done directly, matching this engine's existing precedent, not worked around with a script call). Re-litigate only if a real script someday needs a use position it computes at runtime rather than one already placed in the scene.
 
+### `verb_use_with`/`noun2` (two-object verbs)
+
+Delores already has real, working two-object verb dispatch: `Delores/SystemHelpers.zak`'s `_can_use_with`/`_drop_sentence`/`exec_sentence` (built for dragging inventory items onto a target) end in `_call_verb`, which calls the verb function as `fn(noun1, noun2)` — an explicit second parameter is this engine's own real, shipped convention, proven by Delores's own content (the camera on Chuckie, item drops, …).
+
+What was actually unresolved, and the reason Room24.zak left its wires' `verb_use_with` unported, is narrower: whether `fn(noun1, noun2)` also matches *DeloresDev's own reference source's* calling convention. Two real `.dinky` files gave conflicting evidence (`CoronersOffice.dinky`'s `VERB_OK(loosen)` reads `noun2` as a bare global, never a declared parameter; another file has an always-unused `use_with=null` parameter, hinting every verb might get one silently) — `design/Zak Language Implementation.md` still marks this "not confirmed." `MainStreet.zak`'s port already guessed an explicit parameter once, flagged as a guess; Room24 didn't want to repeat that guess a third time, from a different game's content, before the question settles on its own merits.
+
+**Decision: moot for Maniac.** That open question is about matching DeloresDev's own reference fidelity — irrelevant here, since Maniac already adapts to this engine's existing conventions, not to AGS's or DeloresDev's own source internals (see "Verb UI" below). `fn(noun1, noun2)` isn't a guess from this engine's side; it's the real, tested dispatch every two-object interaction already goes through. Room24's wires can use `verb_use_with = function(self, noun2): ... end`, exactly like Delores's own ported items, whenever the port gets back to it — unblocked, not a design gap.
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).
@@ -29,10 +37,6 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 **Decision: Maniac's interaction model becomes DeloresDev's, not the reverse.** The port carries over AGS's game *logic* (hotspot/object verb responses, the verb vocabulary, room-enter behavior) but not its on-screen *interface* — Maniac Mansion plays through the same floating-verb/floating-text UI Delores already does, same as it already shares the same engine, the same `Actor.define`/`Scene.define`/verb-dispatch machinery, and the same `SystemHelpers.zak`-style helpers. No second UI gets built or maintained.
 
 ## Open
-
-### `verb_use_with`/`noun2` (two-object verbs)
-
-AGS's "use X with Y" dispatch (`UsedAction(A_USE_WITH)`, `noun2`) has no settled Zak equivalent yet — the same open question already flagged in `design/Zak Language Implementation.md`, now blocking real content: Room24's flashlight-on-wires interaction is left unported specifically so porting it doesn't settle this as a side effect.
 
 ### Duplicate object names from extraction
 

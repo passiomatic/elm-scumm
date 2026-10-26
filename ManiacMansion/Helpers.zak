@@ -14,6 +14,46 @@ let point = function(x, y):
     return { x=x, y=y }
 end
 
+# Real `getValue` (`SystemHelpers.dinky:43-49`): a field like `name` may be
+# a plain value or a function computing it (e.g. a glass whose name depends
+# on what it's filled with). Takes the owning table explicitly -- Zak
+# methods get `self` as a parameter, where Dinky closures had `this`.
+let get_value = function(owner, value):
+    if is_function(value):
+        return value(owner)
+    end
+    return value
+end
+
+# ----------------------------------------------------------------------------
+#
+#  Real `ONCE(thing)` (`Defines.dinky:47`, `_once` in
+#  `SystemHelpers.dinky:1173-1178`): `thing` the first time, `default`
+#  every time after, so `Actor.say_line(Delores, "A", once(key, "B"))`
+#  says B only once (`say_line` skips `nil`).
+#
+#  The real one keys each call by its place in the source, `__LOC__` (the
+#  function and the line), which its macro adds for you. Zak has no
+#  macros, so the key is written out, as "Scene.object.verb". A written
+#  key also stays the same when the script around it changes, which a
+#  line number doesn't.
+#
+#  `thing` is worked out before the call either way, as in the real one.
+#  The real one stores the time of the first call; nothing reads it, so
+#  here it's just `true`.
+#
+# ----------------------------------------------------------------------------
+
+let _once_checks = {}
+
+let once = function(key, thing, default = nil):
+    if key in _once_checks:
+        return default
+    end
+    Table.set(_once_checks, key, true)
+    return thing
+end
+
 # ----------------------------------------------------------------------------
 # Constants
 # ----------------------------------------------------------------------------
@@ -36,6 +76,19 @@ const CLOSED = "closed"
 const ON = "on"
 const OFF = "off"
 const GONE = "gone"
+const HERE = "here"
+
+# How a slide is spread over its time (`Actor.set_offset` with a time):
+# even, slow to start, slow to end, or both. DeloresDev's interpolation
+# constants; the engine reads these names (`Engine.Natives.Actor`).
+const LINEAR = "linear"
+const EASE_IN = "ease_in"
+const EASE_OUT = "ease_out"
+const EASE_INOUT = "ease_inout"
+
+# Real `SETTING(flashback_odds)` (`Settings.dinky`): how often a flashback
+# trigger does nothing. Read with `Random.odds`, as the real `randomodds`.
+const FLASHBACK_ODDS = 0.95
 
 # How high an actor reaches for an object (its `reach` field) before a
 # verb runs, and for how long (`Defines.dinky:76-83`); an object with no
@@ -51,7 +104,8 @@ const REACH_HIGH = 3
 # ----------------------------------------------------------------------------
 #
 #  Real `Defines.dinky`'s own COLOR_* block, ported as `"#rrggbbaa"` hex
-#  strings Chosen to match `Engine.Helpers.colorToString`/`stringToColor`'s 
+#  strings, the shape `Color.Extra.parse` reads (`Scene.flash`,
+#  `talk_color`).
 #
 # ----------------------------------------------------------------------------
 

@@ -57,7 +57,7 @@
 #
 #  The hatch's `to_door` points at `Room22.door`, which doesn't exist yet
 #  (Room22 isn't ported) -- a forward reference, the same shape
-#  `SystemHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
+#  `DoorHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
 #  lazy thunk for exactly this reason). Confirmed by cross-referencing
 #  both rooms' real `any_click_on_door_special` calls (shared door id
 #  124, mirrored src/target coordinates) -- *not* assumed: Room24 calls
@@ -93,8 +93,9 @@
 #  not here -- confirmed the hard way: `Actor.usePlace` (`src/Engine/
 #  Actor.elm`) is an Elm-side field populated once from the JSON at
 #  scene-load, never read back out of a Zak `define_object` table (unlike
-#  `self.name`/`Actor.state`, which genuinely are live); Zak has no
-#  exposed setter for it either (`Actor.use_position` only reads). A
+#  `self.name`/`Actor.state`, which genuinely are live), and
+#  `Actor.set_use_position` only copies another placed object's (see
+#  `design/Maniac.md`). A
 #  `usePosition` field placed in this file's own `hatch` table was a
 #  silent no-op, confirmed by testing before this note existed. Every
 #  other door this port touches will need the same real-coordinate fix,
@@ -186,7 +187,7 @@ let defineRoom24 = function():
         # Real hotspot1 ("hatch>v") -- a door to Room22, confirmed
         # reciprocally (see header). `verb_open`/`verb_close`/`verb_use`
         # and the walk-to-open-door dance all come from `is_door` itself
-        # (`Game/SystemHelpers.zak`'s `_base_door`).
+        # (`DoorHelpers.zak`'s `_base_door`).
         #
         # `usePosition` overrides the hotspot's own recorded walk-to point
         # (0,0 -- unwalkable, confirmed by testing: an actor placed there

@@ -1,28 +1,35 @@
 # ----------------------------------------------------------------------------
 #
-#  Maniac Mansion Deluxe's own boot file -- mirrors Game/Boot.zak's exact
+#  Maniac Mansion Deluxe's own boot file -- mirrors Delores/Boot.zak's
 #  shape (same generic helpers included in the same order, a `defineX`
 #  function per actor/scene called from `main()`, scenes entered last) so
-#  the two games stay structurally interchangeable: building either one is
-#  `python3 scripts/manifest.py Game` or `python3 scripts/manifest.py
-#  ManiacMansion` before `make build`, nothing else changes. `Engine.Boot`
-#  itself has no game baked in -- it always fetches whatever `Boot.zak` the
-#  manifest it was built from points at.
+#  the two games stay structurally interchangeable: `make dev GAME=Delores`
+#  or `GAME=ManiacMansion`, nothing else changes. `Engine.Boot` itself has
+#  no game baked in -- it always fetches whatever `Boot.zak` the manifest
+#  it was built from points at.
 #
-#  `Helpers.zak`/`ActorHelpers.zak`/`SystemHelpers.zak`/
-#  `InventoryHelpers.zak` are verbatim copies of `Game/`'s own -- confirmed
-#  game-agnostic before copying (they only *cite* DeloresDev as where the
-#  mechanism was ported from, in comments; no DeloresDev data lives in
-#  them). All of this game's own content -- actors, flags, scenes -- lives
-#  here and under `Scenes/`, same split as `Game/`.
+#  The helper files (`Helpers`, `SoundHelpers`, `ActorHelpers`,
+#  `VerbHelpers`, `SystemHelpers`, `DoorHelpers`, `YackHelpers`,
+#  `IdleHelpers`, `InventoryHelpers`) are copies of Delores's own, synced
+#  wholesale: Maniac adapts to Delores's conventions (`design/Maniac.md`).
+#  The one difference is `SoundHelpers.zak`'s empty `MUSIC_POOLS`. Copy
+#  them again after a `rework` merge changes Delores's. This game's own
+#  content -- sounds, items, flags, actors, scenes -- lives here, in
+#  `Sounds.zak`/`Items.zak` and under `Scenes/`, same split as Delores.
 #
 # ----------------------------------------------------------------------------
 
 include("Helpers.zak")
+include("Sounds.zak")
+include("SoundHelpers.zak")
 include("ActorHelpers.zak")
+include("VerbHelpers.zak")
 include("SystemHelpers.zak")
+include("DoorHelpers.zak")
+include("YackHelpers.zak")
+include("IdleHelpers.zak")
 include("InventoryHelpers.zak")
-include("Inventory.zak")
+include("Items.zak")
 
 # ----------------------------------------------------------------------------
 #

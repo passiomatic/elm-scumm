@@ -23,11 +23,17 @@ sources : List ( String, String )
 sources =
     [ ( "ActorHelpers.zak", "ActorHelpers.zak" )
     , ( "Boot.zak", "Boot.zak" )
+    , ( "DoorHelpers.zak", "DoorHelpers.zak" )
     , ( "Helpers.zak", "Helpers.zak" )
-    , ( "Inventory.zak", "Inventory.zak" )
+    , ( "IdleHelpers.zak", "IdleHelpers.zak" )
     , ( "InventoryHelpers.zak", "InventoryHelpers.zak" )
+    , ( "Items.zak", "Items.zak" )
     , ( "Scenes/Room24.zak", "Scenes/Room24.zak" )
+    , ( "SoundHelpers.zak", "SoundHelpers.zak" )
+    , ( "Sounds.zak", "Sounds.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
+    , ( "VerbHelpers.zak", "VerbHelpers.zak" )
+    , ( "YackHelpers.zak", "YackHelpers.zak" )
     ]
 
 
@@ -97,6 +103,7 @@ spriteSheetData =
     , ( "Dr_Fred", "SpriteSheets/Dr_Fred.json" )
     , ( "Felix", "SpriteSheets/Felix.json" )
     , ( "Green_Tentacle", "SpriteSheets/Green_Tentacle.json" )
+    , ( "Inventory", "SpriteSheets/Inventory.json" )
     , ( "Jeff", "SpriteSheets/Jeff.json" )
     , ( "Mark_Eteer", "SpriteSheets/Mark_Eteer.json" )
     , ( "Meteor", "SpriteSheets/Meteor.json" )
@@ -177,6 +184,7 @@ textures =
     , ( "Dr_Fred", "SpriteSheets/Dr_Fred.png" )
     , ( "Felix", "SpriteSheets/Felix.png" )
     , ( "Green_Tentacle", "SpriteSheets/Green_Tentacle.png" )
+    , ( "Inventory", "SpriteSheets/Inventory.png" )
     , ( "Jeff", "SpriteSheets/Jeff.png" )
     , ( "Mark_Eteer", "SpriteSheets/Mark_Eteer.png" )
     , ( "Meteor", "SpriteSheets/Meteor.png" )
@@ -288,4 +296,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    232
+    240

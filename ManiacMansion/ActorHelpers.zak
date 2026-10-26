@@ -3,7 +3,7 @@
 #  Ported from real DeloresDev source: `_base_actor`/`define_actor` here
 #  match `Scripts/Helpers/ActorHelpers.dinky`'s own `base_actor`/
 #  `_defineActor` -- the function every real `DEFINE_ACTOR(...)` call runs.
-#  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
+#  Used to live hardcoded as Elm string literals in the engine
 #  (a `NativeZakExpr`, the same mechanism `Zak.Math`'s own natives use) --
 #  moved here once this project had a real `include`/`Boot.zak` mechanism to
 #  load it through, matching how the real reference keeps this as ordinary
@@ -12,16 +12,19 @@
 #  `define_actor` builds on `Actor.define` (`Engine.Natives.Actor`), which
 #  puts the character in the game at once, stamps its `_id`, and makes
 #  `name` resolvable as a bare global everywhere else -- so the setters
-#  `define_actor` calls next act on it. Real DeloresDev source settles that
-#  actor *definition* and *creation* are the same script-level act
-#  (`_defineActor` itself calls a real engine native, `createActor(name,
-#  actor, actor?.default_costume)`, right there in the middle of defining
-#  it) -- this mirrors that, just split so only the raw-heap-access half
-#  stays in Elm.
+#  `define_actor` calls next act on it. Real
+#  DeloresDev source settles that actor *definition* and *creation* are the
+#  same script-level act (`_defineActor` itself calls a real engine native,
+#  `createActor(name, actor, actor?.default_costume)`, right there in the
+#  middle of defining it) -- this mirrors that, just split so only the
+#  raw-heap-access half stays in Elm.
 #
 # ----------------------------------------------------------------------------
 
 let _base_actor = {
+    # Marks a table as an actor (`is_actor`), as `define_inventory` marks
+    # an item with `_is_inventory`.
+    _is_actor = true,
     talk_color = "#ffffff",
     enter = function(self): return nil end,
     exit = function(self): return nil end,
@@ -29,6 +32,7 @@ let _base_actor = {
         Actor.hide_layer(self, "foil_hat")
         Actor.hide_layer(self, "pirate_hat")
         Actor.hide_layer(self, "splash")
+        Actor.hide_layer(self, "blink")
         Actor.hide_layer(self, "eyes_left")
         Actor.hide_layer(self, "eyes_right")
         Actor.show_layer(self, "head1")
@@ -41,12 +45,22 @@ let _base_actor = {
     end
 }
 
+# Real `isActor(value)`: whether `value` is a character's table (not an
+# object's, an item's or anything else).
+let is_actor = function(value):
+    if not is_table(value):
+        return false
+    end
+    return "_is_actor" in value
+end
+
 let define_actor = function(name, table):
     let actor = Table.clone(_base_actor)
     Table.each(table, function(key, value):
         Table.set(actor, key, value)
         return nil
     end)
+    _check_verbs(actor, name)
     Actor.define(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
@@ -62,17 +76,109 @@ let define_actor = function(name, table):
     # live: the hotspot debug overlay sat clearly lower than the sprite).
     # Every `define_actor`-defined costume currently shares the same real
     # 64x100 size (confirmed: Delores' and Coroner's own SpriteSheets agree
-    # exactly) with the default anchor (0.5, 1.0) -- feet sit 50px below
-    # center -- so converting feet-relative/Y-up (0..70) into
-    # center-relative/Y-down gives (-20..50): the bottom edge now lands
-    # exactly on the feet, the top edge 20px above center (roughly shoulder
+    # exactly) with the default anchor (`Actor.defaultAnchor` in Elm) --
+    # feet sit 45px below center -- so converting feet-relative/Y-up (0..70)
+    # into center-relative/Y-down gives (-25..45): the bottom edge lands
+    # exactly on the feet, the top edge 25px above center (roughly shoulder
     # height), matching the real reference's own "excludes the head" shape,
     # just correctly anchored. A future actor with a different costume size
     # would need its own override (same limitation the original,
     # unconditional-for-every-actor literal already had).
-    Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
+    Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
     if Table.contains(actor, "init") and is_function(actor.init):
         actor.init(actor)
     end
     return actor
+end
+
+# Real `startBlinking`/`stopBlinking`/`watchBlink`
+# (`ActorHelpers.dinky:122-139`): every 3 to 4 seconds the actor's `blink`
+# layer shows for a quarter of a second. Only animations drawn with a
+# `blink` layer blink (standing, reaching...); walking has none. Each
+# actor waits its own random times, so actors blink apart, where the
+# shipped game blinks them all at once.
+#
+# Started again on every scene entry (`Game.on_actor_entered`), so the previous
+# loop stops first: one loop per actor.
+let stop_blinking = function(actor):
+    if "_blink_thread" in actor:
+        Thread.stop(actor._blink_thread)
+        Table.remove(actor, "_blink_thread")
+    end
+    return nil
+end
+
+let start_blinking = function(actor):
+    stop_blinking(actor)
+    actor._blink_thread = Thread.start(function():
+        Actor.hide_layer(actor, "blink")
+        while true:
+            Thread.wait_for(Random.number(3.0, 4.0))
+            Actor.show_layer(actor, "blink")
+            Thread.wait_for(0.25)
+            Actor.hide_layer(actor, "blink")
+        end
+        return nil
+    end)
+    return nil
+end
+
+# Real `actorQuickReach` (`ActorHelpers.dinky:83-120`): the actor plays
+# `reach_low`/`reach_med`/`reach_high` (facing-suffixed by the engine) for
+# `REACH_TIME`, then stands again -- in its own thread, so the verb runs
+# meanwhile. Nothing while the actor is walking, or for `REACH_NONE`.
+#
+# Divergence, deliberate: no `reach_tid`/`actorStopReach` to cut a reach
+# short. A walk replaces the reach animation anyway, and the thread
+# doesn't play `stand` over one.
+let actor_quick_reach = function(actor, reach):
+    if Actor.is_walking(actor):
+        return nil
+    end
+    let animation = nil
+    if reach == REACH_LOW:
+        animation = "reach_low"
+    end
+    if reach == REACH_MED:
+        animation = "reach_med"
+    end
+    if reach == REACH_HIGH:
+        animation = "reach_high"
+    end
+    if animation == nil:
+        return nil
+    end
+    Thread.start(function():
+        Actor.play_animation(actor, animation)
+        Thread.wait_for(REACH_TIME)
+        if not Actor.is_walking(actor):
+            Actor.play_animation(actor, "stand")
+        end
+    end)
+    return nil
+end
+
+# Real `actorTurnTo(actor, object)`, by TWP's rule (`getFacingToFaceTo`,
+# `engines/twp/util.cpp`): the axis with the larger distance picks the
+# direction. It reads the positions in the game, so it doesn't see an
+# object's `Actor.set_offset`, nor a move queued in the same call.
+let _face_toward = function(actor, object):
+    let from = Actor.position(actor)
+    let to = Actor.position(object)
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    if Math.abs(dy) > Math.abs(dx):
+        if dy < 0:
+            Actor.face(actor, BACK)
+        else:
+            Actor.face(actor, FRONT)
+        end
+    else:
+        if dx > 0:
+            Actor.face(actor, RIGHT)
+        else:
+            Actor.face(actor, LEFT)
+        end
+    end
+    return nil
 end

@@ -1,0 +1,16 @@
+# ----------------------------------------------------------------------------
+#
+#  Sound ids, as `Delores/Sounds.zak`: only the ones the shared helpers
+#  play (pickups, doors, drawers). Maniac has no audio and no sound table
+#  yet, so `Sound.define` takes them without a warning and `Sound.play`
+#  stays silent (`Engine.Natives.Sound`).
+#
+# ----------------------------------------------------------------------------
+
+const Sounds = {
+    pickup = Sound.define("pickup"),
+    door_open = Sound.define("door_open"),
+    door_close = Sound.define("door_close"),
+    drawer_open = Sound.define("drawer_open"),
+    drawer_close = Sound.define("drawer_close")
+}

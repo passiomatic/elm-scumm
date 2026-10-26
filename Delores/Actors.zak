@@ -15,7 +15,9 @@
 #  - verbs that only say lines;
 #  - `footstep_sound`, and `triggerSound` as `trigger_sound(self, name)`:
 #    `Game.on_animation_triggered` (SystemHelpers.zak) plays the one on a
-#    `"step"` and calls the other for any other animation trigger.
+#    `"step"` and calls the other for any other animation trigger;
+#  - each actor's idles, from IdleHelpers.dinky's `startActorIdles`, as
+#    `idle_time` and `idle_animations` (IdleHelpers.zak).
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
@@ -40,6 +42,8 @@ let define_all_actors = function():
         name = "Delores",
         talk_color = "#bd8cbfff",
         default_costume = "DeloresAnimation",
+        idle_time = 5.0,
+        idle_animations = ["stand", "brushhair", "shift_bag", "shift_weight"],
         footstep_sound = Sounds.footstep_normal,
 
         # Each of these triggers is named after its sound, which isn't
@@ -126,6 +130,8 @@ let define_all_actors = function():
         name = "Leonard",
         talk_color = "#f8941dff",
         default_costume = "LeonardAnimation",
+        idle_time = 5.0,
+        idle_animations = ["stand", "stand", "stand_scratch_face", "stand_scratch_face", "stand_scratch_face2", "stand_nametag"],
         default_verb = "verb_talk_to",
         article = "",
         # He doesn't turn to whoever talks to him (`Game.on_yack_started`).
@@ -148,6 +154,8 @@ let define_all_actors = function():
         name = "Sheriff",
         talk_color = "#fff845ff",
         default_costume = "SheriffAnimation",
+        idle_time = 6.0,
+        idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
         article = "the",
         bad_story = [
@@ -190,6 +198,8 @@ let define_all_actors = function():
         name = "Coroner",
         talk_color = "#dbd64aff",
         default_costume = "CoronerAnimation",
+        idle_time = 6.0,
+        idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
         article = "the",
         bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."],
@@ -253,6 +263,8 @@ let define_all_actors = function():
         name = "Madame Morena",
         talk_color = "#80bdb8ff",
         default_costume = "MorenaAnimation",
+        idle_time = 6.0,
+        idle_animations = ["stand", "stand", "stand", "stand", "pull_up_skirt", "hands_on_hips8", "hands_on_hips4", "rubbing_hands", "rubbing_hands", "rubbing_hands"],
         default_verb = "verb_talk_to",
         article = ""
     })
@@ -314,6 +326,8 @@ let define_all_actors = function():
         name = "Lenore",
         talk_color = "#f8941dff",
         default_costume = "LenoreAnimation",
+        idle_time = 6.0,
+        idle_animations = ["stand"],
         default_verb = "verb_talk_to",
         bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."],
         # She doesn't turn to whoever talks to her (`Game.on_yack_started`).
@@ -389,6 +403,8 @@ let define_all_actors = function():
         name = "Chuckie",
         talk_color = "#00aeefff",
         default_costume = "ChuckieAnimation",
+        idle_time = 6.0,
+        idle_animations = ["sit"],
         default_verb = "verb_talk_to",
         article = "",
         gave_toy = false,

@@ -297,6 +297,14 @@ suite =
                         |> run "Yack.stop()"
                         |> isRunning
                         |> Expect.equal False
+            , test "Game.is_input_off() is true while it runs, and false once it has ended" <|
+                \_ ->
+                    let
+                        inputOff world =
+                            Zak.run "return Game.is_input_off()" world |> Result.map Tuple.first |> Result.toMaybe
+                    in
+                    ( inputOff atMenu, inputOff (run "Yack.stop()" atMenu) )
+                        |> Expect.equal ( Just (Bool True), Just (Bool False) )
             , test "a loop with nothing to wait on ends it, with an error" <|
                 \_ ->
                     worldWith "=== start ===\n-> start\n" "Yack.start(Delores, Sandy, Yacks.Test)"

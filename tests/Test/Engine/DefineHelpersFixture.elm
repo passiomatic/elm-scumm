@@ -1,45 +1,22 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, yackHelpersSource)
 
-{-| Hand-synced mirrors of `Delores/ActorHelpers.zak`/`Delores/SystemHelpers.zak`/
-`Delores/Helpers.zak`'s own functional Zak code -- same shape as
-`Test.Engine.BankFixture.json` (a real file's content, kept here as a
-plain string since `elm-test` can't fetch/read the real `.zak` files at
-test time the way `Main.elm`'s own `Engine.Assets.fetchText` does).
-Doc-comment prose from the real files (the anchor-math hotspot
-derivation, the `Bank.zak` naming divergences, the flattening/
-default-verb open questions) isn't reproduced here -- tests only need the
-functional behavior, not the design story; see the real files for that.
-`helpersSource` mirrors all of `Delores/Helpers.zak`'s functional code
-(`error`/`print`/`point`, the direction and `FX_*` constants) -- import
-it before `systemHelpersSource`, the same order `Boot.zak` uses, since
-`SystemHelpers.zak` calls into it (`exec_sentence`'s `point`). The `is_*`
-type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
-own stdlib now.
+{-| Hand-synced mirrors of the game's helper files -- `Delores/Helpers.zak`,
+`SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
+`SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`,
+`IdleHelpers.zak` and `InventoryHelpers.zak`, one source each: each file's code with its
+comments left out. Same shape as `Test.Engine.BankFixture.json` (a real
+file's content, kept here as a plain string since `elm-test` can't
+fetch/read the real `.zak` files at test time the way `Main.elm`'s own
+`Engine.Assets.fetchText` does).
 
-Every test that used to get `define_actor`/`define_scene`/`define_object`
-"for free" via `Dict.union Engine.Natives.Game.natives ...` (back when they
-were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
-runs these sources explicitly instead, via `loadHelpers`, mirroring
-exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
-walk → verb-dispatch orchestration (`exec_sentence`/`Game.on_actor_arrived`/
-`_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
-`resolvePendingVerb`/`dispatchVerb`) before it moved into `Delores/
-SystemHelpers.zak` for real.
+`loadHelpers` runs them in `Boot.zak`'s order, with `soundsSource`, a
+stand-in for `Delores/Sounds.zak` (see its own doc), ahead of
+`SoundHelpers.zak`. Entering a scene stops the ambience and opening a
+door and picking up an item play a sound, so a test that does any of
+these needs `Engine.Natives.Sound.natives` in its world.
 
-`soundHelpersSource` mirrors `Delores/SoundHelpers.zak`, which
-`Game.on_entered_scene` calls; `soundsSource` stands in for `Delores/Sounds.zak`
-ahead of it (see its own doc). Entering a scene stops the ambience and
-opening a door and picking up an item play a sound, so a test that does
-any of these needs
-`Engine.Natives.Sound.natives` in its world.
-
-`inventoryHelpersSource` mirrors `Delores/InventoryHelpers.zak` -- import it
-after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
-its `in_inventory`.
-
-**Keep this in sync by hand** if `ActorHelpers.zak`/`SystemHelpers.zak`/
-`Helpers.zak`/`InventoryHelpers.zak` ever change their own functional
-Zak code (not their comments).
+**Keep this in sync by hand** if one of those files changes its code
+(not its comments).
 -}
 
 
@@ -133,7 +110,7 @@ loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
         (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
-        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, systemHelpersSource, inventoryHelpersSource ]
+        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
                 case result of
@@ -229,6 +206,54 @@ actorHelpersSource =
         end)
         return nil
     end
+
+    let actor_quick_reach = function(actor, reach):
+        if Actor.is_walking(actor):
+            return nil
+        end
+        let animation = nil
+        if reach == REACH_LOW:
+            animation = "reach_low"
+        end
+        if reach == REACH_MED:
+            animation = "reach_med"
+        end
+        if reach == REACH_HIGH:
+            animation = "reach_high"
+        end
+        if animation == nil:
+            return nil
+        end
+        Thread.start(function():
+            Actor.play_animation(actor, animation)
+            Thread.wait_for(REACH_TIME)
+            if not Actor.is_walking(actor):
+                Actor.play_animation(actor, "stand")
+            end
+        end)
+        return nil
+    end
+
+    let _face_toward = function(actor, object):
+        let from = Actor.position(actor)
+        let to = Actor.position(object)
+        let dx = to.x - from.x
+        let dy = to.y - from.y
+        if Math.abs(dy) > Math.abs(dx):
+            if dy < 0:
+                Actor.face(actor, BACK)
+            else:
+                Actor.face(actor, FRONT)
+            end
+        else:
+            if dx > 0:
+                Actor.face(actor, RIGHT)
+            else:
+                Actor.face(actor, LEFT)
+            end
+        end
+        return nil
+    end
     """
 
 
@@ -307,6 +332,24 @@ soundHelpersSource =
         return nil
     end
 
+    let play_radio = function(radio):
+        radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid", nil))
+        if Actor.state(radio) == ON:
+            _music_sid = Sound.stop(_music_sid)
+            radio._radio_sid = Sound.play_at(Sounds.kscum_music, radio)
+        else:
+            _resume_music_pool()
+        end
+        return nil
+    end
+
+    let leave_radio = function(radio):
+        if Actor.state(radio) == ON:
+            _resume_music_pool()
+        end
+        return nil
+    end
+
     let start_ambient = function(sound):
         if sound == _ambient_sound:
             return nil
@@ -320,6 +363,11 @@ soundHelpersSource =
     let stop_ambient = function():
         _ambient_sid = Sound.stop(_ambient_sid)
         _ambient_sound = nil
+        return nil
+    end
+
+    Thread.wait_while_sound = function(sound):
+        Thread.wait_while(function(): return Sound.is_playing(sound) end)
         return nil
     end
     """
@@ -340,6 +388,23 @@ helpersSource =
         return { x=x, y=y }
     end
 
+    let get_value = function(owner, value):
+        if is_function(value):
+            return value(owner)
+        end
+        return value
+    end
+
+    let _once_checks = {}
+
+    let once = function(key, thing, default = nil):
+        if key in _once_checks:
+            return default
+        end
+        Table.set(_once_checks, key, true)
+        return thing
+    end
+
     const BACK = "Back"
     const RIGHT = "Right"
     const FRONT = "Front"
@@ -352,20 +417,44 @@ helpersSource =
 
     const OPEN = "open"
     const CLOSED = "closed"
+    const ON = "on"
+    const OFF = "off"
     const GONE = "gone"
+    const HERE = "here"
 
     const LINEAR = "linear"
     const EASE_IN = "ease_in"
     const EASE_OUT = "ease_out"
     const EASE_INOUT = "ease_inout"
 
+    const FLASHBACK_ODDS = 0.95
+
     const REACH_TIME = 0.25
     const REACH_NONE = 0
     const REACH_LOW = 1
     const REACH_MED = 2
     const REACH_HIGH = 3
-    
-"""
+
+    const COLOR_NONE = "#00000000"
+    const COLOR_BLACK = "#000000ff"
+    const COLOR_WHITE = "#ffffffff"
+    const COLOR_RED = "#ff0000ff"
+    const COLOR_BROWN = "#805000ff"
+    const COLOR_GREEN = "#00ff00ff"
+    const COLOR_BLUE = "#0000ffff"
+    const COLOR_YELLOW = "#ffff00ff"
+    const COLOR_CYAN = "#00ffffff"
+    const COLOR_PURPLE = "#ff00ffff"
+    const COLOR_LIGHTGRAY = "#b0b0b0ff"
+    const COLOR_GRAY = "#808080ff"
+    const COLOR_ORANGE = "#ff8000ff"
+    const COLOR_LIGHTPURPLE = "#ff80ffff"
+    const COLOR_DARKRED = "#040000ff"
+    const COLOR_DARKGREEN = "#004000ff"
+    const COLOR_LIGHTGREEN = "#80ff80ff"
+    const COLOR_DARKBLUE = "#000040ff"
+    const COLOR_DARKGRAY = "#404040ff"
+    """
 
 
 systemHelpersSource : String
@@ -414,197 +503,7 @@ systemHelpersSource =
         return object
     end
 
-    let _base_door = {
-        initial_state = CLOSED,
-        default_verb = "verb_open",
-        autoclose = true,
-        verb_open = function(self, noun2 = nil):
-            if Actor.state(self) != OPEN:
-                if not ("no_animation" in self):
-                    _set_door_state(self, OPEN)
-                end
-                let to = _to_door(self)
-                if to != nil:
-                    if not ("no_animation" in to):
-                        _set_door_state(to, OPEN)
-                    end
-                    to.default_verb = "verb_use"
-                end
-                Sound.play(_door_sound(self, "open", Sounds.door_open))
-            end
-            self.default_verb = "verb_use"
-            return nil
-        end,
-        verb_close = function(self, noun2 = nil):
-            if Actor.state(self) != CLOSED:
-                if not ("no_animation" in self):
-                    _set_door_state(self, CLOSED)
-                end
-                let to = _to_door(self)
-                if to != nil:
-                    if "no_animation" in to:
-                        to.default_verb = "verb_use"
-                    else:
-                        _set_door_state(to, CLOSED)
-                        to.default_verb = "verb_open"
-                    end
-                end
-                Sound.play(_door_sound(self, "close", Sounds.door_close))
-            end
-            if "no_animation" in self:
-                self.default_verb = "verb_use"
-            else:
-                self.default_verb = "verb_open"
-            end
-            return nil
-        end,
-        verb_use = function(self, noun2 = nil):
-            let to = _to_door(self)
-            if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
-                exit_scene_from_door(self, to)
-            end
-            return nil
-        end,
-        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-        can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
-    }
-
-    let _base_drawer = {
-        name = "drawer",
-        initial_state = CLOSED,
-        default_verb = "verb_open",
-        verb_open = function(self, noun2 = nil):
-            if Actor.state(self) != OPEN:
-                Actor.set_state(self, OPEN)
-                Sound.play(Sounds.drawer_open)
-            end
-            _drawer_default_verb(self, "verb_close")
-            return nil
-        end,
-        verb_close = function(self, noun2 = nil):
-            if Actor.state(self) != CLOSED:
-                Actor.set_state(self, CLOSED)
-                Sound.play(Sounds.drawer_close)
-            end
-            _drawer_default_verb(self, "verb_open")
-            return nil
-        end,
-        verb_look_at = function(self):
-            Actor.say_line(Actor.current(), "It's just a drawer.")
-            return nil
-        end,
-        can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
-    }
-
-    let _drawer_default_verb = function(drawer, verb):
-        if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
-            drawer.default_verb = verb
-        end
-        return nil
-    end
-
-    let _set_door_state = function(door, state, instant = false):
-        Actor.set_state(door, state, instant)
-        if "state_change" in door:
-            door.state_change(door)
-        end
-        return nil
-    end
-
-    let _door_sound = function(door, which, default):
-        let sounds = Table.get_default(door, "door_sound", nil)
-        if sounds == nil:
-            return default
-        end
-        return Table.get_default(sounds, which, default)
-    end
-
-    let _to_door = function(door):
-        let to = Table.get_default(door, "to_door", nil)
-        if is_function(to):
-            return to()
-        end
-        return to
-    end
-
-    let exit_scene_from_door = function(from, to):
-        let no_animation = "no_animation" in to
-        if "verb_open" in to and not no_animation:
-            _set_door_state(to, OPEN, true)
-        end
-        Scene.enter_from(to)
-        let entered = Table.get_default(to, "entered_using", nil)
-        if entered != nil:
-            entered(to)
-        else:
-            Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
-        end
-        if Table.get_default(to, "autoclose", false):
-            if no_animation:
-                to.default_verb = "verb_use"
-            else:
-                to.default_verb = "verb_open"
-            end
-            Scene.start_thread(function():
-                Thread.wait_for(0.1)
-                to.verb_close(to)
-            end)
-        end
-        return nil
-    end
-
-    let _once_checks = {}
-
-    let once = function(key, thing, default = nil):
-        if key in _once_checks:
-            return default
-        end
-        Table.set(_once_checks, key, true)
-        return thing
-    end
-
     const MIN_USE_DIST = 5
-
-    const verb_not_close = ["verb_look_at"]
-
-    const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
-
-    const verb_no_reach = [
-        "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
-        "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
-        "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
-    ]
-
-    let actor_quick_reach = function(actor, reach):
-        if Actor.is_walking(actor):
-            return nil
-        end
-        let animation = nil
-        if reach == REACH_LOW:
-            animation = "reach_low"
-        end
-        if reach == REACH_MED:
-            animation = "reach_med"
-        end
-        if reach == REACH_HIGH:
-            animation = "reach_high"
-        end
-        if animation == nil:
-            return nil
-        end
-        Thread.start(function():
-            Actor.play_animation(actor, animation)
-            Thread.wait_for(REACH_TIME)
-            if not Actor.is_walking(actor):
-                Actor.play_animation(actor, "stand")
-            end
-        end)
-        return nil
-    end
 
     let _reach_for = function(actor, verb, target, noun2):
         if Array.contains(verb_no_reach, verb):
@@ -624,26 +523,150 @@ systemHelpersSource =
         return nil
     end
 
-    const COLOR_NONE = "#00000000"
-    const COLOR_BLACK = "#000000ff"
-    const COLOR_WHITE = "#ffffffff"
-    const COLOR_RED = "#ff0000ff"
-    const COLOR_BROWN = "#805000ff"
-    const COLOR_GREEN = "#00ff00ff"
-    const COLOR_BLUE = "#0000ffff"
-    const COLOR_YELLOW = "#ffff00ff"
-    const COLOR_CYAN = "#00ffffff"
-    const COLOR_PURPLE = "#ff00ffff"
-    const COLOR_LIGHTGRAY = "#b0b0b0ff"
-    const COLOR_GRAY = "#808080ff"
-    const COLOR_ORANGE = "#ff8000ff"
-    const COLOR_LIGHTPURPLE = "#ff80ffff"
-    const COLOR_DARKRED = "#040000ff"
-    const COLOR_DARKGREEN = "#004000ff"
-    const COLOR_LIGHTGREEN = "#80ff80ff"
-    const COLOR_DARKBLUE = "#000040ff"
-    const COLOR_DARKGRAY = "#404040ff"
+    let _create_hover_name = function(object):
+        let name = get_value(object, Table.get_default(object, "name", nil))
+        if name == nil:
+            return nil
+        end
+        let verb = _default_verb(object)
+        if verb == nil:
+            return nil
+        end
+        let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
+        if desc != nil:
+            return get_value(object, desc)
+        end
+        let label = Table.get_default(master_verb_names, verb, "")
+        if label == "":
+            return name
+        end
+        return String.format("%s %s", [label, name])
+    end
 
+    let _on_object_clicked = function(target):
+        let verb = _default_verb(target)
+        if verb != nil:
+            exec_sentence(verb, target, nil)
+        end
+        return nil
+    end
+
+    let _on_verb_chosen = function(target, verb):
+        exec_sentence(verb, target, nil)
+        return nil
+    end
+
+    let exec_sentence = function(verb, noun1, noun2):
+        let actor = Actor.current()
+        let place = _scene_noun(noun1, noun2)
+        if place == nil:
+            _call_verb(actor, noun1, verb, noun2)
+            return nil
+        end
+        if Array.contains(verb_no_walk_to, verb):
+            if verb != "verb_instant":
+                _face_toward(actor, place)
+            end
+            _call_verb(actor, noun1, verb, noun2)
+            return nil
+        end
+        actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
+        let use = Actor.use_position(place)
+        Actor.walk_to(actor, point(use.x, use.y))
+        return nil
+    end
+
+    let _scene_noun = function(noun1, noun2):
+        if not in_inventory(noun1):
+            return noun1
+        end
+        if noun2 != nil and not in_inventory(noun2):
+            return noun2
+        end
+        return nil
+    end
+
+    Game.on_actor_arrived = function(actor):
+        actor._arrived_time = Game.time()
+        let exec = Table.get_default(actor, "_exec", nil)
+        if exec == nil:
+            return nil
+        end
+        actor._exec = nil
+        if not Actor.is_interactive(exec.walk_to):
+            return nil
+        end
+        let use = Actor.use_position(exec.walk_to)
+        let feet = Actor.position(actor)
+        let dx = feet.x - use.x
+        let dy = feet.y - use.y
+        if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+            Actor.say_line(actor, "I can't reach that.")
+            return nil
+        end
+        Actor.face(actor, use.direction)
+        _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
+        return nil
+    end
+
+    Game.on_entered_scene = function(scene):
+        let pool = Table.get_default(scene, "music_pool", nil)
+        if pool != nil:
+            start_music_pool(pool)
+        end
+        let ambient = Table.get_default(scene, "ambient_sound", nil)
+        if ambient != nil:
+            start_ambient(ambient)
+        else:
+            stop_ambient()
+        end
+        return nil
+    end
+
+    Game.on_actor_entered = function(actor):
+        actor._arrived_time = Game.time()
+        start_blinking(actor)
+        start_actor_idle(actor)
+        return nil
+    end
+
+    Game.on_animation_triggered = function(actor, name):
+        if name == "step":
+            let sound = Table.get_default(actor, "footstep_sound", nil)
+            if sound != nil:
+                Sound.play_at(sound, actor)
+            end
+        else:
+            let handler = Table.get_default(actor, "trigger_sound", nil)
+            if handler != nil:
+                handler(actor, name)
+            end
+        end
+        return nil
+    end
+
+    let _call_verb = function(actor, noun1, verb, noun2):
+        if noun2 != nil and not _can(noun1, verb, noun2):
+            return nil
+        end
+        _reach_for(actor, verb, noun1, noun2)
+        let fn = Table.get_default(noun1, verb, nil)
+        if fn == nil:
+            Actor.say_line(actor, "Nothing happens.")
+            return nil
+        end
+        if noun2 == nil:
+            fn(noun1)
+        else:
+            fn(noun1, noun2)
+        end
+        return nil
+    end
+    """
+
+verbHelpersSource : String
+verbHelpersSource =
+    """
     const master_verb_list = [
         "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
         "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
@@ -726,25 +749,17 @@ systemHelpersSource =
         verb_repair = "Repair $NOUN1$ with $NOUN2$"
     }
 
-    let get_value = function(owner, value):
-        if is_function(value):
-            return value(owner)
-        end
-        return value
-    end
+    const verb_not_close = ["verb_look_at"]
 
-    let _replace_object_item = function(template, noun1, noun2):
-        let text = template
-        if noun1 != nil:
-            text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
-        end
-        if noun2 != nil:
-            text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
-        end
-        return text
-    end
+    const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
 
-    const DEFAULT_VERB_CHAIN = [
+    const verb_no_reach = [
+        "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
+        "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
+        "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
+    ]
+
+    const default_verb_chain = [
         "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
         "verb_instant", "verb_walk_to"
     ]
@@ -774,7 +789,7 @@ systemHelpersSource =
         let default_verb = Table.get_default(object, "default_verb", nil)
         if default_verb == nil:
             let has_chain_verb = false
-            for verb in DEFAULT_VERB_CHAIN:
+            for verb in default_verb_chain:
                 if verb in verbs:
                     has_chain_verb = true
                 end
@@ -804,7 +819,7 @@ systemHelpersSource =
     let _default_verb = function(object):
         let verb = Table.get_default(object, "default_verb", nil)
         if verb == nil:
-            for candidate in DEFAULT_VERB_CHAIN:
+            for candidate in default_verb_chain:
                 if verb == nil and is_function(Table.get_default(object, candidate, nil)):
                     verb = candidate
                 end
@@ -816,32 +831,15 @@ systemHelpersSource =
         return verb
     end
 
-    let _create_hover_name = function(object):
-        let name = get_value(object, Table.get_default(object, "name", nil))
-        if name == nil:
-            return nil
+    let _replace_object_item = function(template, noun1, noun2):
+        let text = template
+        if noun1 != nil:
+            text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
         end
-        let verb = _default_verb(object)
-        if verb == nil:
-            return nil
+        if noun2 != nil:
+            text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
         end
-        let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
-        if desc != nil:
-            return get_value(object, desc)
-        end
-        let label = Table.get_default(master_verb_names, verb, "")
-        if label == "":
-            return name
-        end
-        return String.format("%s %s", [label, name])
-    end
-
-    let _on_object_clicked = function(target):
-        let verb = _default_verb(target)
-        if verb != nil:
-            exec_sentence(verb, target, nil)
-        end
-        return nil
+        return text
     end
 
     let _verbs_for = function(object):
@@ -858,157 +856,260 @@ systemHelpersSource =
         end
         return rows
     end
+    """
 
-    let _on_verb_chosen = function(target, verb):
-        exec_sentence(verb, target, nil)
+doorHelpersSource : String
+doorHelpersSource =
+    """
+    let _base_door = {
+        initial_state = CLOSED,
+        default_verb = "verb_open",
+        autoclose = true,
+        verb_open = function(self, noun2 = nil):
+            if Actor.state(self) != OPEN:
+                if not ("no_animation" in self):
+                    _set_door_state(self, OPEN)
+                end
+                let to = _to_door(self)
+                if to != nil:
+                    if not ("no_animation" in to):
+                        _set_door_state(to, OPEN)
+                    end
+                    to.default_verb = "verb_use"
+                end
+                Sound.play(_door_sound(self, "open", Sounds.door_open))
+            end
+            self.default_verb = "verb_use"
+            return nil
+        end,
+        verb_close = function(self, noun2 = nil):
+            if Actor.state(self) != CLOSED:
+                if not ("no_animation" in self):
+                    _set_door_state(self, CLOSED)
+                end
+                let to = _to_door(self)
+                if to != nil:
+                    if "no_animation" in to:
+                        to.default_verb = "verb_use"
+                    else:
+                        _set_door_state(to, CLOSED)
+                        to.default_verb = "verb_open"
+                    end
+                end
+                Sound.play(_door_sound(self, "close", Sounds.door_close))
+            end
+            if "no_animation" in self:
+                self.default_verb = "verb_use"
+            else:
+                self.default_verb = "verb_open"
+            end
+            return nil
+        end,
+        verb_use = function(self, noun2 = nil):
+            let to = _to_door(self)
+            if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
+                exit_scene_from_door(self, to)
+            end
+            return nil
+        end,
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+    }
+
+    let _set_door_state = function(door, state, instant = false):
+        Actor.set_state(door, state, instant)
+        if "state_change" in door:
+            door.state_change(door)
+        end
         return nil
     end
 
-    let _can_use_with = function(owner, verb, other):
-        if not is_function(Table.get_default(owner, verb, nil)):
+    let _door_sound = function(door, which, default):
+        let sounds = Table.get_default(door, "door_sound", nil)
+        if sounds == nil:
+            return default
+        end
+        return Table.get_default(sounds, which, default)
+    end
+
+    let _to_door = function(door):
+        let to = Table.get_default(door, "to_door", nil)
+        if is_function(to):
+            return to()
+        end
+        return to
+    end
+
+    let door_trigger = function(name, door):
+        return define_object(name, {
+            trigger_enter = function(self, actor):
+                let opened = door()
+                opened.verb_open(opened)
+                return nil
+            end,
+            trigger_leave = function(self, actor):
+                let closed = door()
+                closed.verb_close(closed)
+                return nil
+            end
+        })
+    end
+
+    let exit_scene_from_door = function(from, to):
+        let no_animation = "no_animation" in to
+        if "verb_open" in to and not no_animation:
+            _set_door_state(to, OPEN, true)
+        end
+        Scene.enter_from(to)
+        let entered = Table.get_default(to, "entered_using", nil)
+        if entered != nil:
+            entered(to)
+        else:
+            Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
+        end
+        if Table.get_default(to, "autoclose", false):
+            if no_animation:
+                to.default_verb = "verb_use"
+            else:
+                to.default_verb = "verb_open"
+            end
+            Scene.start_thread(function():
+                Thread.wait_for(0.1)
+                to.verb_close(to)
+            end)
+        end
+        return nil
+    end
+
+    let _base_drawer = {
+        name = "drawer",
+        initial_state = CLOSED,
+        default_verb = "verb_open",
+        verb_open = function(self, noun2 = nil):
+            if Actor.state(self) != OPEN:
+                Actor.set_state(self, OPEN)
+                Sound.play(Sounds.drawer_open)
+            end
+            _drawer_default_verb(self, "verb_close")
+            return nil
+        end,
+        verb_close = function(self, noun2 = nil):
+            if Actor.state(self) != CLOSED:
+                Actor.set_state(self, CLOSED)
+                Sound.play(Sounds.drawer_close)
+            end
+            _drawer_default_verb(self, "verb_open")
+            return nil
+        end,
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's just a drawer.")
+            return nil
+        end,
+        can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+    }
+
+    let _drawer_default_verb = function(drawer, verb):
+        if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
+            drawer.default_verb = verb
+        end
+        return nil
+    end
+    """
+
+yackHelpersSource : String
+yackHelpersSource =
+    """
+    let _no_yack_face = function(actor):
+        return "no_yack_face" in actor and get_value(actor, actor.no_yack_face)
+    end
+
+    Game.on_yack_started = function(actor, other):
+        let scene = Scene.current()
+        if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
+            if not _no_yack_face(actor):
+                _face_toward(actor, other)
+            end
+            if not _no_yack_face(other):
+                _face_toward(other, actor)
+            end
+        end
+        return nil
+    end
+
+    Game.on_yack_ended = function(actor, other):
+        for who in [actor, other]:
+            if "end_yack" in who:
+                who.end_yack(who)
+            end
+        end
+        return nil
+    end
+    """
+
+
+idleHelpersSource : String
+idleHelpersSource =
+    """
+    let actor_eyes_look = function(actor, direction):
+        if direction == RIGHT:
+            Actor.hide_layer(actor, "eyes_left")
+            Actor.show_layer(actor, "eyes_right")
+        end
+        if direction == LEFT:
+            Actor.show_layer(actor, "eyes_left")
+            Actor.hide_layer(actor, "eyes_right")
+        end
+        if direction == FRONT:
+            Actor.hide_layer(actor, "eyes_left")
+            Actor.hide_layer(actor, "eyes_right")
+        end
+        return nil
+    end
+
+    let stop_actor_idle = function(actor):
+        if "_idle_thread" in actor:
+            Thread.stop(actor._idle_thread)
+            Table.remove(actor, "_idle_thread")
+        end
+        return nil
+    end
+
+    let start_actor_idle = function(actor):
+        stop_actor_idle(actor)
+        if not ("idle_animations" in actor) or not Actor.in_scene(actor, Scene.current()):
+            return nil
+        end
+        let time = actor.idle_time / 2
+        actor._idle_thread = Thread.start(function():
+            while true:
+                Thread.wait_for(Random.number(time * 0.75, time * 1.25))
+                if _can_idle(actor, time):
+                    actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
+                    Thread.wait_for(Random.number(time * 0.75, time * 1.25))
+                    if _can_idle(actor, time) and not Actor.is_walking(actor):
+                        if Actor.facing(actor) == FRONT:
+                            Actor.play_animation(actor, Random.pick(actor.idle_animations))
+                        end
+                        actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
+                    end
+                end
+            end
+            return nil
+        end)
+        return nil
+    end
+
+    let _can_idle = function(actor, time):
+        if Game.time() < Table.get_default(actor, "_arrived_time", 0) + time:
             return false
         end
-        let ok = _can_function(owner, verb)
-        return ok != nil and ok(owner, other)
+        return not Actor.is_talking(actor) and not Game.is_input_off()
     end
-
-    let _use_with_sentence = function(verb, noun1, noun2):
-        let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
-        return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
-    end
-
-    let _drop_sentence = function(item, target):
-        for verb in verb_use_with_list:
-            let sentence = nil
-            if _can_use_with(target, verb, item):
-                sentence = _use_with_sentence(verb, target, item)
-            else:
-                if _can_use_with(item, verb, target):
-                    sentence = _use_with_sentence(verb, item, target)
-                end
-            end
-            if sentence != nil:
-                if is_function(Table.get_default(target, verb, nil)):
-                    sentence.noun1 = target
-                    sentence.noun2 = item
-                end
-                return sentence
-            end
-        end
-        return nil
-    end
-
-    let exec_sentence = function(verb, noun1, noun2):
-        let actor = Actor.current()
-        let place = _scene_noun(noun1, noun2)
-        if place == nil:
-            _call_verb(actor, noun1, verb, noun2)
-            return nil
-        end
-        if Array.contains(verb_no_walk_to, verb):
-            if verb != "verb_instant":
-                _face_toward(actor, place)
-            end
-            _call_verb(actor, noun1, verb, noun2)
-            return nil
-        end
-        actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
-        let use = Actor.use_position(place)
-        Actor.walk_to(actor, point(use.x, use.y))
-        return nil
-    end
-
-    let _scene_noun = function(noun1, noun2):
-        if not in_inventory(noun1):
-            return noun1
-        end
-        if noun2 != nil and not in_inventory(noun2):
-            return noun2
-        end
-        return nil
-    end
-
-    let _face_toward = function(actor, object):
-        let from = Actor.position(actor)
-        let to = Actor.position(object)
-        let dx = to.x - from.x
-        let dy = to.y - from.y
-        if Math.abs(dy) > Math.abs(dx):
-            if dy < 0:
-                Actor.face(actor, BACK)
-            else:
-                Actor.face(actor, FRONT)
-            end
-        else:
-            if dx > 0:
-                Actor.face(actor, RIGHT)
-            else:
-                Actor.face(actor, LEFT)
-            end
-        end
-        return nil
-    end
-
-    Game.on_actor_arrived = function(actor):
-        let exec = Table.get_default(actor, "_exec", nil)
-        if exec == nil:
-            return nil
-        end
-        actor._exec = nil
-        if not Actor.is_interactive(exec.walk_to):
-            return nil
-        end
-        let use = Actor.use_position(exec.walk_to)
-        let feet = Actor.position(actor)
-        let dx = feet.x - use.x
-        let dy = feet.y - use.y
-        if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
-            Actor.say_line(actor, "I can't reach that.")
-            return nil
-        end
-        Actor.face(actor, use.direction)
-        _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
-        return nil
-    end
-
-    Game.on_entered_scene = function(scene):
-        let pool = Table.get_default(scene, "music_pool", nil)
-        if pool != nil:
-            start_music_pool(pool)
-        end
-        let ambient = Table.get_default(scene, "ambient_sound", nil)
-        if ambient != nil:
-            start_ambient(ambient)
-        else:
-            stop_ambient()
-        end
-        return nil
-    end
-
-    Game.on_actor_entered = function(actor):
-        start_blinking(actor)
-        return nil
-    end
-
-    let _call_verb = function(actor, noun1, verb, noun2):
-        if noun2 != nil and not _can(noun1, verb, noun2):
-            return nil
-        end
-        _reach_for(actor, verb, noun1, noun2)
-        let fn = Table.get_default(noun1, verb, nil)
-        if fn == nil:
-            Actor.say_line(actor, "Nothing happens.")
-            return nil
-        end
-        if noun2 == nil:
-            fn(noun1)
-        else:
-            fn(noun1, noun2)
-        end
-        return nil
-    end
-    
-"""
+    """
 
 
 inventoryHelpersSource : String
@@ -1076,6 +1177,40 @@ inventoryHelpersSource =
         return nil
     end
 
+    let _can_use_with = function(owner, verb, other):
+        if not is_function(Table.get_default(owner, verb, nil)):
+            return false
+        end
+        let ok = _can_function(owner, verb)
+        return ok != nil and ok(owner, other)
+    end
+
+    let _use_with_sentence = function(verb, noun1, noun2):
+        let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+        return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
+    end
+
+    let _drop_sentence = function(item, target):
+        for verb in verb_use_with_list:
+            let sentence = nil
+            if _can_use_with(target, verb, item):
+                sentence = _use_with_sentence(verb, target, item)
+            else:
+                if _can_use_with(item, verb, target):
+                    sentence = _use_with_sentence(verb, item, target)
+                end
+            end
+            if sentence != nil:
+                if is_function(Table.get_default(target, verb, nil)):
+                    sentence.noun1 = target
+                    sentence.noun2 = item
+                end
+                return sentence
+            end
+        end
+        return nil
+    end
+
     Inventory.view = function(actor):
         return Array.map(get_inventory(actor), function(item):
             return { item = item, icon = get_value(item, item.icon) }
@@ -1097,5 +1232,4 @@ inventoryHelpersSource =
         end
         return nil
     end
-    
-"""
+    """

@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost)
+module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost, isInputOff)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -133,3 +133,16 @@ actorSize world subject =
     Actor.costumeName world subject
         |> Maybe.andThen (\name -> Dict.get name (Zak.game world).costumeSizes)
         |> Maybe.withDefault (vec2 0 0)
+
+
+{-| Whether the player's input is off: while a `Thread.with_input_off`
+block runs (`Engine.isInputLocked`), and during a conversation
+(`Yack.start`), whose menu takes its own clicks
+(`Engine.Ui.ChoiceMenu`), as DeloresDev's `_startYack` pushes its own
+key handler and hides the inventory. `Main` ignores the player's clicks
+on the scene and the inventory then, and scripts ask it with
+`Game.is_input_off()`.
+-}
+isInputOff : World Game -> Bool
+isInputOff world =
+    Engine.isInputLocked world || Conversation.isRunning (Zak.game world).conversations

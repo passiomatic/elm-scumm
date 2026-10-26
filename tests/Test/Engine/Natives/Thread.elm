@@ -86,6 +86,21 @@ suite =
                     log.value = "after"
                     """
                     |> Expect.equal [ ( True, "" ), ( True, "after" ), ( True, "after" ), ( False, "after" ) ]
+        , test "Game.is_input_off() is true while the body runs, and false once it ends" <|
+            \_ ->
+                inputOffSteps [ 1, 0 ]
+                    """
+                    Thread.with_input_off(function():
+                        if Game.is_input_off():
+                            log.value = "off inside"
+                        end
+                        Thread.wait_for(1)
+                    end)
+                    if not Game.is_input_off():
+                        log.value = "on after"
+                    end
+                    """
+                    |> Expect.equal [ ( True, "off inside" ), ( False, "off inside" ), ( False, "on after" ) ]
         , test "outside a thread it's an error: the caller has to wait" <|
             \_ ->
                 Zak.run "Thread.with_input_off(function(): return nil end)" (inputOffWorld "return nil")

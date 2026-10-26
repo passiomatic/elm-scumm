@@ -8,7 +8,6 @@
 #  Not ported, and why:
 #    - `objectUseLighting` and the stars' `twinkleStar`: kept as
 #      commented lines where they belong.
-#    - Lenore, Peter and Chuckie's idle animations (`startActorIdle`).
 #    - The bookstore doesn't exist yet, so its door opens and closes but
 #      doesn't lead anywhere (no `to_door`).
 #

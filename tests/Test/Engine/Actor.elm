@@ -505,7 +505,7 @@ suite =
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
                         |> Expect.equal (Err (WrongArgCount { expected = 4, got = 1 }))
             ]
-        , describe "Doors: define_object with is_door = true (Delores/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
+        , describe "Doors: define_object with is_door = true (Delores/DoorHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
                 -- Two paired doors and a selected actor. A test that
                 -- needs one open sets its state at once
@@ -1474,7 +1474,7 @@ suite =
                         """
                         |> Expect.equal (Ok (String "sign"))
             ]
-        , describe "_default_verb(object) (Delores/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
+        , describe "_default_verb(object) (Delores/VerbHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
             let
                 defaultVerb fields =
                     runWithState ("return _default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
@@ -1516,7 +1516,7 @@ suite =
                     defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
-        , describe "_verbs_for(object) (Delores/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
+        , describe "_verbs_for(object) (Delores/VerbHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
             let
                 -- Each row as "verb=label", joined with "|", so a whole
                 -- menu compares as one string.

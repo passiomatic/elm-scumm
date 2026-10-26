@@ -9,7 +9,7 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Piece | Where |
 |---|---|
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
-| Door behavior | `Delores/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_scene_from_door` |
+| Door behavior | `Delores/DoorHelpers.zak`: `_base_door`, `_to_door`, `exit_scene_from_door`; `define_object` (`is_door`) in `Delores/SystemHelpers.zak` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
 | Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_scene_from_door`) |
 | Room threads | Leaving a room stops the threads the scene owns (`Engine.sceneThreadsOwner`, from `Scene.enter_from` and `Scene.runExit`), as TWP does; the door's verb belongs to the actor's action and carries on |
@@ -64,7 +64,7 @@ A door walks through this sequence:
 
 DeloresDev's two Quickie Pal doors open by themselves: a door with `door_trigger = @doorTrigger` gets callbacks on that trigger from `_initObject` (`SystemHelpers.dinky:136-147`), which open the door when the selected actor walks in and close it when she walks out. Those callbacks call the door's ordinary `verb_open`/`verb_close`, so the door on the other side and the sliding sound follow too. TWP has no such thing: its sliding doors open with the Open verb (`openSlidingDoors`).
 
-Here a scene defines the trigger with `door_trigger(name, door)` (`SystemHelpers.zak`), `door` being a zero-argument function like `to_door`, and the trigger arms itself on entry like any trigger with `trigger_enter`/`trigger_leave`. DeloresDev's callbacks move `quickiePalDoor` by name, whichever door set them up; it works only because both doors have that name. Here each trigger moves its own door.
+Here a scene defines the trigger with `door_trigger(name, door)` (`DoorHelpers.zak`), `door` being a zero-argument function like `to_door`, and the trigger arms itself on entry like any trigger with `trigger_enter`/`trigger_leave`. DeloresDev's callbacks move `quickiePalDoor` by name, whichever door set them up; it works only because both doors have that name. Here each trigger moves its own door.
 
 Arriving through a sliding door, the actor lands inside its trigger: enter fires on the first frame (the door is already open), then the autoclose shuts it 0.1 s later while she still stands there. It opens again once she walks out and back in. DeloresDev arrives through the same `exitRoomFromDoor`, so it likely does the same; not checked against it.
 
@@ -78,7 +78,7 @@ Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` 
 
 ## Deferred
 
-- `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Delores/SystemHelpers.zak`.)
+- `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Delores/DoorHelpers.zak`.)
 - Sounds: there's no audio engine.
 - **The hover text isn't cleared on a room change**: the last sentence stays until the mouse moves (DeloresDev clears it through `_cancleAllHovers`).
 - `can_*` isn't checked on click yet (Verb phase 2), and no verb menu (`verb_use_text` "Enter"/"Leave").

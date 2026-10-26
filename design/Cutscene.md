@@ -139,7 +139,7 @@ One phase at a time, with a review after each.
 ### Open decisions
 
 - **How scripts name an owner** when they need a different one from the caller's. Settled in phase 1 at the Zak level: `Thread.start_global` is gone, and a host adds its own native calling `Zak.startThread` with the owner it wants. The engine offers `Scene.start_thread(fn)` (phase 6) and `Thread.with_input_off(body)`. Still open: one for the game (say `Game.start(fn)`), when something needs it.
-- **The door autoclose** (`exit_scene_from_door` in `SystemHelpers.zak`) belongs to the new scene: `Scene.enter_from` changes the scene at once, as DeloresDev's `enterRoom` does (`design/TWP-like Model.md`, B.4.5), so `Scene.start_thread` right after it gives the thread to the scene just entered, and a click no longer cancels it.
+- **The door autoclose** (`exit_scene_from_door` in `DoorHelpers.zak`) belongs to the new scene: `Scene.enter_from` changes the scene at once, as DeloresDev's `enterRoom` does (`design/TWP-like Model.md`, B.4.5), so `Scene.start_thread` right after it gives the thread to the scene just entered, and a click no longer cancels it.
 - **Can `exit` wait?** No: its scene is about to stop. But a wait in `exit` isn't an error any more: it runs as one of the scene's threads, stopped with them right after, so it silently ends at its first wait. Open (`design/TWP-like Model.md`, "Open questions").
 - **What owns a background character's routine** that isn't tied to a room, if one ever appears. The game, for now.
 - **Saving:** neither reference saves threads. If this engine adds savegames, restart room loops on load rather than serialize threads.
@@ -256,7 +256,7 @@ One phase at a time, with a review after each.
 
 `exit` stays a plain call, run under its scene's owner. Code run outside any thread (the top level of the `.zak` files) is the game's (`Zak.setThreadOwner` at `Zak.init`).
 
-**Actor waits:** `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)`, engine natives added to Zak's `Thread` on host waits (`Engine.Natives.Thread`), as TWP's `breakwhile*` do: each gives back a condition reading the actor in the game Zak's world carries; an actor the game doesn't have ends the wait. They're first checked on the next frame, after the effects queued before them are applied. The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never. `Thread.wait_while_sound(sound)` is still a Zak helper (`Delores/SystemHelpers.zak`), on `Sound.is_playing`.
+**Actor waits:** `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)`, engine natives added to Zak's `Thread` on host waits (`Engine.Natives.Thread`), as TWP's `breakwhile*` do: each gives back a condition reading the actor in the game Zak's world carries; an actor the game doesn't have ends the wait. They're first checked on the next frame, after the effects queued before them are applied. The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never. `Thread.wait_while_sound(sound)` is still a Zak helper (`Delores/SoundHelpers.zak`), on `Sound.is_playing`.
 - They work right after `say_line`, `walk_to`, `set_state` or `play_animation`: `say_line`, `set_state` and `play_animation` change the game at once, and `Actor.is_talking`, `Actor.state` and `Actor.is_animating` read it (`Engine.Natives.Actor`); `walk_to` starts the walk at once too, and `Actor.is_walking` reads it. `Actor.position` reads the game, so it follows a `place_at` at once.
 
 **Room change:** `Scene.enter_from(door)` runs the old scene's `exit` and the game's `Game.on_exited_scene`, then stops the old scene's threads (`Scene.runExit`, from `src/Engine/Natives/Scene.elm`), so a thread started in `exit` dies with its scene too, before the new scene's `enter` starts.
@@ -264,7 +264,7 @@ One phase at a time, with a review after each.
 - **A new sentence or a clicked walk** stops the selected actor's action (`Main.cancelAction`); a script's own walk doesn't.
 
 **`Thread.start` uses in `Delores/`,** all real parallel work now:
-- `actor_quick_reach` in `SystemHelpers.zak` (the action's);
+- `actor_quick_reach` in `ActorHelpers.zak` (the action's);
 - Dave's cooking and the fireball in Diner's `enter`, the neon flicker in Alleyway's (the scene's).
 
 **Fixed (2026-10-21):** `Main` used to ignore a click while `pendingChanges` wasn't empty, and `tickZak`, the last step of a frame, could leave changes there from running threads (Dave's loop), so a click right after such a frame was dropped. The queue is gone (`design/TWP-like Model.md`, B.5).
@@ -293,7 +293,7 @@ inputState(INPUT_POP)
 
 **`cancelAllInteractions()`** (`SystemHelpers.dinky:760-766`) cancels the current sentence and any drag, closes the verb menu and clears hovers.
 
-**Idle loops** skip a turn while `inCutscene() || isYacking() || inputState() == INPUT_OFF` (`IdleHelpers.dinky:91`).
+**Idle loops** skip a turn while `inCutscene() || isYacking() || inputState() == INPUT_OFF` (`IdleHelpers.dinky:91`). Ours (`Delores/IdleHelpers.zak`, 2026-10-26) ask `Game.is_input_off()`, which covers a conversation and a `Thread.with_input_off` block: a cutscene has to make it true too once cutscenes are ported, or Delores idles through them.
 
 **TWP:**
 - **During a cutscene,** `inputOff` does nothing, and `inputOn` changes the input state the cutscene will restore when it ends (`syslib.cpp:600-623`).

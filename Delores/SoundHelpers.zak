@@ -121,3 +121,20 @@ let stop_ambient = function():
     _ambient_sound = nil
     return nil
 end
+
+# ----------------------------------------------------------------------------
+#
+#  Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
+#  plays. Added onto the `Thread` table, an ordinary table at run time.
+#
+#  `breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating` are
+#  engine natives, `Thread.wait_while_walking` and its siblings: they wait
+#  on the actors' own state, as TWP's do. So is `breakwhileyacking`,
+#  `Thread.wait_while_yacking`, which waits on the conversation.
+#
+# ----------------------------------------------------------------------------
+
+Thread.wait_while_sound = function(sound):
+    Thread.wait_while(function(): return Sound.is_playing(sound) end)
+    return nil
+end

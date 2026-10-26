@@ -8,7 +8,7 @@
     "sheet": "QuickiePal",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground_shelves"
             ],
             "parallax": 1,

@@ -243,7 +243,7 @@ rather than a codec that has to accept either a bare string or an
 array.
 -}
 type alias LayerEntry =
-    { name : List String
+    { names : List String
     , parallax : Vec2
     , zOrder : Int
     }
@@ -476,7 +476,7 @@ codec =
 layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
-        |> Codec.field "name" .name (Codec.list Codec.string)
+        |> Codec.field "names" .names (Codec.list Codec.string)
         |> Codec.field "parallax" .parallax parallaxCodec
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject
@@ -1046,7 +1046,7 @@ layerMeshes atlas sheet scene =
                 { zOrder = layer.zOrder
                 , sortKey = layerZOrder layer.zOrder
                 , parallax = layer.parallax
-                , mesh = tilesMesh atlas sheet layer.name
+                , mesh = tilesMesh atlas sheet layer.names
                 }
             )
 

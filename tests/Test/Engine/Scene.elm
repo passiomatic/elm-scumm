@@ -52,7 +52,7 @@ roundTripSample =
     "sheet": "Sample",
     "layers": [
         {
-            "name": [
+            "names": [
                 "sky"
             ],
             "parallax": 0.5,
@@ -465,7 +465,7 @@ suite =
                         "pixelScale": 4,
                         "ambientLight": "#a18993ff",
                         "layers": [
-                            { "name": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
+                            { "names": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
                             { "name": "wallClock", "kind": "Default", "hotspot": {"x": -14, "y": -12, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },

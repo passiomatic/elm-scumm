@@ -8,14 +8,14 @@
     "sheet": "SheriffsOffice",
     "layers": [
         {
-            "name": [
+            "names": [
                 "sky_dark"
             ],
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "name": [
+            "names": [
                 "foreground"
             ],
             "parallax": 1.25,

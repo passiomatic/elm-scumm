@@ -8,35 +8,35 @@
     "sheet": "Vista",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground"
             ],
             "parallax": 1.25,
             "zOrder": -1
         },
         {
-            "name": [
+            "names": [
                 "background1"
             ],
             "parallax": 1,
             "zOrder": 1
         },
         {
-            "name": [
+            "names": [
                 "valley"
             ],
             "parallax": 0.75,
             "zOrder": 2
         },
         {
-            "name": [
+            "names": [
                 "distant_hills"
             ],
             "parallax": 0.5,
             "zOrder": 3
         },
         {
-            "name": [
+            "names": [
                 "sky"
             ],
             "parallax": 0.25,

@@ -29,7 +29,7 @@ picks a free port each run, so there's no fixed URL to hardcode here).
 **Reuses `Engine.Scene`'s `Scene`/`codec` and `Engine.SpriteSheet`'s
 `SpriteSheet`/`frame`/`FrameGeometry` directly, the same way
 `AnimationStudio` reuses them for `Animation` playback** — a scene's
-`background` and each `layers[].name` are just more named frames in the
+`background` and each `layers[].names` are just more named frames in the
 scene's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
 `"foreground"`, `"near_foreground"` are all real frames in
 `SpriteSheets/Bank.json`, the same atlas the scene's 44 objects' own
@@ -79,7 +79,7 @@ left-to-right into one wider image — a real need, confirmed against
 `background` is `["background_left", "background_right"]`, and its
 `foreground` layer is `["foreground_left", "foreground_right"]` too
 (`Bank.json` never needed more than one frame per layer, but
-`Engine.Scene.LayerEntry.name`/`Scene.background` are both `List
+`Engine.Scene.LayerEntry.names`/`Scene.background` are both `List
 String` regardless, so this module doesn't special-case the
 single-frame case at all). Each tile's _untrimmed_ canvas
 (`sourceSize`) sits edge-to-edge with the next one — confirmed by real
@@ -1525,7 +1525,7 @@ layerLabel layer =
         "Background"
 
     else
-        String.join ", " layer.name
+        String.join ", " layer.names
 
 
 {-| The currently-selected object's full data, looked up by name in
@@ -2122,7 +2122,7 @@ viewParallaxLayer imageUrl sheet layer =
         , style "z-index" (zIndexFor layer.zOrder)
         , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax.x) ++ ")")
         ]
-        (viewTiles imageUrl sheet layer.name)
+        (viewTiles imageUrl sheet layer.names)
 
 
 {-| Lays out a layer's frame names left-to-right: tile _N_'s canvas

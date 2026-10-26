@@ -8,7 +8,7 @@
     "sheet": "CityHall",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground1"
             ],
             "parallax": {
@@ -18,7 +18,7 @@
             "zOrder": -3
         },
         {
-            "name": [
+            "names": [
                 "foreground2"
             ],
             "parallax": {

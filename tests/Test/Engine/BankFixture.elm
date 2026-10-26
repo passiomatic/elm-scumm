@@ -29,22 +29,22 @@ json =
     "sheet": "Bank",
     "layers": [
         {
-            "name": ["near_foreground"],
+            "names": ["near_foreground"],
             "parallax": 1.35,
             "zOrder": -2
         },
         {
-            "name": ["foreground"],
+            "names": ["foreground"],
             "parallax": 1.2,
             "zOrder": -1
         },
         {
-            "name": ["sky"],
+            "names": ["sky"],
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "name": ["hills"],
+            "names": ["hills"],
             "parallax": 0.75,
             "zOrder": 1
         }

@@ -9,16 +9,15 @@
 #  load it through, matching how the real reference keeps this as ordinary
 #  script content rather than baking it into the engine.
 #
-#  `define_actor` calls two things that genuinely can't be Zak: `_create_actor`
-#  (stamps `_id` via a direct heap write, pushes the `create_actor` effect
-#  `Main.elm`'s own `applyChangesHelp` later drains into a real `Engine.Actor`)
-#  and `_register_global` (makes `name` resolvable as a bare global everywhere
-#  else) -- both still real natives, seeded by `Engine.Natives.elm`. Real
-#  DeloresDev source settles that actor *definition* and *creation* are the
-#  same script-level act (`_defineActor` itself calls a real engine native,
-#  `createActor(name, actor, actor?.default_costume)`, right there in the
-#  middle of defining it) -- this mirrors that, just split so only the
-#  raw-heap-access half stays in Elm.
+#  `define_actor` builds on `Actor.define` (`Engine.Natives.Actor`), which
+#  puts the character in the game at once, stamps its `_id`, and makes
+#  `name` resolvable as a bare global everywhere else -- so the setters
+#  `define_actor` calls next act on it. Real DeloresDev source settles that
+#  actor *definition* and *creation* are the same script-level act
+#  (`_defineActor` itself calls a real engine native, `createActor(name,
+#  actor, actor?.default_costume)`, right there in the middle of defining
+#  it) -- this mirrors that, just split so only the raw-heap-access half
+#  stays in Elm.
 #
 # ----------------------------------------------------------------------------
 
@@ -48,7 +47,7 @@ let define_actor = function(name, table):
         Table.set(actor, key, value)
         return nil
     end)
-    _create_actor(name, actor)
+    Actor.define(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
     # point(18,70))`) is authored in ITS OWN engine's convention: actor

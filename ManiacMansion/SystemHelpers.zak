@@ -30,28 +30,19 @@
 #      documented in `Diner.zak`/`AStreet.zak`/`MainStreet.zak`'s own
 #      headers), not something this file's own move needs to reconcile.
 #
-#  `define_scene` calls `_register_global` -- the one thing that genuinely
-#  can't be Zak: makes an already-existing table's own name resolvable as a
-#  global everywhere else (`Diner`/`AStreet`/`MainStreet` already exist as
-#  real `Scene` records, loaded from JSON, before any Zak code ever runs --
-#  this doesn't *create* anything, unlike `define_actor`'s own
-#  `_create_actor`). Still a real native, seeded by `Engine.Natives.elm`.
+#  `define_scene` builds on `Scene.define` (`Engine.Natives.Scene`), the
+#  engine's half: `Room24` and the rest already exist as real `Scene`
+#  records, loaded from JSON, before any Zak code runs, and the native
+#  gives one its table, its objects' tables and ids, and its global name
+#  (replacing what used to be this file's own hand-rolled `_scenes`
+#  lookup plus a separate `_register_global` native, both gone now).
 #
 #  `define_object` calls nothing Elm-only at all -- pure Zak, kept here
 #  rather than folded into `define_scene`'s own body since object definition
 #  is its own distinct concept in both the real source and this project's
-#  own `Engine.Boot.attachAll`/`collectNested` (which discovers a
-#  `define_object(...)` nested inside a `define_scene`'s own table, matching
-#  real Dinky's own nesting convention).
-#
-#  `define_scene` is currently a stub, deliberately not yet doing the one
-#  thing that would actually make it different from `define_actor`: flattening
-#  each nested `define_object(...)` call into its own entry, tagged with the
-#  scene's own id. Whether that flattening belongs here at all is genuinely
-#  open (see `design/Engine Implementation.md`'s "Cross-checking against a
-#  real, related engine" section: `engines/twp`'s own `defineRoom` has no
-#  separate object-definition native at all, promoting objects after the
-#  fact from structural presence instead) -- not designed further here.
+#  own `Scene.define` (which attaches each `define_object(...)` nested
+#  inside a `define_scene`'s own table, matching real Dinky's own nesting
+#  convention).
 #
 #  `define_object` should eventually supply *per-object default* verb
 #  behavior -- the generic "Nothing happens." reply `_call_verb` (below)
@@ -63,52 +54,14 @@
 #
 # ----------------------------------------------------------------------------
 
-# Ids are the engine's, numbers, as in TWP: a scene's and each of its
-# objects' `_id` come from the scene data the engine loaded (`_scenes`,
-# seeded by `Engine.Boot.seedRooms`), stamped here when the scene is
-# defined -- TWP's `defineRoom`. A name is `_key`, and an object also gets
-# its scene's id as `_scene_id` (DeloresDev's `roomForID` looks it up).
-# Object names repeat across scenes (`star1`); their ids never do.
+# Real `defineRoom`: `Scene.define` gives the scene and its objects their
+# ids (`_id`, and `_scene_id` on an object; names are `_key`), a table for
+# each object the script didn't define (`Room24.daveSpot1`, not clickable),
+# and the scene's name as a global, so whatever the script does to them
+# next acts on the game.
 let define_scene = function(name, table):
-    let scene = Table.get_default(_scenes, name, nil)
-    if scene == nil:
-        Debug.log_warning(String.format("%s has no scene data", [name]))
-    else:
-        table._id = scene.id
-        Table.each(table, function(_, value):
-            if type(value) == "table" and "_key" in value:
-                if value._key in scene.objects:
-                    value._id = Table.get(scene.objects, value._key)
-                    value._scene_id = scene.id
-                else:
-                    Debug.log_warning(String.format("%s.%s has no object in the scene data", [name, value._key]))
-                end
-            end
-            return nil
-        end)
-        Table.each(scene.objects, function(key, id):
-            if key in table:
-                return nil
-            end
-            _add_undefined_object(table, key, id, scene.id)
-            return nil
-        end)
-    end
-    _register_global(name, table)
+    Scene.define(name, table)
     return table
-end
-
-# Every object in the scene data that the script didn't define still gets
-# a table in its scene (`Diner.daveSpot1`), as TWP's `defineRoom` creates
-# one for each object the room table lacks: just its name and ids, since
-# the engine stamps the rest (`Actor.position`, `Actor.use_position`).
-# Like TWP, a plain object created this way can't be clicked until a
-# script defines it; props, spots and triggers never can.
-let _add_undefined_object = function(scene_table, key, id, scene_id):
-    let object = { _key = key, _id = id, _scene_id = scene_id }
-    Table.set(scene_table, key, object)
-    Actor.set_interactive(object, false)
-    return nil
 end
 
 # The object's `_id` is stamped by the scene it's defined in

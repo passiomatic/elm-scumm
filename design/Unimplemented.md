@@ -59,6 +59,18 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ## Unimplemented
 
+### An object's use position to an arbitrary point
+
+**Priority: medium.** Every door the Maniac Mansion port touches needs its own per-room JSON edit instead of a script-level fix (`design/Maniac.md`).
+
+**What it is.** `Actor.set_use_position(actor, target)` is a real native, but `target` must already be a real actor/object the game has (`Engine.Natives.Shared.gameActor`): it **copies** a use position from another object already placed in the scene's own JSON — a `Spot`, in DeloresDev's own naming (`Diner.daveTalkSpot`, `AStreet.LenoreTalkSpot`, PostOffice's `tape`, …) — it doesn't **set** one to a literal `{x, y}`. `Actor.usePlace` (`src/Engine/Actor.elm`) otherwise comes from the scene's JSON once, at load, and nothing else writes it after.
+
+**Where Maniac hits it.** Room24's hatch: AGS's own door helper never trusts a door hotspot's generic walk-to field either — it hardcodes its own real coordinate (cross-checked against Room22's reciprocal door call back to Room24) — so the ported door needed a coordinate correction. Fixed for now by editing `Room24.json` directly; every other door the port touches will hit the same wall.
+
+**What we do.** Nothing beyond the copy-from-another-object path above: there's no native, and no script-level way, to set `use_position` to a point the script computes or hardcodes itself.
+
+**What it takes.** Either a native taking a literal point (`Actor.set_use_position(actor, { x = ..., y = ... })`, alongside the existing object-copying form), or — no engine change — a documented convention of adding a small placeholder `Spot` object to a scene's JSON wherever a script needs to redirect a use position, the same way DeloresDev's talk spots already work. Settling which one is still open.
+
 ### Specks of dust (`createObject`)
 
 **Priority: high.** The ending needs it.

@@ -13,18 +13,13 @@
 #  Sheriff is over by the left cabinet; the radio, with KSCUM; the six
 #  drawers (the fourth one looked in holds the circus report); the
 #  phone, the posters, the ArrestTron, the cabinets, the stars' offset,
-#  the music and the ambience.
+#  the music and the ambience. The seeing double puzzle's end: the
+#  Coroner, sent over by his yack (`Yacks/Coroner.yack`), arguing with the
+#  locked-in Sheriff through the bars (`sheriff_coroner_chat`), or, with
+#  the Sheriff not locked in, finding him gone and leaving
+#  (`coroner_waiting`).
 #
 #  Not ported, and why:
-#    - talking to the Sheriff, and the rest of the seeing double puzzle:
-#      the Coroner coming over, waiting for the Sheriff and arguing with
-#      him through the bars (`coronerWaiting`, `sheriffCoronerChat`, the
-#      `YACK(...)` times, `startYack`/`endYack`). It all starts in his
-#      and the Coroner's yacks, and yacks aren't ported. The checks on
-#      where the Coroner is are kept: he's never here yet, so they never
-#      pass.
-#    - `heardAbout("circus")`, the clue: no story globals yet. The lines
-#      that go with it are ported.
 #    - the radio's `verb_empty` (pouring the glass on it shocks Delores,
 #      through the screwdriver's `verb_jab_with`, a cutscene) and
 #      `verb_dance` (`Diner.deloresDance`, a cutscene): no cutscenes yet.
@@ -37,11 +32,18 @@
 #      `null` outside the player's own verbs, and whose jiggle turns the
 #      input off.
 #    - "until no one is talking" (`breakwhiletalking()` with no actor)
-#      waits for Delores and the Sheriff, the only two who talk here.
+#      waits for Delores, the Sheriff and the Coroner, the only three who
+#      talk here.
 #    - the radio plays again when Delores comes back within 5 seconds
 #      with it still on; in DeloresDev it stays on, silent.
-#    - `sheriffFussing` doesn't guard against running twice
-#      (`_fussing_tid`): only the yacks would start a second one.
+#    - the scene's `startYack`/`endYack`. DeloresDev never calls its
+#      `startYack` (`_startYack` calls `beginYack`), so the fussing goes
+#      on through a conversation with the Sheriff, and `endYack`'s restart
+#      of `sheriffFussing` returns at once (`_fussing_tid` still running),
+#      except with the Sheriff in jail, where it starts a second
+#      `sheriffLockedInJail`. Without either, nothing restarts, and that
+#      second thread never starts. So `sheriffFussing` needs no guard
+#      against running twice (`_fussing_tid`) either.
 #
 #  The other objects in `SheriffsOffice.json` (the desk, the bars, the
 #  police radio, the lamp, the ArrestTron's lights, tubes and report, the
@@ -81,7 +83,7 @@ let defineSheriffsOffice = function():
                     SheriffsOffice.lookin_drawers = SheriffsOffice.lookin_drawers + 1
                     if SheriffsOffice.lookin_drawers == 4:
                         self.circus_drawer = true
-                        # heardAbout("circus") -- not ported: no story globals yet
+                        heard_about("circus")
                         Actor.say_line(Delores, "That's odd? There is a police report for trouble at the abandoned circus?", "The circus isn't abandoned? Ransome has never been more popular.")
                     else:
                         self.empty_drawer = true
@@ -132,8 +134,11 @@ let defineSheriffsOffice = function():
             Actor.set_interactive(self.sheriffCoroner, false)
             if self.is_sheriff_in_jail(self):
                 Actor.place_at(Sheriff, self, self.jailSpot1)
-                # if (YACK(told_coroner_time)) startthread(sheriffCoronerChat) -- not ported: yacks aren't ported
-                self.start_routine(self, self.sheriff_locked_in_jail)
+                if told_coroner_time != 0:
+                    self.start_routine(self, self.sheriff_coroner_chat)
+                else:
+                    self.start_routine(self, self.sheriff_locked_in_jail)
+                end
             else:
                 # Gone for more than 5 seconds: everything back in place.
                 if Game.time() > self.exit_at_time + 5:
@@ -147,8 +152,14 @@ let defineSheriffsOffice = function():
                 else if Actor.state(self.radio) == ON:
                     play_radio(self.radio)
                 end
-                # The Coroner waiting for the Sheriff (`coronerWaiting`) -- not ported: yacks aren't ported
-                self.start_routine(self, self.sheriff_fussing)
+                # The Coroner came over within the minute, and the Sheriff
+                # isn't locked up: he's gone (DeloresDev's `Void`).
+                if asked_for_coroner_time != 0 and Game.time() < told_coroner_time + 60 and Actor.in_scene(Coroner, self):
+                    Actor.remove(Sheriff)
+                    self.start_routine(self, self.coroner_waiting)
+                else:
+                    self.start_routine(self, self.sheriff_fussing)
+                end
             end
 
             if not in_inventory(Items.jailKey):
@@ -199,7 +210,7 @@ let defineSheriffsOffice = function():
         # Real `breakwhiletalking()`, with no actor: until no one is
         # talking (the header's divergence).
         wait_while_anyone_talks = function(self):
-            Thread.wait_while(function(): return Actor.is_talking(Delores) or Actor.is_talking(Sheriff) end)
+            Thread.wait_while(function(): return Actor.is_talking(Delores) or Actor.is_talking(Sheriff) or Actor.is_talking(Coroner) end)
             return nil
         end,
 
@@ -264,6 +275,60 @@ let defineSheriffsOffice = function():
             end
             Sheriff.locked_in_jail = false
             self.start_routine(self, self.sheriff_fussing)
+            return nil
+        end,
+
+        # Real `coronerWaiting`: the Coroner came over and found no Sheriff,
+        # so he goes back to his office.
+        coroner_waiting = function(self):
+            Thread.with_input_off(function():
+                Thread.wait_for(0.5)
+                Actor.walk_to(Delores, self.coronerSpot2)
+                Thread.wait_for(1.0)
+                Actor.say_line(Coroner, Random.pick([
+                    "I don't see him-a-who?",
+                    "Sheriff's not here-a-who?",
+                    "Sheriff must have stepped-a-who out-a-who?"
+                ]))
+                Thread.wait_while_talking(Coroner)
+                Actor.walk_to(Coroner, self.cityHallDoor)
+                Thread.wait_while_walking(Coroner)
+                self.cityHallDoor.verb_open(self.cityHallDoor)
+                Thread.wait_for(0.5)
+                self.cityHallDoor.verb_close(self.cityHallDoor)
+                Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `sheriffCoronerChat`: the Coroner came over while the Sheriff
+        # was locked in; they argue through the bars, the two of them the
+        # seeing double photo (`sheriffCoroner`).
+        sheriff_coroner_chat = function(self):
+            Actor.place_at(Coroner, self, self.coronerJailSpot)
+            Actor.face(Coroner, RIGHT)
+            Actor.place_at(Sheriff, self, self.jailSpot1)
+            Actor.face(Sheriff, LEFT)
+            Actor.set_interactive(self.sheriffCoroner, true)
+            Actor.set_interactive(Sheriff, false)
+            Actor.set_interactive(Coroner, false)
+            while true:
+                self.wait_while_anyone_talks(self)
+                Actor.say_line(Sheriff, Random.pick([
+                    "Where is the key-a-reno?",
+                    "Do you have-a-reno the key?",
+                    "I need to get out-a-reno.",
+                    "I don't have-a-reno the key!"
+                ]))
+                self.wait_while_anyone_talks(self)
+                Actor.say_line(Coroner, Random.pick([
+                    "Where is the key-a-who?",
+                    "Do you have-a-who the key?",
+                    "You need to get out-a-who.",
+                    "I don't have-a-who the key!"
+                ]))
+            end
             return nil
         end,
 
@@ -388,7 +453,8 @@ let defineSheriffsOffice = function():
         reset_sheriff_coroner_puzzle = function(self):
             Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
             Actor.place_at(Sheriff, self, self.sheriffSpot)
-            # YACK(told_coroner_time) = 0 / YACK(asked_for_coroner_time) = 0 -- not ported: yacks aren't ported
+            told_coroner_time = 0
+            asked_for_coroner_time = 0
             Actor.set_interactive(self.sheriffCoroner, false)
             Actor.set_interactive(Sheriff, true)
             Actor.set_interactive(Coroner, true)

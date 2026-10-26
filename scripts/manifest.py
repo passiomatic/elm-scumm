@@ -20,12 +20,12 @@ actor's `default_costume`, ...) -- for `sources`, `key` equals `path`
 verbatim (the file's own path relative to the game folder, e.g.
 `"Scenes/Diner.zak"`), matching what a real `include(...)` call passes;
 every other category keys by bare filename without extension (matches
-SceneId/sheet name/costume name, all of which are extension-less
-already).
+SceneId/sheet name/costume name/yack name, all of which are
+extension-less already).
 
 .dinky/.wimpy (legacy SCUMM source, never fetched by the running game),
 .DS_Store and __pycache__ are skipped. Anything else under the game
-folder that doesn't match one of the six known patterns prints a
+folder that doesn't match one of the seven known patterns prints a
 warning instead of disappearing silently -- likely a new asset kind this
 script doesn't know about yet, not something to just drop.
 
@@ -75,11 +75,16 @@ def bucket_for(path):
     if parts == ("Sounds", "Sounds.json"):
         return "soundTable", stem
 
+    # Read by Engine.Yack, not Zak, so they're not sources: a Zak
+    # `include` of one would fail.
+    if len(parts) == 2 and parts[0] == "Yacks" and suffix == ".yack":
+        return "yacks", stem
+
     return None
 
 
 def collect(game_dir):
-    buckets = {"sources": [], "scenes": [], "spriteSheetData": [], "textures": [], "costumes": [], "soundTable": []}
+    buckets = {"sources": [], "scenes": [], "spriteSheetData": [], "textures": [], "costumes": [], "soundTable": [], "yacks": []}
 
     for path in sorted(game_dir.rglob("*")):
         if path.is_dir():
@@ -124,7 +129,7 @@ def render(buckets, game_folder):
 -- adding/removing/renaming a file under {game_folder}/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles)
+module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles, yacks)
 
 {{-| Every real game asset under `{game_folder}/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
@@ -168,6 +173,11 @@ costumes =
 soundTable : List ( String, String )
 soundTable =
     {elm_pair_list(buckets["soundTable"])}
+
+
+yacks : List ( String, String )
+yacks =
+    {elm_pair_list(buckets["yacks"])}
 
 
 totalFiles : Int

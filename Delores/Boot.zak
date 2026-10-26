@@ -71,6 +71,10 @@ include("Items.zak")
 # (real `Note.dinky`, a room there, a plain table here).
 include("Note.zak")
 
+# The story's globals (real `Globals.dinky`), which scenes, actors and
+# yacks share.
+include("Globals.zak")
+
 # Every character (real `DefineActors.dinky`). Like the scenes below, the
 # file only defines `define_all_actors`; `main()` calls it.
 include("Actors.zak")
@@ -160,7 +164,7 @@ let start_debug_scenario = function(name):
     else if name == "Bathroom Power On":
         Bathroom.has_power = true
         Bathroom.tried_switch = true
-        # YACK(received_stamps) = YES -- not ported: yacks aren't ported
+        received_stamps = true
     else if name == "Nickel w/Camera":
         # The real one also hands out the camera and the assignment, which
         # `main()` already does, and starts at the Nickel's `jumpSpot`;
@@ -175,7 +179,7 @@ let start_debug_scenario = function(name):
         return Bank.frontDoor
     else if name == "Rotate Valve":
         pickup_object(Items.screwdriver, Delores, true)
-        # Diner.first_time = NO -- not ported: it skips Sandy's first-visit yack, and yacks aren't ported
+        Diner.first_time = false
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end

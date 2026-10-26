@@ -9,8 +9,6 @@
 #    - `objectUseLighting` and the stars' `twinkleStar`: kept as
 #      commented lines where they belong.
 #    - Lenore, Peter and Chuckie's idle animations (`startActorIdle`).
-#    - `heardAbout` (the flashbacks' clue): no story globals yet. The
-#      flashbacks' glitch itself is ported.
 #    - The bookstore doesn't exist yet, so its door opens and closes but
 #      doesn't lead anywhere (no `to_door`).
 #
@@ -120,7 +118,7 @@ let defineAStreet = function():
             if Random.odds(FLASHBACK_ODDS):
                 return nil
             end
-            # heardAbout("phone", YES, YES) -- not ported: no story globals yet
+            heard_about("phone", true)
             let phone = self.phone
             let phone_book = self.phoneBook
             Thread.start(function():
@@ -168,9 +166,10 @@ let defineAStreet = function():
                 Actor.set_state(self.leatherChair, HERE)
             else:
                 # Lenore has the bank job, and the three of them have moved
-                # there, fire and chair too. The real one sends them to
-                # `Void`, a scene Zak has no table for; the Bank's `enter`
-                # seats them where they go anyway.
+                # there, fire and chair too. The real one takes them out of
+                # every scene (`Void`) and lets the Bank's `enter` seat them;
+                # putting them straight in the Bank, where that `enter` seats
+                # them again, comes to the same.
                 Actor.place_at(Lenore, Bank, Bank.bankTellerSpot)
                 Actor.place_at(Peter, Bank, Bank.PeterSpot)
                 Actor.place_at(Chuckie, Bank, Bank.ChuckieSpot)
@@ -358,7 +357,7 @@ let defineAStreet = function():
                 if hired_lenore_state != 0 or Random.odds(FLASHBACK_ODDS):
                     return nil
                 end
-                # heardAbout("willie1", YES, YES) -- not ported: no story globals yet
+                heard_about("willie1", true)
                 let chair = AStreet.leatherChair
                 let willie = AStreet.willie
                 Thread.start(function():

@@ -1,0 +1,126 @@
+# Sandy, at the Diner's cash register. Ported from DeloresDev's
+# `Scripts/Yacks/Sandy.yack`, without its empty `init` label. The Diner's
+# `enter` starts it from `start_first_time` on Delores's first visit, her
+# talk-to from `returning` (`Actors.zak`). Ordering water gets Delores the
+# glass.
+
+=== start_first_time ===
+pause 0.2
+{ Actor.walk_to(Delores, Diner.spotPlayerSandyTalk) }
+Sandy: "Welcome to the S&D Diner, Delores!" [once]
+Sandy: "Long time since I've seen you here." [once]
+-> skip_opening [once]
+
+=== returning ===
+if Alleyway.valve.position != "normal":
+    Sandy: "Can't talk right now, things are crazy in the kitchen!"
+    -> exit
+end
+
+Sandy: "Welcome back, Delores!"
+
+=== skip_opening ===
+Sandy: "What can I do for ya?"
+
+=== main ===
+1 "How has life been treating you, Sandy?" -> life [once]
+2 "You seen Ransome lately?" -> ransome [once]
+3 "I'm starving. What are your specials today?" -> eat_start
+9 "See ya!" -> done
+
+=== life ===
+Sandy: "Can't complain. Dave and I just came back from our third honeymoon." [once]
+Dave: "You talking about me?"
+Sandy: "Yes, snuggle cakes, who else would I be talking about?"
+Dave: "Ah, love muffin."
+-> main
+
+=== ransome ===
+Sandy: "Dave and I see his show every Saturday on our date-night."
+Sandy: "He never fails to make us laugh. Such a good guy."
+-> main
+
+=== eat_start ===
+Sandy: "Everything is on the menu board, what do you want?"
+
+=== eat ===
+1 "I'll have a Kobe beef hot dog." -> still_cooking [once]
+1 "I'll have a Swiss pork hot dog." -> still_cooking [once]
+1 "I'll have a herb and chicken hot dog." -> still_cooking [once]
+1 "I'll have a French mustard and kale veggie dog." -> still_cooking [once]
+2 "I'll have the Guinea chicken sauté with wild mushrooms." -> mushrooms [once]
+2 "I'll have the kale salad with chutney sauce." -> kale [once]
+3 "I'll have the fried frogs' legs, sauce tartare." -> frogs [once]
+3 "I'll have the cherry pie." -> cherrypie [once]
+4 "I'll have the glass of water with chipped ice." -> water [once]
+9 "I changed my mind. I'm not hungry." -> main
+
+=== still_cooking ===
+Dave: "Sorry, I just put those on the grill. They haven't come up to the proper safe eating temperature yet."
+-> eat
+
+=== mushrooms ===
+Dave: "Sorry, the mushrooms I gathered today look to be of the poisonous variety."
+-> eat
+
+=== kale ===
+Dave: "Sorry, forgot to update the board. We're all out of kale..."
+Dave: "...and chutney."
+-> eat
+
+=== frogs ===
+Dave: "No can do, I forgot to go frog hunting this morning."
+-> eat
+
+=== cherrypie ===
+Dave: "Sorry, some tall guy just ate the last slice with a cup of joe."
+-> eat
+
+=== water ===
+Sandy: "Sure thing! Coming right up."
+{
+    # Sandy fills it at the sink, bending over it (DeloresDev's
+    # `point(0,-10)`: its y points up, ours down).
+    Actor.walk_to(Sandy, Diner.sandySpot)
+    Thread.wait_while_walking(Sandy)
+    Actor.set_offset(Sandy, { x = 0, y = 10 }, 0.25)
+    let water = Sound.play_at(Sounds.water_running, Sandy)
+    Thread.wait_for(2.5)
+    Sound.stop(water)
+    Actor.set_offset(Sandy, { x = 0, y = 0 }, 0.25)
+    Thread.wait_for(0.3)
+    Actor.walk_to(Sandy, Diner.sandyCashRegisterSpot)
+    Thread.wait_while_walking(Sandy)
+    Actor.say_line(Sandy, "Here you go.")
+    Actor.play_animation(Sandy, "reach_med")
+    Thread.wait_for(0.2)
+    Actor.play_animation(Delores, "reach_med")
+    Thread.wait_for(0.5)
+    pickup_object(Items.glass)
+    Actor.play_animation(Sandy, "stand")
+    Thread.wait_for(0.2)
+    Actor.play_animation(Delores, "stand")
+}
+Sandy: "Filled with our fancy filtered water. And you can keep the glass as part of our promotion."
+Delores: "Thanks! Excuse me."
+{
+    Thread.wait_while_talking(Delores)
+    Actor.face(Delores, BACK)
+    Thread.wait_for(0.1)
+    Actor.play_animation(Delores, "drinking_start")
+    Thread.wait_while_animating(Delores)
+    let drinking = Sound.play_at(Sounds.drinking, Delores)
+    Actor.play_animation(Delores, "drinking_loop", true)
+    Thread.wait_while_sound(drinking)
+    Thread.wait_for(4.7)
+    Actor.play_animation(Delores, "drinking_end")
+    Thread.wait_while_animating(Delores)
+    Actor.face(Delores, RIGHT)
+}
+Delores: "I guess I was really thirsty!"
+
+-> main
+
+=== done ===
+Sandy: "Later, Delores."
+-> exit

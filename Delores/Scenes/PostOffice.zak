@@ -12,8 +12,6 @@
 #  door's sounds.
 #
 #  Not ported, and why:
-#    - the letter: the mail drop's look-at line for when Delores holds it,
-#      and mailing it there (`accepts_mail`, read by the letter).
 #    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
 #      no-op, so it isn't ported either.
 #    - `test_foo = 1`: unused, a leftover.
@@ -95,15 +93,17 @@ let definePostOffice = function():
             end
         }),
 
-        # `accepts_mail` is what the letter's `verb_drop_in` checks; the
-        # letter isn't an item yet.
+        # `accepts_mail` is what the letter's `verb_drop_in` checks.
         mailDrop = define_object("mailDrop", {
             name = "mail drop",
             article = "a",
             accepts_mail = true,
             verb_look_at = function(self):
-                # if (inInventory("letter")) sayLine("This is where I could mail Leonard's electricity bill.") -- not ported: no letter yet
-                Actor.say_line(Delores, "If I had any mail, this is where I'd put it.")
+                if in_inventory(Items.letter):
+                    Actor.say_line(Delores, "This is where I could mail Leonard's electricity bill.")
+                else:
+                    Actor.say_line(Delores, "If I had any mail, this is where I'd put it.")
+                end
                 return nil
             end
         }),

@@ -16,12 +16,10 @@
 #    - the newspaper close-up (`Newspaper.genericNewspaper`): the close-up
 #      scenes aren't ported. Reading a headline has Delores say the
 #      article instead, as AStreet's notes do.
-#    - `heardAbout("franklin")`, the clue: no story globals yet. The lines
-#      that go with it are ported.
 #    - the stars' `twinkleStar`: no twinkling yet.
-#    - Natalie's dialogue: a yack, and yacks aren't ported (`Actors.zak`).
-#      Giving her a photo or the assignment still runs `check_photos`, as
-#      her yack's "see work" does.
+#    - Natalie's opening and turn-in, in her yack
+#      (`Yacks/Natalie.yack`). Its "see work" and film run
+#      `check_photos`.
 #
 #  `newspaper17` is commented out in the real game. It and the other
 #  objects in `Nickel.json` (the copier and its toner, the radio, the
@@ -110,7 +108,7 @@ let defineNickel = function():
             self.start_typing(self)
             if self.seen_story == 1:
                 self.seen_story = 2
-                # heardAbout("franklin") -- not ported: no story globals yet
+                heard_about("franklin")
                 Actor.say_line(Actor.current(), "Dad? Dead? A ghost?", "That can't be, I had breakfast with him this morning.")
             end
 

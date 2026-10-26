@@ -85,6 +85,8 @@ let Diner = define_scene("Diner", {
     # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
     music_pool = "town",
     ambient_sound = Sounds.ambient_inside,
+    # Until Delores's first visit, when Sandy greets her (`enter`).
+    first_time = true,
 
     enter = function(self, from_door):
         Thread.start(function(): self.dave_cooking(self) end)
@@ -93,7 +95,12 @@ let Diner = define_scene("Diner", {
         # leaves.
         Sound.play_at(Sounds.sizzle_loop, self.daveSpot2)
         Sound.play_at(Sounds.hotdog_machine, self.hotDogMachine)
-        Actor.say_line(Delores, "Something smells delicious.")
+        # Real `enter`: Sandy greets Delores on her first visit, unless
+        # the kitchen is in chaos (the gas valve cranked).
+        if self.first_time and Alleyway.valve.position == "normal":
+            self.first_time = false
+            Yack.start(Delores, Sandy, Yacks.Sandy, "start_first_time")
+        end
         return nil
     end,
     exit = function(self):

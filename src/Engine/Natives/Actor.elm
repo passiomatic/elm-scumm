@@ -34,6 +34,7 @@ natives =
             , ( "walk_forward", Zak.nativeFunction walkForward )
             , ( "stop_walking", Zak.nativeFunction stopWalking )
             , ( "place_at", Zak.nativeFunction placeAt )
+            , ( "remove", Zak.nativeFunction remove )
             , ( "say_line", Zak.nativeFunction sayLine )
             , ( "shut_up", Zak.nativeFunction shutUp )
             , ( "play_animation", Zak.nativeFunction playAnimation )
@@ -854,6 +855,22 @@ placeAt args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.remove(actor)`, DeloresDev's `actorAt(actor, Void, ...)`: takes
+`actor` out of its scene, into none, where it is before anything places
+it, and stops it walking. It's no longer drawn, clicked or `in_scene`,
+until `Actor.place_at` puts it back. DeloresDev's `Void` is an empty room
+it parks actors in; here there's no room to name.
+-}
+remove : List Value -> World Game -> Result Problem ( Value, World Game )
+remove args world =
+    case args of
+        [ actorValue ] ->
+            actOn world actorValue (\subject -> Ok (update subject (\removed -> { removed | sceneId = Nothing } |> Motor.stopWalking) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `place_at`'s actor entering the current scene from elsewhere

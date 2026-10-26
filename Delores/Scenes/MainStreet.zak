@@ -6,9 +6,9 @@
 #  game's own text.
 #
 #  Ported: the doors and street exits; the fire hydrant (filling the glass,
-#  its smell, its green flashback); `gasOffTrigger`; and every story
-#  subject (the signs, shop doors and traffic cones, and the bank's job
-#  posting, whose photo is for Lenore).
+#  its smell, its green flashback); `gasOffTrigger`; meeting Willie
+#  (`meet_willie`); and every story subject (the signs, shop doors and
+#  traffic cones, and the bank's job posting, whose photo is for Lenore).
 #
 #  Not ported, and why:
 #    - the neon and Diner sign loops (`flickerNeonLight`,
@@ -18,9 +18,8 @@
 #      down (`enter`).
 #    - the hydrant's loosen, tighten and smell verbs: no screwdriver yet,
 #      so it always leaks.
-#    - Willie: `meetWillie`/`WillieMeetTrigger`, his shop's flashback
-#      (`willieTrigger`), and the bullet hole's (`flashBulletHole`).
-#    - `heardAbout`, the flashbacks' clue.
+#    - Willie's shop's flashback (`willieTrigger`), and the bullet
+#      hole's (`flashBulletHole`).
 #    - `BStreetDoor` and `highwayDoor` are dead ends by design.
 #
 #  Objects with no script in the real game either (the stars, the spots,
@@ -176,7 +175,7 @@ let defineMainStreet = function():
                 if Random.odds(FLASHBACK_ODDS):
                     return nil
                 end
-                # heardAbout("hydrant", YES, YES) -- not ported: no story globals yet
+                heard_about("hydrant", true)
                 let hydrant = MainStreet.fireHydrant
                 let water = MainStreet.fireHydrantWater
                 let green = MainStreet.greenFireHydrant
@@ -334,6 +333,39 @@ let defineMainStreet = function():
             end
         }),
 
+        # Real `meetWillie` (MainStreet.dinky:364-380): Willie, closing up
+        # his shop, talks with Delores (Yacks/Willie.yack), then goes home.
+        # Not ported: waiting for a photo being taken first
+        # (`breakwhile(GLOBAL(taking_photo))`). He then leaves the scene for
+        # good (DeloresDev's `actorAt(willie, Void, ...)`).
+        meet_willie = function(self):
+            Thread.with_input_off(function():
+                Actor.face(Willie, FRONT)
+                Actor.walk_to(Actor.current(), self.willieTalkSpot)
+                Thread.wait_while_walking(Delores)
+                Yack.start(Actor.current(), Willie, Yacks.Willie)
+                Thread.wait_while_yacking()
+                Actor.walk_to(Willie, self.willieSpot2)
+                Thread.wait_for(1.0)
+                Actor.face(Delores, RIGHT)
+                Thread.wait_while_talking(Willie)
+                Actor.say_line(Delores, "Night Willie!")
+                Thread.wait_while_walking(Willie)
+                Actor.remove(Willie)
+            end)
+            return nil
+        end,
+
+        # Real `WillieMeetTrigger` (MainStreet.dinky:382-387): the first
+        # time Delores walks by his shop, she meets Willie.
+        WillieMeetTrigger = define_object("WillieMeetTrigger", {
+            trigger_enter = function(self, actor):
+                Scene.disable_trigger(self)
+                MainStreet.meet_willie(MainStreet)
+                return nil
+            end
+        }),
+
         # Real `willieWatchSign` (MainStreet.dinky:323-334).
         willieWatchSign = define_object("willieWatchSign", {
             name = "watch repair sign",
@@ -457,5 +489,10 @@ let defineMainStreet = function():
             end
         })
     })
+
+    # Willie's `init()` (`DefineActors.dinky:41-44`): outside his shop,
+    # until Delores meets him, and where she stands to talk to him.
+    Actor.place_at(Willie, MainStreet, MainStreet.willieSpot1)
+    Actor.set_use_position(Willie, MainStreet.willieTalkSpot)
     return nil
 end

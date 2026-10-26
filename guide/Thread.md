@@ -1,6 +1,6 @@
 # Thread
 
-The engine adds a few waits to Zak's own `Thread` namespace, next to `Thread.wait_for` and `Thread.wait_while` (see Zak's [Thread](https://passiomatic.github.io/elm-zak/stdlib/Thread.html)). Each one makes the calling thread wait until the engine says an actor is done: done walking, talking, or playing an animation.
+The engine adds a few waits to Zak's own `Thread` namespace, next to `Thread.wait_for` and `Thread.wait_while` (see Zak's [Thread](https://passiomatic.github.io/elm-zak/stdlib/Thread.html)). Each one makes the calling thread wait until the engine says an actor is done (done walking, talking, or playing an animation), or a conversation is over.
 
 Like any wait, only a thread can call them, and only as a statement of its own (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)). Each waits at least until the next frame, and the engine checks on every frame after that. An actor that no longer exists ends the wait.
 
@@ -30,4 +30,13 @@ Waits until `actor` isn't animating any more (see `Actor.is_animating`): until a
 ```
 Actor.set_state(Kitchen.toaster, "pop")
 Thread.wait_while_animating(Kitchen.toaster)
+```
+
+## Thread.wait_while_yacking()
+
+Waits until the conversation that's running is over (see `Yack.start`).
+
+```
+Yack.start(Hero, Cook, Yacks.Cook)
+Thread.wait_while_yacking()
 ```

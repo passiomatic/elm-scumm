@@ -1,6 +1,6 @@
 # Game
 
-The engine gives the game a `Game` table. It holds `Game.time()`, and the game sets its handlers in it: the functions the engine calls when something happens in the world, such as a scene being entered or an actor arriving.
+The engine gives the game a `Game` table. It holds `Game.time()`, and the game sets its handlers in it: the functions the engine calls when something happens in the world, such as a scene being entered, an actor arriving or a conversation starting.
 
 ```
 Game.on_entered_scene = function(scene):
@@ -83,6 +83,29 @@ Game.on_animation_triggered = function(actor, name):
     if name == "step":
         Sound.play_at(Sounds.footstep, actor)
     end
+    return nil
+end
+```
+
+## Game.on_yack_started(actor, other)
+
+A conversation has started (see `Yack.start`), between `actor`, the player's side, and `other`. It runs as a thread of the conversation, which waits for it before its first line, so it's where the two turn to each other.
+
+```
+Game.on_yack_started = function(actor, other):
+    Actor.face(actor, RIGHT)
+    Actor.face(other, LEFT)
+    return nil
+end
+```
+
+## Game.on_yack_ended(actor, other)
+
+A conversation has ended, by reaching its end or by `Yack.stop`. It runs as a thread the current scene owns.
+
+```
+Game.on_yack_ended = function(actor, other):
+    Actor.face(other, FRONT)
     return nil
 end
 ```

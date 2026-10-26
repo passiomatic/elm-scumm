@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-19.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-23.
 
 ## How the game is won
 
@@ -33,11 +33,11 @@ flowchart TB
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>StartScreen, TitleCards, Nickel</i>"]:::todo
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>ported, but Boot.zak hands it out,<br/>as when the intro is skipped"]:::partial
-    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, the usepos2 spot"]:::partial
+    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints, Natalie's film<br/>missing: flash, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
 
     %% ---------- Glass and water ----------
-    GLASS["Order water from Sandy; Delores drinks it<br/>and keeps the empty glass<br/><i>Diner, Sandy yack</i><br/>stand-in: debug scenario"]:::partial
+    GLASS["Order water from Sandy; Delores drinks it<br/>and keeps the empty glass<br/><i>Diner, Sandy yack</i>"]:::done
     FILLH["Fill the glass at the leaking hydrant<br/><i>MainStreet</i>"]:::done
     FILLS["Fill the glass at the repaired sink<br/><i>Bathroom</i>"]:::done
     FULL(["full glass"]):::done
@@ -59,11 +59,11 @@ flowchart TB
 
     %% ---------- Bathroom power ----------
     SWITCH["Flip the dead light switch<br/><i>Bathroom</i>"]:::done
-    LETTER["Tell Leonard the switch doesn't work:<br/>he gives you the electricity bill<br/><i>QuickiePal, Leonard yack</i>"]:::todo
-    STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::todo
-    STAMP["Put the stamps on the letter"]:::todo
-    MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::todo
-    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>stand-in: the power comes from a debug scenario"]:::partial
+    LETTER["Tell Leonard the switch doesn't work:<br/>he gives you the electricity bill<br/><i>QuickiePal, Leonard yack</i>"]:::done
+    STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::done
+    STAMP["Put the stamps on the letter"]:::done
+    MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::done
+    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>missing: keeping it between sessions"]:::partial
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
@@ -86,7 +86,7 @@ flowchart TB
 
     %% ---------- Lenore and the Bank ----------
     SIGN["Photograph the bank's Help Wanted sign<br/>Natalie never throws this photo away<br/><i>MainStreet</i>"]:::done
-    HIRE["Show the photo to Lenore: she takes the job,<br/>the Bank opens, her family leaves AStreet<br/><i>AStreet</i>"]:::todo
+    HIRE["Show the photo to Lenore: she takes the job,<br/>the Bank opens, her family leaves AStreet<br/><i>AStreet</i>"]:::done
     BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::partial
     SHOOT --> SIGN --> HIRE --> BANK
 
@@ -110,10 +110,10 @@ flowchart TB
     %% ---------- Seeing double ----------
     KEY["Distract the Sheriff (open drawers, radio on),<br/>take the jail key; it only appears<br/>while seeing_double is an active story<br/><i>SheriffsOffice</i>"]:::done
     UNLOCK["Unlock the jail door"]:::done
-    ASK["Talk to the Sheriff until he asks you<br/>to fetch the Coroner"]:::todo
+    ASK["Talk to the Sheriff until he asks you<br/>to fetch the Coroner"]:::done
     LURE["Radio on: the Sheriff goes into the jail<br/>to turn it off; close the door on him"]:::done
-    FETCH["Tell the Coroner the Sheriff wants him<br/><i>CoronersOffice</i>"]:::todo
-    DOUBLE["Back in the office: Sheriff and Coroner<br/>argue through the bars"]:::todo
+    FETCH["Tell the Coroner the Sheriff wants him<br/><i>CoronersOffice</i>"]:::done
+    DOUBLE["Back in the office: Sheriff and Coroner<br/>argue through the bars"]:::done
     KEY --> UNLOCK --> LURE
     ASK -- "before he's locked in" --> LURE
     LURE --> FETCH --> DOUBLE
@@ -140,7 +140,7 @@ flowchart TB
         S_POVERTY{{"poverty"}}:::todo
         S_DEADLANG{{"dead_languages"}}:::todo
         S_BIRDEYE{{"birdeye_view"}}:::todo
-        S_DOUBLE{{"seeing_double"}}:::todo
+        S_DOUBLE{{"seeing_double"}}:::partial
         S_CLEANING{{"cleaning_up"}}:::todo
     end
 
@@ -219,30 +219,31 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Ported steps (green):**
 - picking up the bottle;
+- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop;
+- Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
 - dissolving the glue;
 - pulling the ThimbleCon poster down;
 - photographing the bank's job posting (a kept photo, marked for Lenore);
+- hiring Lenore, by showing her the photo or through her yack: the Bank opens, and she works the counter with Peter and Chuckie moved in;
 - vandalizing the Post Office mailbox;
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
-- in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there. Asking him to fetch the Coroner, and the two arguing through the bars, are in their yacks.
+- in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`, as DeloresDev does when the intro is skipped; the Nickel's file cabinet and door are ported, but only reached once the intro is;
-- Natalie's photo review (`check_photos`) runs when Delores gives her a photo or the assignment, its yack's "see work"; the film, the stamps and the turn-in are in her yack;
-- the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
-- the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
-- the Bank opens through the "Lenore in bank" debug scenario, since hiring Lenore is her yack; then she works the counter, Peter and Chuckie move in, AStreet empties, and the strange device can be taken;
+- the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
+- the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 22 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
+- 23 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending; see `design/Close-ups.md`).
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
-- **Yacks:** Sandy's glass, Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue.
+- **Yacks:** Natalie's turn-in is the only dialogue step left. Sandy's glass, Leonard's letter, Natalie's stamps and film, Lenore's job and the Sheriff/Coroner errand are ported.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 
 ## Not in the chart
@@ -252,7 +253,7 @@ These need the subject's scene and the story to be active, nothing else.
   - boris: the Coroner;
   - two or more clues: Morena's "anything odd?".
 
-  None gates a story or the ending.
+  None gates a story or the ending. Ported: the flash (`heard_about`, `Globals.zak`) for all but willie2 and bullet_hole, whose MainStreet flashbacks aren't ported; the yacks' reads aren't yet.
 - **Optional detours:**
   - Morena's hint about the Fortran book;
   - tightening or loosening the hydrant with the screwdriver (tight, it gives no water);

@@ -10,11 +10,10 @@
 #  certificate, the three drawers (the third look in one finds Boris's
 #  autopsy report), the Coroner's place, the music and the ambience.
 #
+#  Talking to the Coroner is his yack (`Yacks/Coroner.yack`), which can
+#  send him over to the SheriffsOffice.
+#
 #  Not ported, and why:
-#    - talking to the Coroner: his dialogue is a yack, and yacks aren't
-#      ported. He says nothing yet (`Actors.zak`).
-#    - `heardAbout("ai")`/`heardAbout("boris")`, the clues: no story
-#      globals yet. The lines that go with them are ported.
 #    - `enter`'s reset of the Sheriff/Coroner puzzle: commented out in the
 #      real game too.
 #
@@ -52,7 +51,7 @@ let defineCoronersOffice = function():
                     CoronersOffice.lookin_drawers = CoronersOffice.lookin_drawers + 1
                     if CoronersOffice.lookin_drawers == 3:
                         self.boris_drawer = true
-                        # heardAbout("boris") -- not ported: no story globals yet
+                        heard_about("boris")
                         Actor.say_line(Delores, "Weird? There is an autopsy report for a murder last year of someone named Boris?", "There hasn't been a murder in Thimbleweed Park for twenty years.")
                     else:
                         Actor.say_line(Delores, Random.pick(["Just some old coroner files.", "Lots of old files.", "Bunch of badly organized files."]))
@@ -126,7 +125,7 @@ let defineCoronersOffice = function():
                 Actor.say_line(Delores, "Of course, he will probably spend the rest of his life in that sanitarium.")
             else if count == 6:
                 Actor.say_line(Delores, "I shudder to think what would have happened if we hadn't gotten to him in time.")
-                # heardAbout("ai") -- not ported: no story globals yet
+                heard_about("ai")
             else:
                 Actor.say_line(Delores, "The Tron 3000™ machines creep me out more than being in the morgue.")
             end

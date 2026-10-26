@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize)
+module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -17,6 +17,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
+import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
@@ -41,7 +42,9 @@ seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumeSizes` are
 the costumes' sizes in pixels, by name (`actorSize`), known once every
-costume has loaded, before the game starts.
+costume has loaded, before the game starts. `conversations` are the
+game's yacks, compiled at boot, the conversation running, if any, and the
+flags they've set (`Engine.Conversation`).
 
 -}
 type alias Game =
@@ -56,12 +59,13 @@ type alias Game =
     , gameTime : Float
     , lastFrameTime : Posix
     , costumeSizes : Dict String Vec2
+    , conversations : Conversations
     }
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
 with these costume sizes: nothing selected, no trigger armed, no effect,
-no sound and no sound table, the time at 0.
+no sound and no sound table, the time at 0, no conversation.
 -}
 init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
 init scenes camera costumeSizes =
@@ -76,6 +80,21 @@ init scenes camera costumeSizes =
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
     , costumeSizes = costumeSizes
+    , conversations = Conversation.init Dict.empty
+    }
+
+
+{-| How the game's conversations reach it (`Engine.Conversation.Host`):
+they live in `conversations`, the actors in `actors`, and the scene
+`Game.on_yack_ended` runs in is the current one.
+-}
+conversationHost : Conversation.Host Game
+conversationHost =
+    { get = .conversations
+    , set = \conversations game -> { game | conversations = conversations }
+    , actors = .actors
+    , updateActor = updateActor
+    , sceneId = \game -> (Zipper.current game.scenes).id
     }
 
 

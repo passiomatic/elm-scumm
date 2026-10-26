@@ -157,7 +157,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | Item | Blocker |
 |---|---|
 | ~~**Two-object verbs**~~ (drag an item onto an object or actor, "$NOUN1$/$NOUN2$" templates) | **Done**, see "Two-object verbs, by drag-and-drop" above |
-| **talkto → dialogue** | Yack isn't implemented (`design/Yack.md`) |
+| ~~**talkto → dialogue**~~ | **Done**: a character's `verb_talk_to` starts its yack (`Yack.start`, `design/Yack.md`) |
 | **Localization** (`TEXT`/`TR`, `Translations_*.tsv`) | No TSV loading. Plain strings work for now, and `TR` could start as a no-op |
 | **Hover beep, door and pickup sounds** | No audio |
 | **Hover text drawn next to the cursor** (outline, pop effect) | UI work. Our hover text is a fixed box in the HUD |

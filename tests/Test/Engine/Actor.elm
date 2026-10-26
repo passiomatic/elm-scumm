@@ -1120,6 +1120,25 @@ suite =
                     runWithState "return Actor.place_at(1, 2)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
+        , describe "Actor.remove(actor) -- DeloresDev's actorAt(actor, Void, ...)" <|
+            [ test "she's in no scene, no longer in_scene, and stops walking" <|
+                \_ ->
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", [Actor.in_scene(taylor, diner), Actor.is_walking(taylor)])"
+                        |> Result.map (Tuple.mapSecond (Maybe.map (\( scene, _, _ ) -> scene)))
+                        |> Expect.equal (Ok ( String "false false", Just Nothing ))
+            , test "place_at puts her back" <|
+                \_ ->
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.remove(taylor)\nActor.place_at(taylor, diner, { x = 30, y = 40 })\nreturn Actor.in_scene(taylor, diner)"
+                        |> Expect.equal (Ok ( Bool True, Just ( Just 3, vec2 30 40, Right ) ))
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    runWithState "return Actor.remove({ health = 100 })"
+                        |> isTypeError "an actor table (with an id field)"
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.remove()"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
+            ]
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
                 (Zak.init () [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)

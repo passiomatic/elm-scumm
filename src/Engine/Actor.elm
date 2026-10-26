@@ -1032,19 +1032,19 @@ renderScale scale actor =
     frame's own offset (`Engine.Animation.offsetAt`);
   - every sprite shares the same placement: mirrored when the actor faces
     left (scene objects always face right), and scaled by `renderScale`
-    around `pivot`.
+    around `anchor`.
 
 `[]` for an actor showing nothing (`actor.animation` is `Nothing`), or
 when the name doesn't resolve to one of its animations.
 
 `scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
-`actorEntities`, `Engine.Scene.scaleAt`), and `pivot` the point it scales
-around: the anchor-adjusted "feet" (`Actor.absAnchor`), not
+`actorEntities`, `Engine.Scene.scaleAt`), and `anchor` the point it scales
+around: the actor's anchor in the scene (`absAnchor`, its feet), not
 `actor.position`, the sprite's own center, or a scaled actor's feet
 visibly detach from the ground (see `Engine.Sprite.toEntity`).
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
+toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor actor =
     case actor.animation of
         Nothing ->
             -- Nothing to show: a trigger, a spot, a hotspot-only object, or
@@ -1060,14 +1060,14 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
                 flipped =
                     direction == Left
 
-                -- `offset` moves the whole sprite, the pivot it scales
+                -- `offset` moves the whole sprite, the anchor it scales
                 -- around included.
                 sprite zOrder position frameName =
                     SpriteSheet.frame frameName costumeAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add pivot actor.offset) (renderScale scale actor) flipped geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add anchor actor.offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 

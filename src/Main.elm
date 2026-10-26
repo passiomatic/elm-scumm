@@ -2145,14 +2145,14 @@ Also resolves the real, scene-driven render scale here -- `Engine.Scene.
 scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
 -- already normalized into this codebase's own top-down convention at
 conversion time, `scripts/convert_wimpy.py`, so no `sceneHeight` needed
-here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
+here anymore) and this actor's own anchor Y (`anchor.y`, below) -- not raw
 `actor.position`, which differs from the anchor by a real, non-trivial
 amount for the default anchor, at the feet.
 
-`pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
+`anchor` (`Actor.absAnchor size actor`, the "where this actor is actually
 standing" point `walkTo`/`isCloseTo`/`Scene.enter_from` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
-used for the scale-curve lookup above -- `scale` needs to pivot around
+used for the scale-curve lookup above -- `scale` needs to grow around
 this exact same point when it's actually applied to the sprite
 (`Engine.Sprite.toEntity`, via `Engine.Actor.toEntity`), or a scaled actor's
 feet visibly detach from wherever she's standing (confirmed live this
@@ -2175,23 +2175,23 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 size =
                     Game.actorSize model.world actor
 
-                pivot =
+                anchor =
                     Actor.absAnchor size actor
 
                 scale =
-                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) pivot.y
+                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) anchor.y
 
                 -- One tint for the whole actor, taken at its feet, as
                 -- DeloresDev does (`Engine.Lighting`); white, which leaves
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
                     if actor.useLighting then
-                        Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting pivot
+                        Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting anchor
 
                     else
                         Color.white
             in
-            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime costumeAssets scale pivot actor
+            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime costumeAssets scale anchor actor
 
         Nothing ->
             []

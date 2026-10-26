@@ -1,9 +1,149 @@
 {
  "frames": {
+  "room18_636": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 42,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 42,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 42,
+    "h": 56
+   }
+  },
+  "room18_637": {
+   "frame": {
+    "x": 46,
+    "y": 2,
+    "w": 18,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 18,
+    "h": 40
+   }
+  },
+  "room18_638": {
+   "frame": {
+    "x": 66,
+    "y": 2,
+    "w": 8,
+    "h": 4
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 4
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 4
+   }
+  },
+  "room18_639": {
+   "frame": {
+    "x": 76,
+    "y": 2,
+    "w": 47,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 47,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 47,
+    "h": 40
+   }
+  },
+  "room18_640": {
+   "frame": {
+    "x": 125,
+    "y": 2,
+    "w": 23,
+    "h": 64
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 23,
+    "h": 64
+   },
+   "sourceSize": {
+    "w": 23,
+    "h": 64
+   }
+  },
+  "room18_641": {
+   "frame": {
+    "x": 150,
+    "y": 2,
+    "w": 62,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 62,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 62,
+    "h": 8
+   }
+  },
+  "room18_647": {
+   "frame": {
+    "x": 214,
+    "y": 2,
+    "w": 8,
+    "h": 15
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 15
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 15
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 70,
     "w": 320,
     "h": 200
    },
@@ -24,8 +164,8 @@
  "meta": {
   "image": "Room18.png",
   "size": {
-   "w": 324,
-   "h": 202
+   "w": 512,
+   "h": 272
   }
  }
 }

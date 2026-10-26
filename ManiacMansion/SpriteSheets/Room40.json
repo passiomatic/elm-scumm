@@ -300,10 +300,30 @@
     "h": 100
    }
   },
-  "background": {
+  "room40_383": {
    "frame": {
     "x": 2,
     "y": 208,
+    "w": 78,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 78,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 78,
+    "h": 50
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 262,
     "w": 640,
     "h": 200
    },
@@ -325,7 +345,7 @@
   "image": "Room40.png",
   "size": {
    "w": 1024,
-   "h": 410
+   "h": 464
   }
  }
 }

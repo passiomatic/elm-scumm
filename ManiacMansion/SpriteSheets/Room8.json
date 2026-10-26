@@ -20,10 +20,150 @@
     "h": 24
    }
   },
-  "background": {
+  "room8_168": {
    "frame": {
     "x": 2,
     "y": 24,
+    "w": 26,
+    "h": 95
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 95
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 95
+   }
+  },
+  "room8_424": {
+   "frame": {
+    "x": 30,
+    "y": 24,
+    "w": 27,
+    "h": 4
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 4
+   },
+   "sourceSize": {
+    "w": 27,
+    "h": 4
+   }
+  },
+  "room8_425": {
+   "frame": {
+    "x": 59,
+    "y": 24,
+    "w": 12,
+    "h": 7
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 7
+   }
+  },
+  "room8_427": {
+   "frame": {
+    "x": 73,
+    "y": 24,
+    "w": 18,
+    "h": 6
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 18,
+    "h": 6
+   },
+   "sourceSize": {
+    "w": 18,
+    "h": 6
+   }
+  },
+  "room8_428": {
+   "frame": {
+    "x": 93,
+    "y": 24,
+    "w": 12,
+    "h": 24
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 12,
+    "h": 24
+   },
+   "sourceSize": {
+    "w": 13,
+    "h": 24
+   }
+  },
+  "room8_682": {
+   "frame": {
+    "x": 107,
+    "y": 24,
+    "w": 38,
+    "h": 24
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 38,
+    "h": 24
+   },
+   "sourceSize": {
+    "w": 38,
+    "h": 24
+   }
+  },
+  "room8_763": {
+   "frame": {
+    "x": 147,
+    "y": 24,
+    "w": 20,
+    "h": 50
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 50
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 50
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 123,
     "w": 464,
     "h": 200
    },
@@ -45,7 +185,7 @@
   "image": "Room8.png",
   "size": {
    "w": 1024,
-   "h": 226
+   "h": 325
   }
  }
 }

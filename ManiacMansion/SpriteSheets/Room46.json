@@ -180,10 +180,30 @@
     "h": 27
    }
   },
-  "background": {
+  "room46_888": {
    "frame": {
     "x": 2,
     "y": 139,
+    "w": 38,
+    "h": 85
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 38,
+    "h": 85
+   },
+   "sourceSize": {
+    "w": 38,
+    "h": 85
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 228,
     "w": 320,
     "h": 200
    },
@@ -205,7 +225,7 @@
   "image": "Room46.png",
   "size": {
    "w": 1024,
-   "h": 341
+   "h": 430
   }
  }
 }

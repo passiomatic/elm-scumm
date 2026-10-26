@@ -1,9 +1,69 @@
 {
  "frames": {
+  "room9_169": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 54,
+    "h": 86
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 54,
+    "h": 86
+   },
+   "sourceSize": {
+    "w": 55,
+    "h": 86
+   }
+  },
+  "room9_627": {
+   "frame": {
+    "x": 58,
+    "y": 2,
+    "w": 93,
+    "h": 5
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 93,
+    "h": 5
+   },
+   "sourceSize": {
+    "w": 93,
+    "h": 5
+   }
+  },
+  "room9_736": {
+   "frame": {
+    "x": 153,
+    "y": 2,
+    "w": 54,
+    "h": 86
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 54,
+    "h": 86
+   },
+   "sourceSize": {
+    "w": 55,
+    "h": 86
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 92,
     "w": 640,
     "h": 200
    },
@@ -25,7 +85,7 @@
   "image": "Room9.png",
   "size": {
    "w": 644,
-   "h": 202
+   "h": 294
   }
  }
 }

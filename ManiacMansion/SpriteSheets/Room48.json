@@ -1,9 +1,29 @@
 {
  "frames": {
+  "room48_541": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 24,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 24,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 22
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 26,
     "w": 320,
     "h": 200
    },
@@ -24,8 +44,8 @@
  "meta": {
   "image": "Room48.png",
   "size": {
-   "w": 324,
-   "h": 202
+   "w": 512,
+   "h": 228
   }
  }
 }

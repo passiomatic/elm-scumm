@@ -120,10 +120,30 @@
     "h": 121
    }
   },
-  "background": {
+  "room41_642": {
    "frame": {
     "x": 2,
     "y": 127,
+    "w": 30,
+    "h": 7
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 30,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 7
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 138,
     "w": 320,
     "h": 200
    },
@@ -145,7 +165,7 @@
   "image": "Room41.png",
   "size": {
    "w": 1024,
-   "h": 329
+   "h": 340
   }
  }
 }

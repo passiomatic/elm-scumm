@@ -1,9 +1,49 @@
 {
  "frames": {
+  "room29_406": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 17,
+    "h": 19
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 17,
+    "h": 19
+   },
+   "sourceSize": {
+    "w": 17,
+    "h": 19
+   }
+  },
+  "room29_781": {
+   "frame": {
+    "x": 21,
+    "y": 2,
+    "w": 13,
+    "h": 7
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 13,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 13,
+    "h": 7
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 25,
     "w": 320,
     "h": 200
    },
@@ -24,8 +64,8 @@
  "meta": {
   "image": "Room29.png",
   "size": {
-   "w": 324,
-   "h": 202
+   "w": 512,
+   "h": 227
   }
  }
 }

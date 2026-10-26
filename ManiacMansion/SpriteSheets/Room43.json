@@ -1,9 +1,29 @@
 {
  "frames": {
+  "room43_674": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 136,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 16
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 22,
     "w": 320,
     "h": 200
    },
@@ -24,8 +44,8 @@
  "meta": {
   "image": "Room43.png",
   "size": {
-   "w": 324,
-   "h": 202
+   "w": 512,
+   "h": 224
   }
  }
 }

@@ -1,9 +1,29 @@
 {
  "frames": {
+  "room13_173": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 26,
+    "h": 105
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 105
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 105
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 111,
     "w": 320,
     "h": 200
    },
@@ -24,8 +44,8 @@
  "meta": {
   "image": "Room13.png",
   "size": {
-   "w": 324,
-   "h": 202
+   "w": 512,
+   "h": 313
   }
  }
 }

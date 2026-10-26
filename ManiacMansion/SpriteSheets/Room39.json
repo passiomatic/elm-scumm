@@ -1,9 +1,29 @@
 {
  "frames": {
+  "room39_648": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 144,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 144,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 146,
+    "h": 74
+   }
+  },
   "background": {
    "frame": {
     "x": 2,
-    "y": 0,
+    "y": 78,
     "w": 640,
     "h": 200
    },
@@ -25,7 +45,7 @@
   "image": "Room39.png",
   "size": {
    "w": 644,
-   "h": 202
+   "h": 280
   }
  }
 }

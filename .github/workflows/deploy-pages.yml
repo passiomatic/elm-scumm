@@ -29,10 +29,10 @@ jobs:
         run: make build-opt
 
       - name: Assemble Pages site
-        # game.html fetches the game folder's assets via a page-relative URL
-        # (Manifest.baseFolder, no leading slash), so the HTML entry point
-        # must sit next to build/Delores/ (the makefile's GAME), not next
-        # to build/ itself. `build/` becomes the site root: strip the "./build/" prefix from the CSS
+        # game.html fetches the game's assets via page-relative URLs
+        # (the manifest's paths, no leading slash), so the HTML entry point
+        # must sit next to build/Delores/ (the makefile's GAME) and
+        # build/Shared/, not next to build/ itself. `build/` becomes the site root: strip the "./build/" prefix from the CSS
         # and JS links game.html normally uses when served from repo root.
         run: |
           mkdir -p _site

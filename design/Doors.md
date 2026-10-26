@@ -9,12 +9,12 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Piece | Where |
 |---|---|
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
-| Door behavior | `Delores/DoorHelpers.zak`: `_base_door`, `_to_door`, `exit_scene_from_door`; `define_object` (`is_door`) in `Delores/SystemHelpers.zak` |
+| Door behavior | `Shared/DoorHelpers.zak`: `_base_door`, `_to_door`, `exit_scene_from_door`; `define_object` (`is_door`) in `Shared/SystemHelpers.zak` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
 | Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_scene_from_door`) |
 | Room threads | Leaving a room stops the threads the scene owns (`Engine.sceneThreadsOwner`, from `Scene.enter_from` and `Scene.runExit`), as TWP does; the door's verb belongs to the actor's action and carries on |
 | Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
-| State constants | `OPEN`, `CLOSED`, `GONE` in `Delores/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
+| State constants | `OPEN`, `CLOSED`, `GONE` in `Shared/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
 | Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it. The camera snaps onto her, then follows (`Camera.at` + `Camera.follow`, as TWP's `follow` on a room change) (`Main.elm`, `SceneEnterFrom`) |
 
 A door walks through this sequence:
@@ -78,7 +78,7 @@ Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` 
 
 ## Deferred
 
-- `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Delores/DoorHelpers.zak`.)
+- `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Shared/DoorHelpers.zak`.)
 - Sounds: there's no audio engine.
 - **The hover text isn't cleared on a room change**: the last sentence stays until the mouse moves (DeloresDev clears it through `_cancleAllHovers`).
 - `can_*` isn't checked on click yet (Verb phase 2), and no verb menu (`verb_use_text` "Enter"/"Leave").

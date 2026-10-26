@@ -8,7 +8,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 
 | Piece | Where |
 |---|---|
-| Item store, per actor | `Delores/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
+| Item store, per actor | `Shared/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
 | Items | `Delores/Items.zak`: `const Items = { assignment, camera, photo, glass, thimbleconPoster, bottle, screwdriver }`, with DeloresDev's names and icons. The glass's icon and name follow what it holds (`get_value`). `photo` is a template: each shot adds a clone of it (`design/Stories.md`) |
 | Start items | `Delores/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start). `DEBUG_SCENARIO = "Photograph Ransome Poster"` also gives the full glass, as DeloresDev's debug scenario does, since its real source, Sandy's dialogue, isn't ported |
 | Engine view of the inventory | Main.elm `refreshInventory`: calls the game's `Inventory.view(actor)` for the current actor **every frame** (read-only, like the hover text), through `Engine.queryField`. The engine gives the game an empty `Inventory` table (`Engine.Natives.Game`); no `Inventory.view` in it means no row and no error |
@@ -16,7 +16,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `Delores/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
 | Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click (on the release) runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
-| Drag-and-drop | `src/Engine/Ui/Drag.elm` (press, drag, release) and `Main` (the dragged icon, the label, the drop); `Inventory.on_drag`/`on_drop` in `Delores/InventoryHelpers.zak`, over `_drop_sentence`, in the same file. See "Two-object verbs" in `design/Verb System.md` |
+| Drag-and-drop | `src/Engine/Ui/Drag.elm` (press, drag, release) and `Main` (the dragged icon, the label, the drop); `Inventory.on_drag`/`on_drop` in `Shared/InventoryHelpers.zak`, over `_drop_sentence`, in the same file. See "Two-object verbs" in `design/Verb System.md` |
 
 Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inventory`), `ActorPickUp`, `Hud.nextItemPosition`, and the `armedUseWith` click-to-arm "Use X with" path. The HUD-rect hit-test is also gone. It compared a screen-fixed rect against *room* coordinates, which silently blocked hover and clicks on room objects in a strip near the bottom of the screen.
 

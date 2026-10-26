@@ -179,7 +179,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** When a conversation starts, DeloresDev's `_startYack` (`YackHelpers.dinky:127-169`) turns the second actor toward the first, unless it has `no_yack_face`, then turns its eyes toward it too: `actorEyesLook(yack_actor2, yack_actor1)` (`:156`). Given an actor instead of a direction, `actorEyesLook` (`IdleHelpers.dinky:26-51`) compares the two x positions: within 10 px it looks front, otherwise right or left, by showing the `eyes_right` or `eyes_left` layer. An actor with its own `beginYack` (only Dave, who looks front) replaces both.
 
-**What we do.** `Game.on_yack_started` (`Delores/YackHelpers.zak`) turns the two to face each other, but leaves their eyes as they are. `actor_eyes_look(actor, direction)` (`Delores/IdleHelpers.zak`) only takes `LEFT`, `RIGHT` or `FRONT`, since the idles are its only callers.
+**What we do.** `Game.on_yack_started` (`Shared/YackHelpers.zak`) turns the two to face each other, but leaves their eyes as they are. `actor_eyes_look(actor, direction)` (`Shared/IdleHelpers.zak`) only takes `LEFT`, `RIGHT` or `FRONT`, since the idles are its only callers.
 
 **What it takes.**
 

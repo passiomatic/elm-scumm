@@ -4,7 +4,7 @@ module Engine.Ui.VerbMenu exposing (Entry, VerbMenu, hitTest, hover, open, view)
 under the mouse (`hitTest`), and how to draw it (`view`).
 
 Which verbs it lists isn't decided here -- that's Zak's `_verbs_for`
-(`Delores/VerbHelpers.zak`), asked once when the menu opens, as real
+(`Shared/VerbHelpers.zak`), asked once when the menu opens, as real
 `openVerbsFor` (`VerbHelpers.dinky:300-376`) builds its buttons once.
 Choosing a row is Zak's too (`_on_verb_chosen`); `Main.elm` only wires the
 two together.

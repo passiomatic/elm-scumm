@@ -24,7 +24,7 @@ import Engine.Natives.Scene as SceneNatives
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`Delores/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
+(`Shared/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
 `.zak` file -- every synthetic `sources`/`testSources` dict below that
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
@@ -33,16 +33,17 @@ hand-synced mirror, since `elm-test` can't fetch the real files the way
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
-    [ ( "Helpers.zak", DefineHelpersFixture.helpersSource )
+    [ ( "Shared/Helpers.zak", DefineHelpersFixture.helpersSource )
     , ( "Sounds.zak", DefineHelpersFixture.soundsSource )
-    , ( "SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
-    , ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
-    , ( "VerbHelpers.zak", DefineHelpersFixture.verbHelpersSource )
-    , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
-    , ( "DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
-    , ( "YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
-    , ( "IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
-    , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
+    , ( "Shared/SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
+    , ( "Shared/ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
+    , ( "Verbs.zak", DefineHelpersFixture.verbsSource )
+    , ( "Shared/VerbHelpers.zak", DefineHelpersFixture.verbHelpersSource )
+    , ( "Shared/SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
+    , ( "Shared/DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
+    , ( "Shared/YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
+    , ( "Shared/IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
+    , ( "Shared/InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
 
 
@@ -79,16 +80,17 @@ testSources =
         (defineHelperFiles
             ++ [ ( "Boot.zak"
                  , """
-            include("Helpers.zak")
+            include("Shared/Helpers.zak")
             include("Sounds.zak")
-            include("SoundHelpers.zak")
-            include("ActorHelpers.zak")
-            include("VerbHelpers.zak")
-            include("SystemHelpers.zak")
-            include("DoorHelpers.zak")
-            include("YackHelpers.zak")
-            include("IdleHelpers.zak")
-            include("InventoryHelpers.zak")
+            include("Shared/SoundHelpers.zak")
+            include("Shared/ActorHelpers.zak")
+            include("Verbs.zak")
+            include("Shared/VerbHelpers.zak")
+            include("Shared/SystemHelpers.zak")
+            include("Shared/DoorHelpers.zak")
+            include("Shared/YackHelpers.zak")
+            include("Shared/IdleHelpers.zak")
+            include("Shared/InventoryHelpers.zak")
 
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
@@ -541,14 +543,15 @@ suite =
                             (defineHelperFiles
                                 ++ [ ( "Boot.zak"
                               , """
-                                include("Helpers.zak")
-                                include("ActorHelpers.zak")
-                                include("VerbHelpers.zak")
-                                include("SystemHelpers.zak")
-                                include("DoorHelpers.zak")
-                                include("YackHelpers.zak")
-                                include("IdleHelpers.zak")
-                                include("InventoryHelpers.zak")
+                                include("Shared/Helpers.zak")
+                                include("Shared/ActorHelpers.zak")
+                                include("Verbs.zak")
+                                include("Shared/VerbHelpers.zak")
+                                include("Shared/SystemHelpers.zak")
+                                include("Shared/DoorHelpers.zak")
+                                include("Shared/YackHelpers.zak")
+                                include("Shared/IdleHelpers.zak")
+                                include("Shared/InventoryHelpers.zak")
 
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
@@ -717,14 +720,15 @@ suite =
                                 (defineHelperFiles
                                     ++ [ ( "Boot.zak"
                                          , """
-                                include("Helpers.zak")
-                                include("ActorHelpers.zak")
-                                include("VerbHelpers.zak")
-                                include("SystemHelpers.zak")
-                                include("DoorHelpers.zak")
-                                include("YackHelpers.zak")
-                                include("IdleHelpers.zak")
-                                include("InventoryHelpers.zak")
+                                include("Shared/Helpers.zak")
+                                include("Shared/ActorHelpers.zak")
+                                include("Verbs.zak")
+                                include("Shared/VerbHelpers.zak")
+                                include("Shared/SystemHelpers.zak")
+                                include("Shared/DoorHelpers.zak")
+                                include("Shared/YackHelpers.zak")
+                                include("Shared/IdleHelpers.zak")
+                                include("Shared/InventoryHelpers.zak")
 
                                 let main = function():
                                     let extra = define_actor("Extra", {})

@@ -10,6 +10,11 @@
 #  switch), so a subfolder file's include always names its own folder,
 #  e.g. `include("Scenes/Diner.zak")`.
 #
+#  The helpers every game uses as they are live in the repo's Shared/
+#  folder, next to Delores/, and are included as `Shared/<file>`
+#  (`include("Shared/VerbHelpers.zak")`). What's Delores's own -- her
+#  verbs, sounds, items, story, actors and scenes -- stays here.
+#
 #  Also defines the required `main()` (see this file's own end) --
 #  `run` calls it once everything above has loaded, matching
 #  real `Boot.dinky`'s own convention. Kept minimal here on purpose:
@@ -38,7 +43,7 @@
 # included, ahead of every include). `DoorHelpers.zak` needs them at load
 # time -- `_base_door`'s `initial_state = CLOSED` is evaluated when the
 # table is built, not when a door is used.
-include("Helpers.zak")
+include("Shared/Helpers.zak")
 
 # The sound ids (real `DefineSounds.dinky`, which real `Boot.dinky:19`
 # imports this early too, before the helpers), so any script can play
@@ -47,7 +52,7 @@ include("Sounds.zak")
 
 # Music and ambience (real `SoundHelpers.dinky`), which every scene's
 # entry uses (`Game.on_entered_scene`, SystemHelpers.zak).
-include("SoundHelpers.zak")
+include("Shared/SoundHelpers.zak")
 
 # `define_actor`/`define_scene`/`define_object` themselves used to be
 # hardcoded Elm string literals (`NativeZakExpr` entries in the engine) --
@@ -62,20 +67,20 @@ include("SoundHelpers.zak")
 # The verbs (real `VerbHelpers.dinky`), doors and drawers, and the
 # conversation hooks (real `YackHelpers.dinky`) have files of their own;
 # the verbs' lists, game data, are in `Verbs.zak`.
-include("ActorHelpers.zak")
+include("Shared/ActorHelpers.zak")
 include("Verbs.zak")
-include("VerbHelpers.zak")
-include("SystemHelpers.zak")
-include("DoorHelpers.zak")
-include("YackHelpers.zak")
+include("Shared/VerbHelpers.zak")
+include("Shared/SystemHelpers.zak")
+include("Shared/DoorHelpers.zak")
+include("Shared/YackHelpers.zak")
 
 # Idle animations (real `IdleHelpers.dinky`): a character standing around
 # glances about and now and then plays one of its `idle_animations`.
-include("IdleHelpers.zak")
+include("Shared/IdleHelpers.zak")
 
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).
-include("InventoryHelpers.zak")
+include("Shared/InventoryHelpers.zak")
 include("Items.zak")
 
 # The story system: the assignment's stories and which are photographed

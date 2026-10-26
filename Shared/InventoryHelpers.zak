@@ -6,7 +6,7 @@
 #  `define_inventory` and kept separate from any scene object (picking up a
 #  scene object means `pickup_object(Items.bottle)` *plus* the scene
 #  object hiding itself -- the caller's job, exactly as in the real game).
-#  Items live in `Delores/Items.zak`'s `Items` table.
+#  Items live in each game's `Items.zak`, in its `Items` table.
 #
 #  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
 #  of item tables. The engine draws the *current* actor's items, asking

@@ -10,17 +10,9 @@
 #  Not ported yet, until a scene needs them: `playMusic`/`stopMusic`
 #  and the `suspendMusic`/`suspendAmbients` flags (the Ending).
 #
+#  The pools themselves are the game's (`MUSIC_POOLS`, in Sounds.zak).
+#
 # ----------------------------------------------------------------------------
-
-# Each pool is one music event, not a playlist: `music/town` plays its
-# variations back to back itself (design/Sounds.md).
-const MUSIC_POOLS = {
-    town = Sounds.town_music,
-    quickiepal = Sounds.quickiepal_music,
-    bathroom = Sounds.bathroom_music,
-    cityhall = Sounds.cityhall_music,
-    vista = Sounds.vista_music
-}
 
 # DeloresDev's `global_music_sid`/`playing_pool`/`ambient_sid`/
 # `ambient_sound`. `nil` for none, not 0.

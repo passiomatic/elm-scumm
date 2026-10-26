@@ -49,6 +49,7 @@ sources =
     , ( "Sounds.zak", "Sounds.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
     , ( "VerbHelpers.zak", "VerbHelpers.zak" )
+    , ( "Verbs.zak", "Verbs.zak" )
     , ( "YackHelpers.zak", "YackHelpers.zak" )
     ]
 
@@ -190,4 +191,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    134
+    135

@@ -539,7 +539,7 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 # 11. What's still waiting
 
 * **Morena's yack**, with the BookStore scene, which needs `enableTrigger`, objects made at runtime and a cutscene for the poem. It also reads `heard_about_count` and her `see_loop`.
-* **Natalie's opening** (`start_assignment`): cutscenes, camera natives (`cameraFollow`, `cameraZoomFromTo`) and the StartScreen. It changes scene mid-conversation, which hasn't been tried.
+* **Natalie's opening** (`start_assignment`): cutscenes, camera natives (`cameraFollow`, `cameraZoomFromTo`) and the StartScreen. It changes scene mid-conversation, which hasn't been tried. Until then the game starts as DeloresDev's opening does when it's skipped (`StartScreen.dinky:32-47`, `Boot.zak`'s `start_in_nickel`): in the Nickel, in front of Natalie's desk, without the camera, and Natalie sends Delores off to find it.
 * **Natalie's turn-in** (`assignment_done` onward): the completed stories kept between sessions, quitting (`ok_quit`) and the ending.
 * **Saving the once flags,** with save games.
 * **The Coroner's fast walk** (`design/Unimplemented.md`).

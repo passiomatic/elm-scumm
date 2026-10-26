@@ -123,10 +123,10 @@ include("Scenes/Bank.zak")
 # Without it, `Scene.enter_from` below has no actor to place (an error:
 # no actor is selected yet), and boot fails.
 #
-# `Scene.enter_from(Diner.MainStreetDoor)`, last, places Delores into the
-# starting scene, as real content: the starting scene is decided here,
-# nowhere in Elm. It needs `defineDiner()` (so `Diner.MainStreetDoor`
-# resolves) and `Actor.select` to have run first. It's an instant cut,
+# `start_in_nickel`, last, places Delores into the starting scene, as
+# real content: the starting scene is decided here, nowhere in Elm. It
+# needs `defineNickel()` (so `Nickel.door` resolves) and `Actor.select` to
+# have run first. It's an instant cut,
 # like every scene entry: `Scene.transition` is there for a script that
 # wants one. `main()` runs as a thread the game owns
 # (`Engine.Boot.callMain`), so it can wait, but the first scene has to be
@@ -142,8 +142,8 @@ include("Scenes/Bank.zak")
 # ported yet: "Opening" (the intro), "Blow up mansion" (activating the
 # strange device, a cutscene).
 #
-# `start_debug_scenario` returns the door to start at, or `nil` for the
-# usual start.
+# `start_debug_scenario` returns the door to start at, or `nil` to start
+# in the Nickel, as the real game does after a scenario.
 const DEBUG_SCENARIO = nil
 
 # Real `DEBUG(force_story)`: a story name adds it to the assignment as a
@@ -186,6 +186,27 @@ let start_debug_scenario = function(name):
     return nil
 end
 
+# Real `doOpening`'s override (`StartScreen.dinky:32-47`), which is how
+# the game starts once the opening is skipped: Delores in the Nickel, in
+# front of Natalie's desk, facing front. The opening itself (AStreet,
+# Natalie's `start_assignment`) needs cutscenes: not ported, so the game
+# always starts here. `with_lines` is real `!DEBUG(skip_intro)`: Natalie
+# sends Delores off, and she has to find the camera first, in the file
+# cabinet.
+let start_in_nickel = function(with_lines):
+    Scene.enter_from(Nickel.door)
+    Actor.place_at(Delores, Nickel, Nickel.natalieTalkSpot)
+    Actor.face(Delores, FRONT)
+    if with_lines:
+        Thread.with_input_off(function():
+            Actor.say_line(Natalie, String.format("You need to turn in %d more photos before returning to your game developer job at MMucasFlem.", [Note.total_left_to_turn_in()]))
+            Thread.wait_while_talking(Natalie)
+            Actor.say_line(Delores, "I better find that camera, take a look at the list, and get cracking.")
+        end)
+    end
+    return nil
+end
+
 let main = function():
     print("Boot.zak: main() running...")
     define_all_actors()
@@ -206,18 +227,21 @@ let main = function():
     defineNickel()
     defineSheriffsOffice()
     defineBank()
-    # Real `StartScreen.dinky`'s own start: Delores already has her
-    # assignment (and, when skipping the intro, the camera). Silent, as
-    # `Boot.dinky:145-146` picks them up when skipping it.
+    # Real `doOpening`'s override: Delores already has her assignment.
+    # Silent, as the override picks it up.
     pickup_object(Items.assignment, Delores, true)
+    if DEBUG_SCENARIO == nil:
+        start_in_nickel(true)
+        return nil
+    end
+    # A debug scenario, as real `DEBUG(skip_intro)`: the camera too, and
+    # no lines.
     pickup_object(Items.camera, Delores, true)
-    let start_door = nil
-    if DEBUG_SCENARIO != nil:
-        start_door = start_debug_scenario(DEBUG_SCENARIO)
-    end
+    let start_door = start_debug_scenario(DEBUG_SCENARIO)
     if start_door == nil:
-        start_door = Diner.MainStreetDoor
+        start_in_nickel(false)
+    else:
+        Scene.enter_from(start_door)
     end
-    Scene.enter_from(start_door)
     return nil
 end

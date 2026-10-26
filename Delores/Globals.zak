@@ -12,9 +12,9 @@
 
 # Real `GLOBAL(hired_lenore_state)` (`Globals.dinky:37`): 0 before Lenore
 # takes the bank teller job, 1 once she's thinking about it, 2 once she
-# works at the Bank. Her yack hires her, which isn't ported; for now only
-# the "Lenore in bank" debug scenario does (`Boot.zak`). Read by the Bank,
-# AStreet and Lenore herself.
+# works at the Bank. Her yack hires her, and so does the "Lenore in bank"
+# debug scenario (`Boot.zak`). Read by the Bank, AStreet and Lenore
+# herself.
 let hired_lenore_state = 0
 
 # Real `GLOBAL(letter_mailed)` (`Globals.dinky:42`): Delores has mailed
@@ -32,6 +32,14 @@ let received_stamps = false
 # Real `YACK(natalie_seen_work)` (`Natalie.yack`): Natalie has reviewed
 # Delores's photos since the conversation started.
 let natalie_seen_work = false
+
+# Real `YACK(knows_about_invicted)` (`Lenore.yack`): Lenore has told
+# Delores the bank took the Mansion mansion. DeloresDev's spelling.
+let knows_about_invicted = false
+
+# Real `YACK(heard_about_job)` (`Lenore.yack`): Delores has told Lenore
+# about the teller job.
+let heard_about_job = false
 
 # Real `GLOBAL(heard_about)` (`Globals.dinky:33`): the clues Delores has
 # come across.

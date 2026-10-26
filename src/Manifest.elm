@@ -174,6 +174,7 @@ yacks : List ( String, String )
 yacks =
     [ ( "Chuckie", "Yacks/Chuckie.yack" )
     , ( "Dave", "Yacks/Dave.yack" )
+    , ( "Lenore", "Yacks/Lenore.yack" )
     , ( "Leonard", "Yacks/Leonard.yack" )
     , ( "Natalie", "Yacks/Natalie.yack" )
     , ( "Sandy", "Yacks/Sandy.yack" )
@@ -183,4 +184,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    127
+    128

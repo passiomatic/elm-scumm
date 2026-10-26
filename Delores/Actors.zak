@@ -20,8 +20,8 @@
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
 #  - `beginYack`/`endYack`, and the talk-to of everyone whose yack isn't
-#    ported yet (Chuckie's, Dave's, Sandy's, Leonard's and Natalie's
-#    are);
+#    ported yet (Chuckie's, Dave's, Sandy's, Leonard's, Natalie's and
+#    Lenore's are);
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -308,6 +308,8 @@ let define_all_actors = function():
         default_costume = "LenoreAnimation",
         default_verb = "verb_talk_to",
         bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."],
+        # She doesn't turn to whoever talks to her (`Game.on_yack_started`).
+        no_yack_face = true,
         # At work in the Bank, she's the bankteller story.
         photo_name = function(self):
             if Scene.current() == Bank and hired_lenore_state != 0:
@@ -324,6 +326,24 @@ let define_all_actors = function():
 
         init = function(self):
             Actor.use_walkbox_set(self, false)
+            return nil
+        end,
+
+        # Real `VERB(talkto)`.
+        verb_talk_to = function(self):
+            Yack.start(Actor.current(), self, Yacks.Lenore)
+            return nil
+        end,
+
+        # Real `VERB(show)`: showing her the bank sign's photo
+        # (`MainStreet.bankDoorSign`) until she works at the Bank. Not
+        # ported: her `VERB(takefrom)`, for the nickel, which isn't an
+        # item yet.
+        can_show = function(self, noun2 = nil):
+            return noun2 != nil and "bank_sign_photo" in noun2 and hired_lenore_state <= 1
+        end,
+        verb_show = function(self, noun2):
+            Yack.start(Actor.current(), self, Yacks.Lenore, "show_photo")
             return nil
         end
     })

@@ -1,0 +1,193 @@
+# Lenore, Delores's sister: by the burning trash can on AStreet and, once
+# she takes the teller job, at the Bank's counter. Ported from
+# DeloresDev's `Scripts/Yacks/Lenore.yack`, without its `init` label (its
+# `knows_about_invicted` and `heard_about_job` are in `Globals.zak`) and
+# the `done` label that only exits. Her
+# talk-to starts it, and showing her the bank sign's photo starts
+# `show_photo` (`Actors.zak`). Hiring her opens the Bank.
+#
+# Changed from DeloresDev's:
+#   - its first-time opening was an `if [once]` holding the `doing`
+#     label, and a label can't be inside an `if`: it's the `intro` label,
+#     entered by a goto that runs once.
+#   - dropped: the first "Nice weather." choice, shown only when the menu
+#     has no other choice (`yackChoices() == 0`), which its conditions
+#     rule out, with its `weather` label; the commented-out choice; and
+#     the photo choice's exact repeat.
+#   - the bank teller's `chuckie` is `bankteller_chuckie`: label names
+#     can't repeat.
+
+=== start ===
+-> bankteller [hired_lenore_state == 2]
+
+Delores: "Hi Lenore."
+-> intro [once]
+-> main
+
+=== intro ===
+Delores: "What are you doing here? Hanging out by a burning trash can like a bum."
+Lenore: "Oh enough with the wise-cracks and “I'm so much better than you” remarks."
+Delores: "I wasn't mocking you, it was a real..."
+Lenore: "This is all your doing."
+
+1 "What is all my doing?" -> doing
+2 "We're sisters, can't we be friends?" -> doing
+3 "I suddenly have a craving for s'mores." -> doing
+
+=== doing ===
+Lenore: "Enough with the wise-cracks!"
+Lenore: "If you'd left Uncle Chuck in the computer, he would have died and I'd have gotten my inheritance."
+Lenore: "But he's still alive and in a sanitarium and legally out-of-reach."
+
+=== main ===
+1 "You got evicted from the Mansion mansion?" -> invicted [once]
+1 "You have no place to go?" -> no_place [once]
+1 "You could bunk with me?" -> bunk_with [showonce]
+2 "I have a photo that shows a job opening at the bank." -> photo_proof [heard_about_job and MainStreet.bankDoorSign.took_photo]
+2 "There is a job opening at the bank." -> job_opening [knows_about_invicted and not Bank.open and MainStreet.bankDoorSign.seen]
+2 "Have you tried to get a job?" -> job [knows_about_invicted]
+3 "I thought you loved little Chuckie?" -> chuckie [knows_about_invicted] [once]
+8 "Seen the new Ransome show yet?" -> ransome [once]
+9 "See ya around, sis." -> exit
+
+=== invicted ===
+{ knows_about_invicted = true }
+Lenore: "Yes!"
+Lenore: "If you hadn't been so preoccupied with making murder simulators, you'd have known."
+Lenore: "The bank repossessed the Edmund Mansion mansion and evicted me and the little brat and my worthless husband Peter."
+Peter: "Hey."
+Lenore: "All I got to take was that crappy chair from the library."
+-> main
+
+=== no_place ===
+Lenore: "None! I've been blacklisted by all the high society places in the tri-county area."
+-> main
+
+=== chuckie ===
+Lenore: "I named him after Uncle Chuck and everything..."
+Lenore: "...what good did it do?"
+Lenore: "Nothing! Evicted!"
+-> main
+
+=== bunk_with ===
+Lenore: "Sure! Me and all your nerdy friends can play D&E together."
+
+parrot off
+1 "We're not nerds!" -> nerds
+2 "It's called D&D. For Dungeons and Dragons." -> nerds
+3 "We're not nerds!" -> nerds
+4 "I'm thinking you play chaotic evil?" -> nerds
+5 "We're not nerds!" -> nerds
+
+=== nerds ===
+parrot on
+Delores: "Love you too sis."
+-> main
+
+=== job_opening ===
+Lenore: "Bank teller?" [once]
+Lenore: "You've got to be kidding! An Edmund from the prestigious Thimbleweed Edmunds taking a teller job?" [once]
+Lenore: "Even if I was to stoop that low, I don't believe you."
+{ heard_about_job = true }
+-> main
+
+=== job ===
+Lenore: "Like what!?!"
+
+1 "Barista. I hear it's going to be big." -> job2
+2 "NASA Space Shuttle mission specialist?" -> job2
+3 "Streetwalker?" -> job2
+4 "Weekend waitress at the S&D Diner?" -> job2
+5 "Bank teller?" -> job_opening [MainStreet.bankDoorSign.seen or hired_lenore_state != 0]
+6 "Ransome the Clown show ticket taker." -> job2
+
+=== job2 ===
+Lenore: "Yeah, that's an interesting..."
+Lenore: "NO IT'S NOT!"
+Lenore: "Edmunds don't work!"
+Lenore: "That's why you're such a disgrace to the family name."
+-> main
+
+=== show_photo ===
+if not heard_about_job:
+    Lenore: "What?  You're showing me a job opening? You think I need a job! Like a common person!"
+    Lenore: "Well... I never... Yeah... I'll... I... I might stop by..."
+    {
+        hired_lenore_state = 1
+        Bank.open = true
+        heard_about_job = true
+    }
+    -> exit
+end
+
+if once:
+    Lenore: "A job opening? Well... I never... Yeah... I'll... I... I might stop by..."
+else:
+    Lenore: "Yeah, you already showed me that! I'll think about it."
+end
+{
+    hired_lenore_state = 1
+    Bank.open = true
+}
+-> exit
+
+=== photo_proof ===
+if once:
+    Lenore: "Interesting... Yeah... Maybe I'll... No... I... I might stop by... Might."
+else:
+    Lenore: "Yeah, you already said that! I'll think about it."
+end
+{
+    hired_lenore_state = 1
+    Bank.open = true
+}
+-> main
+
+=== ransome ===
+Lenore: "Oh my! It is the best!"
+Lenore: "Seeing Ransome is the only joy left in my life."
+-> main
+
+# Once Lenore has been hired at the Bank.
+
+=== bankteller ===
+Delores: "Hi Lenore."
+
+if once:
+    Delores: "Congrats on the new job!"
+    Lenore: "Shhhhh... don't say my name out loud. Someone might hear."
+    Peter: "I hear."
+end
+
+=== bankteller_main ===
+1 "Can you check my bank balance?" -> balance [once]
+1 "Can you check my bank balance again?" -> balance
+2 "Nice weather." -> weather
+3 "So..." -> so [Vista.mansion.sploded] [once]
+4 "How is Chuckie?" -> bankteller_chuckie [once]
+8 "Goodbye and thanks." -> bankteller_done
+
+=== balance ===
+Lenore: "Let me see..."
+{ Thread.wait_while_sound(Sound.play(Sounds.keyboard_typing_short)) }
+
+Lenore: "You have..."
+Lenore: (Random.pick(["NOTHING!", "Zip squat!", "Zero dollars and zero cents.", "Nada!", "A big zero point zero zero dollars."]))
+-> bankteller_main
+
+=== weather ===
+Lenore: "Like I care anymore."
+Lenore: "About anything..." [once]
+-> bankteller_main
+
+=== so ===
+Delores: "Good and bad news about the Mansion mansion... never mind."
+-> bankteller_main
+
+=== bankteller_chuckie ===
+Lenore: "Who cares."
+-> bankteller_main
+
+=== bankteller_done ===
+Lenore: "Get lost."
+-> exit

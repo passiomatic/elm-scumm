@@ -11,9 +11,6 @@
 #  door, the stars' offset, the music and the ambience.
 #
 #  Not ported, and why:
-#    - opening the Bank: Lenore's yack hires her (`Bank.open`), and yacks
-#      aren't ported. For now the "Lenore in bank" debug scenario does it
-#      (`Boot.zak`).
 #    - `actorUsePos2(lenore, ...)`, where Delores photographs her from:
 #      photos are taken from the use position, as everywhere so far
 #      (`design/Puzzle Dependencies.md`, "Stand-ins").

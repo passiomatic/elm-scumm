@@ -14,3 +14,7 @@ const Sounds = {
     drawer_open = Sound.define("drawer_open"),
     drawer_close = Sound.define("drawer_close")
 }
+
+# The music pools a scene's `music_pool` names (`start_music_pool`,
+# SoundHelpers.zak): none yet.
+const MUSIC_POOLS = {}

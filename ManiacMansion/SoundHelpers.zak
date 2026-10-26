@@ -10,14 +10,9 @@
 #  Not ported yet, until a scene needs them: `playMusic`/`stopMusic`
 #  and the `suspendMusic`/`suspendAmbients` flags (the Ending).
 #
-# ----------------------------------------------------------------------------
-
-# Each pool is one music event, not a playlist: `music/town` plays its
-# variations back to back itself (design/Sounds.md).
+#  The pools themselves are the game's (`MUSIC_POOLS`, in Sounds.zak).
 #
-# The one line that differs from `Delores/SoundHelpers.zak`: the pools are
-# game content, and Maniac has no music yet.
-const MUSIC_POOLS = {}
+# ----------------------------------------------------------------------------
 
 # DeloresDev's `global_music_sid`/`playing_pool`/`ambient_sid`/
 # `ambient_sound`. `nil` for none, not 0.

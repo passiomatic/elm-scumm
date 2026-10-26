@@ -10,12 +10,12 @@
 #
 #  The helper files (`Helpers`, `SoundHelpers`, `ActorHelpers`,
 #  `VerbHelpers`, `SystemHelpers`, `DoorHelpers`, `YackHelpers`,
-#  `IdleHelpers`, `InventoryHelpers`) are copies of Delores's own, synced
-#  wholesale: Maniac adapts to Delores's conventions (`design/Maniac.md`).
-#  The one difference is `SoundHelpers.zak`'s empty `MUSIC_POOLS`. Copy
-#  them again after a `rework` merge changes Delores's. This game's own
-#  content -- sounds, items, flags, actors, scenes -- lives here, in
-#  `Sounds.zak`/`Items.zak` and under `Scenes/`, same split as Delores.
+#  `IdleHelpers`, `InventoryHelpers`) are exact copies of Delores's own:
+#  Maniac adapts to Delores's conventions (`design/Maniac.md`). Copy them
+#  again after a `rework` merge changes Delores's. This game's own data
+#  and content -- sounds and music pools, verbs, items, flags, actors,
+#  scenes -- lives here, in `Sounds.zak`/`Verbs.zak`/`Items.zak` and under
+#  `Scenes/`, same split as Delores.
 #
 # ----------------------------------------------------------------------------
 
@@ -23,6 +23,7 @@ include("Helpers.zak")
 include("Sounds.zak")
 include("SoundHelpers.zak")
 include("ActorHelpers.zak")
+include("Verbs.zak")
 include("VerbHelpers.zak")
 include("SystemHelpers.zak")
 include("DoorHelpers.zak")

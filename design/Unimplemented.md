@@ -172,3 +172,17 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
 - The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's. They have no effect in DeloresDev either: its Bathroom is exactly one screen and the view doesn't move (checked in the game). The camera should still clamp to the scene's size after the bounds, as TWP's `Camera::clamp` does.
 - A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.
+
+### Eyes toward the speaker in a conversation (`actorEyesLook`)
+
+**Priority: low.** In a conversation, the one being talked to doesn't turn its eyes toward whoever started it.
+
+**What it is.** When a conversation starts, DeloresDev's `_startYack` (`YackHelpers.dinky:127-169`) turns the second actor toward the first, unless it has `no_yack_face`, then turns its eyes toward it too: `actorEyesLook(yack_actor2, yack_actor1)` (`:156`). Given an actor instead of a direction, `actorEyesLook` (`IdleHelpers.dinky:26-51`) compares the two x positions: within 10 px it looks front, otherwise right or left, by showing the `eyes_right` or `eyes_left` layer. An actor with its own `beginYack` (only Dave, who looks front) replaces both.
+
+**What we do.** `Game.on_yack_started` (`Delores/YackHelpers.zak`) turns the two to face each other, but leaves their eyes as they are. `actor_eyes_look(actor, direction)` (`Delores/IdleHelpers.zak`) only takes `LEFT`, `RIGHT` or `FRONT`, since the idles are its only callers.
+
+**What it takes.**
+
+- `actor_eyes_look` also taking an actor or object to look toward, by the same 10 px rule.
+- `Game.on_yack_started` calling it for the second actor, in the current scene, as `_startYack` does.
+- Dave's `beginYack`/`endYack`, which turn his eyes front, if his eyes ever end up elsewhere when a conversation starts or ends.

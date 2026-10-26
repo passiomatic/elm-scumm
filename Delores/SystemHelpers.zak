@@ -113,7 +113,7 @@ end
 #  Scope, deliberately narrower than the real reference for now: no
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
 #  two-object one is re-checked there). `verb_not_close`, `verb_no_reach`
-#  and `verb_no_walk_to` (VerbHelpers.zak) *are* ported, along with the
+#  and `verb_no_walk_to` (Verbs.zak) *are* ported, along with the
 #  reach animation itself (`actor_quick_reach`, ActorHelpers.zak). One flat `MIN_USE_DIST`-style
 #  distance gate covers every verb still subject to it, not the real
 #  per-verb `min_use_dist`/`min_talk_dist` selection. A sentence about
@@ -136,7 +136,7 @@ end
 #         actor.cantReach()
 #         ...
 #
-# `verb_not_close` (VerbHelpers.zak) ports that list -- so `menu`/`hotDog1` (and
+# `verb_not_close` (Verbs.zak) ports that list -- so `menu`/`hotDog1` (and
 # every other look-only object) now skip this gate entirely, the same as
 # the real game, and the 50-pixel `usePosition` gap never gets a chance to
 # matter for them. That's the actual fix; 60 was only ever compensating

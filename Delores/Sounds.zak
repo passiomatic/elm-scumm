@@ -135,3 +135,14 @@ const Sounds = {
     title_stab = Sound.define("event:/misc/title_stab"),
     title_hum = Sound.define("event:/misc/title_hum")
 }
+
+# The music pools a scene's `music_pool` names (`start_music_pool`,
+# SoundHelpers.zak). Each pool is one music event, not a playlist:
+# `music/town` plays its variations back to back itself (design/Sounds.md).
+const MUSIC_POOLS = {
+    town = Sounds.town_music,
+    quickiepal = Sounds.quickiepal_music,
+    bathroom = Sounds.bathroom_music,
+    cityhall = Sounds.cityhall_music,
+    vista = Sounds.vista_music
+}

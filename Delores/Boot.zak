@@ -60,8 +60,10 @@ include("SoundHelpers.zak")
 # point specifically: names resolve at *call* time, not *definition*
 # time), but there's no reason not to match the reference's own ordering.
 # The verbs (real `VerbHelpers.dinky`), doors and drawers, and the
-# conversation hooks (real `YackHelpers.dinky`) have files of their own.
+# conversation hooks (real `YackHelpers.dinky`) have files of their own;
+# the verbs' lists, game data, are in `Verbs.zak`.
 include("ActorHelpers.zak")
+include("Verbs.zak")
 include("VerbHelpers.zak")
 include("SystemHelpers.zak")
 include("DoorHelpers.zak")
@@ -107,10 +109,6 @@ include("Scenes/Bathroom.zak")
 include("Scenes/Nickel.zak")
 include("Scenes/SheriffsOffice.zak")
 include("Scenes/Bank.zak")
-
-# `master_verb_list` (and its `master_verb_names` labels) now live in
-# `SystemHelpers.zak`'s "Hover text" section, next to the code that reads
-# them -- together, like real DeloresDev's own `VerbHelpers.dinky`.
 
 # Required (see this file's own header) -- `Engine.Boot.run`
 # calls this once every `include(...)` above has finished, matching real

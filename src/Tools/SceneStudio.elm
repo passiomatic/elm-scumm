@@ -110,14 +110,11 @@ sense as "roughly centered on the object's own anchor" against its real
 point.
 
 **Only `Default` and `Prop` objects actually render a sprite here.**
-`Trigger` is _"invisible... used for camera/logic triggers"_ and `Spot`
-is _"no rendering at all"_ (both per `ObjectKind`'s own doc) — and, not
-by coincidence, `zOrder` (needed to know _where_ in the stack to draw)
-is present on every real `Default`/`Prop`/`Trigger` object and absent on
-every real `Spot` (see `Engine.Scene`'s own doc for the exact count),
-so gating on "has a `zOrder`" and "has a first frame to show" already
-excludes exactly the kinds that shouldn't render, without needing to
-match on `kind` separately.
+A `Trigger` is an invisible zone and a `Spot` just a place to send
+actors to (see `Engine.Scene.ObjectKind`): a `Spot` has no `zOrder`
+(needed to know _where_ in the stack to draw) and a `Trigger` no
+animations, so gating on "has a `zOrder`" and "has a first frame to
+show" already leaves both out, without needing to match on `kind`.
 
 **Which animation, and which frame of it, for a static (non-playing)
 preview like this**: the object's own _first_ `animations` entry, and
@@ -2500,10 +2497,10 @@ as "contains the point" with no smaller candidate to lose to,
 resolving to that decoration instead of whatever the click actually
 looked like it landed on. Rather than chase true per-pixel alpha
 hit-testing (would need loading the atlas into a canvas, a real,
-separate feature) for a kind the engine itself already documents as
-_"purely decorative (non-interactive)"_ (see `ObjectKind`'s own doc)
-and therefore not something this tool's selection needs to reach at
-all, `Prop` is dropped from the candidate list up front. `Default` is
+separate feature) for a kind that's only decoration, never clickable
+in the game (see `Engine.Scene.ObjectKind`), and therefore not something
+this tool's selection needs to reach at all, `Prop` is dropped from the
+candidate list up front. `Default` is
 the kind that actually matters here -- it's the one with a real,
 clickable `hotspot` in the live game.
 

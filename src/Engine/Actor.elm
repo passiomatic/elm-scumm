@@ -637,18 +637,8 @@ rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
 to read a zOrder off).
 
 `interactive = (object.kind == Scene.Default)`, not `object.hotspot /=
-Nothing` -- the two agree for `Prop`/`Spot` (neither ever carries a
-`hotspot` at all, per `ObjectKind`'s own field table) but *not* for
-`Trigger`: it does carry a `hotspot`, yet per `ObjectKind`'s own doc
-(grounded in `Overview.md`/`engines/twp`) that's "invisible zone objects
-used for camera/logic triggers," not a player-clickable verb hotspot --
-hotspot-presence alone would have wrongly made a `Trigger` object
-interactive the first time one gets ported (no `Diner.json` object is
-`Trigger` today, so this was latent, not yet observed live). `Default`
-is the only kind `Overview.md` itself calls "fully interactive (verbs,
-animations)," so this is the one place `objectActor` does branch on
-`object.kind` on purpose, unlike `Engine.Scene`'s own rendering logic,
-which never reads `kind` at all.
+Nothing`: a `Trigger` has a hotspot too, but it's a zone the player
+walks into, not something to click (see `Engine.Scene.ObjectKind`).
 
 **No Y-flip happens here anymore.** `object.position`/`.hotspot`/
 `.usePosition` used to be authored "floor-up" (height above the floor,

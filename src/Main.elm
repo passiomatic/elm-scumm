@@ -298,7 +298,7 @@ key handler and hides the inventory.
 -}
 isInputOff : PlayingModel -> Bool
 isInputOff model =
-    Engine.isInputLocked model.world || (game model).conversation /= Nothing
+    Engine.isInputLocked model.world || Conversation.isRunning (game model).conversations
 
 
 {-| While input is off (`isInputOff`), closes the verb pop-up and clears
@@ -1058,8 +1058,8 @@ failure is logged every frame, deliberately (see `createHoverText`).
 -}
 refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
-    case ( inventoryAssets model, currentActorValue model, (game model).conversation ) of
-        ( Just ( sheet, _ ), Just actorValue, Nothing ) ->
+    case ( inventoryAssets model, currentActorValue model, Conversation.isRunning (game model).conversations ) of
+        ( Just ( sheet, _ ), Just actorValue, False ) ->
             case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
                 Just (Ok ( value, state )) ->
                     let
@@ -1400,7 +1400,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
         afterBoot =
             case
                 Boot.compileYacks yackTexts modelWithActors.world
-                    |> Result.andThen (\( yacks, compiled ) -> Boot.run sourceTexts (Zak.updateGame (\g -> { g | yacks = yacks }) compiled))
+                    |> Result.andThen (\( yacks, compiled ) -> Boot.run sourceTexts (Zak.updateGame (\g -> { g | conversations = Conversation.init yacks }) compiled))
             of
                 Ok bootedWorld ->
                     drainZakLogs { modelWithActors | world = bootedWorld }
@@ -1575,7 +1575,7 @@ playingUpdate msg model =
                         |> settleAnimations time
                         |> updateGame (Camera.update dt (Game.actorSize model.world))
                         |> tickZak dt
-                        |> (\ticked -> { ticked | world = YackNatives.update dt ticked.world })
+                        |> (\ticked -> { ticked | world = Conversation.update Game.conversationHost dt ticked.world })
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
             in
@@ -1642,7 +1642,7 @@ playingUpdate msg model =
             ( updateGame (\g -> { g | sounds = Options.update optionsMsg g.sounds }) model, Cmd.none )
 
         ChoicePicked slot ->
-            ( { model | world = YackNatives.choose slot model.world }, Cmd.none )
+            ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
 
         SoundReceived file result ->
             let
@@ -2392,14 +2392,9 @@ in the talk color of the player's side of the conversation.
 -}
 viewChoiceMenu : PlayingModel -> List (Html Msg)
 viewChoiceMenu model =
-    case (game model).conversation of
-        Just conversation ->
-            case ( conversation.waiting, Game.actor conversation.actor (game model) ) of
-                ( Conversation.Pick, Just actor ) ->
-                    [ ChoiceMenu.view { choose = ChoicePicked, color = Actor.talkColor model.world actor } conversation.menu ]
-
-                _ ->
-                    []
+    case Conversation.menu (game model).conversations |> Maybe.andThen (\shown -> Game.actor shown.actor (game model) |> Maybe.map (Tuple.pair shown.choices)) of
+        Just ( choices, actor ) ->
+            [ ChoiceMenu.view { choose = ChoicePicked, color = Actor.talkColor model.world actor } choices ]
 
         Nothing ->
             []

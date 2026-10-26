@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize)
+module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -17,17 +17,15 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
-import Engine.Conversation exposing (Conversation, OnceKey)
+import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)
-import Engine.Yack exposing (Yack)
 import List.Zipper as Zipper exposing (Zipper)
 import Random
-import Set exposing (Set)
 import Time exposing (Posix)
-import Zak exposing (Value, World)
+import Zak exposing (World)
 
 
 {-| The game the scripts act on, which Zak's world carries (`Zak.World
@@ -44,10 +42,9 @@ seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumeSizes` are
 the costumes' sizes in pixels, by name (`actorSize`), known once every
-costume has loaded, before the game starts. `yacks` are the game's
-conversations (`Engine.Yack`), by name, compiled at boot, and
-`conversation` the one running (`Engine.Conversation`), if any.
-`yackOnce` are the `[once]` and `[showonce]` flags set so far.
+costume has loaded, before the game starts. `conversations` are the
+game's yacks, compiled at boot, the conversation running, if any, and the
+flags they've set (`Engine.Conversation`).
 
 -}
 type alias Game =
@@ -62,9 +59,7 @@ type alias Game =
     , gameTime : Float
     , lastFrameTime : Posix
     , costumeSizes : Dict String Vec2
-    , yacks : Dict String (Yack Value)
-    , conversation : Maybe Conversation
-    , yackOnce : Set OnceKey
+    , conversations : Conversations
     }
 
 
@@ -85,9 +80,21 @@ init scenes camera costumeSizes =
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
     , costumeSizes = costumeSizes
-    , yacks = Dict.empty
-    , conversation = Nothing
-    , yackOnce = Set.empty
+    , conversations = Conversation.init Dict.empty
+    }
+
+
+{-| How the game's conversations reach it (`Engine.Conversation.Host`):
+they live in `conversations`, the actors in `actors`, and the scene
+`Game.on_yack_ended` runs in is the current one.
+-}
+conversationHost : Conversation.Host Game
+conversationHost =
+    { get = .conversations
+    , set = \conversations game -> { game | conversations = conversations }
+    , actors = .actors
+    , updateActor = updateActor
+    , sceneId = \game -> (Zipper.current game.scenes).id
     }
 
 

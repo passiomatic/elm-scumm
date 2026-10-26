@@ -401,29 +401,55 @@ The first design ran the dialog itself as a Zak thread and emitted the whole fil
 
 ## The runtime (2026-10-23)
 
-### Where conversations live: in `Game`
+### Where conversations live: in `Game`, as `Conversations`
 
-`Yack.start` is a native, and natives only see `World Game`, so the yacks live in `Engine.Game`, which the Zak world carries. Scenes and actors live there for the same reason; `PlayingModel` holds only rendering assets. `Game` gains three fields:
+`Yack.start` is a native, and natives only see `World Game`, so the conversations live in `Engine.Game`, which the Zak world carries. Scenes and actors live there for the same reason; `PlayingModel` holds only rendering assets. `Game` has one field for them, as it has `triggers` for `Engine.Trigger`:
 
 ```elm
-, yacks : Dict String (Yack Value)          -- every .yack file, compiled at boot
-, conversation : Maybe Conversation         -- the one running, if any
-, yackOnce : Set ( String, ActorId, Int )   -- the once and showonce flags: yack, actor, statement
+, conversations : Conversations   -- Engine.Conversation's, opaque
 ```
 
-The `once` and `showonce` flags outlive a conversation and must be saved, so they're in `Game`. The `temponce` flags are cleared by each start, so they're in the conversation. Nothing about a yack is kept in Zak.
+`Conversations` holds the yacks, compiled at boot, the conversation running, if any, and the `once` and `showonce` flags, which outlive a conversation and must be saved. The `temponce` flags are cleared by each start, so they're in the running conversation. Nothing about a yack is kept in Zak.
 
 ### Who runs them: `Engine.Conversation`
 
-An Elm state machine. A step in `Main`'s per-frame pipeline, next to `updateTriggers`, runs statements until one has to wait. As built, `Engine.Conversation` holds the types below, which `Engine.Game` imports, and the runner, which needs `Game`, is in `Engine.Natives.Yack`, next to the natives it backs (see "Phase 2: as built").
+An Elm state machine. A step in `Main`'s per-frame pipeline, right after the threads run, runs statements until one has to wait. `Engine.Conversation` holds the state and the runtime, generic over `World game`, as `Engine.Trigger` and `Engine.Scene` are, so `Engine.Game` can import it. What it needs from the game comes through a `Host`; `Game.conversationHost` is the one for `Game`. `Engine.Natives.Yack` only gives scripts `Yack.start`, `Yack.stop` and `Yacks` (decided 2026-10-26, Phase 6a).
 
 ```elm
-{-| The conversation that's running (`Game.conversation`), started by
-`Yack.start(actor, other, yack, label)`.
--}
+module Engine.Conversation exposing
+    ( Conversations, Choice, OnceKey, Host
+    , init, isRunning, menu, onceFlags
+    , start, stop, update, choose
+    )
+
+type Conversations -- opaque: { yacks, running : Maybe Conversation, once : Set OnceKey }
+
+type alias Host game =
+    { get : game -> Conversations
+    , set : Conversations -> game -> game
+    , actors : game -> Dict ActorId Actor
+    , updateActor : ActorId -> (Actor -> Actor) -> game -> game
+    , sceneId : game -> SceneId -- the scene Game.on_yack_ended runs in
+    }
+
+init : Dict String (Yack Value) -> Conversations
+isRunning : Conversations -> Bool
+menu : Conversations -> Maybe { actor : ActorId, choices : List Choice }
+onceFlags : Conversations -> Set OnceKey
+
+start : Host game -> { actor : ActorId, other : ActorId, yack : String, label : String } -> World game -> Result Problem (World game)
+stop : Host game -> World game -> World game
+update : Host game -> Float -> World game -> World game
+choose : Host game -> Int -> World game -> World game
+```
+
+Inside it, not exposed:
+
+```elm
+{-| The conversation that's running. -}
 type alias Conversation =
-    { -- Which yack is running: its key in `Game.yacks`.
-      yack : String
+    { -- The yack it runs.
+      yack : Yack Value
 
     -- DeloresDev's actor1: the player's side. It says the picked choice
     -- while parrot is on, and the `once`/`showonce` flags are its own.
@@ -483,7 +509,7 @@ type Waiting
 
 * **Picking** records the choice's `once` flag, has the player say its text if parrot is on, and jumps to its target. The next say waits for the parroted line.
 * **Once-tracking:** `once` is recorded when the statement runs or the choice is picked, `showonce` and `temponce` when the menu is shown.
-* **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending sets `conversation = Nothing`, stops `Engine.yackThreadsOwner`'s threads and starts `Game.on_yack_ended`.
+* **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending clears the running conversation, stops `Engine.yackThreadsOwner`'s threads and starts `Game.on_yack_ended`.
 * **A runtime error** in a condition, text, speaker or code block is logged with the yack's name and the statement's line, and ends the conversation.
 * **Input:** while a conversation runs, `Main` ignores clicks on the scene and hides the inventory, but the menu still takes clicks. `Engine.isInputLocked` stays as it is.
 
@@ -511,7 +537,7 @@ Yack.stop()                                               # endYack
 ```
 
 * **`Yacks`** is a constant table with one field per file, each holding the file's name. A typo (`Yacks.Wilie`) fails at the field read.
-* **`Thread.wait_while_yacking()`** is a waiting native, like `Thread.wait_while_talking`, that checks `Game.conversation`.
+* **`Thread.wait_while_yacking()`** is a waiting native, like `Thread.wait_while_talking`, that checks `Conversation.isRunning`.
 * **`Yack.stop()`** ends the conversation; cutscene override will use it.
 
 ### The start and end handlers: `Game.on_yack_started`, `Game.on_yack_ended`
@@ -660,3 +686,9 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 * **Globals:** `a_reno_counter`, `a_who_counter`, `asked_for_coroner_time`, `told_coroner_time`, and `has_heard_about`.
 * **Checked live** in Chromium: the Sheriff's a-reno rounds, crime, circus (with its clue), agent and the request; the Coroner's a-who rounds and comedy team, deaths, Boris (with its clue) and the walk-out, Delores turning left; both turning front after, the Coroner not turning to Delores; CityHall's door open then closed; the chat through the bars, and photographing it marks seeing_double photographed; the Coroner finding no Sheriff and leaving through the door, and the reset bringing the Sheriff back.
 * **Found, not fixed:** walking to the Sheriff, who has no use position, puts Delores on his feet: `exec_sentence` walks to the use position as a point, which skips the engine's approach (`design/Unimplemented.md`, Issues). It predates this phase.
+
+## Phase 6a: as built
+
+* **The runtime moved into `Engine.Conversation`** with its state, generic over `World game` through a `Host` ("Who runs them"). `Game`'s `yacks`, `conversation` and `yackOnce` became one `conversations` field, and `Game.conversationHost` is its `Host`. `Engine.Natives.Yack` keeps only the natives. The types-only `Engine.Conversation` of Phase 2 is gone.
+* **The running conversation holds its yack**, not the yack's name, so the runner never looks it up.
+* **No behavior change.** The tests moved to `tests/Test/Engine/Conversation.elm` with the natives' own (`Yack.start`'s errors, `Yacks`), since every case starts through `Yack.start`. Checked live: Sandy's welcome and specials.

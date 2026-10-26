@@ -8,6 +8,7 @@ waits is the thread, not the actor or the conversation, so they're
 
 import Engine
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Conversation as Conversation
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
@@ -68,7 +69,7 @@ waitWhileYacking : List Value -> World Game -> Result Problem ( World Game -> Bo
 waitWhileYacking args world =
     case args of
         [] ->
-            Ok ( \w -> (Zak.game w).conversation /= Nothing, world )
+            Ok ( \w -> Conversation.isRunning (Zak.game w).conversations, world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })

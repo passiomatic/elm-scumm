@@ -290,8 +290,11 @@ end
 #
 # Called on every arrival, as real `_actorArrived` is -- it's this
 # function's own job to decide whether anything is actually waiting
-# (`self._exec`), not the caller's.
+# (`self._exec`), not the caller's. It first notes when the actor
+# arrived (`_arrived_time`), which holds its idles off for a while
+# (IdleHelpers.zak).
 Game.on_actor_arrived = function(actor):
+    actor._arrived_time = Game.time()
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
     # never had a verb queued (an ordinary walk, no click on
     # anything) has no `_exec` field at all yet, and a plain field access
@@ -345,10 +348,13 @@ end
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
 # `Game.on_entered_scene`), and for one placed into the current scene
 # later (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
-# (`SystemHelpers.dinky:467-474`), minus its idles and `enter()`: the
-# actor starts blinking (`start_blinking`, ActorHelpers.zak).
+# (`SystemHelpers.dinky:467-474`), minus its `enter()`: the actor notes
+# when it arrived (`_arrived_time`), starts blinking (`start_blinking`,
+# ActorHelpers.zak) and idling (`start_actor_idle`, IdleHelpers.zak).
 Game.on_actor_entered = function(actor):
+    actor._arrived_time = Game.time()
     start_blinking(actor)
+    start_actor_idle(actor)
     return nil
 end
 

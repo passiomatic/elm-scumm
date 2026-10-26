@@ -41,6 +41,7 @@ defineHelperFiles =
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
     , ( "DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
     , ( "YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
+    , ( "IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
     , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
 
@@ -86,6 +87,7 @@ testSources =
             include("SystemHelpers.zak")
             include("DoorHelpers.zak")
             include("YackHelpers.zak")
+            include("IdleHelpers.zak")
             include("InventoryHelpers.zak")
 
             let defineActors = function():
@@ -545,6 +547,7 @@ suite =
                                 include("SystemHelpers.zak")
                                 include("DoorHelpers.zak")
                                 include("YackHelpers.zak")
+                                include("IdleHelpers.zak")
                                 include("InventoryHelpers.zak")
 
                                 let defineCoroner = function():
@@ -720,6 +723,7 @@ suite =
                                 include("SystemHelpers.zak")
                                 include("DoorHelpers.zak")
                                 include("YackHelpers.zak")
+                                include("IdleHelpers.zak")
                                 include("InventoryHelpers.zak")
 
                                 let main = function():

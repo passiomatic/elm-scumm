@@ -293,7 +293,7 @@ inputState(INPUT_POP)
 
 **`cancelAllInteractions()`** (`SystemHelpers.dinky:760-766`) cancels the current sentence and any drag, closes the verb menu and clears hovers.
 
-**Idle loops** skip a turn while `inCutscene() || isYacking() || inputState() == INPUT_OFF` (`IdleHelpers.dinky:91`).
+**Idle loops** skip a turn while `inCutscene() || isYacking() || inputState() == INPUT_OFF` (`IdleHelpers.dinky:91`). Ours (`Delores/IdleHelpers.zak`, 2026-10-26) ask `Game.is_input_off()`, which covers a conversation and a `Thread.with_input_off` block: a cutscene has to make it true too once cutscenes are ported, or Delores idles through them.
 
 **TWP:**
 - **During a cutscene,** `inputOff` does nothing, and `inputOn` changes the input state the cutscene will restore when it ends (`syslib.cpp:600-623`).

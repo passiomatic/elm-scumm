@@ -1,9 +1,9 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, yackHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, yackHelpersSource)
 
 {-| Hand-synced mirrors of the game's helper files -- `Delores/Helpers.zak`,
 `SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
-`SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak` and
-`InventoryHelpers.zak`, one source each: each file's code with its
+`SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`,
+`IdleHelpers.zak` and `InventoryHelpers.zak`, one source each: each file's code with its
 comments left out. Same shape as `Test.Engine.BankFixture.json` (a real
 file's content, kept here as a plain string since `elm-test` can't
 fetch/read the real `.zak` files at test time the way `Main.elm`'s own
@@ -110,7 +110,7 @@ loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
         (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
-        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, inventoryHelpersSource ]
+        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
                 case result of
@@ -587,6 +587,7 @@ systemHelpersSource =
     end
 
     Game.on_actor_arrived = function(actor):
+        actor._arrived_time = Game.time()
         let exec = Table.get_default(actor, "_exec", nil)
         if exec == nil:
             return nil
@@ -623,7 +624,9 @@ systemHelpersSource =
     end
 
     Game.on_actor_entered = function(actor):
+        actor._arrived_time = Game.time()
         start_blinking(actor)
+        start_actor_idle(actor)
         return nil
     end
 
@@ -1044,6 +1047,67 @@ yackHelpersSource =
             end
         end
         return nil
+    end
+    """
+
+
+idleHelpersSource : String
+idleHelpersSource =
+    """
+    let actor_eyes_look = function(actor, direction):
+        if direction == RIGHT:
+            Actor.hide_layer(actor, "eyes_left")
+            Actor.show_layer(actor, "eyes_right")
+        end
+        if direction == LEFT:
+            Actor.show_layer(actor, "eyes_left")
+            Actor.hide_layer(actor, "eyes_right")
+        end
+        if direction == FRONT:
+            Actor.hide_layer(actor, "eyes_left")
+            Actor.hide_layer(actor, "eyes_right")
+        end
+        return nil
+    end
+
+    let stop_actor_idle = function(actor):
+        if "_idle_thread" in actor:
+            Thread.stop(actor._idle_thread)
+            Table.remove(actor, "_idle_thread")
+        end
+        return nil
+    end
+
+    let start_actor_idle = function(actor):
+        stop_actor_idle(actor)
+        if not ("idle_animations" in actor) or not Actor.in_scene(actor, Scene.current()):
+            return nil
+        end
+        let time = actor.idle_time / 2
+        actor._idle_thread = Thread.start(function():
+            while true:
+                Thread.wait_for(Random.number(time * 0.75, time * 1.25))
+                if _can_idle(actor, time):
+                    actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
+                    Thread.wait_for(Random.number(time * 0.75, time * 1.25))
+                    if _can_idle(actor, time) and not Actor.is_walking(actor):
+                        if Actor.facing(actor) == FRONT:
+                            Actor.play_animation(actor, Random.pick(actor.idle_animations))
+                        end
+                        actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
+                    end
+                end
+            end
+            return nil
+        end)
+        return nil
+    end
+
+    let _can_idle = function(actor, time):
+        if Game.time() < Table.get_default(actor, "_arrived_time", 0) + time:
+            return false
+        end
+        return not Actor.is_talking(actor) and not Game.is_input_off()
     end
     """
 

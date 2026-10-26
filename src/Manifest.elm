@@ -27,6 +27,7 @@ sources =
     , ( "DoorHelpers.zak", "DoorHelpers.zak" )
     , ( "Globals.zak", "Globals.zak" )
     , ( "Helpers.zak", "Helpers.zak" )
+    , ( "IdleHelpers.zak", "IdleHelpers.zak" )
     , ( "InventoryHelpers.zak", "InventoryHelpers.zak" )
     , ( "Items.zak", "Items.zak" )
     , ( "Note.zak", "Note.zak" )
@@ -189,4 +190,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    133
+    134

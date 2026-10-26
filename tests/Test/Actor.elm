@@ -182,7 +182,7 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite, idleSuite ]
 
 
 
@@ -1889,4 +1889,77 @@ actorWaitsSuite =
                 [ "a", "b", "c", "d", "e", "f", "g" ]
                     |> List.map (\name -> Zak.getField name heroValue probedState)
                     |> Expect.equal (List.map Just [ Bool True, Bool False, Bool True, Bool True, Bool True, Bool False, Bool True ])
+        ]
+
+
+{-| `start_actor_idle` (`Delores/IdleHelpers.zak`): Delores, in the
+current scene and facing front unless `setup` turns her, with one idle
+animation, `"wave"`, every second or so (`idle_time = 2`). `setup` runs
+after she's defined (`hero`) and before her idles start; `hold` is a
+function that waits a long time, to turn input off with. Gives back her
+animation after `seconds` of frames, `Game.time()` running along.
+-}
+idleAfter : Float -> String -> (Value -> World Game -> World Game) -> Maybe String
+idleAfter seconds setup prepare =
+    let
+        ( combined, state0 ) =
+            runWithState
+                ("define_scene(\"TestScene\", {})\n"
+                    ++ "let hero = define_actor(\"Delores\", { idle_time = 2, idle_animations = [\"wave\"] })\n"
+                    ++ "Actor.face(hero, FRONT)\n"
+                    ++ setup
+                    ++ "\nreturn { hero = hero, hold = function(): Thread.wait_for(100) end }"
+                )
+
+        field name =
+            Zak.getField name combined state0 |> Maybe.withDefault Nil
+
+        inScene =
+            state0 |> Zak.updateGame (\g -> { g | actors = Dict.update 1000 (Maybe.map (Actor.setScene 5)) g.actors })
+
+        ( _, started ) =
+            callGlobal "start_actor_idle" [ field "hero" ] { actors = Dict.empty, world = prepare (field "hold") inScene }
+
+        frame world =
+            world
+                |> Zak.updateGame (\g -> { g | gameTime = g.gameTime + 0.1 })
+                |> Zak.tick 0.1
+                |> Tuple.second
+    in
+    List.foldl (\_ world -> frame world) started (List.range 1 (round (seconds * 10)))
+        |> animationOf 1000
+
+
+idleSuite : Test
+idleSuite =
+    describe "Idle animations (Delores/IdleHelpers.zak: start_actor_idle, real startActorIdle)"
+        [ test "an actor standing around plays one of its idle animations" <|
+            \_ ->
+                idleAfter 3 "" (\_ world -> world)
+                    |> Expect.equal (Just "wave")
+        , test "nothing plays facing away from the camera" <|
+            \_ ->
+                idleAfter 3 "Actor.face(hero, BACK)" (\_ world -> world)
+                    |> Expect.notEqual (Just "wave")
+        , test "nothing plays right after the actor arrived somewhere" <|
+            \_ ->
+                idleAfter 3 "hero._arrived_time = 10" (\_ world -> world)
+                    |> Expect.notEqual (Just "wave")
+        , test "nothing plays while input is off" <|
+            \_ ->
+                idleAfter 3
+                    ""
+                    (\hold world ->
+                        case Zak.startThread Engine.inputOffThreadsOwner hold [] world of
+                            Ok ( _, held ) ->
+                                held
+
+                            Err _ ->
+                                Debug.todo "couldn't turn input off"
+                    )
+                    |> Expect.notEqual (Just "wave")
+        , test "an actor with no idle_animations doesn't idle" <|
+            \_ ->
+                idleAfter 3 "Table.remove(hero, \"idle_animations\")" (\_ world -> world)
+                    |> Expect.notEqual (Just "wave")
         ]

@@ -25,6 +25,16 @@ if Game.time() > Diner.leave_at:
 end
 ```
 
+## Game.is_input_off()
+
+True while the player's input is off: while a `Thread.with_input_off` block runs, and during a conversation (see [Yack](Yack.md)). The engine ignores the player's clicks on the scene and the inventory then. For what the game does on its own, such as an idle animation, that shouldn't play in the middle of a scripted moment.
+
+```
+if not Game.is_input_off():
+    Actor.play_animation(Hero, "shift_weight")
+end
+```
+
 ## Game.on_entered_scene(scene)
 
 A scene has been entered (see `Scene.enter_from`), right after the scene's own `enter` started. For what the game does on every scene change, whatever the scene, such as starting its music. It runs as a thread the scene owns, so it stops when the scene is left, and so does what it starts.

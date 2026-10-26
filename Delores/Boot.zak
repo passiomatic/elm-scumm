@@ -67,6 +67,10 @@ include("SystemHelpers.zak")
 include("DoorHelpers.zak")
 include("YackHelpers.zak")
 
+# Idle animations (real `IdleHelpers.dinky`): a character standing around
+# glances about and now and then plays one of its `idle_animations`.
+include("IdleHelpers.zak")
+
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).
 include("InventoryHelpers.zak")

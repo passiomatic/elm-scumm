@@ -4,7 +4,8 @@ module Engine.Natives.Game exposing (natives)
 the functions the engine calls when something happens:
 
   - `Game`, for what happens in the world (`Game.on_entered_scene`,
-    `Game.on_actor_arrived`, ...). The engine puts `Game.time()` in it;
+    `Game.on_actor_arrived`, ...). The engine puts `Game.time()` and
+    `Game.is_input_off()` in it;
   - `Inventory`, for the inventory row (`Inventory.view`,
     `Inventory.on_drag`, `Inventory.on_drop`), empty.
 
@@ -17,13 +18,18 @@ Defining a character or a scene is `Actor.define` and `Scene.define`
 
 -}
 
-import Engine.Game exposing (Game)
+import Engine.Game as Game exposing (Game)
 import Zak exposing (Problem(..), Value(..), World)
 
 
 natives : List ( String, Zak.Native Game )
 natives =
-    [ ( "Game", Zak.nativeTable [ ( "time", Zak.nativeFunction time ) ] )
+    [ ( "Game"
+      , Zak.nativeTable
+            [ ( "time", Zak.nativeFunction time )
+            , ( "is_input_off", Zak.nativeFunction isInputOff )
+            ]
+      )
     , ( "Inventory", Zak.nativeTable [] )
     ]
 
@@ -40,6 +46,22 @@ time args world =
     case args of
         [] ->
             Ok ( Number (Zak.game world).gameTime, world )
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Game.is_input_off()`: whether the player's input is off
+(`Engine.Game.isInputOff`), while a `Thread.with_input_off` block or a
+conversation runs. DeloresDev's idles check `inputState() == INPUT_OFF`
+and `isYacking()` for this; its `inCutscene()` will count too once
+cutscenes switch input off.
+-}
+isInputOff : List Value -> World Game -> Result Problem ( Value, World Game )
+isInputOff args world =
+    case args of
+        [] ->
+            Ok ( Bool (Game.isInputOff world), world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })

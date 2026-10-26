@@ -291,14 +291,11 @@ cancelAction model =
 
 
 {-| Whether the player's clicks on the scene and the inventory do
-nothing: while input is off (`Engine.isInputLocked`), and during a
-conversation (`Yack.start`), whose menu takes its own clicks
-(`Engine.Ui.ChoiceMenu`), as DeloresDev's `_startYack` pushes its own
-key handler and hides the inventory.
+nothing (`Engine.Game.isInputOff`).
 -}
 isInputOff : PlayingModel -> Bool
 isInputOff model =
-    Engine.isInputLocked model.world || Conversation.isRunning (game model).conversations
+    Game.isInputOff model.world
 
 
 {-| While input is off (`isInputOff`), closes the verb pop-up and clears

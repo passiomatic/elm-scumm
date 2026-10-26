@@ -433,4 +433,14 @@ suite =
                     run "return Game.time(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
+        , describe "Game.is_input_off()" <|
+            [ test "is false when nothing has turned input off" <|
+                \_ ->
+                    run "return Game.is_input_off()"
+                        |> Expect.equal (Ok (Bool False))
+            , test "takes no arguments" <|
+                \_ ->
+                    run "return Game.is_input_off(1)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            ]
         ]

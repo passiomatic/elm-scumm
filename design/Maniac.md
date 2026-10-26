@@ -14,6 +14,14 @@ AGS keeps room-spanning story state as numbered global ints (`GetGlobalInt(1) ==
 
 No engine mechanism needed: this stays a script-level convention, grown field by field as rooms need it, not a generalized "global flags" native.
 
+### An object's use position to an arbitrary point
+
+`Actor.set_use_position(actor, target)` only **copies** a place from another object already placed in the scene's own JSON (a `Spot`, in DeloresDev's own naming: `Diner.daveTalkSpot`, `AStreet.LenoreTalkSpot`, …) — `target` must be a real actor/object the game has (`Engine.Natives.Shared.gameActor`). It can't set a literal `{x, y}`. The real DeloresDev engine's own `actorUsePos(actor, pos[, facing])` is more general (`pos` can be a bare point), but every real call site in the shipped game still only ever passes a `Spot` — the engine allows more than the content ever uses.
+
+This engine briefly had the literal-point form too (`Actor.set_use_position(actor, position, direction)`), removed on 2026-10-09 (commit `91e7395`) for the same reason: no real call site needed anything but a spot copy, so `UsePlace`'s `Fixed` case was narrowed to mean exactly that.
+
+**Decision: stays narrowed, no engine change.** Room24's hatch — the one case that raised this — didn't actually need a *live* point setter either: it needed a one-time authoring correction, which belongs in the scene's own `.json` (done directly, matching this engine's existing precedent, not worked around with a script call). Re-litigate only if a real script someday needs a use position it computes at runtime rather than one already placed in the scene.
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).
@@ -21,12 +29,6 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 **Decision: Maniac's interaction model becomes DeloresDev's, not the reverse.** The port carries over AGS's game *logic* (hotspot/object verb responses, the verb vocabulary, room-enter behavior) but not its on-screen *interface* — Maniac Mansion plays through the same floating-verb/floating-text UI Delores already does, same as it already shares the same engine, the same `Actor.define`/`Scene.define`/verb-dispatch machinery, and the same `SystemHelpers.zak`-style helpers. No second UI gets built or maintained.
 
 ## Open
-
-### An object's use position to an arbitrary point
-
-Confirmed: `Actor.set_use_position(actor, target)` is a real native (`src/Engine/Natives/Actor.elm`), but `target` must already be a real actor/object the game has (`Engine.Natives.Shared.gameActor`) — it **copies** a position from another object already placed in the scene's own JSON (a `Spot`, in DeloresDev's own naming: `Diner.daveTalkSpot`, `AStreet.LenoreTalkSpot`, …), it doesn't **set** one to a literal `{x, y}`. `Actor.usePlace` otherwise comes from the scene's JSON once, at load, and nothing else writes it after.
-
-Confirmed the hard way on Room24's hatch: AGS's own door helper never trusts a door hotspot's generic walk-to field either — it hardcodes its own real coordinate (cross-checked against Room22's reciprocal door call back to Room24) — so the ported door needed a coordinate correction that, today, only the scene's own `.json` can give. Tracked as a missing feature in `design/Unimplemented.md`.
 
 ### `verb_use_with`/`noun2` (two-object verbs)
 

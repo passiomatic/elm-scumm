@@ -42,9 +42,9 @@ natives =
             , ( "set_layer_visible", Zak.nativeFunction (setLayerVisible "Scene.set_layer_visible") )
             , ( "show_layer", Zak.nativeFunction (withValue 2 True (setLayerVisible "Scene.show_layer")) )
             , ( "hide_layer", Zak.nativeFunction (withValue 2 False (setLayerVisible "Scene.hide_layer")) )
-            , ( "set_walkbox_visible", Zak.nativeFunction (setWalkboxVisible "Scene.set_walkbox_visible") )
-            , ( "show_walkbox", Zak.nativeFunction (withValue 2 True (setWalkboxVisible "Scene.show_walkbox")) )
-            , ( "hide_walkbox", Zak.nativeFunction (withValue 2 False (setWalkboxVisible "Scene.hide_walkbox")) )
+            , ( "set_walkbox_enabled", Zak.nativeFunction (enableWalkbox "Scene.set_walkbox_enabled") )
+            , ( "enable_walkbox", Zak.nativeFunction (withValue 2 True (enableWalkbox "Scene.enable_walkbox")) )
+            , ( "disable_walkbox", Zak.nativeFunction (withValue 2 False (enableWalkbox "Scene.disable_walkbox")) )
             , ( "start_thread", Zak.nativeFunction startThread )
             ]
       )
@@ -616,30 +616,30 @@ setLayerVisible native args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Scene.set_walkbox_visible(scene, name, visible)`, and
-`Scene.show_walkbox(scene, name)` and `Scene.hide_walkbox(scene, name)`
-with `visible` fixed: DeloresDev's `walkboxHidden(name, state)`, TWP's
-too, with the scene named and the state turned around, as
-`Scene.set_layer_visible` (`Scene.setWalkboxVisible`). `native` is the
-name the script called, for its warnings.
-A hidden walkbox can't be walked into, nor can the walkboxes that only
-connect through it: the SheriffsOffice hides the small `jail_door`
+{-| `Scene.set_walkbox_enabled(scene, name, enabled)`, and
+`Scene.enable_walkbox(scene, name)` and `Scene.disable_walkbox(scene, name)`
+with `enabled` fixed: DeloresDev's `walkboxHidden(name, state)`, TWP's
+too, with the scene named and the state turned around
+(`Scene.enableWalkbox`). `native` is the name the script called, for
+its warnings.
+A disabled walkbox can't be walked into, nor can the walkboxes that only
+connect through it: the SheriffsOffice disables the small `jail_door`
 walkbox while the jail door is shut,
-`Scene.hide_walkbox(SheriffsOffice, "jail_door")`.
+`Scene.disable_walkbox(SheriffsOffice, "jail_door")`.
 
 DeloresDev's returns how many walkboxes changed, which no script reads;
 this returns nil. A name the scene has no walkbox for is a console
 warning, as a layer number is (`Scene.walkboxWarning`).
 -}
-setWalkboxVisible : String -> List Value -> World Game -> Result Problem ( Value, World Game )
-setWalkboxVisible native args world =
+enableWalkbox : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+enableWalkbox native args world =
     case args of
-        [ sceneValue, String name, Bool visible ] ->
+        [ sceneValue, String name, Bool enabled ] ->
             Shared.gameScene world sceneValue
                 |> Result.map
                     (\scene ->
                         world
-                            |> updateScenes (Scene.setWalkboxVisible scene.id name visible)
+                            |> updateScenes (Scene.enableWalkbox scene.id name enabled)
                             |> warn native (Scene.walkboxWarning name scene)
                             |> Tuple.pair Nil
                     )

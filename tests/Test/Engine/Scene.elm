@@ -1809,19 +1809,19 @@ suite =
                         |> Expect.equal [ -2, 0 ]
              ]
             )
-        , describe "Scene.set_walkbox_visible(scene, name, visible) -- shows or hides one of the scene's walkboxes in the game" <|
-            [ test "the walkbox is hidden, with a warning for a name the scene has no walkbox for" <|
+        , describe "Scene.set_walkbox_enabled(scene, name, enabled) -- enables or disables one of the scene's walkboxes in the game" <|
+            [ test "the walkbox is disabled, with a warning for a name the scene has no walkbox for" <|
                 \_ ->
-                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_walkbox_visible(diner, \"jail_door\", false)\nreturn nil"
-                        |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenWalkboxes >> Set.toList), warnings state ))
-                        |> Expect.equal (Ok ( Just [ "jail_door" ], [ "Scene.set_walkbox_visible: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] ))
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_walkbox_enabled(diner, \"jail_door\", false)\nreturn nil"
+                        |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.disabledWalkboxes >> Set.toList), warnings state ))
+                        |> Expect.equal (Ok ( Just [ "jail_door" ], [ "Scene.set_walkbox_enabled: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] ))
             , test "an object of the scene isn't a scene: an error" <|
                 \_ ->
-                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner.radio, \"jail_door\", true)"
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_enabled(diner.radio, \"jail_door\", true)"
                         |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a walkbox numbered instead of named is a TypeError" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner, 2, true)" of
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_enabled(diner, 2, true)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "a walkbox name" expected
 
@@ -1829,7 +1829,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "a non-boolean state is a TypeError" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner, \"jail_door\", 1)" of
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_enabled(diner, \"jail_door\", 1)" of
                         Err (TypeError { expected }) ->
                             Expect.equal "a boolean" expected
 
@@ -1837,28 +1837,28 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithStateResult "return Scene.set_walkbox_visible(\"jail_door\", true)"
+                    runWithStateResult "return Scene.set_walkbox_enabled(\"jail_door\", true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , describe "Scene.show_walkbox(scene, name) / Scene.hide_walkbox(scene, name)" <|
-            [ test "hide_walkbox hides the walkbox, show_walkbox shows it again; the warning names the function called" <|
+        , describe "Scene.enable_walkbox(scene, name) / Scene.disable_walkbox(scene, name)" <|
+            [ test "disable_walkbox disables the walkbox, enable_walkbox enables it again; the warning names the function called" <|
                 \_ ->
-                    [ "Scene.hide_walkbox(diner, \"jail_door\")", "Scene.hide_walkbox(diner, \"jail_door\")\nScene.show_walkbox(diner, \"jail_door\")" ]
+                    [ "Scene.disable_walkbox(diner, \"jail_door\")", "Scene.disable_walkbox(diner, \"jail_door\")\nScene.enable_walkbox(diner, \"jail_door\")" ]
                         |> List.map
                             (\calls ->
                                 runWithStateResult ("let diner = define_scene(\"Diner\", {})\n" ++ calls ++ "\nreturn nil")
-                                    |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenWalkboxes >> Set.toList), List.take 1 (warnings state) ))
+                                    |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.disabledWalkboxes >> Set.toList), List.take 1 (warnings state) ))
                             )
                         |> Expect.equal
-                            [ Ok ( Just [ "jail_door" ], [ "Scene.hide_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
-                            , Ok ( Just [], [ "Scene.hide_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
+                            [ Ok ( Just [ "jail_door" ], [ "Scene.disable_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
+                            , Ok ( Just [], [ "Scene.disable_walkbox: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] )
                             ]
             , test "they take the scene and the name only" <|
                 \_ ->
-                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.show_walkbox(diner, \"jail_door\", true)"
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_walkbox(diner, \"jail_door\", true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
-        , describe "setWalkboxVisible / walkboxWarning"
+        , describe "enableWalkbox / walkboxWarning"
             (let
                 box name x0 x1 =
                     Walkbox name [ Vec2 x0 0, Vec2 x1 0, Vec2 x1 50, Vec2 x0 50 ]
@@ -1884,35 +1884,35 @@ suite =
                 inOffice zipper =
                     Zipper.toList zipper
                         |> List.filter (\scene -> scene.name == "SheriffsOffice")
-                        |> List.map (\scene -> ( Set.toList scene.hiddenWalkboxes, List.length scene.walkRegions ))
+                        |> List.map (\scene -> ( Set.toList scene.disabledWalkboxes, List.length scene.walkRegions ))
              in
-             [ test "every walkbox starts shown, and the doorway joins the office and the jail in one region" <|
+             [ test "every walkbox starts enabled, and the doorway joins the office and the jail in one region" <|
                 \_ -> inOffice scenes |> Expect.equal [ ( [], 1 ) ]
-             , test "hiding the doorway cuts the jail off: two regions" <|
+             , test "disabling the doorway cuts the jail off: two regions" <|
                 \_ ->
                     scenes
-                        |> Scene.setWalkboxVisible 5 "jail_door" False
+                        |> Scene.enableWalkbox 5 "jail_door" False
                         |> inOffice
                         |> Expect.equal [ ( [ "jail_door" ], 2 ) ]
-             , test "showing it again joins them back, and leaves the current scene alone" <|
+             , test "enabling it again joins them back, and leaves the current scene alone" <|
                 \_ ->
                     scenes
-                        |> Scene.setWalkboxVisible 5 "jail_door" False
-                        |> Scene.setWalkboxVisible 5 "jail_door" True
+                        |> Scene.enableWalkbox 5 "jail_door" False
+                        |> Scene.enableWalkbox 5 "jail_door" True
                         |> (\result -> ( inOffice result, Zipper.current result |> .name ))
                         |> Expect.equal ( [ ( [], 1 ) ], "SheriffsOffice" )
-             , test "hiding one that's already hidden changes nothing" <|
+             , test "disabling one that's already disabled changes nothing" <|
                 \_ ->
                     let
-                        hidden =
-                            Scene.setWalkboxVisible 5 "jail_door" False scenes
+                        disabled =
+                            Scene.enableWalkbox 5 "jail_door" False scenes
                     in
-                    Scene.setWalkboxVisible 5 "jail_door" False hidden
-                        |> Expect.equal hidden
+                    Scene.enableWalkbox 5 "jail_door" False disabled
+                        |> Expect.equal disabled
              , test "another scene's walkboxes are left alone" <|
                 \_ ->
                     scenes
-                        |> Scene.setWalkboxVisible 3 "jail_door" False
+                        |> Scene.enableWalkbox 3 "jail_door" False
                         |> inOffice
                         |> Expect.equal [ ( [], 1 ) ]
              , test "a named walkbox the scene has: no warning" <|

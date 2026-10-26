@@ -75,7 +75,7 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
   "actor": "Delores",
   "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "direction": "Left", "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
-  "scenes": { "Bathroom": { "hiddenLayers": [], "hiddenWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
+  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
   "zak": {
     "hired_lenore_state": 1,
     "_inventory": { "Delores": [ { "$ref": ["Items", "glass"] } ] },
@@ -103,13 +103,13 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 |---|---|
 | Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
 | Each character, too | `sceneId`, as a scene name |
-| Each scene | `hiddenLayers`, `hiddenWalkboxes`, `lighting.ambient`, which lights are on |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
 | Yacks (once yacks exist) | the once-flags; see "Yacks" below |
 
 **Not saved**, because the boot or the scene entry rebuilds it:
 - `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
-- `walkRegions`, rebuilt from `hiddenWalkboxes`;
+- `walkRegions`, rebuilt from `disabledWalkboxes`;
 - the camera, which centers on the actor;
 - `triggers`, rearmed on every entry (`Trigger.arm`). This also means `Scene.disable_trigger` doesn't survive leaving the scene today, which looks like a separate bug;
 - `fx` and `sounds`. Music comes back from the scene's `enter`, as in TWP;
@@ -205,7 +205,7 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
 1. **`Engine.SaveGame`, engine data only. Done.**
    - `src/SaveGame.elm` became `Engine.SaveGame`. Its id-keyed actors, its skipping of actors with no scene, and its unused `thumbnailUrl` are gone.
    - It exposes `capture`, `apply` (which returns warnings), `encode` and `decode` (which refuses another `format`). `SaveGame` is opaque.
-   - `Scene.setHiddenWalkboxes` now holds the walk-region rebuild, which `Scene.setWalkboxVisible` uses too.
+   - `Scene.rebuildWalkRegions` now holds the walk-region rebuild, which `Scene.enableWalkbox` uses too.
    - Tests (`tests/Test/Engine/SaveGame.elm`):
      - a played game comes back exactly;
      - `star1` in two scenes;

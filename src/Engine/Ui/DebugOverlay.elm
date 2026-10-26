@@ -8,7 +8,7 @@ engine is working with, so it can be checked by eye against the art.
     area against where it's authored.
   - **Walkboxes:** the scene's walkboxes in green (`scene.walkboxes`, the
     same polygons `Engine.Actor.walkTo` and `Engine.Pathfinding` route
-    through), the ones a script has hidden (`Scene.set_walkbox_visible`)
+    through), the ones a script has disabled (`Scene.set_walkbox_enabled`)
     in dashed gray, every walking actor's remaining legs as a dashed red line,
     and every actor's anchor point (`Actor.absAnchor`, its feet) as a
     small blue cross, like the reference engine's own debug view.
@@ -107,7 +107,7 @@ walkboxes { scaling, translation, actorSize } scene actors =
                     (\walkbox ->
                         let
                             style =
-                                if Maybe.map (\name -> Set.member name scene.hiddenWalkboxes) walkbox.name == Just True then
+                                if Maybe.map (\name -> Set.member name scene.disabledWalkboxes) walkbox.name == Just True then
                                     [ SvgA.fill "none", SvgA.stroke "gray", SvgA.strokeDasharray "4 3" ]
 
                                 else

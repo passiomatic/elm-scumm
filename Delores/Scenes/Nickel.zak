@@ -106,7 +106,7 @@ let defineNickel = function():
         _typing_thread = nil,
 
         enter = function(self, from_door):
-            Scene.hide_walkbox(self, "desk_path")
+            Scene.disable_walkbox(self, "desk_path")
             self.start_typing(self)
             if self.seen_story == 1:
                 self.seen_story = 2

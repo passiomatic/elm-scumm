@@ -158,18 +158,18 @@ suite =
                     Walkbox.containsAny (Vec2 5 5) []
                         |> Expect.equal False
             ]
-        , describe "visible" <|
-            [ test "a hidden named walkbox is filtered out" <|
+        , describe "enabled" <|
+            [ test "a disabled named walkbox is filtered out" <|
                 \_ ->
-                    Walkbox.visible (Set.fromList [ "far" ]) [ square, farSquare ]
+                    Walkbox.enabled (Set.fromList [ "far" ]) [ square, farSquare ]
                         |> Expect.equal [ square ]
-            , test "a nameless walkbox is never filtered, regardless of the hidden set" <|
+            , test "a nameless walkbox is never filtered, regardless of the disabled set" <|
                 \_ ->
-                    Walkbox.visible (Set.fromList [ "anything", "everything" ]) [ square ]
+                    Walkbox.enabled (Set.fromList [ "anything", "everything" ]) [ square ]
                         |> Expect.equal [ square ]
-            , test "an empty hidden set filters nothing out" <|
+            , test "an empty disabled set filters nothing out" <|
                 \_ ->
-                    Walkbox.visible Set.empty [ square, farSquare ]
+                    Walkbox.enabled Set.empty [ square, farSquare ]
                         |> Expect.equal [ square, farSquare ]
             ]
         , describe "clampToWalkable" <|

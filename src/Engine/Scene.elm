@@ -19,8 +19,8 @@ module Engine.Scene exposing
     , setLayerVisible
     , layerWarning
     , shownLayerMeshes
-    , setHiddenWalkboxes
-    , setWalkboxVisible
+    , rebuildWalkRegions
+    , enableWalkbox
     , walkboxWarning
     , setZakBehavior
     , void
@@ -206,10 +206,10 @@ type alias Scene =
     , scalingTriggers : List ScalingTrigger
     , walkboxes : List Walkbox
 
-    {- The shown walkboxes' regions and visibility graphs
+    {- The enabled walkboxes' regions and visibility graphs
        (`Engine.Pathfinding.regions`), for every walk in this scene to
-       reuse. Built when the scene loads, and again only when its hidden
-       walkboxes change (`setHiddenWalkboxes`).
+       reuse. Built when the scene loads, and again only when its disabled
+       walkboxes change (`rebuildWalkRegions`).
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
@@ -220,11 +220,11 @@ type alias Scene =
     -}
     , hiddenLayers : Set Int
 
-    {- The walkboxes a script has hidden (`Scene.set_walkbox_visible`), by
-       name (`Walkbox.name`). Runtime state, not in the scene's file: every
-       walkbox starts shown.
+    {- The walkboxes a script has disabled (`Scene.set_walkbox_enabled`),
+       by name (`Walkbox.name`). Runtime state, not in the scene's file:
+       every walkbox starts enabled.
     -}
-    , hiddenWalkboxes : Set String
+    , disabledWalkboxes : Set String
     }
 
 
@@ -453,7 +453,7 @@ codec =
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
             , hiddenLayers = Set.empty
-            , hiddenWalkboxes = Set.empty
+            , disabledWalkboxes = Set.empty
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
@@ -625,7 +625,7 @@ make name =
     , walkRegions = []
     , zakBehavior = Nothing
     , hiddenLayers = Set.empty
-    , hiddenWalkboxes = Set.empty
+    , disabledWalkboxes = Set.empty
     }
 
 
@@ -783,46 +783,48 @@ layerWarning layer scene =
             )
 
 
-{-| The scene `id`'s walkbox `name` shows or hides
-(`Scene.set_walkbox_visible`) until a script switches it again, and its
-walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
+{-| The scene `id`'s walkbox `name` is enabled or disabled
+(`Scene.set_walkbox_enabled`) until a script switches it again, and its
+walk regions are rebuilt from the enabled walkboxes, as TWP rebuilds its
 merged walkbox polygon. Walks already under way keep their path, as in
 TWP. Like the layers, it isn't reset when the scene is entered again;
 saves keep it (`Engine.SaveGame`).
 -}
-setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
-setWalkboxVisible id name visible =
+enableWalkbox : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
+enableWalkbox id name enabled =
     updateScene id
         (\scene ->
-            setHiddenWalkboxes
-                (if visible then
-                    Set.remove name scene.hiddenWalkboxes
+            rebuildWalkRegions
+                (if enabled then
+                    Set.remove name scene.disabledWalkboxes
 
                  else
-                    Set.insert name scene.hiddenWalkboxes
+                    Set.insert name scene.disabledWalkboxes
                 )
                 scene
         )
 
 
-{-| `scene` with exactly the walkboxes `hidden` hidden, and its walk regions
-rebuilt from the others. Hiding what's already hidden rebuilds nothing, so
-an `enter` that hides the same walkboxes on every visit costs nothing.
+{-| `scene`'s walk regions rebuilt from its walkboxes but the `disabled`
+ones, which become its disabled walkboxes: a new visibility graph for
+each region (`Engine.Pathfinding.regions`), not cheap. Disabling what's
+already disabled rebuilds nothing, so an `enter` that disables the same
+walkboxes on every visit costs nothing.
 -}
-setHiddenWalkboxes : Set String -> Scene -> Scene
-setHiddenWalkboxes hidden scene =
-    if hidden == scene.hiddenWalkboxes then
+rebuildWalkRegions : Set String -> Scene -> Scene
+rebuildWalkRegions disabled scene =
+    if disabled == scene.disabledWalkboxes then
         scene
 
     else
         { scene
-            | hiddenWalkboxes = hidden
-            , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+            | disabledWalkboxes = disabled
+            , walkRegions = Pathfinding.regions (Engine.Walkbox.enabled disabled scene.walkboxes)
         }
 
 
 {-| A warning for a walkbox name `scene` has none called: most walkboxes
-have no name, and only the named ones can be hidden. `Nothing` when it has
+have no name, and only the named ones can be disabled. `Nothing` when it has
 one.
 -}
 walkboxWarning : String -> Scene -> Maybe String

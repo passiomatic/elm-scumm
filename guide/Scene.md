@@ -151,28 +151,28 @@ Shows or hides one of `scene`'s layers, by its number in the scene's data file.
 Scene.set_layer_visible(Cellar, -1, lamp_on)
 ```
 
-## Scene.show_walkbox(scene, name)
+## Scene.enable_walkbox(scene, name)
 
 Turns on `scene`'s walkbox called `name`, so actors can walk into it again. A name the scene has no walkbox for changes nothing, with a warning in the browser console.
 
 ```
-Scene.show_walkbox(Jail, "cell_door")   # the cell door is open
+Scene.enable_walkbox(Jail, "cell_door")   # the cell door is open
 ```
 
-## Scene.hide_walkbox(scene, name)
+## Scene.disable_walkbox(scene, name)
 
-Turns off `scene`'s walkbox called `name`. No actor can walk into a hidden walkbox, nor reach the walkboxes that only connect through it.
+Turns off `scene`'s walkbox called `name`. No actor can walk into a disabled walkbox, nor reach the walkboxes that only connect through it.
 
 ```
-Scene.hide_walkbox(Jail, "cell_door")   # the cell door is shut
+Scene.disable_walkbox(Jail, "cell_door")   # the cell door is shut
 ```
 
-## Scene.set_walkbox_visible(scene, name, visible)
+## Scene.set_walkbox_enabled(scene, name, enabled)
 
 Turns `scene`'s walkbox called `name` on or off.
 
 ```
-Scene.set_walkbox_visible(Jail, "cell_door", door_open)
+Scene.set_walkbox_enabled(Jail, "cell_door", door_open)
 ```
 
 ## Triggers

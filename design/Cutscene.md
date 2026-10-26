@@ -134,7 +134,7 @@ One phase at a time, with a review after each.
    - the Bathroom's flush, from `verb_flush`. A click during the flush used to stop it, leaving `toilet.in_use` set, so every later flush said "It's in use.";
    - the Nickel's typing, back to DeloresDev's shape: `start_typing` restarts the paper's thread and `stop_typing` stops it, where the port used to keep one thread from `enter` that paused while Natalie wasn't typing.
 
-   Next to use it: the SheriffsOffice's jail door (`openJailDoor`, `closeJailDoor`) and the BookStore's ladders (`moveLadder`), both started from verbs, which hide walkboxes or make the object untouchable until their slide ends.
+   Next to use it: the SheriffsOffice's jail door (`openJailDoor`, `closeJailDoor`) and the BookStore's ladders (`moveLadder`), both started from verbs, which disable walkboxes or make the object untouchable until their slide ends.
 
 ### Open decisions
 

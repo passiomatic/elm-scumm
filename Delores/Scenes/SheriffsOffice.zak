@@ -589,7 +589,7 @@ let defineSheriffsOffice = function():
             # Real `enter()`, which DeloresDev runs on entering the scene;
             # here the scene's `enter` calls it.
             enter = function(self):
-                Scene.set_walkbox_visible(SheriffsOffice, "jail_door", self.open)
+                Scene.set_walkbox_enabled(SheriffsOffice, "jail_door", self.open)
                 Actor.set_interactive(self, true)
                 if self.open:
                     Actor.set_offset(self, { x = -58, y = 0 })
@@ -613,7 +613,7 @@ let defineSheriffsOffice = function():
                 Actor.set_interactive(self, false)
                 Thread.wait_for(SheriffsOffice.jail_close_duration)
                 Actor.set_interactive(self, true)
-                Scene.show_walkbox(SheriffsOffice, "jail_door")
+                Scene.enable_walkbox(SheriffsOffice, "jail_door")
                 return nil
             end,
 
@@ -622,7 +622,7 @@ let defineSheriffsOffice = function():
                 if not self.open:
                     return nil
                 end
-                Scene.hide_walkbox(SheriffsOffice, "jail_door")
+                Scene.disable_walkbox(SheriffsOffice, "jail_door")
                 self.open = false
                 self.default_verb = "verb_open"
                 Actor.set_offset(self, { x = 0, y = 0 }, SheriffsOffice.jail_close_duration, EASE_IN)

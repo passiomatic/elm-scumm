@@ -20,7 +20,7 @@ That leaves two holes:
 **The id ranges** (characters from `Engine.firstCharacterId` = 1000, objects from `Engine.firstObjectId` = 3000) **are read in one place only:** `Main.resolveCostumeAssets`. An object draws its animations from its room's JSON, and a character draws its costume. Id allocation is the only other code that knows the ranges: `_create_actor` for characters, `Actor.objectActors` for objects.
 
 **Game code does call `Actor.*` on objects:**
-- `set_state` / `state`: doors (`Delores/SystemHelpers.zak`), the Diner radio, the Alleyway neon;
+- `set_state` / `state`: doors (`Delores/DoorHelpers.zak`), the Diner radio, the Alleyway neon;
 - `set_interactive`: MainStreet's `bankDoor`;
 - `use_position`: the click-walk code, whose target can be of either kind.
 

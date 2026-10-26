@@ -449,7 +449,7 @@ const Items = {
 
         # Real `VERB(dropin)`, into anything that `accepts_mail` (the
         # PostOffice's and QuickiePal's mail drops). Not ported:
-        # `actorStopReach` (`actor_quick_reach`, SystemHelpers.zak).
+        # `actorStopReach` (`actor_quick_reach`, ActorHelpers.zak).
         can_drop_in = function(self, noun2 = nil):
             return noun2 != nil and "accepts_mail" in noun2
         end,

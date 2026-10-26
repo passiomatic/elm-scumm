@@ -480,7 +480,7 @@ Until then, natives couldn't reach the game: they queued `sound_play`, `sound_st
 
 **Zak content:**
 - **`Delores/Sounds.zak`** ports `DefineSounds.dinky`: `const Sounds = { door_open = Sound.define(...), ... }`, with names in snake_case. It has 96 of the 110 definitions: the 14 `jibber_*` talk-blips are left out, since their audio isn't in the source project and they'd only warn at every boot. `Boot.zak` includes it right after `Helpers.zak`, as `Boot.dinky:19` imports it early.
-- **`Thread.wait_while_sound(sound)`** in `Delores/SystemHelpers.zak` is `breakwhilesound`.
+- **`Thread.wait_while_sound(sound)`** in `Delores/SoundHelpers.zak` is `breakwhilesound`.
 - **PostOffice's mailbox break** is ported as the end-to-end check: `let sid = Sound.play(Sounds.break_mailbox)` and `while Sound.is_playing(sid):`, replacing the fixed three reaches.
 
 **The debug keys are gone.**

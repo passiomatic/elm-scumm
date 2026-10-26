@@ -201,7 +201,7 @@ checkVerbs fields =
 
 checkVerbsSuite : Test
 checkVerbsSuite =
-    describe "_check_verbs (Delores/SystemHelpers.zak: real registerVerbs' warnings)"
+    describe "_check_verbs (Delores/VerbHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
@@ -210,7 +210,7 @@ checkVerbsSuite =
             \_ ->
                 checkVerbs "{ verb_look_at = function(self): return nil end, can_pickup = function(self, noun2 = nil): return true end }"
                     |> Expect.equal [ "Thing: can_pickup guards verb_pickup, which isn't in master_verb_list" ]
-        , test "verbs, but no default_verb and none of DEFAULT_VERB_CHAIN" <|
+        , test "verbs, but no default_verb and none of default_verb_chain" <|
             \_ ->
                 checkVerbs "{ verb_kick = function(self): return nil end }"
                     |> Expect.equal [ "Thing has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read." ]
@@ -1550,7 +1550,7 @@ object fields =
 
 reachSuite : Test
 reachSuite =
-    describe "The reach before a verb (Delores/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
+    describe "The reach before a verb (Delores/SystemHelpers.zak / ActorHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"

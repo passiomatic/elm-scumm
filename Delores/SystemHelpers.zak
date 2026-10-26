@@ -1,64 +1,27 @@
 # ----------------------------------------------------------------------------
 #
-#  Ported from real DeloresDev source: `define_scene`/`define_object` here
-#  mirror `Scripts/Helpers/SystemHelpers.dinky`'s own `_defineRoom`/
-#  `_defineObject` -- that file is a large, general "system" grab-bag in the
-#  real game (game-system commands/callbacks, `_main()`, `getValue`, and
-#  more), of which only the scene/object-definition pair is ported here so
-#  far. More system-level helpers may land in this file later, matching the
-#  real file's own broader role -- not a promise to build more now.
+#  DeloresDev's `Scripts/Helpers/SystemHelpers.dinky`, the part that ties
+#  the game together:
+#    - defining scenes and objects (`define_scene`, `define_object`);
+#    - a sentence, a verb on one or two objects, from the click to the
+#      verb running: walking there, the distance check, reaching, running
+#      it (`exec_sentence`, `Game.on_actor_arrived`, `_call_verb`);
+#    - the engine's entry points for the mouse (`_on_object_clicked`,
+#      `_on_verb_chosen`, `_create_hover_name`), and its scene, actor and
+#      animation hooks (`Game.on_*`).
 #
-#  Used to live hardcoded as Elm string literals in the engine
-#  (a `NativeZakExpr`) -- moved here once this project had a real
-#  `include`/`Boot.zak` mechanism to load it through, same reasoning as
-#  `ActorHelpers.zak`'s own header.
+#  The verbs themselves (lists, labels, default verb) are in
+#  VerbHelpers.zak, doors and drawers in DoorHelpers.zak, the
+#  conversation hooks in YackHelpers.zak.
 #
-#  Two real, deliberate divergences from the reference source, not bugs:
-#    - Real `_defineRoom(name, room)` (`SystemHelpers.dinky:51`) *does* take
-#      an explicit name, same shape as `define_scene` here -- confirmed
-#      directly against every real `DEFINE_ROOM("Name", {...})` call site
-#      (`Scripts/Rooms/*.dinky`), not auto-derived from a `.wimpy` file (that
-#      auto-derivation behavior is real ScummVM `engines/twp`'s own
-#      C++ reimplementation, a *different*, related-but-distinct engine --
-#      see `design/Engine Implementation.md`'s own cross-check section).
-#    - Real `DEFINE_OBJECT({...})` (`_defineObject`, `SystemHelpers.dinky:78`)
-#      takes only ONE argument, no name at all -- object identity comes from
-#      being a keyed field in the scene's own table, not a stamped `_id`.
-#      This project's `define_object(name, table)` takes two, stamping
-#      `_id = name` explicitly -- a deliberate, pre-existing divergence
-#      (matching the `Bank.zak` verb-underscore-naming divergence already
-#      documented in `Diner.zak`/`AStreet.zak`/`MainStreet.zak`'s own
-#      headers), not something this file's own move needs to reconcile.
+#  Divergence, deliberate: `define_object(name, table)` takes the
+#  object's name, where real `DEFINE_OBJECT({...})` (`_defineObject`,
+#  `SystemHelpers.dinky:78`) takes only the table, named by its key in the
+#  scene's table.
 #
-#  `define_scene` builds on `Scene.define` (`Engine.Natives.Scene`), the
-#  engine's half: `Diner`/`AStreet`/`MainStreet` already exist as real
-#  `Scene` records, loaded from JSON, before any Zak code runs, and the
-#  native gives one its table, its objects' tables and ids, and its global
-#  name. What's left here is Delores's own: checking each object's verbs.
-#
-#  `define_object` calls nothing Elm-only at all -- pure Zak, kept here
-#  rather than folded into `define_scene`'s own body since object definition
-#  is its own distinct concept in both the real source and this project's
-#  own `Scene.define` (which attaches each `define_object(...)` nested
-#  inside a `define_scene`'s own table, matching real Dinky's own nesting
-#  convention).
-#
-#  `define_scene` is currently a stub, deliberately not yet doing the one
-#  thing that would actually make it different from `define_actor`: flattening
-#  each nested `define_object(...)` call into its own entry, tagged with the
-#  scene's own id. Whether that flattening belongs here at all is genuinely
-#  open (see `design/Engine Implementation.md`'s "Cross-checking against a
-#  real, related engine" section: `engines/twp`'s own `defineRoom` has no
-#  separate object-definition native at all, promoting objects after the
-#  fact from structural presence instead) -- not designed further here.
-#
-#  `define_object` should eventually supply *per-object default* verb
-#  behavior -- the generic "Nothing happens." reply `_call_verb` (below)
-#  now falls back to for every verb no matching object ever defined is
-#  still one universal Zak-owned message (moved here from what used to be
-#  Elm's own `elmDispatch`), not yet a `define_object`-authored default
-#  merged onto each object's own table. An open point, not designed or
-#  implemented here, same as the flattening question above.
+#  Open: a verb an object doesn't define gets one shared reply, "Nothing
+#  happens." (`_call_verb`); per-object defaults set by `define_object`
+#  aren't designed yet.
 #
 # ----------------------------------------------------------------------------
 
@@ -67,7 +30,7 @@
 # each object the script didn't define (`Diner.daveSpot1`, not clickable),
 # and the scene's name as a global, so whatever the script does to them
 # next acts on the game. Then each object's verbs are checked
-# (`_check_verbs`).
+# (`_check_verbs`, VerbHelpers.zak).
 let define_scene = function(name, table):
     Scene.define(name, table)
     Table.each(table, function(_, value):
@@ -119,285 +82,6 @@ end
 
 # ----------------------------------------------------------------------------
 #
-#  Doors. Real `DEFINE_OBJECT({ door_verbs = YES, to_door = @Room.door })`
-#  (`_initObject`, `SystemHelpers.dinky:132-221`); here `is_door = true`,
-#  since the flag gives a door far more than its verbs. A door starts from
-#  `_base_door` -- the way `define_actor` starts from `_base_actor` -- so
-#  whatever the definition sets itself wins, like the real `!in object`
-#  checks.
-#
-#  `to_door` is the door on the other side, as a zero-argument function
-#  (`function(): return MainStreet.dinerDoor end`): the other scene isn't
-#  defined yet when this one is, the reason the real one is a lazy `@`.
-#
-#  Opening or closing a door does the same to its `to_door`, and each one
-#  switches its own `default_verb` between open and use, as the real
-#  `stateChange` wrapper does. A door's own `state_change(self)` runs after
-#  each of its state changes (`_set_door_state`), as the real `stateChange`
-#  it wraps.
-#
-#  Opening or closing plays the door's `door_sound` (`{ open = ...,
-#  close = ... }`), else `Sounds.door_open`/`door_close`. The real close
-#  falls back to the *open* sound (`SystemHelpers.dinky:200`), a bug not
-#  carried over.
-#
-#  A sliding door's trigger is defined with `door_trigger` (below).
-#
-#  A door with `no_animation` (only the CoronersOffice's; the flag counts
-#  by being there, like the real `!in` checks) has no open or closed art: it stays in its `default` state, can't be opened or closed,
-#  and is always used. Opening or closing the door on its other side
-#  doesn't change it either.
-#
-#  Not ported: `reach`.
-#
-# ----------------------------------------------------------------------------
-
-let _base_door = {
-    initial_state = CLOSED,
-    default_verb = "verb_open",
-    autoclose = true,
-    verb_open = function(self, noun2 = nil):
-        if Actor.state(self) != OPEN:
-            if not ("no_animation" in self):
-                _set_door_state(self, OPEN)
-            end
-            let to = _to_door(self)
-            if to != nil:
-                if not ("no_animation" in to):
-                    _set_door_state(to, OPEN)
-                end
-                to.default_verb = "verb_use"
-            end
-            Sound.play(_door_sound(self, "open", Sounds.door_open))
-        end
-        self.default_verb = "verb_use"
-        return nil
-    end,
-    verb_close = function(self, noun2 = nil):
-        if Actor.state(self) != CLOSED:
-            if not ("no_animation" in self):
-                _set_door_state(self, CLOSED)
-            end
-            let to = _to_door(self)
-            if to != nil:
-                if "no_animation" in to:
-                    to.default_verb = "verb_use"
-                else:
-                    _set_door_state(to, CLOSED)
-                    to.default_verb = "verb_open"
-                end
-            end
-            Sound.play(_door_sound(self, "close", Sounds.door_close))
-        end
-        if "no_animation" in self:
-            self.default_verb = "verb_use"
-        else:
-            self.default_verb = "verb_open"
-        end
-        return nil
-    end,
-    verb_use = function(self, noun2 = nil):
-        let to = _to_door(self)
-        if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
-            exit_scene_from_door(self, to)
-        end
-        return nil
-    end,
-    can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-    can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-    can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
-}
-
-# ----------------------------------------------------------------------------
-#
-#  Drawers. Real `drawer_verbs = YES` (`_initObject`, `SystemHelpers.dinky:
-#  281-335`); here `is_drawer = true`, starting from `_base_drawer` as a
-#  door starts from `_base_door`. A drawer opens and closes, can be looked
-#  in only while open and looked at only while closed, and its default
-#  verb follows its state, as the real `stateChange` does.
-#
-#  Not ported: a drawer's own `sound` (no drawer in the game sets one) and
-#  `no_animation` drawers (none exist).
-#
-# ----------------------------------------------------------------------------
-
-let _base_drawer = {
-    name = "drawer",
-    initial_state = CLOSED,
-    default_verb = "verb_open",
-    verb_open = function(self, noun2 = nil):
-        if Actor.state(self) != OPEN:
-            Actor.set_state(self, OPEN)
-            Sound.play(Sounds.drawer_open)
-        end
-        _drawer_default_verb(self, "verb_close")
-        return nil
-    end,
-    verb_close = function(self, noun2 = nil):
-        if Actor.state(self) != CLOSED:
-            Actor.set_state(self, CLOSED)
-            Sound.play(Sounds.drawer_close)
-        end
-        _drawer_default_verb(self, "verb_open")
-        return nil
-    end,
-    verb_look_at = function(self):
-        Actor.say_line(Actor.current(), "It's just a drawer.")
-        return nil
-    end,
-    can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-    can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-    can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-    can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
-}
-
-# Only a drawer whose default verb is opening or closing follows its state.
-let _drawer_default_verb = function(drawer, verb):
-    if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
-        drawer.default_verb = verb
-    end
-    return nil
-end
-
-# Sets a door's state, then runs its own `state_change(door)`, if it has
-# one: the real `stateChange`, which DeloresDev calls whenever an object's
-# state changes. The Bathroom relights itself through it as its door
-# opens or closes, from either side.
-let _set_door_state = function(door, state, instant = false):
-    Actor.set_state(door, state, instant)
-    if "state_change" in door:
-        door.state_change(door)
-    end
-    return nil
-end
-
-# The door's own `door_sound` for `which` (`"open"`/`"close"`), else
-# `default`.
-let _door_sound = function(door, which, default):
-    let sounds = Table.get_default(door, "door_sound", nil)
-    if sounds == nil:
-        return default
-    end
-    return Table.get_default(sounds, which, default)
-end
-
-# Called with no arguments, like the real `to_door()` thunk -- unlike
-# `get_value`, which hands a computed field its owner.
-let _to_door = function(door):
-    let to = Table.get_default(door, "to_door", nil)
-    if is_function(to):
-        return to()
-    end
-    return to
-end
-
-# Real `door_trigger = @doorTrigger` (`_initObject`, `SystemHelpers.dinky:
-# 136-147`): a sliding door that opens when the actor walks into its
-# trigger and closes when she walks out. DeloresDev hangs the callbacks
-# on the trigger from the door's side; here the trigger is defined with
-# them, and names its door as a zero-argument function, like `to_door`.
-# The real callbacks move `quickiePalDoor` by name, whichever door set
-# them up, which only works because both sliding doors have that name;
-# these move their own door.
-let door_trigger = function(name, door):
-    return define_object(name, {
-        trigger_enter = function(self, actor):
-            let opened = door()
-            opened.verb_open(opened)
-            return nil
-        end,
-        trigger_leave = function(self, actor):
-            let closed = door()
-            closed.verb_close(closed)
-            return nil
-        end
-    })
-end
-
-# Real `exitRoomFromDoor` (`SystemHelpers.dinky:1143-1171`): arrive through
-# `to` already open, stepping into the scene, and let it close behind. An
-# instant cut, no transition, as in the real game. `Scene.enter_from` is
-# the real `enterRoom` + `actorAt(to)` + `DIR_FLIP` + `cameraFollow`.
-#
-# Also the way through a street exit (MainStreet's `AStreetDoor`): `to` is
-# then a plain object with no door verbs, so there's nothing to open and
-# nothing to close behind.
-let exit_scene_from_door = function(from, to):
-    let no_animation = "no_animation" in to
-    if "verb_open" in to and not no_animation:
-        _set_door_state(to, OPEN, true)
-    end
-    Scene.enter_from(to)
-    let entered = Table.get_default(to, "entered_using", nil)
-    if entered != nil:
-        entered(to)
-    else:
-        Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
-    end
-    if Table.get_default(to, "autoclose", false):
-        if no_animation:
-            to.default_verb = "verb_use"
-        else:
-            to.default_verb = "verb_open"
-        end
-        # Closes in parallel with what follows, in a thread of the scene
-        # just entered, so a click during its wait doesn't cancel it.
-        Scene.start_thread(function():
-            Thread.wait_for(0.1)
-            to.verb_close(to)
-        end)
-    end
-    return nil
-end
-
-# ----------------------------------------------------------------------------
-#
-#  Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
-#  plays. Added onto the `Thread` table, an ordinary table at run time.
-#
-#  `breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating` are
-#  engine natives, `Thread.wait_while_walking` and its siblings: they wait
-#  on the actors' own state, as TWP's do. So is `breakwhileyacking`,
-#  `Thread.wait_while_yacking`, which waits on the conversation.
-#
-# ----------------------------------------------------------------------------
-
-Thread.wait_while_sound = function(sound):
-    Thread.wait_while(function(): return Sound.is_playing(sound) end)
-    return nil
-end
-
-# ----------------------------------------------------------------------------
-#
-#  Real `ONCE(thing)` (`Defines.dinky:47`, `_once` in
-#  `SystemHelpers.dinky:1173-1178`): `thing` the first time, `default`
-#  every time after, so `Actor.say_line(Delores, "A", once(key, "B"))`
-#  says B only once (`say_line` skips `nil`).
-#
-#  The real one keys each call by its place in the source, `__LOC__` (the
-#  function and the line), which its macro adds for you. Zak has no
-#  macros, so the key is written out, as "Scene.object.verb". A written
-#  key also stays the same when the script around it changes, which a
-#  line number doesn't.
-#
-#  `thing` is worked out before the call either way, as in the real one.
-#  The real one stores the time of the first call; nothing reads it, so
-#  here it's just `true`.
-#
-# ----------------------------------------------------------------------------
-
-let _once_checks = {}
-
-let once = function(key, thing, default = nil):
-    if key in _once_checks:
-        return default
-    end
-    Table.set(_once_checks, key, true)
-    return thing
-end
-
-# ----------------------------------------------------------------------------
-#
 #  Ported from real DeloresDev source: `exec_sentence`/`Game.on_actor_arrived`/
 #  `_call_verb` here mirror `SystemHelpers.dinky`'s own `execSentence`/
 #  `_actorArrived`/`_callVerb` -- the "click a verb on an object, walk
@@ -429,8 +113,8 @@ end
 #  Scope, deliberately narrower than the real reference for now: no
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
 #  two-object one is re-checked there). `verb_not_close`, `verb_no_reach`
-#  and `verb_no_walk_to` (below) *are* ported, along with the reach
-#  animation itself (`actor_quick_reach`). One flat `MIN_USE_DIST`-style
+#  and `verb_no_walk_to` (VerbHelpers.zak) *are* ported, along with the
+#  reach animation itself (`actor_quick_reach`, ActorHelpers.zak). One flat `MIN_USE_DIST`-style
 #  distance gate covers every verb still subject to it, not the real
 #  per-verb `min_use_dist`/`min_talk_dist` selection. A sentence about
 #  inventory items only (`InventoryHelpers.zak`) runs right away, no
@@ -452,7 +136,7 @@ end
 #         actor.cantReach()
 #         ...
 #
-# `verb_not_close`, below, ports that list -- so `menu`/`hotDog1` (and
+# `verb_not_close` (VerbHelpers.zak) ports that list -- so `menu`/`hotDog1` (and
 # every other look-only object) now skip this gate entirely, the same as
 # the real game, and the 50-pixel `usePosition` gap never gets a chance to
 # matter for them. That's the actual fix; 60 was only ever compensating
@@ -464,72 +148,6 @@ end
 # specifically for `verb_talk_to`) is still not ported -- one flat
 # constant for every other verb, per this file's own header.
 const MIN_USE_DIST = 5
-
-# Real `VerbHelpers.dinky:190-192`'s own `verb_not_close` list, ported
-# verbatim (one entry, same name underscored per this project's own
-# convention -- `verb_look_at`, not `verb_lookat`):
-#
-#     // Verbs where you don't have to be close to the object
-#     ROOT(verb_not_close) <- [
-#         "verb_lookat"
-#     ]
-#
-# Every verb in this list skips `Game.on_actor_arrived`'s distance check
-# entirely (see `MIN_USE_DIST`'s own doc, above, and the check itself,
-# below) -- the actor still walks toward the target exactly as for any
-# other verb (this is *not* `verb_no_walk_to`, below, for verbs that
-# never walk at all), the verb just fires wherever the walkbox actually let
-# them stop, never "I can't reach that.".
-const verb_not_close = ["verb_look_at"]
-
-# Real `ROOT(verb_no_walkto)` (`VerbHelpers.dinky:162-168`), underscored
-# like the verb names: verbs the actor runs from where it stands, turned
-# toward the object (`exec_sentence`).
-const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
-
-# Real `ROOT(verb_no_reach)` (`VerbHelpers.dinky:171-187`), underscored
-# like the verb names: verbs `_call_verb` runs without the actor reaching
-# for the object first.
-const verb_no_reach = [
-    "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
-    "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
-    "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
-]
-
-# Real `actorQuickReach` (`ActorHelpers.dinky:83-120`): the actor plays
-# `reach_low`/`reach_med`/`reach_high` (facing-suffixed by the engine) for
-# `REACH_TIME`, then stands again -- in its own thread, so the verb runs
-# meanwhile. Nothing while the actor is walking, or for `REACH_NONE`.
-#
-# Divergence, deliberate: no `reach_tid`/`actorStopReach` to cut a reach
-# short. A walk replaces the reach animation anyway, and the thread
-# doesn't play `stand` over one.
-let actor_quick_reach = function(actor, reach):
-    if Actor.is_walking(actor):
-        return nil
-    end
-    let animation = nil
-    if reach == REACH_LOW:
-        animation = "reach_low"
-    end
-    if reach == REACH_MED:
-        animation = "reach_med"
-    end
-    if reach == REACH_HIGH:
-        animation = "reach_high"
-    end
-    if animation == nil:
-        return nil
-    end
-    Thread.start(function():
-        Actor.play_animation(actor, animation)
-        Thread.wait_for(REACH_TIME)
-        if not Actor.is_walking(actor):
-            Actor.play_animation(actor, "stand")
-        end
-    end)
-    return nil
-end
 
 # Real `_callVerb`'s reach (`SystemHelpers.dinky:777-793`): unless the verb
 # is in `verb_no_reach`, reach for the first noun that isn't an inventory
@@ -550,244 +168,6 @@ let _reach_for = function(actor, verb, target, noun2):
         actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
     end
     return nil
-end
-
-# ----------------------------------------------------------------------------
-#
-#  Hover text -- the "cursor sentence" under the mouse ("Look at hot dog",
-#  "Enter Diner"), ported from real `SystemHelpers.dinky`'s own
-#  `_create_hover_name` (:831-858) and `VerbHelpers.dinky`'s master verb
-#  tables, keeping their names. See `design/Verb System.md`.
-#
-# ----------------------------------------------------------------------------
-
-# The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:12-70`),
-# ported verbatim -- same 57 entries, same order, just underscored per this
-# project's own naming convention (`verb_look_at`, not `verb_lookat`).
-# Only read to order the right-click verb pop-up (`_verbs_for`), as in the
-# real one. Availability of a verb on an object is never gated by this
-# list, in either engine -- it's purely presence of a `verb_`-prefixed
-# field.
-const master_verb_list = [
-    "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
-    "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
-    "verb_enter", "verb_read", "verb_unlock", "verb_kick", "verb_open",
-    "verb_pry_open", "verb_close", "verb_fill", "verb_empty", "verb_take_photo",
-    "verb_pick_up", "verb_take", "verb_talk_to", "verb_give_to", "verb_instant",
-    "verb_flip", "verb_put_on", "verb_burn_in", "verb_dial", "verb_push",
-    "verb_pull", "verb_pull_down", "verb_push_right", "verb_push_left", "verb_turn_on",
-    "verb_turn_off", "verb_climb", "verb_spin", "verb_turn", "verb_flush",
-    "verb_unlock_with", "verb_vandalize_with", "verb_smell", "verb_activate", "verb_jab_with",
-    "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show", "verb_take_from",
-    "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
-    "verb_eat", "verb_dance"
-]
-
-# The real `ROOT(verb_usewith_list)` (`VerbHelpers.dinky:140-159`),
-# underscored like the verb names: the two-noun verbs, which the pop-up
-# never offers (they only work by dropping one object on another).
-const verb_use_with_list = [
-    "verb_give_to", "verb_drop_in", "verb_take_photo", "verb_fill", "verb_empty",
-    "verb_put_on", "verb_burn_in", "verb_unlock_with", "verb_vandalize_with",
-    "verb_jab_with", "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show",
-    "verb_take_from", "verb_scrape", "verb_toss", "verb_repair"
-]
-
-# The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
-# -> label, plain strings (no `TEXT(...)` -- no localization yet). The
-# two-noun entries are `_replace_object_item` templates, where `$NOUN1$` is
-# always whichever object *owns* the verb.
-const master_verb_names = {
-    verb_default = "NEVER SEEN",
-    verb_walk_to = "Walk to",
-    verb_look_at = "Look at",
-    verb_use = "Use",
-    verb_look_in = "Look in",
-    verb_check = "Check",
-    verb_look_at_far = "Look at",
-    verb_examine = "Examine",
-    verb_leave = "Leave",
-    verb_enter = "Enter",
-    verb_read = "Read",
-    verb_talk_to = "Talk to",
-    verb_unlock = "Unlock",
-    verb_kick = "Kick",
-    verb_open = "Open",
-    verb_close = "Close",
-    verb_pry_open = "Pry open",
-    verb_pick_up = "Pick up",
-    verb_take = "Take",
-    verb_flip = "Flip",
-    verb_dial = "Dial",
-    verb_push = "Push",
-    verb_pull = "Pull",
-    verb_pull_down = "Pull down",
-    verb_push_right = "Push right",
-    verb_push_left = "Push left",
-    verb_turn_on = "Turn on",
-    verb_turn_off = "Turn off",
-    verb_climb = "Climb",
-    verb_spin = "Spin",
-    verb_turn = "Turn",
-    verb_flush = "Flush",
-    verb_smell = "Smell",
-    verb_activate = "Activate",
-    verb_drink = "Drink",
-    verb_lick = "Lick",
-    verb_eat = "Eat",
-    verb_dance = "Dance",
-    verb_instant = "",
-    verb_take_from = "Give to $NOUN1$",
-    verb_give_to = "Give to $NOUN2$",
-    verb_burn_in = "Burn $NOUN1$ in $NOUN2$",
-    verb_drop_in = "Drop in $NOUN2$",
-    verb_fill = "Fill $NOUN2$",
-    verb_empty = "Empty $NOUN2$ in $NOUN1$",
-    verb_take_photo = "Take photo of $NOUN2$",
-    verb_put_on = "Put $NOUN1$ on $NOUN2$",
-    verb_unlock_with = "Unlock $NOUN1$ with $NOUN2$",
-    verb_vandalize_with = "Vandalize $NOUN1$ with $NOUN2$",
-    verb_jab_with = "Jab $NOUN2$ with $NOUN1$",
-    verb_dissolve = "Dissolve poster glue with $NOUN2$",
-    verb_loosen = "Loosen $NOUN1$ with $NOUN2$",
-    verb_tighten = "Tighten $NOUN1$ with $NOUN2$",
-    verb_show = "Show $NOUN1$ the $NOUN2$",
-    verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
-    verb_toss = "Toss $NOUN1$ in $NOUN2$",
-    verb_repair = "Repair $NOUN1$ with $NOUN2$"
-}
-
-# Real `getValue` (`SystemHelpers.dinky:43-49`): a field like `name` may be
-# a plain value or a function computing it (e.g. a glass whose name depends
-# on what it's filled with). Takes the owning table explicitly -- Zak
-# methods get `self` as a parameter, where Dinky closures had `this`.
-let get_value = function(owner, value):
-    if is_function(value):
-        return value(owner)
-    end
-    return value
-end
-
-# Real `_replaceObjectItem` (`VerbHelpers.dinky:281-286`): fills a two-noun
-# label template with each noun's (possibly computed) `name`.
-let _replace_object_item = function(template, noun1, noun2):
-    let text = template
-    if noun1 != nil:
-        text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
-    end
-    if noun2 != nil:
-        text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
-    end
-    return text
-end
-
-# The real `registerVerbs` fallback (`VerbHelpers.dinky:219-265`): with
-# no `default_verb` of its own, an object's default is the first of these
-# it defines.
-const DEFAULT_VERB_CHAIN = [
-    "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
-    "verb_instant", "verb_walk_to"
-]
-
-# The real `registerVerbs`' warnings (`VerbHelpers.dinky:219-266`), run
-# once when an object, actor or item is defined; `label` names it in the
-# warning ("AStreet.bottle"). Its other two jobs are resolved on every
-# call instead: `_known_verbs` (`_verbs_for`) and the default verb
-# (`_default_verb`).
-#
-# A verb is a `verb_*` key that isn't a `_text`/`_desc` label; a guard
-# is a `can_*` key (DeloresDev's `okverb_*`, which it never looks at).
-# Warns about:
-#   - a verb missing from `master_verb_list`: a typo, or a verb left with
-#     DeloresDev's spelling (`verb_lookat`), which nothing would ever run;
-#   - a `can_*` whose verb is missing from it, the same mistake on a
-#     guard (ours: DeloresDev has no such check);
-#   - verbs but no default: no `default_verb` and none of
-#     `DEFAULT_VERB_CHAIN`;
-#   - a `default_verb` the object doesn't define.
-# Like the real one, an object with no verbs at all is never warned
-# about its default. Its "defined twice" warning has no counterpart: a
-# Zak table can't hold a key twice.
-let _check_verbs = function(object, label):
-    let verbs = []
-    Table.each(object, function(key, value):
-        if String.starts_with(key, "can_"):
-            let verb = String.format("verb_%s", [String.slice(key, 4)])
-            if not (verb in master_verb_list):
-                Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
-            end
-            return nil
-        end
-        if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
-            return nil
-        end
-        if not (key in master_verb_list):
-            Debug.log_warning(String.format("%s: verb %s isn't in master_verb_list", [label, key]))
-        end
-        Array.push(verbs, key)
-        return nil
-    end)
-    if Array.is_empty(verbs):
-        return nil
-    end
-    let default_verb = Table.get_default(object, "default_verb", nil)
-    if default_verb == nil:
-        let has_chain_verb = false
-        for verb in DEFAULT_VERB_CHAIN:
-            if verb in verbs:
-                has_chain_verb = true
-            end
-        end
-        if not has_chain_verb:
-            Debug.log_warning(String.format("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", [label]))
-        end
-    end
-    if is_string(default_verb) and not (default_verb in verbs):
-        Debug.log_warning(String.format("Default verb for %s must be a defined verb.", [label]))
-    end
-    return nil
-end
-
-# Whether `object` can run `verb` (with `other`, for a two-object verb):
-# it has the verb as a function, and its `can_*` (if any) says yes,
-# given `other`. The check real `_clickedDownAt` (`SystemHelpers.dinky:963`)
-# applies before a left click's `execSentence`, and `_checkVerbValid`
-# (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
-let _can = function(object, verb, other = nil):
-    if not is_function(Table.get_default(object, verb, nil)):
-        return false
-    end
-    let ok = _can_function(object, verb)
-    return ok == nil or ok(object, other)
-end
-
-# `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
-# `nil`.
-let _can_function = function(object, verb):
-    return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]), nil)
-end
-
-# The verb a left click on `object` runs, and the one its hover text
-# names -- or `nil` when there's none it can run. `default_verb` if set,
-# else the first of `DEFAULT_VERB_CHAIN` the object has, as long as
-# `_can` says yes.
-#
-# Divergence, deliberate: resolved on every call, not stamped onto the
-# object at definition time as `registerVerbs` does -- so nothing has to
-# re-run it after verbs are added or removed.
-let _default_verb = function(object):
-    let verb = Table.get_default(object, "default_verb", nil)
-    if verb == nil:
-        for candidate in DEFAULT_VERB_CHAIN:
-            if verb == nil and is_function(Table.get_default(object, candidate, nil)):
-                verb = candidate
-            end
-        end
-    end
-    if verb == nil or not _can(object, verb):
-        return nil
-    end
-    return verb
 end
 
 # ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
@@ -827,7 +207,6 @@ let _create_hover_name = function(object):
     return String.format("%s %s", [label, name])
 end
 
-
 # ENGINE-CALLED -- Main.elm invokes this directly (`callZak
 # "_on_object_clicked" [...]`, from `MouseClicked`), for a scene object or
 # an inventory item alike; nothing in Delores/*.zak should call it. See this
@@ -848,112 +227,12 @@ let _on_object_clicked = function(target):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm asks for this on a right click on a scene object
-# or an inventory item (`Engine.queryGlobal "_verbs_for"`), and opens the
-# verb pop-up with the rows it returns; an empty array opens nothing.
-# Read-only, like `_create_hover_name`.
-#
-# Real `openVerbsFor` (`VerbHelpers.dinky:300-376`), minus the drawing:
-# one `{ verb, label }` per verb the object can run (`_can`), in
-# `master_verb_list` order, never a two-noun verb (`verb_use_with_list`,
-# real `_checkVerbValid`). The label is the object's `<verb>_text` if it
-# has one ("Enter"), else the verb's own name ("Pick up").
-#
-# Divergence, deliberate: real `_known_verbs` also lists `verb_*` fields
-# that aren't functions; one of those would only fail once chosen, so
-# it's left out here.
-let _verbs_for = function(object):
-    let rows = []
-    for verb in master_verb_list:
-        if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
-            let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
-            let label = Table.get_default(master_verb_names, verb, "")
-            if text != nil:
-                label = get_value(object, text)
-            end
-            Array.push(rows, { verb = verb, label = label })
-        end
-    end
-    return rows
-end
-
 # ENGINE-CALLED -- Main.elm invokes this (`callZak
 # "_on_verb_chosen" [...]`) when a row of the verb pop-up is clicked. Real
 # `openVerbsFor`'s button handler: `execSentence(null, user.verb,
 # user.object)`.
 let _on_verb_chosen = function(target, verb):
     exec_sentence(verb, target, nil)
-    return nil
-end
-
-# ----------------------------------------------------------------------------
-#
-#  Two-object verbs ("use X with Y"): an inventory item dropped on another
-#  item, a scene object or an actor. Real `dragInventory`
-#  (`UIHelpers.dinky:204-270`) finds the sentence while the item is
-#  dragged, and the drop runs it (`execSentence(null, drag_verb,
-#  drag_noun1, drag_noun2)`).
-#
-#  Divergence, deliberate: the sentence is found here only, from scratch
-#  each time, with `noun1` the object that runs the verb, so `_call_verb`
-#  doesn't search again (real `_callVerb` also tries `noun2`); and nothing
-#  is remembered between two calls (real `dragInventory` keeps the last
-#  match, which can leave a stale one).
-#
-# ----------------------------------------------------------------------------
-
-# Whether `owner` can run the two-object `verb` with `other`, for finding
-# a drag's sentence: it has the verb as a function, and a `can_*` that
-# accepts `other`. Unlike a one-object verb, a missing `can_*` means
-# no, as in the real drag (`UIHelpers.dinky:231,240`): a two-object verb
-# has to say which partners it takes, or an item with `verb_give_to`
-# would fit every target.
-let _can_use_with = function(owner, verb, other):
-    if not is_function(Table.get_default(owner, verb, nil)):
-        return false
-    end
-    let ok = _can_function(owner, verb)
-    return ok != nil and ok(owner, other)
-end
-
-# The sentence for `verb` run by `noun1` (its owner) with `noun2`, and its
-# label: the verb's `master_verb_names` template, `$NOUN1$` being the
-# owner ("Give to $NOUN2$").
-let _use_with_sentence = function(verb, noun1, noun2):
-    let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
-    return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
-end
-
-# The sentence dropping an inventory `item` on `target` (another item, a
-# scene object or an actor) runs, for `Inventory.on_drag`/`on_drop`
-# (InventoryHelpers.zak): the two-object verb they make, as `{ verb,
-# noun1, noun2, label }`, or `nil` when they make none: the first verb of
-# `verb_use_with_list` that `target` runs with `item`, or else that `item`
-# runs with `target` (`_can_use_with`).
-#
-# As in real `dragInventory` (`UIHelpers.dinky:227-260`), the label comes
-# from the noun whose `can_` said yes, but `target` runs the verb
-# whenever it has one: the camera on Chuckie reads "Take photo of
-# Chuckie" (the camera's `can_take_photo`), and runs Chuckie's own
-# `verb_take_photo`, which refuses until he gets a present.
-let _drop_sentence = function(item, target):
-    for verb in verb_use_with_list:
-        let sentence = nil
-        if _can_use_with(target, verb, item):
-            sentence = _use_with_sentence(verb, target, item)
-        else:
-            if _can_use_with(item, verb, target):
-                sentence = _use_with_sentence(verb, item, target)
-            end
-        end
-        if sentence != nil:
-            if is_function(Table.get_default(target, verb, nil)):
-                sentence.noun1 = target
-                sentence.noun2 = item
-            end
-            return sentence
-        end
-    end
     return nil
 end
 
@@ -1001,31 +280,6 @@ let _scene_noun = function(noun1, noun2):
     end
     if noun2 != nil and not in_inventory(noun2):
         return noun2
-    end
-    return nil
-end
-
-# Real `actorTurnTo(actor, object)`, by TWP's rule (`getFacingToFaceTo`,
-# `engines/twp/util.cpp`): the axis with the larger distance picks the
-# direction. It reads the positions in the game, so it doesn't see an
-# object's `Actor.set_offset`, nor a move queued in the same call.
-let _face_toward = function(actor, object):
-    let from = Actor.position(actor)
-    let to = Actor.position(object)
-    let dx = to.x - from.x
-    let dy = to.y - from.y
-    if Math.abs(dy) > Math.abs(dx):
-        if dy < 0:
-            Actor.face(actor, BACK)
-        else:
-            Actor.face(actor, FRONT)
-        end
-    else:
-        if dx > 0:
-            Actor.face(actor, RIGHT)
-        else:
-            Actor.face(actor, LEFT)
-        end
     end
     return nil
 end
@@ -1095,47 +349,6 @@ end
 # actor starts blinking (`start_blinking`, ActorHelpers.zak).
 Game.on_actor_entered = function(actor):
     start_blinking(actor)
-    return nil
-end
-
-# Whether `actor` keeps its facing when a conversation starts: its
-# `no_yack_face`, `true` or a function of the actor (Natalie's, true while
-# she types), read as real `getValue` does.
-let _no_yack_face = function(actor):
-    return "no_yack_face" in actor and get_value(actor, actor.no_yack_face)
-end
-
-# ENGINE-CALLED -- when a conversation starts (`Yack.start`), as a thread
-# of the conversation, which waits for it before its first line. Real
-# `_startYack` (`YackHelpers.dinky:127-169`): the two face each other when
-# both are in the current scene, except one with `no_yack_face` (Chuckie,
-# seated; Leonard; Natalie while she types). Not ported: the actors' and
-# the scene's own `beginYack` hooks (no ported actor or scene has one) and
-# `actorEyesLook`. The engine closes the verbs and hides the inventory.
-Game.on_yack_started = function(actor, other):
-    let scene = Scene.current()
-    if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
-        if not _no_yack_face(actor):
-            _face_toward(actor, other)
-        end
-        if not _no_yack_face(other):
-            _face_toward(other, actor)
-        end
-    end
-    return nil
-end
-
-# ENGINE-CALLED -- when a conversation ends, as a thread of the current
-# scene. Real `_endYack` (`YackHelpers.dinky:177-203`): each actor's own
-# `end_yack(self)`, if it has one (the Sheriff and the Coroner turn back
-# to the front). Not ported: the scene's `endYack`, which only the
-# SheriffsOffice has (`SheriffsOffice.zak`'s header).
-Game.on_yack_ended = function(actor, other):
-    for who in [actor, other]:
-        if "end_yack" in who:
-            who.end_yack(who)
-        end
-    end
     return nil
 end
 

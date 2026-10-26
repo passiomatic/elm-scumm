@@ -22,7 +22,7 @@
 #      `Sounds.pickup`.
 #    - Real `base_inventory` (`get_icon`, attached via `setdelegate`) has
 #      no counterpart: Zak has no delegates, and `get_value(item,
-#      item.icon)` (`SystemHelpers.zak`) already does what `get_icon` did.
+#      item.icon)` (`Helpers.zak`) already does what `get_icon` did.
 #
 # ----------------------------------------------------------------------------
 
@@ -99,6 +99,77 @@ let remove_inventory = function(object, actor = nil):
         actor = Actor.current()
     end
     Array.remove(get_inventory(actor), object)
+    return nil
+end
+
+# ----------------------------------------------------------------------------
+#
+#  Two-object verbs ("use X with Y"): an inventory item dropped on another
+#  item, a scene object or an actor. Real `dragInventory`
+#  (`UIHelpers.dinky:204-270`) finds the sentence while the item is
+#  dragged, and the drop runs it (`execSentence(null, drag_verb,
+#  drag_noun1, drag_noun2)`).
+#
+#  Divergence, deliberate: the sentence is found here only, from scratch
+#  each time, with `noun1` the object that runs the verb, so `_call_verb`
+#  doesn't search again (real `_callVerb` also tries `noun2`); and nothing
+#  is remembered between two calls (real `dragInventory` keeps the last
+#  match, which can leave a stale one).
+#
+# ----------------------------------------------------------------------------
+
+# Whether `owner` can run the two-object `verb` with `other`, for finding
+# a drag's sentence: it has the verb as a function, and a `can_*` that
+# accepts `other`. Unlike a one-object verb, a missing `can_*` means
+# no, as in the real drag (`UIHelpers.dinky:231,240`): a two-object verb
+# has to say which partners it takes, or an item with `verb_give_to`
+# would fit every target.
+let _can_use_with = function(owner, verb, other):
+    if not is_function(Table.get_default(owner, verb, nil)):
+        return false
+    end
+    let ok = _can_function(owner, verb)
+    return ok != nil and ok(owner, other)
+end
+
+# The sentence for `verb` run by `noun1` (its owner) with `noun2`, and its
+# label: the verb's `master_verb_names` template, `$NOUN1$` being the
+# owner ("Give to $NOUN2$").
+let _use_with_sentence = function(verb, noun1, noun2):
+    let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+    return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
+end
+
+# The sentence dropping an inventory `item` on `target` (another item, a
+# scene object or an actor) runs, for `Inventory.on_drag`/`on_drop`
+# (below): the two-object verb they make, as `{ verb,
+# noun1, noun2, label }`, or `nil` when they make none: the first verb of
+# `verb_use_with_list` that `target` runs with `item`, or else that `item`
+# runs with `target` (`_can_use_with`).
+#
+# As in real `dragInventory` (`UIHelpers.dinky:227-260`), the label comes
+# from the noun whose `can_` said yes, but `target` runs the verb
+# whenever it has one: the camera on Chuckie reads "Take photo of
+# Chuckie" (the camera's `can_take_photo`), and runs Chuckie's own
+# `verb_take_photo`, which refuses until he gets a present.
+let _drop_sentence = function(item, target):
+    for verb in verb_use_with_list:
+        let sentence = nil
+        if _can_use_with(target, verb, item):
+            sentence = _use_with_sentence(verb, target, item)
+        else:
+            if _can_use_with(item, verb, target):
+                sentence = _use_with_sentence(verb, item, target)
+            end
+        end
+        if sentence != nil:
+            if is_function(Table.get_default(target, verb, nil)):
+                sentence.noun1 = target
+                sentence.noun2 = item
+            end
+            return sentence
+        end
+    end
     return nil
 end
 

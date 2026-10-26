@@ -37,7 +37,10 @@ defineHelperFiles =
     , ( "Sounds.zak", DefineHelpersFixture.soundsSource )
     , ( "SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
     , ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
+    , ( "VerbHelpers.zak", DefineHelpersFixture.verbHelpersSource )
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
+    , ( "DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
+    , ( "YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
     , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
 
@@ -79,7 +82,10 @@ testSources =
             include("Sounds.zak")
             include("SoundHelpers.zak")
             include("ActorHelpers.zak")
+            include("VerbHelpers.zak")
             include("SystemHelpers.zak")
+            include("DoorHelpers.zak")
+            include("YackHelpers.zak")
             include("InventoryHelpers.zak")
 
             let defineActors = function():
@@ -535,7 +541,10 @@ suite =
                               , """
                                 include("Helpers.zak")
                                 include("ActorHelpers.zak")
+                                include("VerbHelpers.zak")
                                 include("SystemHelpers.zak")
+                                include("DoorHelpers.zak")
+                                include("YackHelpers.zak")
                                 include("InventoryHelpers.zak")
 
                                 let defineCoroner = function():
@@ -707,7 +716,10 @@ suite =
                                          , """
                                 include("Helpers.zak")
                                 include("ActorHelpers.zak")
+                                include("VerbHelpers.zak")
                                 include("SystemHelpers.zak")
+                                include("DoorHelpers.zak")
+                                include("YackHelpers.zak")
                                 include("InventoryHelpers.zak")
 
                                 let main = function():

@@ -35,7 +35,7 @@
 # Pure, no-dependency helpers and the shared constants (`BACK`/`FRONT`,
 # `FX_*`, `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
 # equivalent of real `Defines.dinky`, which every real script sees (it's
-# included, ahead of every include). `SystemHelpers.zak` needs them at load
+# included, ahead of every include). `DoorHelpers.zak` needs them at load
 # time -- `_base_door`'s `initial_state = CLOSED` is evaluated when the
 # table is built, not when a door is used.
 include("Helpers.zak")
@@ -59,8 +59,13 @@ include("SoundHelpers.zak")
 # both must be included before `main()` runs (not necessarily before this
 # point specifically: names resolve at *call* time, not *definition*
 # time), but there's no reason not to match the reference's own ordering.
+# The verbs (real `VerbHelpers.dinky`), doors and drawers, and the
+# conversation hooks (real `YackHelpers.dinky`) have files of their own.
 include("ActorHelpers.zak")
+include("VerbHelpers.zak")
 include("SystemHelpers.zak")
+include("DoorHelpers.zak")
+include("YackHelpers.zak")
 
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).

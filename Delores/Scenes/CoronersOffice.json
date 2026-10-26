@@ -8,7 +8,7 @@
     "sheet": "CoronersOffice",
     "layers": [
         {
-            "name": [
+            "names": [
                 "webs"
             ],
             "parallax": 1.25,

@@ -2,7 +2,7 @@
 #
 #  Tentative: Diner becomes the game's new startup scene, wiring a real
 #  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
-#  with Zak-defined scene behavior (this file), via define_scene's _attach_scene
+#  with Zak-defined scene behavior (this file), via define_scene's Scene.define
 #  and Scene.runEnter/runExit.
 #
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
@@ -56,7 +56,9 @@
 #      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
-#  runExit call them; a scene without one does nothing on entry or exit.
+#  runExit call them, before the game's own `Game.on_entered_scene`/
+#  `on_exited_scene`; a scene without one does nothing of its own on entry
+#  or exit.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -72,7 +74,7 @@
 # its `Actor.place_at` calls below can resolve them -- `main()`'s own
 # order (`define_all_actors()` before `defineDiner()`) guarantees that.
 # `define_scene` registering its own result as a global
-# (`_register_global`) is what makes `Diner` still
+# (`Scene.define`) is what makes `Diner` still
 # resolvable everywhere else despite being defined from inside this
 # function -- ordinary Zak `let` alone couldn't. Body left at its
 # original indentation (not re-indented one level deeper) -- a purely
@@ -80,9 +82,11 @@
 # thread blocks and risking a real mistake for no functional benefit.
 let defineDiner = function():
 let Diner = define_scene("Diner", {
-    # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+    # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
     music_pool = "town",
     ambient_sound = Sounds.ambient_inside,
+    # Until Delores's first visit, when Sandy greets her (`enter`).
+    first_time = true,
 
     enter = function(self, from_door):
         Thread.start(function(): self.dave_cooking(self) end)
@@ -91,7 +95,12 @@ let Diner = define_scene("Diner", {
         # leaves.
         Sound.play_at(Sounds.sizzle_loop, self.daveSpot2)
         Sound.play_at(Sounds.hotdog_machine, self.hotDogMachine)
-        Actor.say_line(Delores, "Something smells delicious.")
+        # Real `enter`: Sandy greets Delores on her first visit, unless
+        # the kitchen is in chaos (the gas valve cranked).
+        if self.first_time and Alleyway.valve.position == "normal":
+            self.first_time = false
+            Yack.start(Delores, Sandy, Yacks.Sandy, "start_first_time")
+        end
         return nil
     end,
     exit = function(self):

@@ -10,8 +10,9 @@ A scene argument must be a scene the game has (`Shared.gameScene`).
 
 import Color.Extra
 import Dict
-import Engine exposing (ActorId)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation
 import Engine.Camera as Camera
 import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
@@ -28,7 +29,8 @@ natives : List ( String, Zak.Native Game )
 natives =
     [ ( "Scene"
       , Zak.nativeTable
-            [ ( "enter_from", Zak.nativeFunction enterFrom )
+            [ ( "define", Zak.nativeFunction define )
+            , ( "enter_from", Zak.nativeFunction enterFrom )
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
@@ -40,9 +42,9 @@ natives =
             , ( "set_layer_visible", Zak.nativeFunction (setLayerVisible "Scene.set_layer_visible") )
             , ( "show_layer", Zak.nativeFunction (withValue 2 True (setLayerVisible "Scene.show_layer")) )
             , ( "hide_layer", Zak.nativeFunction (withValue 2 False (setLayerVisible "Scene.hide_layer")) )
-            , ( "set_walkbox_visible", Zak.nativeFunction (setWalkboxVisible "Scene.set_walkbox_visible") )
-            , ( "show_walkbox", Zak.nativeFunction (withValue 2 True (setWalkboxVisible "Scene.show_walkbox")) )
-            , ( "hide_walkbox", Zak.nativeFunction (withValue 2 False (setWalkboxVisible "Scene.hide_walkbox")) )
+            , ( "set_walkbox_enabled", Zak.nativeFunction (enableWalkbox "Scene.set_walkbox_enabled") )
+            , ( "enable_walkbox", Zak.nativeFunction (withValue 2 True (enableWalkbox "Scene.enable_walkbox")) )
+            , ( "disable_walkbox", Zak.nativeFunction (withValue 2 False (enableWalkbox "Scene.disable_walkbox")) )
             , ( "start_thread", Zak.nativeFunction startThread )
             ]
       )
@@ -80,6 +82,178 @@ startFx fx =
     Zak.updateGame (\game -> { game | fx = fx })
 
 
+{-| `Scene.define(name, table)`, the engine's half of TWP's `defineRoom`:
+the scene named `name` takes `table` as its own. Gives the table back.
+
+The scene itself, with its objects, comes from its file and is in the game
+before any script runs; this gives it its script side:
+
+  - the table gets the scene's id (`_id`), as in TWP, and its name
+    (`_key`), as DeloresDev's rooms have one (its `_enterRoom` prints
+    `room?._key`);
+  - each object table among its fields (one with a `_key`) gets its
+    object's id (`_id`) and the scene's (`_scene_id`), and becomes the
+    object's own, in the state its `initial_state` gives;
+  - each object of the scene the table doesn't define gets a table of its
+    own, `{ _key, _id, _scene_id }`, and can't be clicked, so scripts
+    still reach it as `Diner.star1`;
+  - `name` becomes a global.
+
+A scene the game has no file for, or an object table its scene has no
+object for, is only warned about, as is an `initial_state` its art has no
+animation for.
+-}
+define : List Value -> World Game -> Result Problem ( Value, World Game )
+define args world =
+    case args of
+        [ String name, (Table _) as table ] ->
+            let
+                defined =
+                    case Zipper.toList (Zak.game world).scenes |> List.filter (\scene -> scene.name == name) |> List.head of
+                        Just scene ->
+                            defineScene scene table world
+
+                        Nothing ->
+                            Zak.log LogWarning (name ++ " has no scene data") world
+            in
+            Ok ( table, Zak.setGlobal name table defined )
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `define`'s work on a scene the game has: ids and the scene's name
+stamped, objects the table doesn't define added, then everything
+attached.
+-}
+defineScene : Scene -> Value -> World Game -> World Game
+defineScene scene table world =
+    let
+        objects =
+            Actor.actorsInScene (Just scene.id) (Zak.game world).actors
+                |> List.filter (.id >> Engine.isObject)
+
+        fields =
+            Zak.fields table world |> Maybe.withDefault Dict.empty
+
+        stamp _ value w =
+            case Zak.getField "_key" value w of
+                Just (String key) ->
+                    case List.filter (\object -> object.name == key) objects |> List.head of
+                        Just object ->
+                            w
+                                |> Zak.setField "_id" (Engine.idValue object.id) value
+                                |> Zak.setField "_scene_id" (Engine.idValue scene.id) value
+
+                        Nothing ->
+                            Zak.log LogWarning (scene.name ++ "." ++ key ++ " has no object in the scene data") w
+
+                _ ->
+                    w
+
+        addUndefined object w =
+            if Dict.member object.name fields then
+                w
+
+            else
+                let
+                    ( placeholder, w1 ) =
+                        Zak.newTable
+                            [ ( "_key", String object.name )
+                            , ( "_id", Engine.idValue object.id )
+                            , ( "_scene_id", Engine.idValue scene.id )
+                            ]
+                            w
+                in
+                w1
+                    |> Zak.setField object.name placeholder table
+                    |> Zak.updateGame (Game.updateActor object.id (Actor.setInteractive False))
+    in
+    world
+        |> Zak.setField "_id" (Engine.idValue scene.id) table
+        |> Zak.setField "_key" (String scene.name) table
+        |> (\w -> Dict.foldl stamp w fields)
+        |> (\w -> List.foldl addUndefined w objects)
+        |> attach scene.id table
+
+
+{-| Makes `table` the scene's own, and each object table among its fields
+(the ones stamped with this scene's `_scene_id`) its object's own.
+-}
+attach : SceneId -> Value -> World Game -> World Game
+attach sceneId table world =
+    let
+        objects =
+            Zak.fields table world
+                |> Maybe.withDefault Dict.empty
+                |> Dict.values
+                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
+
+        attachObject value w =
+            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.actor id (Zak.game w)) of
+                Just actor ->
+                    let
+                        ( attached, warning ) =
+                            actor
+                                |> Actor.setZakBehavior value
+                                |> initialState w value (Zak.game w).scenes
+                    in
+                    w
+                        |> Zak.updateGame (\game -> { game | actors = Dict.insert attached.id attached game.actors })
+                        |> (warning |> Maybe.map (Zak.log LogWarning) |> Maybe.withDefault identity)
+
+                Nothing ->
+                    w
+    in
+    List.foldl attachObject world objects
+        |> Zak.updateGame
+            (\game ->
+                { game
+                    | scenes =
+                        Zipper.map
+                            (\scene ->
+                                if scene.id == sceneId then
+                                    Scene.setZakBehavior table scene
+
+                                else
+                                    scene
+                            )
+                            game.scenes
+                }
+            )
+
+
+{-| A definition's authored `initial_state = "..."`: the object starts in
+that state instead of on its `"default"` animation, at rest
+(`Engine.Animation.resting`): settled on its last frame, as
+`Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
+to loop (the Diner's hot dogs). With a warning when its art has no such
+animation (`Actor.stateWarning`).
+-}
+initialState : World Game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
+initialState world value scenes actor =
+    case Zak.getField "initial_state" value world of
+        Just (String name) ->
+            let
+                playback =
+                    Animation.resting name (Actor.objectAnimations scenes actor)
+                        |> Maybe.map .playback
+                        |> Maybe.withDefault Animation.Settled
+            in
+            ( Actor.setState name playback actor
+            , Actor.stateWarning scenes name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+            )
+
+        _ ->
+            ( actor, Nothing )
+
+
 {-| `Scene.enter_from(door)`: the selected actor (`Actor.select`) goes
 through `door` into the door's scene, at its use position, facing away
 from it. One argument only, not DeloresDev's broader
@@ -91,19 +265,20 @@ It all happens before the script's next line, as in TWP's `enterRoom`
 
   - every sound not started as global stops, as DeloresDev's `_exitRoom`
     does before the old scene's `exit` (`stopLocalSounds()`);
-  - the old scene's `exit` runs, and its threads stop, those `exit`
-    started included (`Scene.runExit`);
+  - the old scene's `exit` runs, then the game's `_on_exit_scene`, and
+    the scene's threads stop, those the two started included
+    (`Scene.runExit`);
   - the door's scene becomes the current one, the actor stands at the
     door, the camera snaps onto her and follows her, as TWP's `follow`
     does on a scene change, and the scene's triggers are armed, before its
     `enter`, as DeloresDev arms them: an `enter` that disables one wins.
     The old scene's go without a leave, as in TWP;
-  - the new scene's `enter` starts, as a thread the scene owns
-    (`Scene.runEnter`), then each of its characters enters, in id order,
+  - the new scene's `enter` starts, then the game's `_on_enter_scene`,
+    as threads the scene owns (`Scene.runEnter`), then each of its characters enters, in id order,
     and starts blinking (`Actor.runEnter`), as DeloresDev's
     `_enterActor` runs after the room's `enter`.
 
-An error in `exit` or `enter` is logged, and the change goes on. Nobody
+An error in any of these is logged, and the change goes on. Nobody
 selected, or a door the game doesn't have or that's in no scene, is an
 error here.
 
@@ -441,30 +616,30 @@ setLayerVisible native args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Scene.set_walkbox_visible(scene, name, visible)`, and
-`Scene.show_walkbox(scene, name)` and `Scene.hide_walkbox(scene, name)`
-with `visible` fixed: DeloresDev's `walkboxHidden(name, state)`, TWP's
-too, with the scene named and the state turned around, as
-`Scene.set_layer_visible` (`Scene.setWalkboxVisible`). `native` is the
-name the script called, for its warnings.
-A hidden walkbox can't be walked into, nor can the walkboxes that only
-connect through it: the SheriffsOffice hides the small `jail_door`
+{-| `Scene.set_walkbox_enabled(scene, name, enabled)`, and
+`Scene.enable_walkbox(scene, name)` and `Scene.disable_walkbox(scene, name)`
+with `enabled` fixed: DeloresDev's `walkboxHidden(name, state)`, TWP's
+too, with the scene named and the state turned around
+(`Scene.enableWalkbox`). `native` is the name the script called, for
+its warnings.
+A disabled walkbox can't be walked into, nor can the walkboxes that only
+connect through it: the SheriffsOffice disables the small `jail_door`
 walkbox while the jail door is shut,
-`Scene.hide_walkbox(SheriffsOffice, "jail_door")`.
+`Scene.disable_walkbox(SheriffsOffice, "jail_door")`.
 
 DeloresDev's returns how many walkboxes changed, which no script reads;
 this returns nil. A name the scene has no walkbox for is a console
 warning, as a layer number is (`Scene.walkboxWarning`).
 -}
-setWalkboxVisible : String -> List Value -> World Game -> Result Problem ( Value, World Game )
-setWalkboxVisible native args world =
+enableWalkbox : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+enableWalkbox native args world =
     case args of
-        [ sceneValue, String name, Bool visible ] ->
+        [ sceneValue, String name, Bool enabled ] ->
             Shared.gameScene world sceneValue
                 |> Result.map
                     (\scene ->
                         world
-                            |> updateScenes (Scene.setWalkboxVisible scene.id name visible)
+                            |> updateScenes (Scene.enableWalkbox scene.id name enabled)
                             |> warn native (Scene.walkboxWarning name scene)
                             |> Tuple.pair Nil
                     )

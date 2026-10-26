@@ -12,14 +12,17 @@ module Engine exposing
     , isObject
     , actionThreadsOwner
     , gameThreadsOwner
+    , handler
     , inputOffThreadsOwner
     , isInputLocked
     , sceneThreadsOwner
     , startGlobalThread
+    , startHandler
     , startThread
     , queryGlobal
     , queryField
     , sceneId
+    , yackThreadsOwner
     )
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
@@ -46,7 +49,7 @@ type alias ActorId =
     Int
 
 
-{-| Characters (`define_actor`, allocated by `_create_actor`): 1000–2999.
+{-| Characters (`define_actor`, allocated by `Actor.define`): 1000–2999.
 -}
 firstCharacterId : ActorId
 firstCharacterId =
@@ -130,6 +133,14 @@ inputOffThreadsOwner =
     "input_off"
 
 
+{-| A conversation (`Yack.start`): its `Game.on_yack_started` handler and
+what that starts. Ending the conversation stops them.
+-}
+yackThreadsOwner : Zak.ThreadOwner
+yackThreadsOwner =
+    "yack"
+
+
 {-| Whether the player's input is off: a `Thread.with_input_off` block is
 running.
 Derived from its threads, not a stack the scripts push and pop, so it
@@ -145,7 +156,7 @@ isInputLocked =
 
 
 {-| The engine id stamped onto a table as `_id` -- an actor's or an
-object's (stamped by `_create_actor` and `define_scene`). Leading
+object's (stamped by `Actor.define` and `Scene.define`). Leading
 underscore so it doesn't collide with a game-authored `id` field.
 `Nothing` if `value` isn't a table, or has no numeric `_id`.
 -}
@@ -203,7 +214,7 @@ call fnValue args world =
 
 {-| `call` on a global function, looked up by `name`: the engine-called
 `_on_*` entry points of `Delores/SystemHelpers.zak` (`_on_object_clicked`,
-`_on_actor_arrived`, `_on_trigger`, ...). A missing global is logged as an
+`_on_verb_chosen`). A missing global is logged as an
 error (e.g. `SystemHelpers.zak` not included by `Boot.zak`), not a crash.
 -}
 callGlobal : String -> List Value -> World game -> World game
@@ -243,6 +254,33 @@ startGlobalThread owner name args world =
             logError ("Undefined Zak global: " ++ name) world
 
 
+{-| `startThread` on one of the game's handlers: a function it set in a
+field of a table the engine gives it (`Engine.Natives.Game`), such as
+`Game.on_entered_scene` or `Inventory.on_drop`. A handler the game didn't
+set changes nothing: the game has nothing to do then.
+
+The name is provisional, as are the engine's other ways of calling into
+Zak, until they get one design.
+-}
+startHandler : Zak.ThreadOwner -> String -> String -> List Value -> World game -> World game
+startHandler owner tableName fieldName args world =
+    case handler tableName fieldName world of
+        Just fnValue ->
+            startThread owner fnValue args world
+
+        Nothing ->
+            world
+
+
+{-| The game's handler at `tableName.fieldName`, if it set one: for a
+native that starts it as a thread and waits for it (`Yack.start`).
+-}
+handler : String -> String -> World game -> Maybe Value
+handler tableName fieldName world =
+    Zak.getGlobal tableName world
+        |> Maybe.andThen (\table -> Zak.getField fieldName table world)
+
+
 logError : String -> World game -> World game
 logError =
     Zak.log LogError
@@ -268,27 +306,17 @@ queryGlobal name args world =
             Err ("Undefined Zak global: " ++ name)
 
 
-{-| `queryGlobal` on a function the game keeps in a field of one of its
-global tables, such as `Inventory.view`. `Nothing` when there's no
-global `tableName`: the game doesn't have that part (no `Inventory`, no
-inventory row), which isn't an error. A table without the field, or with
-something there that isn't a function, is an `Err`, as an error inside
-the call is.
+{-| `queryGlobal` on one of the game's handlers, such as `Inventory.view`
+(see `startHandler`). `Nothing` when the game didn't set it: it doesn't
+have that part (no `Inventory.view`, no inventory row), which isn't an
+error. Something there that isn't a function is an `Err`, as an error
+inside the call is.
 -}
 queryField : String -> String -> List Value -> World game -> Maybe (Result String ( Value, World game ))
 queryField tableName fieldName args world =
-    let
-        name =
-            tableName ++ "." ++ fieldName
-    in
-    Zak.getGlobal tableName world
+    handler tableName fieldName world
         |> Maybe.map
-            (\table ->
-                case Zak.getField fieldName table world of
-                    Just fnValue ->
-                        Zak.call fnValue args world
-                            |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
-
-                    Nothing ->
-                        Err ("Undefined Zak field: " ++ name)
+            (\fnValue ->
+                Zak.call fnValue args world
+                    |> Result.mapError (\error -> "Zak error in " ++ tableName ++ "." ++ fieldName ++ ": " ++ Zak.errorToString "" error)
             )

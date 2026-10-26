@@ -30,18 +30,16 @@
 #      documented in `Diner.zak`/`AStreet.zak`/`MainStreet.zak`'s own
 #      headers), not something this file's own move needs to reconcile.
 #
-#  `define_scene` calls the two things that genuinely can't be Zak, both
-#  natives in `Engine.Natives.System`: `_attach_scene`, which hands the scene
-#  and its objects to the engine (`Diner`/`AStreet`/`MainStreet` already
-#  exist as real `Scene` records, loaded from JSON, before any Zak code ever
-#  runs -- this doesn't *create* anything, unlike `define_actor`'s own
-#  `_create_actor`), and `_register_global`, which makes the table's own
-#  name resolvable as a global everywhere else.
+#  `define_scene` builds on `Scene.define` (`Engine.Natives.Scene`), the
+#  engine's half: `Diner`/`AStreet`/`MainStreet` already exist as real
+#  `Scene` records, loaded from JSON, before any Zak code runs, and the
+#  native gives one its table, its objects' tables and ids, and its global
+#  name. What's left here is Delores's own: checking each object's verbs.
 #
 #  `define_object` calls nothing Elm-only at all -- pure Zak, kept here
 #  rather than folded into `define_scene`'s own body since object definition
 #  is its own distinct concept in both the real source and this project's
-#  own `_attach_scene` (which attaches each `define_object(...)` nested
+#  own `Scene.define` (which attaches each `define_object(...)` nested
 #  inside a `define_scene`'s own table, matching real Dinky's own nesting
 #  convention).
 #
@@ -64,56 +62,21 @@
 #
 # ----------------------------------------------------------------------------
 
-# Ids are the engine's, numbers, as in TWP: a scene's and each of its
-# objects' `_id` come from the scene data the engine loaded (`_scenes`,
-# seeded by `Engine.Boot.seedScenes`), stamped here when the scene is
-# defined -- TWP's `defineRoom`. A name is `_key`, and an object also gets
-# its scene's id as `_scene_id` (DeloresDev's `roomForID` looks it up).
-# Object names repeat across scenes (`star1`); their ids never do. Then
-# `_attach_scene` hands the scene and its objects to the engine, so
-# whatever the script does to them next acts on the game.
+# Real `defineRoom`: `Scene.define` gives the scene and its objects their
+# ids (`_id`, and `_scene_id` on an object; names are `_key`), a table for
+# each object the script didn't define (`Diner.daveSpot1`, not clickable),
+# and the scene's name as a global, so whatever the script does to them
+# next acts on the game. Then each object's verbs are checked
+# (`_check_verbs`).
 let define_scene = function(name, table):
-    let scene = Table.get_default(_scenes, name, nil)
-    if scene == nil:
-        Debug.log_warning(String.format("%s has no scene data", [name]))
-    else:
-        table._id = scene.id
-        Table.each(table, function(_, value):
-            if type(value) == "table" and "_key" in value:
-                _check_verbs(value, String.format("%s.%s", [name, value._key]))
-                if value._key in scene.objects:
-                    value._id = Table.get(scene.objects, value._key)
-                    value._scene_id = scene.id
-                else:
-                    Debug.log_warning(String.format("%s.%s has no object in the scene data", [name, value._key]))
-                end
-            end
-            return nil
-        end)
-        Table.each(scene.objects, function(key, id):
-            if key in table:
-                return nil
-            end
-            _add_undefined_object(table, key, id, scene.id)
-            return nil
-        end)
-        _attach_scene(table)
-    end
-    _register_global(name, table)
+    Scene.define(name, table)
+    Table.each(table, function(_, value):
+        if type(value) == "table" and "_key" in value:
+            _check_verbs(value, String.format("%s.%s", [name, value._key]))
+        end
+        return nil
+    end)
     return table
-end
-
-# Every object in the scene data that the script didn't define still gets
-# a table in its scene (`Diner.daveSpot1`), as TWP's `defineRoom` creates
-# one for each object the room table lacks: just its name and ids, since
-# the engine stamps the rest (`Actor.position`, `Actor.use_position`).
-# Like TWP, a plain object created this way can't be clicked until a
-# script defines it; props, spots and triggers never can.
-let _add_undefined_object = function(scene_table, key, id, scene_id):
-    let object = { _key = key, _id = id, _scene_id = scene_id }
-    Table.set(scene_table, key, object)
-    Actor.set_interactive(object, false)
-    return nil
 end
 
 # The object's `_id` is stamped by the scene it's defined in
@@ -394,8 +357,8 @@ end
 #
 #  `breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating` are
 #  engine natives, `Thread.wait_while_walking` and its siblings: they wait
-#  on the actors' own state, as TWP's do. `breakwhileyacking` isn't
-#  ported: the Yack dialogue-tree system doesn't exist at all.
+#  on the actors' own state, as TWP's do. So is `breakwhileyacking`,
+#  `Thread.wait_while_yacking`, which waits on the conversation.
 #
 # ----------------------------------------------------------------------------
 
@@ -435,7 +398,7 @@ end
 
 # ----------------------------------------------------------------------------
 #
-#  Ported from real DeloresDev source: `exec_sentence`/`_on_actor_arrived`/
+#  Ported from real DeloresDev source: `exec_sentence`/`Game.on_actor_arrived`/
 #  `_call_verb` here mirror `SystemHelpers.dinky`'s own `execSentence`/
 #  `_actorArrived`/`_callVerb` -- the "click a verb on an object, walk
 #  there if needed, then run it" orchestration, confirmed directly to be
@@ -444,7 +407,7 @@ end
 #  (`Main.elm`'s own `Actor.update`/`walkTo`), everything about what
 #  happens once clicked/arrived is Zak, same as the real source.
 #
-#  `_on_object_clicked`/`_on_verb_chosen`/`_on_actor_arrived` are the
+#  `_on_object_clicked`/`_on_verb_chosen`/`Game.on_actor_arrived` are the
 #  genuinely engine-fired entry points -- `Main.elm`'s `MouseClicked`
 #  handler and its two arrival-detection sites call these directly
 #  (`callZak`), unprompted by any other Zak code, so all carry the `_on_` prefix this
@@ -511,7 +474,7 @@ const MIN_USE_DIST = 5
 #         "verb_lookat"
 #     ]
 #
-# Every verb in this list skips `_on_actor_arrived`'s distance check
+# Every verb in this list skips `Game.on_actor_arrived`'s distance check
 # entirely (see `MIN_USE_DIST`'s own doc, above, and the check itself,
 # below) -- the actor still walks toward the target exactly as for any
 # other verb (this is *not* `verb_no_walk_to`, below, for verbs that
@@ -961,12 +924,10 @@ let _use_with_sentence = function(verb, noun1, noun2):
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
 
-# ENGINE-CALLED -- Main.elm asks this while an inventory `item` is dragged
-# over `target` (another item, a scene object or an actor), and shows the
-# returned `label` as the hover text. Read-only, like `_create_hover_name`.
-#
-# The two-object verb `item` and `target` make, as `{ verb, noun1, noun2,
-# label }`, or `nil` when they make none: the first verb of
+# The sentence dropping an inventory `item` on `target` (another item, a
+# scene object or an actor) runs, for `Inventory.on_drag`/`on_drop`
+# (InventoryHelpers.zak): the two-object verb they make, as `{ verb,
+# noun1, noun2, label }`, or `nil` when they make none: the first verb of
 # `verb_use_with_list` that `target` runs with `item`, or else that `item`
 # runs with `target` (`_can_use_with`).
 #
@@ -975,7 +936,7 @@ end
 # whenever it has one: the camera on Chuckie reads "Take photo of
 # Chuckie" (the camera's `can_take_photo`), and runs Chuckie's own
 # `verb_take_photo`, which refuses until he gets a present.
-let _drag_sentence = function(item, target):
+let _drop_sentence = function(item, target):
     for verb in verb_use_with_list:
         let sentence = nil
         if _can_use_with(target, verb, item):
@@ -996,23 +957,11 @@ let _drag_sentence = function(item, target):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_item_dropped"
-# [...]`) when a dragged inventory `item` is dropped on `target`: the
-# drag's sentence (`_drag_sentence`), if they make one, runs like any
-# other (`exec_sentence`).
-let _on_item_dropped = function(item, target):
-    let sentence = _drag_sentence(item, target)
-    if sentence != nil:
-        exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
-    end
-    return nil
-end
-
 # Real `execSentence` (`SystemHelpers.dinky:680-712`): `noun1` runs
 # `verb`, with `noun2` for a two-object verb. A sentence about inventory
 # items only runs right away; otherwise the actor walks to the noun in the
 # scene (`_scene_noun`) and the verb runs once it arrives
-# (`_on_actor_arrived`), the pending sentence stashed on the actor as
+# (`Game.on_actor_arrived`), the pending sentence stashed on the actor as
 # `_exec`, as the real `actor._exec <- {verb, noun1, noun2}`. A
 # `verb_no_walk_to` verb runs from where the actor stands, turned toward
 # the noun in the scene.
@@ -1081,18 +1030,14 @@ let _face_toward = function(actor, object):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this directly (`callZak
-# "_on_actor_arrived" [...]`), when an actor's walk ends, a walk to where
-# it already stood included (the next frame); nothing in Delores/*.zak should
-# call it. See this
-# file's own header for the `_on_` naming convention every such entry
-# point follows.
+# ENGINE-CALLED -- the engine calls this when an actor's walk ends, a
+# walk to where it already stood included (the next frame), as a thread
+# of that actor's action; nothing in Delores/*.zak should call it.
 #
-# Called unconditionally on every arrival, exactly matching how real
-# `_actorArrived` fires natively on every arrival too -- it's this
+# Called on every arrival, as real `_actorArrived` is -- it's this
 # function's own job to decide whether anything is actually waiting
 # (`self._exec`), not the caller's.
-let _on_actor_arrived = function(actor):
+Game.on_actor_arrived = function(actor):
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
     # never had a verb queued (an ordinary walk, no click on
     # anything) has no `_exec` field at all yet, and a plain field access
@@ -1121,37 +1066,15 @@ let _on_actor_arrived = function(actor):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_trigger"
-# [...]`) when the selected actor walks into (`entered`) or out of an
-# armed trigger (`Engine.Trigger`, `design/Triggers.md`). Real
-# `_triggerCallback` (`SystemHelpers.dinky:1105-1127`), minus `any_actor`
-# and the `trigger(actor, state)` form, which no ported room uses:
-# a `once` trigger is turned off, then its `trigger_enter` or
-# `trigger_leave` runs as `callback(trigger, actor)`. The engine runs
-# this as a thread the current scene owns, as TWP's `callTrigger` runs the
-# callback in a thread of its own, so the callback can wait and stops when
-# the scene is left.
-let _on_trigger = function(trigger, actor, entered):
-    if "once" in trigger:
-        Scene.disable_trigger(trigger)
-    end
-    let callback = Table.get_default(trigger, "trigger_leave", nil)
-    if entered:
-        callback = Table.get_default(trigger, "trigger_enter", nil)
-    end
-    if callback != nil:
-        callback(trigger, actor)
-    end
-    return nil
-end
-
-# ENGINE-CALLED -- `Scene.enter_from` invokes this when a scene is
-# entered, as a thread the scene owns, so `enter` can wait and what it
-# starts stops when the scene is left. Real `_enterRoom`'s stage 2
+# ENGINE-CALLED -- `Scene.enter_from` calls this when a scene is
+# entered, right after the scene's own `enter(self, from_door)`, as a
+# thread the scene owns, so what it starts stops when the scene is left
+# (TWP's `enteredRoom`). Real `_enterRoom`'s stage 2
 # (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
-# `ambient_sound` start (SoundHelpers.zak), a scene with no ambience
-# stops the current one, and then its own `enter(self, from_door)` runs.
-let _on_enter_scene = function(scene, from_door):
+# `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
+# stops the current one. Delores has nothing to do on every exit, so it
+# sets no `Game.on_exited_scene`.
+Game.on_entered_scene = function(scene):
     let pool = Table.get_default(scene, "music_pool", nil)
     if pool != nil:
         start_music_pool(pool)
@@ -1162,31 +1085,68 @@ let _on_enter_scene = function(scene, from_door):
     else:
         stop_ambient()
     end
-    let enter = Table.get_default(scene, "enter", nil)
-    if enter != nil:
-        enter(scene, from_door)
-    end
     return nil
 end
 
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
-# `_on_enter_scene`), and for one placed into the current scene later
-# (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
+# `Game.on_entered_scene`), and for one placed into the current scene
+# later (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
 # (`SystemHelpers.dinky:467-474`), minus its idles and `enter()`: the
 # actor starts blinking (`start_blinking`, ActorHelpers.zak).
-let _on_enter_actor = function(actor):
+Game.on_actor_entered = function(actor):
     start_blinking(actor)
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak
-# "_on_animation_trigger" [...]`) when an actor's animation reaches a
-# frame with a trigger (`Engine.Animation.triggersReached`). Real
+# Whether `actor` keeps its facing when a conversation starts: its
+# `no_yack_face`, `true` or a function of the actor (Natalie's, true while
+# she types), read as real `getValue` does.
+let _no_yack_face = function(actor):
+    return "no_yack_face" in actor and get_value(actor, actor.no_yack_face)
+end
+
+# ENGINE-CALLED -- when a conversation starts (`Yack.start`), as a thread
+# of the conversation, which waits for it before its first line. Real
+# `_startYack` (`YackHelpers.dinky:127-169`): the two face each other when
+# both are in the current scene, except one with `no_yack_face` (Chuckie,
+# seated; Leonard; Natalie while she types). Not ported: the actors' and
+# the scene's own `beginYack` hooks (no ported actor or scene has one) and
+# `actorEyesLook`. The engine closes the verbs and hides the inventory.
+Game.on_yack_started = function(actor, other):
+    let scene = Scene.current()
+    if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
+        if not _no_yack_face(actor):
+            _face_toward(actor, other)
+        end
+        if not _no_yack_face(other):
+            _face_toward(other, actor)
+        end
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- when a conversation ends, as a thread of the current
+# scene. Real `_endYack` (`YackHelpers.dinky:177-203`): each actor's own
+# `end_yack(self)`, if it has one (the Sheriff and the Coroner turn back
+# to the front). Not ported: the scene's `endYack`, which only the
+# SheriffsOffice has (`SheriffsOffice.zak`'s header).
+Game.on_yack_ended = function(actor, other):
+    for who in [actor, other]:
+        if "end_yack" in who:
+            who.end_yack(who)
+        end
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- the engine calls this when an actor's animation
+# reaches a frame with a trigger (`Engine.Animation.triggersReached`), as
+# a thread the current scene owns. Real
 # `_triggerSound` (`SystemHelpers.dinky:1186-1197`): `"step"` plays the
 # actor's `footstep_sound` at the actor (`nil` for none), any other name
 # goes to its `trigger_sound`, which ignores the ones it doesn't know
 # (`@1`, `@soundEyeDrop`: no script handles those either).
-let _on_animation_trigger = function(actor, name):
+Game.on_animation_triggered = function(actor, name):
     if name == "step":
         let sound = Table.get_default(actor, "footstep_sound", nil)
         if sound != nil:
@@ -1209,8 +1169,8 @@ end
 # runs a two-object verb when it has it and has no `can_*`, or one
 # that accepts `noun2`: looser than the drag's `_can_use_with`, since
 # `noun1` may be a target that has the verb without a `can_*` (Chuckie
-# with the camera, `_drag_sentence`). Real `_callVerb` also tries `noun2`;
-# here `_drag_sentence` already put the one that runs first. `self` in every verb body is the object,
+# with the camera, `_drop_sentence`). Real `_callVerb` also tries `noun2`;
+# here `_drop_sentence` already put the one that runs first. `self` in every verb body is the object,
 # never the acting actor -- matches this project's own already-shipped
 # convention (`verb_look_at = function(self): ...`, `self` = the clicked
 # object), itself a deliberate divergence from real Squirrel's own

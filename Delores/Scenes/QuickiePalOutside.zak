@@ -25,7 +25,7 @@
 # `QuickiePalOutside` as a global itself.
 let defineQuickiePalOutside = function():
     let QuickiePalOutside = define_scene("QuickiePalOutside", {
-        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_county,
 

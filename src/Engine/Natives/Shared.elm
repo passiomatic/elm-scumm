@@ -5,7 +5,7 @@ module Engine.Natives.Shared exposing (actorArg, sceneArg, gameActor, gameScene)
 
 The natives sit above every domain module, one module per Zak namespace
 (`Engine.Natives.Actor`, `Engine.Natives.Scene`, `Engine.Natives.Sound`,
-`Engine.Natives.Thread`, and the global natives' `Engine.Natives.System`),
+`Engine.Natives.Thread`, and `Engine.Natives.Game`, the game's tables),
 so each can use the actors, scenes, camera, triggers and sounds together.
 The domain modules (`Engine.Actor`, `Engine.Scene`, ...) keep what an
 actor or a scene does; this module only turns a script's arguments into

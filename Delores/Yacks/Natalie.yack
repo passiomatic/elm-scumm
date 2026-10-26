@@ -1,0 +1,106 @@
+# Natalie, at her typewriter in the Nickel. Ported from DeloresDev's
+# `Scripts/Yacks/Natalie.yack`, without its `init` label: its
+# `received_stamps` is in `Globals.zak`, as is `natalie_seen_work`. Her
+# talk-to starts it from `returning`, and giving her a photo from
+# `see_work` (`Actors.zak`). Asking her for stamps, with Leonard's letter
+# in hand, gets them.
+#
+# Not ported:
+#   - `start_assignment`, `games` and `excited`, which the opening
+#     (`StartScreen.dinky`) starts: no opening yet.
+#   - the turn-in: `assignment_done` only exits, as giving her the
+#     finished assignment does (`Actors.zak`). The rest of it
+#     (`assignment_main`, `nope`, `ok_quit`, `end_game`) needs the
+#     completed stories kept between sessions, quitting and the ending.
+#   - `401k` is `retirement`: a label is a Zak name.
+
+=== returning ===
+{ natalie_seen_work = false }
+
+Delores: "Still working on those photos." [once] [not Note.is_done() and in_inventory(Items.camera)]
+
+=== main ===
+1 "Where did you say the camera was again?" -> where_is_camera [not in_inventory(Items.camera)]
+1 "I think I'm done with the assignment." -> assignment_done [Note.is_done()]
+1 "Can I get some more film?" -> film [not Note.is_done() and in_inventory(Items.camera)]
+2 "Want to see my work so far?" -> see_work [temponce] [not Note.is_done() and not natalie_seen_work and in_inventory(Items.camera)]
+3 "How long will this assignment last?" -> last [temponce] [not Note.is_done()]
+4 "Can I get some office supplies?" -> supplies
+5 "What can you tell me about my 401k?" -> retirement [once]
+6 "Never mind... bye." -> done [not Note.is_done()]
+
+=== where_is_camera ===
+Natalie: "Look in the filing cabinet by the door."
+-> exit
+
+=== last ===
+if Note.total_left_to_turn_in() == 1:
+    Natalie: "You need to turn in 1 more original photo."
+else:
+    Natalie: (String.format("You need to turn in %d more original photos.", [Note.total_left_to_turn_in()]))
+end
+Delores: "Then it's back to making games at MMucasFlem for me." [once]
+-> main
+
+=== film ===
+if Items.camera.shots_left >= 3:
+    Natalie: "Looks like you've got plenty."
+    -> main
+end
+Natalie: "Here is a couple more."
+{
+    actor_quick_reach(Delores, REACH_MED)
+    Sound.play(Sounds.load_film)
+    Items.camera.shots_left = Items.camera.shots_left + 3
+}
+if not natalie_seen_work:
+    {
+        natalie_seen_work = true
+        Nickel.check_photos(Nickel)
+    }
+    -> exit
+end
+-> done
+
+=== see_work ===
+waitfor Delores
+{
+    natalie_seen_work = true
+    Nickel.check_photos(Nickel)
+}
+-> main
+
+=== supplies ===
+1 "I need some paper clips!" -> no_supplies
+2 "I need some manila folders." -> no_supplies
+3 "I need some stamps." -> stamps [not received_stamps]
+4 "I need some no. 2 pencils." -> no_supplies
+5 "I need some whiteout." -> no_supplies
+6 "Sorry, I actually don't need anything right now." -> main
+
+=== stamps ===
+-> no_supplies [not in_inventory(Items.letter)]
+Delores: "I have a letter that needs mailing. Might be important to my assignment."
+Natalie: "Okay."
+{
+    actor_quick_reach(Delores, REACH_MED)
+    pickup_object(Items.stamps)
+    received_stamps = true
+}
+-> done
+
+=== retirement ===
+Natalie: "Best path to retirement as a journalist is to get another job."
+Delores: "Kind of like game development."
+-> main
+
+=== no_supplies ===
+Natalie: "No you don't."
+-> main
+
+=== assignment_done ===
+-> exit
+
+=== done ===
+Natalie: "We've got a deadline, so no dilly-dallying."
+-> exit

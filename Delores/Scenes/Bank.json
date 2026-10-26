@@ -8,28 +8,28 @@
     "sheet": "Bank",
     "layers": [
         {
-            "name": [
+            "names": [
                 "near_foreground"
             ],
             "parallax": 1.35,
             "zOrder": -2
         },
         {
-            "name": [
+            "names": [
                 "foreground"
             ],
             "parallax": 1.2,
             "zOrder": -1
         },
         {
-            "name": [
+            "names": [
                 "sky"
             ],
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "name": [
+            "names": [
                 "hills"
             ],
             "parallax": 0.75,

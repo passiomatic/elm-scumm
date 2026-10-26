@@ -9,14 +9,14 @@
     "sheet": "MainStreet",
     "layers": [
         {
-            "name": [
+            "names": [
                 "sky"
             ],
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "name": [
+            "names": [
                 "hills_left",
                 "hills_right"
             ],
@@ -24,7 +24,7 @@
             "zOrder": 1
         },
         {
-            "name": [
+            "names": [
                 "foreground_left",
                 "foreground_right"
             ],

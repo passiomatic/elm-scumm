@@ -1,12 +1,12 @@
 module Test.Engine.Trigger exposing (suite)
 
 {-| Triggers (`design/Triggers.md`): arming and crossing detection
-(`Engine.Trigger`), the `Scene.disable_trigger` native, and the Zak-side
-dispatch (`_on_trigger`, `Delores/SystemHelpers.zak`).
+(`Engine.Trigger`), the `Scene.disable_trigger` native, and running a
+trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`).
 
 The scene is a small stand-in for MainStreet, with the object ids
-`DefineHelpersFixture.seedScenes` gives it, and the player in it:
-  - `fireHydrantTrigger` (3200): a trigger with `trigger_enter` and `once`;
+`DefineHelpersFixture.testGame` gives it, and the player in it:
+  - `fireHydrantTrigger` (3200): a trigger with `trigger_enter`;
   - `gasOffTrigger` (3201): a trigger with `trigger_leave`;
   - `cricketsArea1` (3202): a trigger with no code;
   - `fireHydrant` (3203): an ordinary object that happens to have a
@@ -20,7 +20,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Game exposing (Game)
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
@@ -43,7 +43,6 @@ let setup = function():
     define_actor("Delores", {})
     define_scene("MainStreet", {
         fireHydrantTrigger = define_object("fireHydrantTrigger", {
-            once = true,
             trigger_enter = function(self, actor):
                 Actor.say_line(actor, self._key)
                 return nil
@@ -76,8 +75,8 @@ world : World Game
 world =
     let
         loaded =
-            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
-                |> DefineHelpersFixture.seedScenes
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+               
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId
     in
@@ -275,31 +274,33 @@ suite =
                         |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
                         |> Expect.equal (Ok [ 3200 ])
             ]
-        , describe "_on_trigger(trigger, actor, entered)"
-            [ test "entering runs trigger_enter with the trigger as self; a once trigger is disabled first" <|
+        , describe "Trigger.runCrossing: the trigger's own trigger_enter / trigger_leave" <|
+            let
+                cross crossing =
+                    case Dict.get 1000 (Zak.game world).actors of
+                        Just delores ->
+                            Trigger.runCrossing mainStreetId (Dict.union actors (Zak.game world).actors) delores crossing world
+
+                        Nothing ->
+                            Debug.todo "no Delores"
+            in
+            [ test "walking in runs trigger_enter, with the trigger as self and the actor as its argument" <|
                 \_ ->
-                    afterRun "_on_trigger(MainStreet.fireHydrantTrigger, Delores, true)"
-                        |> Expect.equal (Ok ( [ 3201 ], [ ( 1000, "fireHydrantTrigger" ) ] ))
-            , test "a missing callback does nothing" <|
+                    lines (cross (Entered 3200))
+                        |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
+            , test "a trigger without the method does nothing" <|
                 \_ ->
-                    afterRun "_on_trigger(MainStreet.gasOffTrigger, Delores, true)"
-                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
-            , test "run as a thread, as the engine does, trigger_leave can wait: nothing is said until the wait ends" <|
+                    ( cross (Entered 3201) == world, cross (Left 3200) == world )
+                        |> Expect.equal ( True, True )
+            , test "it runs as a thread the scene owns: trigger_leave can wait, and nothing is said until the wait ends" <|
                 \_ ->
                     let
-                        trigger =
-                            Zak.getGlobal "MainStreet" world |> Maybe.andThen (\scene -> Zak.getField "gasOffTrigger" scene world)
+                        started =
+                            cross (Left 3201)
                     in
-                    case ( trigger, Zak.getGlobal "Delores" world ) of
-                        ( Just triggerValue, Just delores ) ->
-                            let
-                                started =
-                                    Engine.startGlobalThread (Engine.sceneThreadsOwner mainStreetId) "_on_trigger" [ triggerValue, delores, Bool False ] world
-                            in
-                            ( lines started, Zak.tick 1 started |> Tuple.second |> lines )
-                                |> Expect.equal ( [], [ ( 1000, "Gas off." ) ] )
-
-                        _ ->
-                            Expect.fail "setup failed"
+                    ( ( lines started, Zak.hasThreads (Engine.sceneThreadsOwner mainStreetId) started )
+                    , Zak.tick 1 started |> Tuple.second |> lines
+                    )
+                        |> Expect.equal ( ( [], True ), [ ( 1000, "Gas off." ) ] )
             ]
         ]

@@ -75,7 +75,7 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
   "actor": "Delores",
   "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "direction": "Left", "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
-  "scenes": { "Bathroom": { "hiddenLayers": [], "hiddenWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
+  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
   "zak": {
     "hired_lenore_state": 1,
     "_inventory": { "Delores": [ { "$ref": ["Items", "glass"] } ] },
@@ -103,13 +103,13 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 |---|---|
 | Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
 | Each character, too | `sceneId`, as a scene name |
-| Each scene | `hiddenLayers`, `hiddenWalkboxes`, `lighting.ambient`, which lights are on |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
 | Yacks (once yacks exist) | the once-flags; see "Yacks" below |
 
 **Not saved**, because the boot or the scene entry rebuilds it:
 - `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
-- `walkRegions`, rebuilt from `hiddenWalkboxes`;
+- `walkRegions`, rebuilt from `disabledWalkboxes`;
 - the camera, which centers on the actor;
 - `triggers`, rearmed on every entry (`Trigger.arm`). This also means `Scene.disable_trigger` doesn't survive leaving the scene today, which looks like a separate bug;
 - `fx` and `sounds`. Music comes back from the scene's `enter`, as in TWP;
@@ -128,7 +128,6 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
   - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
   - Breadth-first gives each table its shortest path, so an actor is written at `Delores` and an object at `Diner.door`, not somewhere deep inside the inventory.
 - **`_id`, `_key` and `_scene_id`** are skipped: they're stamped by the engine and always come from the boot. Other `_` fields are saved, because in Zak `_` means "private to the game" (`_inventory`, `_once_checks`), not "owned by the engine" as in TWP.
-- **The engine-seeded `_scenes` global** is skipped.
 
 **Loading** runs in two passes over the freshly booted world.
 
@@ -146,17 +145,17 @@ If a reference would replace a table that the engine holds in a `zakBehavior`, t
 
 ### Yacks
 
-Yacks aren't built yet (`design/Yack.md`), but a save must keep what they remember. A yack has three kinds of state, and each one is saved differently.
+A save must keep what the yacks remember (`design/Yack.md`). A yack has three kinds of state, and each one is saved differently.
 
 **Once-flags (`[once]`, `[showonce]`, `[onceever]`, `[showonceever]`) are saved.** Without them, a reload offers every used-up choice again.
 - TWP saves them under `dialog`, one string key per flag: the mode, the dialog name, the source line and the actor key, e.g. `#ChetAgentStreetDialog14reyes` (`savegame.cpp:884-903`, 528-546).
-- Following "engine features in Elm", they'd be typed engine state in `Game`, saved by `Engine.SaveGame` in their own `yacks` section of the file. They wouldn't be a Zak global.
-- **The key must survive edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it. Most Delores choices carry a text id (`SAY(12006, "…")`), which is stable. So the proposed key is: the mode, the dialog name, the text id, and the actor's name for the per-actor modes. A choice without a text id would fall back to its label plus its position in that label.
-- This is a constraint on the yack design (recorded in `design/Yack.md`, section 7).
+- Ours are typed engine state in `Game`, not a Zak global: `Conversation.onceFlags` (`Engine.Conversation`), for `Engine.SaveGame` to save in its own `yacks` section of the file. Only `[once]` and `[showonce]` exist; no yack uses the `ever` modes.
+- **The key survives edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it, and our files have no text ids (`SAY(12006, …)` is plain text). So the key is the yack's name, the actor's name, and the statement's label and position in that label (`Conversation.OnceKey`): editing a yack only moves the flags of the label edited.
+- Not saved yet: `Engine.SaveGame` doesn't capture them.
 
 **`[temponce]` flags are not saved,** as in TWP (`savegame.cpp:909`). They last one conversation.
 
-**`YACK(name)` variables** (`YACK(a_who_counter) <- 0`) are data the scripts set and test. If they live in a Zak table, the Zak walk saves them with everything else. If the yack runtime keeps them in Elm, they go in the `yacks` section next to the once-flags.
+**`YACK(name)` variables** (`YACK(a_who_counter) <- 0`) are data the scripts set and test. Ours are plain Zak globals (`Delores/Globals.zak`), so the Zak walk saves them with everything else.
 
 **A running yack is not saved** (settled). Like a thread, it holds a position inside a dialog and maybe a waiting code block, so saving is refused while one is running, as while input is off.
 
@@ -206,7 +205,7 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
 1. **`Engine.SaveGame`, engine data only. Done.**
    - `src/SaveGame.elm` became `Engine.SaveGame`. Its id-keyed actors, its skipping of actors with no scene, and its unused `thumbnailUrl` are gone.
    - It exposes `capture`, `apply` (which returns warnings), `encode` and `decode` (which refuses another `format`). `SaveGame` is opaque.
-   - `Scene.setHiddenWalkboxes` now holds the walk-region rebuild, which `Scene.setWalkboxVisible` uses too.
+   - `Scene.rebuildWalkRegions` now holds the walk-region rebuild, which `Scene.enableWalkbox` uses too.
    - Tests (`tests/Test/Engine/SaveGame.elm`):
      - a played game comes back exactly;
      - `star1` in two scenes;

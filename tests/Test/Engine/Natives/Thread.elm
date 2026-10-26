@@ -3,7 +3,8 @@ module Test.Engine.Natives.Thread exposing (suite)
 import Engine
 import Engine.Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Expect
 import Test exposing (Test, describe, test)
@@ -16,8 +17,8 @@ from `DefineHelpersFixture`.
 -}
 worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
-    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ ThreadNatives.natives)
-        |> DefineHelpersFixture.seedScenes
+    Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ ThreadNatives.natives)
+       
         |> DefineHelpersFixture.loadHelpers
 
 

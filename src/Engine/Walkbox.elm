@@ -5,7 +5,7 @@ module Engine.Walkbox exposing
     , containsAny
     , containsAnyStrictly
     , clampToWalkable
-    , visible
+    , enabled
     , edges
     , closestPointOnSegment
     )
@@ -176,18 +176,18 @@ clampToWalkable point walkboxes =
             |> Maybe.withDefault point
 
 
-{-| Filters out any walkbox whose `name` is in `hidden`: the walkboxes a
-scene's walk regions are built from (`Engine.Scene.setWalkboxVisible`,
-`Scene.set_walkbox_visible`). A nameless walkbox can never be hidden --
+{-| Filters out any walkbox whose `name` is in `disabled`: the walkboxes a
+scene's walk regions are built from (`Engine.Scene.enableWalkbox`,
+`Scene.set_walkbox_enabled`). A nameless walkbox can never be disabled --
 there's nothing a script could name it with.
 -}
-visible : Set String -> List Walkbox -> List Walkbox
-visible hidden walkboxes =
+enabled : Set String -> List Walkbox -> List Walkbox
+enabled disabled walkboxes =
     List.filter
         (\walkbox ->
             case walkbox.name of
                 Just name ->
-                    not (Set.member name hidden)
+                    not (Set.member name disabled)
 
                 Nothing ->
                     True

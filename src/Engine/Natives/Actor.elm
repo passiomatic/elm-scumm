@@ -13,7 +13,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict
 import Ease exposing (Easing)
-import Engine exposing (SceneId)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Direction as Direction exposing (Direction)
@@ -29,10 +29,12 @@ natives : List ( String, Zak.Native Game )
 natives =
     [ ( "Actor"
       , Zak.nativeTable
-            [ ( "walk_to", Zak.nativeFunction walkTo )
+            [ ( "define", Zak.nativeFunction define )
+            , ( "walk_to", Zak.nativeFunction walkTo )
             , ( "walk_forward", Zak.nativeFunction walkForward )
             , ( "stop_walking", Zak.nativeFunction stopWalking )
             , ( "place_at", Zak.nativeFunction placeAt )
+            , ( "remove", Zak.nativeFunction remove )
             , ( "say_line", Zak.nativeFunction sayLine )
             , ( "shut_up", Zak.nativeFunction shutUp )
             , ( "play_animation", Zak.nativeFunction playAnimation )
@@ -67,6 +69,60 @@ natives =
             ]
       )
     ]
+
+
+
+-- DEFINITION
+
+
+{-| `Actor.define(name, table)`, TWP's `createActor`: puts a new
+character in the game, with `table` as its own, stamps its id (`_id`) and
+name (`_key`) on the table, and binds `name` as a global. Gives the table
+back.
+
+The character is in the game from then on, so whatever the script does to
+it next acts on the game. Delores's `define_actor`
+(`Delores/ActorHelpers.zak`) calls it before anything else it does to the
+character.
+-}
+define : List Value -> World Game -> Result Problem ( Value, World Game )
+define args world =
+    case args of
+        [ String name, (Table _) as table ] ->
+            let
+                id =
+                    nextCharacterId (Zak.game world)
+            in
+            Ok
+                ( table
+                , world
+                    |> Zak.setField "_id" (Engine.idValue id) table
+                    |> Zak.setField "_key" (String name) table
+                    |> Zak.setGlobal name table
+                    |> Zak.updateGame (\game -> { game | actors = Dict.insert id (Actor.make id name |> Actor.setZakBehavior table) game.actors })
+                )
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Characters are numbered from `Engine.firstCharacterId`, in the order
+they're defined, as TWP's `newActorId` numbers them: the one after the
+last character in the game.
+-}
+nextCharacterId : Game -> ActorId
+nextCharacterId game =
+    Dict.keys game.actors
+        |> List.filter Engine.isCharacter
+        |> List.maximum
+        |> Maybe.map ((+) 1)
+        |> Maybe.withDefault Engine.firstCharacterId
 
 
 
@@ -799,6 +855,22 @@ placeAt args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.remove(actor)`, DeloresDev's `actorAt(actor, Void, ...)`: takes
+`actor` out of its scene, into none, where it is before anything places
+it, and stops it walking. It's no longer drawn, clicked or `in_scene`,
+until `Actor.place_at` puts it back. DeloresDev's `Void` is an empty room
+it parks actors in; here there's no room to name.
+-}
+remove : List Value -> World Game -> Result Problem ( Value, World Game )
+remove args world =
+    case args of
+        [ actorValue ] ->
+            actOn world actorValue (\subject -> Ok (update subject (\removed -> { removed | sceneId = Nothing } |> Motor.stopWalking) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `place_at`'s actor entering the current scene from elsewhere

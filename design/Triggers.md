@@ -120,13 +120,13 @@ Counted over `Scripts/` in DeloresDev:
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
-  - `_add_undefined_object` (`Delores/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
-- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
+  - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
+- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable`, `update`, and `runCrossing`, which runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Main`:**
   - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
-  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing.
+  - the `updateTriggers` frame step runs after `applyChanges` and runs each crossing (`Trigger.runCrossing`).
 - **`Scene.disable_trigger(trigger)`** (`src/Engine/Natives/Scene.elm`) disables it in the game at once. There's no `enable_trigger` until re-enabling is decided.
-- **`_on_trigger`** in `Delores/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
+- **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
 
@@ -146,7 +146,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
 - **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
-- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
+- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `Game.on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.

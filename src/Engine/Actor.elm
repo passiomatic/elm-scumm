@@ -398,9 +398,9 @@ setZakBehavior value actor =
 
 
 {-| A character entering the scene `sceneId`, the current one: calls the
-Zak global `_on_enter_actor(self)` (`Delores/SystemHelpers.zak`, DeloresDev's
-`_enterActor`), which starts its blinking. It runs as a thread the scene
-owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
+game's `Game.on_actor_entered(self)`, if it set one (DeloresDev's
+`_enterActor`, TWP's `actorEnter`); Delores's starts the actor blinking.
+It runs as a thread the scene owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
 is left, and starts again on the next entry. Objects belong to their
 scene and don't enter, and an actor with no Zak table changes nothing.
 
@@ -413,7 +413,7 @@ runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
             if Engine.isCharacter actor.id then
-                Engine.startGlobalThread (Engine.sceneThreadsOwner sceneId) "_on_enter_actor" [ selfValue ] world
+                Engine.startHandler (Engine.sceneThreadsOwner sceneId) "Game" "on_actor_entered" [ selfValue ] world
 
             else
                 world
@@ -538,8 +538,8 @@ walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
 but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
 sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
 in the game *before* the boot scripts run, `define_scene` attaches each
-`define_object` it holds to its object by id (`Engine.Natives.System`'s
-`_attach_scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
+`define_object` it holds to its object by id (`Scene.define`,
+`Engine.Natives.Scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 
 Allocates the objects' ids: `nextId` onward, in file order, returning the
@@ -637,18 +637,8 @@ rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
 to read a zOrder off).
 
 `interactive = (object.kind == Scene.Default)`, not `object.hotspot /=
-Nothing` -- the two agree for `Prop`/`Spot` (neither ever carries a
-`hotspot` at all, per `ObjectKind`'s own field table) but *not* for
-`Trigger`: it does carry a `hotspot`, yet per `ObjectKind`'s own doc
-(grounded in `Overview.md`/`engines/twp`) that's "invisible zone objects
-used for camera/logic triggers," not a player-clickable verb hotspot --
-hotspot-presence alone would have wrongly made a `Trigger` object
-interactive the first time one gets ported (no `Diner.json` object is
-`Trigger` today, so this was latent, not yet observed live). `Default`
-is the only kind `Overview.md` itself calls "fully interactive (verbs,
-animations)," so this is the one place `objectActor` does branch on
-`object.kind` on purpose, unlike `Engine.Scene`'s own rendering logic,
-which never reads `kind` at all.
+Nothing`: a `Trigger` has a hotspot too, but it's a zone the player
+walks into, not something to click (see `Engine.Scene.ObjectKind`).
 
 **No Y-flip happens here anymore.** `object.position`/`.hotspot`/
 `.usePosition` used to be authored "floor-up" (height above the floor,
@@ -1032,19 +1022,19 @@ renderScale scale actor =
     frame's own offset (`Engine.Animation.offsetAt`);
   - every sprite shares the same placement: mirrored when the actor faces
     left (scene objects always face right), and scaled by `renderScale`
-    around `pivot`.
+    around `anchor`.
 
 `[]` for an actor showing nothing (`actor.animation` is `Nothing`), or
 when the name doesn't resolve to one of its animations.
 
 `scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
-`actorEntities`, `Engine.Scene.scaleAt`), and `pivot` the point it scales
-around: the anchor-adjusted "feet" (`Actor.absAnchor`), not
+`actorEntities`, `Engine.Scene.scaleAt`), and `anchor` the point it scales
+around: the actor's anchor in the scene (`absAnchor`, its feet), not
 `actor.position`, the sprite's own center, or a scaled actor's feet
 visibly detach from the ground (see `Engine.Sprite.toEntity`).
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
+toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor actor =
     case actor.animation of
         Nothing ->
             -- Nothing to show: a trigger, a spot, a hotspot-only object, or
@@ -1060,14 +1050,14 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
                 flipped =
                     direction == Left
 
-                -- `offset` moves the whole sprite, the pivot it scales
+                -- `offset` moves the whole sprite, the anchor it scales
                 -- around included.
                 sprite zOrder position frameName =
                     SpriteSheet.frame frameName costumeAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add pivot actor.offset) (renderScale scale actor) flipped geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add anchor actor.offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 

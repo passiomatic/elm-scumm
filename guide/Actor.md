@@ -1,6 +1,6 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `define_actor` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
 
 Most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) calls the matching wait from the [Thread](Thread.md) page: `Thread.wait_while_walking`, `Thread.wait_while_talking`, or `Thread.wait_while_animating`.
 
@@ -17,6 +17,20 @@ A few conventions hold for the whole page:
 - A **position** is a `{ x, y }` table in scene pixels, with `y` growing downward. A character's position is where its feet are.
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
+
+## Actor.define(name, table)
+
+Adds a new character to the game, with `table` as its own, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+
+```
+Actor.define("Cook", {
+    talk_color = "#c69c6dff",
+    default_costume = "CookAnimation"
+})
+Actor.place_at(Cook, Kitchen, Kitchen.stove)
+```
+
+A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
 
 ## Actor.select(actor)
 
@@ -47,6 +61,14 @@ The actor's direction is left as it was when `target` is a position.
 ```
 Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
 Actor.place_at(Guard, Lobby, { x = 210, y = 140 })
+```
+
+## Actor.remove(actor)
+
+Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place_at` puts it somewhere again.
+
+```
+Actor.remove(Guard)   # gone on his break
 ```
 
 ## Actor.in_scene(actor, scene)

@@ -9,7 +9,7 @@
     "sheet": "AStreet",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground_left",
                 "foreground_right"
             ],
@@ -17,14 +17,14 @@
             "zOrder": -2
         },
         {
-            "name": [
+            "names": [
                 "sky"
             ],
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "name": [
+            "names": [
                 "hills_left",
                 "hills_right"
             ],

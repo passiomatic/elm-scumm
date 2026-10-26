@@ -1,0 +1,83 @@
+# The Coroner, in his office. Ported from DeloresDev's
+# `Scripts/Yacks/Coroner.yack`, without its `init` label: its
+# `a_who_counter`, `asked_for_coroner_time` and `told_coroner_time` are in
+# `Globals.zak`. His talk-to starts it (`Actors.zak`). Once the Sheriff
+# has asked for him (`Yacks/Sheriff.yack`), telling him sends him over to
+# the SheriffsOffice.
+#
+# Changed from DeloresDev's: the walk-out's first line, a `// TESTING`
+# re-set of `asked_for_coroner_time`, is dropped (it's already set), and
+# the `done` label, which only exits, is gone.
+#
+# Not ported: `actorFastWalk`, so he walks out at his usual speed
+# (`design/Unimplemented.md`).
+
+=== start ===
+Delores: "Hi Coroner!"
+Coroner: "Hello-a-who Delores."
+
+=== main ===
+1 "When did you start adding 'a-who' after everything?" -> a_who [once]
+1 "Right there! You just did it again!" -> a_who [a_who_counter == 1] [showonce]
+1 "Whatever-a-who." -> a_who [a_who_counter == 2] [showonce]
+1 "You and the Sheriff should form a comedy team." -> comedy_team [a_who_counter == 3] [showonce]
+2 "Not a lot of deaths in Thimbleweed Park, are there?" -> deaths
+3 "Did I read about someone named Boris being murdered?" -> boris [has_heard_about("boris")]
+4 "Sheriff wants to see you." -> sheriff [once] [asked_for_coroner_time != 0]
+4 "Sheriff wants to see you again." -> sheriff [asked_for_coroner_time != 0]
+5 "Got to run... bye." -> exit
+
+=== deaths ===
+Coroner: "Not really."
+Coroner: "I'm not sure why I still have a job." [once]
+-> main
+
+=== a_who ===
+Coroner: "I don't understand-a-who what you're talking about!" [a_who_counter == 0]
+Coroner: "Have you been drinking formaldehyde? Trust me, just say-no-a-who." [a_who_counter == 1]
+Coroner: "Hey, the 'a-who' bit is mine!" [a_who_counter == 2]
+Delores: "Ha! Got ya!" [a_who_counter == 2]
+{ a_who_counter = a_who_counter + 1 }
+-> main
+
+=== comedy_team ===
+Delores: "You two could open for Ransome the Clown."
+Coroner: "I'll talk to him-a-who about it."
+Coroner: "I have some great material about extracting a brain."
+Delores: "I bet you do."
+-> main
+
+=== boris ===
+Coroner: "What-a-who!"
+Coroner: "Where did you read that? We've never had a murder in Thimbleweed Park, and I don't know anyone named Boris."
+
+parrot off
+1 "I read it in your confidential coroner files." -> rumor
+2 "I read it in that trash-rag the Nickel News." -> rumor
+3 "I read it on an on-line BBS." -> rumor
+
+=== rumor ===
+Delores: "I don't know. I can't remember."
+parrot on
+-> main
+
+=== sheriff ===
+Coroner: "Really? Me-a-who? That's exciting."
+waitfor Coroner
+{
+    # He leaves through his door into CityHall and on into the
+    # SheriffsOffice, where its `enter` picks him up.
+    Thread.with_input_off(function():
+        Actor.walk_to(Coroner, CoronersOffice.door)
+        Thread.wait_for(0.5)
+        Actor.face(Delores, LEFT)
+        Thread.wait_while_walking(Coroner)
+        Actor.place_at(Coroner, SheriffsOffice, SheriffsOffice.coronerSpot)
+        Sound.play(Sounds.door_open)
+        Thread.wait_for(0.5)
+        Sound.play(Sounds.door_close)
+        told_coroner_time = Game.time()
+        return nil
+    end)
+}
+-> exit

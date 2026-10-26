@@ -19,8 +19,8 @@ module Engine.Scene exposing
     , setLayerVisible
     , layerWarning
     , shownLayerMeshes
-    , setHiddenWalkboxes
-    , setWalkboxVisible
+    , rebuildWalkRegions
+    , enableWalkbox
     , walkboxWarning
     , setZakBehavior
     , void
@@ -123,15 +123,9 @@ over:**
     with a second interaction angle, e.g. `wallClock`) are still
     `.wimpy`-style arrays, left unconverted — nothing decodes them yet,
     so there was nothing to gain by converting them ahead of need.
-  - **Resolved:** `objects[].kind` (`ObjectEntry`, below) is no longer
-    decoded from _presence_ of `prop`/`spot`/`trigger` — `.wimpy`/`Bank.wimpy`
-    and the real `engines/twp` engine do encode it that way (see
-    `ObjectKind`'s own doc for that evidence, still accurate about the
-    _source_ format), but `Bank.json` was changed to encode `kind` as one
-    explicit field instead (`"kind": "Prop"`, etc.), the same
-    `Codec.enum Codec.string [...]` pattern `Engine.Direction.codec`
-    already uses — so `objectEntryCodec` is now an ordinary `Codec.object`
-    composition too, no hand-built `Codec.build` needed.
+  - **Resolved:** `objects[].kind` is one explicit field (`"kind":
+    "Prop"`), where `.wimpy` marks an object with a `prop`, `spot` or
+    `trigger` key (see `ObjectKind`).
 
 `layers[].zOrder` (renamed here from `zsort`, matching the JSON's own
 field name) is the one place a JSON key and an Elm field name were still
@@ -144,8 +138,8 @@ to decode from directly.
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
 instead of a separate bridge type — `define_scene` then attaches each
-`define_object` it holds to its object by id (`Engine.Natives.System`'s
-`_attach_scene`).
+`define_object` it holds to its object by id (`Scene.define`,
+`Engine.Natives.Scene`).
 
 -}
 
@@ -171,7 +165,7 @@ import Math.Vector2 as V2
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (LogLevel(..), Value(..), World)
+import Zak exposing (Value(..), World)
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -206,10 +200,10 @@ type alias Scene =
     , scalingTriggers : List ScalingTrigger
     , walkboxes : List Walkbox
 
-    {- The shown walkboxes' regions and visibility graphs
+    {- The enabled walkboxes' regions and visibility graphs
        (`Engine.Pathfinding.regions`), for every walk in this scene to
-       reuse. Built when the scene loads, and again only when its hidden
-       walkboxes change (`setHiddenWalkboxes`).
+       reuse. Built when the scene loads, and again only when its disabled
+       walkboxes change (`rebuildWalkRegions`).
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
@@ -220,11 +214,11 @@ type alias Scene =
     -}
     , hiddenLayers : Set Int
 
-    {- The walkboxes a script has hidden (`Scene.set_walkbox_visible`), by
-       name (`Walkbox.name`). Runtime state, not in the scene's file: every
-       walkbox starts shown.
+    {- The walkboxes a script has disabled (`Scene.set_walkbox_enabled`),
+       by name (`Walkbox.name`). Runtime state, not in the scene's file:
+       every walkbox starts enabled.
     -}
-    , hiddenWalkboxes : Set String
+    , disabledWalkboxes : Set String
     }
 
 
@@ -243,104 +237,33 @@ rather than a codec that has to accept either a bare string or an
 array.
 -}
 type alias LayerEntry =
-    { name : List String
+    { names : List String
     , parallax : Vec2
     , zOrder : Int
     }
 
 
-{-| What kind of thing one `objects[]` entry is — one field of
-`ObjectEntry`, below. Grounded in
-`.wimpy`'s own real classification, not invented: `design/DeloresDev
-Engine Overview.md`'s synthesized data-model table names this exact set
-— _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
-`Delores/Bank.wimpy`/`Bank.json` has real, concrete examples of each
-(`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
-`leatherChair` are `prop: 1`; most others are the default `Default` case).
+{-| What one `objects[]` entry is, as `.wimpy` sorts objects: a `prop`,
+`spot` or `trigger` key, or none of them (`Default`). TWP has the same
+four (`ObjectType` in `engines/twp/object.h`).
 
-**Confirmed exactly, not just plausible, against the real, related
-ScummVM `engines/twp` engine** (a modern, open-source reimplementation of
-the actual Thimbleweed Park engine — same lineage as DeloresDev, per the
-user, using Squirrel directly rather than Dinky): `engines/twp/object.h`
-has `enum ObjectType { otNone, otProp, otSpot, otTrigger };`, populated by
-`engines/twp/room.cpp`'s `toObjectType`, which reads the identical
-`prop`/`spot`/`trigger` wimpy JSON keys used here. Byte-for-byte the same
-four-way split, from the actual engine source, not a documentation
-paraphrase — see `design/Engine Implementation.md`'s "Cross-checking
-against a real, related engine" section for the full citation and the
-important caveat that engine uses a different verb-selection UI than
-DeloresDev's.
+  - `Default`: something the player can click (`Engine.Actor.objectActor`
+    makes it interactive).
+  - `Prop`: art drawn in the scene, never clickable.
+  - `Trigger`: an invisible zone, its hotspot, that scripts react to when
+    the player walks in or out (`Engine.Trigger.arm` arms it, as
+    DeloresDev's `_enterObject` arms only `OBJECT_TRIGGER` objects).
+  - `Spot`: a place scripts send actors to, facing a given way.
 
-**This is evidence about the _source_ format, not about our own
-`Bank.json` any more.** `.wimpy`/`Bank.wimpy`/`engines/twp` all really do
-encode this via presence of separate `prop`/`spot`/`trigger` keys — but
-`Bank.json` itself was changed to encode `kind` as one explicit field
-instead (`"kind": "Prop"`, etc., decoded by `objectKindCodec`, below),
-the same `Codec.enum Codec.string [...]` reshaping `Engine.Direction.codec`
-already does — matching this module's own established pattern of
-reshaping `Bank.json` away from `.wimpy`'s raw syntax (`size`/
-`objects[].position` got the same treatment, see this module's own doc
-above) rather than keeping a presence-based decoder just because that's
-how the source data looked.
+The game reads it only for those two, clicking and arming; the rest is
+for `Tools.SceneStudio`. The fields each kind has, across every Delores
+scene:
 
-This is **not** a capability/flag system — an object is one of these four
-kinds, not some combination of them, matching how `Overview.md` itself
-describes each as mutually exclusive rather than combinable:
-
-  - `Default` — the default: has a real `hotspot` (clickable area) and is
-    fully interactive (verbs, animations). DeloresDev's own table names
-    this case "hotspot," but that name is misleading here: `Trigger`
-    carries a `hotspot` field too (see the table below), so `hotspot` isn't
-    a distinguishing feature of this one variant — named for what it
-    structurally is (the fallback case when no `prop`/`spot`/`trigger` key
-    is present), not for the field it happens to share with `Trigger`.
-  - `Prop` (`prop: 1`) — _"purely decorative (non-interactive) layered
-    art, no hotspot"_ (`Overview.md:86`).
-  - `Trigger` (`trigger: 1`) — _"invisible zone objects used for
-    camera/logic triggers"_ (`Overview.md:87-89`).
-  - `Spot` (`spot: 1`) — _"named walk-to positions actors are moved to
-    programmatically"_ (`Overview.md:90-92`), no rendering at all.
-
-**Which position-ish fields each kind actually carries, verified by
-cross-tabulating all 44 objects in `Delores/Bank.json` against their
-real fields** (not assumed from the prose above alone):
-
-    Kind      position  usePosition  hotspot  useDirection  zOrder
-    Default      x           x          x           x           x
-    Trigger      x           x          x           x           x
-    Prop         x           -          -           -           x
-    Spot         x           -          -           x           -
-
-Two things worth knowing before ever writing the decoder for this:
-
-  - **`Spot` is not position-only** — every one of the 15 `spot: 1`
-    objects also has `useDirection` (a spot is somewhere an actor gets
-    walked to and must face a particular way once there — the same
-    reason `Default`/`Trigger` need a direction; `Prop`, which nothing
-    ever interacts with, needs none at all).
-  - **`Default` and `Trigger` are field-shape-identical** — same
-    position/usePosition/hotspot/useDirection fields either way. The
-    _only_ thing distinguishing them is `kind` itself, not any other
-    field's presence (`Bank.json` has exactly one `Trigger` object,
-    `triggerTest` — this is a single data point, not a confirmed rule, if
-    another scene file ever gets ported).
-  - **`zOrder` tracks render-ability, not the position-ish split above**:
-    every one of the 26 `Default`/`Trigger`/`Prop` objects has it (13/13,
-    1/1, 12/12), and none of the 18 `Spot` objects do — consistent with
-    `Spot`'s own doc, below, that a spot has _"no rendering at all"_ and
-    so has nothing to depth-sort against the scene's `background`/`layers`
-    (whose own `LayerEntry.zOrder`, above, is a depth-sort value too, but
-    on a different numeric convention — confirmed live, not assumed:
-    real object `zOrder`s are large positives (`44`-`168`), real layer
-    `zOrder`s are small and can be negative (`-2`..`2`), and `SceneStudio`
-    needs a *different* CSS-`z-index` mapping for each, not one shared
-    formula — see its own `viewObject`/`zIndexFor` doc for why).
-
-Explicitly **not** modeling a `door_verbs`-style capability flag here (see
-`design/Engine Implementation.md`'s "Verbs" section) — that turned out to
-be a one-time, construction-time convenience that pre-populates ordinary
-`verb_*` fields, not a persistent trait an object carries, so it doesn't
-belong in a _kind_ classification like this one at all.
+    Kind      hotspot  usePosition  useDirection  zOrder  animations
+    Default      x          x            x           x       some
+    Trigger      x          x            x           x        -
+    Prop         -          -            -           x       most
+    Spot         -          -            x           -        -
 
 -}
 type ObjectKind
@@ -354,9 +277,8 @@ type ObjectKind
 scene-assembly step (merging this against a Zak-defined scene's own
 behavior tables by name) needs: `kind`, position, the use-position/
 direction pair, and `zOrder` (for depth-sorting against `Scene.layers`'
-own `LayerEntry.zOrder`), each present exactly when the `kind` has them
-(see `ObjectKind`'s own doc for exactly which kinds carry which of
-these, verified against real data).
+own `LayerEntry.zOrder`), each present only for the kinds that have them
+(see `ObjectKind`).
 
 **`animations` reuses `Engine.Animation.Animation` directly, rather than
 a smaller, bespoke type** — see this module's own doc for why that's a
@@ -432,7 +354,7 @@ they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(`Engine.Natives.System`'s `_attach_scene`).
+(`Scene.define`, `Engine.Natives.Scene`).
 -}
 codec : Codec Scene
 codec =
@@ -453,7 +375,7 @@ codec =
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
             , hiddenLayers = Set.empty
-            , hiddenWalkboxes = Set.empty
+            , disabledWalkboxes = Set.empty
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
@@ -476,7 +398,7 @@ codec =
 layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
-        |> Codec.field "name" .name (Codec.list Codec.string)
+        |> Codec.field "names" .names (Codec.list Codec.string)
         |> Codec.field "parallax" .parallax parallaxCodec
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject
@@ -506,16 +428,13 @@ parallaxCodec =
         )
 
 
-{-| Still an ordinary `Codec.object` composition — `kind` is one explicit
-JSON field (see this module's own doc and `objectKindCodec`, below), so
-every field here fits `Codec.field`/`Codec.optionalField` directly.
-`Codec.optionalField` (confirmed against the installed `elm-codec`
+{-| `Codec.optionalField` (confirmed against the installed `elm-codec`
 source, not just assumed from its name) decodes a missing field to
 `Nothing` and _fails_ if the field is present but malformed — unlike the
 deprecated `Codec.maybeField`, which silently swallows a malformed value
 into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
 `useDirection`, which are genuinely absent (not `null`) for the kinds
-that don't carry them.
+that don't have them.
 
 A lambda constructor instead of `ObjectEntry` directly, because
 `Codec.optionalField`'s `Maybe (List Animation)` is unwrapped to
@@ -559,9 +478,7 @@ pairCodec =
             (\v -> [ v.x, v.y ])
 
 
-{-| `"Default"`/`"Prop"`/`"Trigger"`/`"Spot"`, matching each constructor's
-own name — the same `Codec.enum Codec.string [...]` pattern
-`Engine.Direction.codec` already uses, not a bespoke encoding.
+{-| Each kind written as its constructor's name (`"Prop"`).
 -}
 objectKindCodec : Codec ObjectKind
 objectKindCodec =
@@ -603,7 +520,7 @@ isVoid scene =
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
-stays `Nothing` until `setZakBehavior` (`_attach_scene`, matching a
+stays `Nothing` until `setZakBehavior` (`Scene.define`, matching a
 `define_scene` table by id) sets it -- the decoder
 (`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
@@ -625,7 +542,7 @@ make name =
     , walkRegions = []
     , zakBehavior = Nothing
     , hiddenLayers = Set.empty
-    , hiddenWalkboxes = Set.empty
+    , disabledWalkboxes = Set.empty
     }
 
 
@@ -637,87 +554,79 @@ defaultHeight =
 
 
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
-role `Actor.setZakBehavior` plays for actors -- `runEnter` hands it to
-`_on_enter_scene`, which runs its `"enter"`, and `runExit` tries its
-`"exit"`.
+role `Actor.setZakBehavior` plays for actors -- `runEnter` and `runExit`
+call its `"enter"` and `"exit"`.
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Enters this scene: calls the Zak global `_on_enter_scene(self,
-from_door)` (`Delores/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
-starts the scene's music and ambience and then runs its own `enter` hook,
-if it has one. `from_door` is always `nil` for now. It runs as a thread
-the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
-it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
-when the scene is left. A scene with no Zak table changes nothing.
+{-| Enters this scene, as TWP's `enterRoom` (`engines/twp/twp.cpp:1651-1665`):
+runs the scene's own `enter(self, from_door)`, if it has one, then tells the
+game, with `Game.on_entered_scene(self)` if the game set one (TWP's
+`enteredRoom`). In Delores it starts the scene's music and
+ambience. `from_door` is always `nil` for now.
+
+Both run as threads the scene owns (`Engine.sceneThreadsOwner`), so they
+can wait, and what they start (Dave's cooking, the Alleyway neon) is the
+scene's and stops when the scene is left. A scene with no Zak table
+changes nothing.
 
 What it queues stays queued, in order with the caller's own effects:
 `Scene.enter_from` calls this from inside a script. An error is logged,
-and the world is left as it was.
+and the world is left as that step found it.
 -}
 runEnter : Scene -> World game -> World game
 runEnter scene world =
-    case ( scene.zakBehavior, Zak.getGlobal "_on_enter_scene" world ) of
-        ( Just selfValue, Just fnValue ) ->
-            case Zak.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world of
-                Ok ( _, entered ) ->
-                    entered
+    case scene.zakBehavior of
+        Just selfValue ->
+            world
+                |> runHook "enter" [ selfValue, Nil ] scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
 
-                Err error ->
-                    Zak.log LogError (Zak.errorToString "" error) world
-
-        ( Just _, Nothing ) ->
-            Zak.log LogError "Undefined Zak global: _on_enter_scene" world
-
-        ( Nothing, _ ) ->
+        Nothing ->
             world
 
 
-{-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
-(Dinky's `exit()`), then stops every thread the scene owns -- those
-`exit` started too. `exit` runs as one of the scene's threads, so it ends
-at its first wait: the scene it belongs to is going away. Silently, though,
-where a wait in a plain call is an error: an open issue
-(`design/TWP-like Model.md`, "Open questions").
+{-| Leaves this scene, as TWP's `enterRoom` leaves the old one
+(`engines/twp/twp.cpp:1699-1723`): runs the scene's own `exit(self)`, if
+it has one, then tells the game, with `Game.on_exited_scene(self)` if
+the game set one (TWP's `exitedRoom`), then stops every thread the
+scene owns -- those the two started too.
+
+Both run as the scene's threads, so they end at their first wait: the
+scene they belong to is going away. Silently, though, where a wait in a
+plain call is an error: an open issue (`design/TWP-like Model.md`, "Open
+questions").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.
 -}
 runExit : Scene -> World game -> World game
 runExit scene world =
-    let
-        owner =
-            Engine.sceneThreadsOwner scene.id
+    case scene.zakBehavior of
+        Just selfValue ->
+            world
+                |> runHook "exit" [ selfValue ] scene
+                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
+                |> Zak.stopThreads (Engine.sceneThreadsOwner scene.id)
 
-        exited =
-            case zakHook "exit" scene world of
-                Just ( selfValue, fnValue ) ->
-                    case Zak.startThread owner fnValue [ selfValue ] world of
-                        Ok ( _, world1 ) ->
-                            world1
-
-                        Err error ->
-                            Zak.log LogError (Zak.errorToString "" error) world
-
-                Nothing ->
-                    world
-    in
-    Zak.stopThreads owner exited
+        Nothing ->
+            Zak.stopThreads (Engine.sceneThreadsOwner scene.id) world
 
 
-{-| This scene's Zak table and its hook named `fieldName`, if it has both.
+{-| Starts the scene's own hook named `fieldName`, if its table has one,
+as a thread the scene owns.
 -}
-zakHook : String -> Scene -> World game -> Maybe ( Value, Value )
-zakHook fieldName scene world =
-    scene.zakBehavior
-        |> Maybe.andThen
-            (\selfValue ->
-                Zak.getField fieldName selfValue world
-                    |> Maybe.map (\fnValue -> ( selfValue, fnValue ))
-            )
+runHook : String -> List Value -> Scene -> World game -> World game
+runHook fieldName args scene world =
+    case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
+        Just fnValue ->
+            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue args world
+
+        Nothing ->
+            world
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
@@ -791,46 +700,48 @@ layerWarning layer scene =
             )
 
 
-{-| The scene `id`'s walkbox `name` shows or hides
-(`Scene.set_walkbox_visible`) until a script switches it again, and its
-walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
+{-| The scene `id`'s walkbox `name` is enabled or disabled
+(`Scene.set_walkbox_enabled`) until a script switches it again, and its
+walk regions are rebuilt from the enabled walkboxes, as TWP rebuilds its
 merged walkbox polygon. Walks already under way keep their path, as in
 TWP. Like the layers, it isn't reset when the scene is entered again;
 saves keep it (`Engine.SaveGame`).
 -}
-setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
-setWalkboxVisible id name visible =
+enableWalkbox : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
+enableWalkbox id name enabled =
     updateScene id
         (\scene ->
-            setHiddenWalkboxes
-                (if visible then
-                    Set.remove name scene.hiddenWalkboxes
+            rebuildWalkRegions
+                (if enabled then
+                    Set.remove name scene.disabledWalkboxes
 
                  else
-                    Set.insert name scene.hiddenWalkboxes
+                    Set.insert name scene.disabledWalkboxes
                 )
                 scene
         )
 
 
-{-| `scene` with exactly the walkboxes `hidden` hidden, and its walk regions
-rebuilt from the others. Hiding what's already hidden rebuilds nothing, so
-an `enter` that hides the same walkboxes on every visit costs nothing.
+{-| `scene`'s walk regions rebuilt from its walkboxes but the `disabled`
+ones, which become its disabled walkboxes: a new visibility graph for
+each region (`Engine.Pathfinding.regions`), not cheap. Disabling what's
+already disabled rebuilds nothing, so an `enter` that disables the same
+walkboxes on every visit costs nothing.
 -}
-setHiddenWalkboxes : Set String -> Scene -> Scene
-setHiddenWalkboxes hidden scene =
-    if hidden == scene.hiddenWalkboxes then
+rebuildWalkRegions : Set String -> Scene -> Scene
+rebuildWalkRegions disabled scene =
+    if disabled == scene.disabledWalkboxes then
         scene
 
     else
         { scene
-            | hiddenWalkboxes = hidden
-            , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+            | disabledWalkboxes = disabled
+            , walkRegions = Pathfinding.regions (Engine.Walkbox.enabled disabled scene.walkboxes)
         }
 
 
 {-| A warning for a walkbox name `scene` has none called: most walkboxes
-have no name, and only the named ones can be hidden. `Nothing` when it has
+have no name, and only the named ones can be disabled. `Nothing` when it has
 one.
 -}
 walkboxWarning : String -> Scene -> Maybe String
@@ -1052,7 +963,7 @@ layerMeshes atlas sheet scene =
                 { zOrder = layer.zOrder
                 , sortKey = layerZOrder layer.zOrder
                 , parallax = layer.parallax
-                , mesh = tilesMesh atlas sheet layer.name
+                , mesh = tilesMesh atlas sheet layer.names
                 }
             )
 

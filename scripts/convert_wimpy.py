@@ -77,7 +77,7 @@ def parallax(value):
 def convert_layer(layer):
     return OrderedDict(
         [
-            ("name", names_list(layer["name"])),
+            ("names", names_list(layer["name"])),
             ("parallax", parallax(layer["parallax"])),
             ("zOrder", layer["zsort"]),
         ]

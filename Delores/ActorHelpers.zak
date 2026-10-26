@@ -9,11 +9,10 @@
 #  load it through, matching how the real reference keeps this as ordinary
 #  script content rather than baking it into the engine.
 #
-#  `define_actor` calls the one thing that genuinely can't be Zak:
-#  `_create_actor` (`Engine.Natives.System`), which puts the character in the
-#  game at once, stamps its `_id`, and makes `name` resolvable as a bare
-#  global everywhere else -- so the setters `define_actor` calls next act on
-#  it. Real
+#  `define_actor` builds on `Actor.define` (`Engine.Natives.Actor`), which
+#  puts the character in the game at once, stamps its `_id`, and makes
+#  `name` resolvable as a bare global everywhere else -- so the setters
+#  `define_actor` calls next act on it. Real
 #  DeloresDev source settles that actor *definition* and *creation* are the
 #  same script-level act (`_defineActor` itself calls a real engine native,
 #  `createActor(name, actor, actor?.default_costume)`, right there in the
@@ -62,7 +61,7 @@ let define_actor = function(name, table):
         return nil
     end)
     _check_verbs(actor, name)
-    _create_actor(name, actor)
+    Actor.define(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
     # point(18,70))`) is authored in ITS OWN engine's convention: actor
@@ -99,7 +98,7 @@ end
 # actor waits its own random times, so actors blink apart, where the
 # shipped game blinks them all at once.
 #
-# Started again on every scene entry (`_on_enter_actor`), so the previous
+# Started again on every scene entry (`Game.on_actor_entered`), so the previous
 # loop stops first: one loop per actor.
 let stop_blinking = function(actor):
     if "_blink_thread" in actor:

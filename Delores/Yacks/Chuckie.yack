@@ -1,0 +1,13 @@
+# Chuckie, Lenore's son, on AStreet and, once Lenore has the bank job,
+# in the Bank. Ported from DeloresDev's `Scripts/Yacks/Chuckie.yack`,
+# without its empty `init` label and the `done` label that only exits.
+# His talk-to starts it (`Actors.zak`).
+
+=== start ===
+Chuckie: "Hi Aunt Delores."
+
+Chuckie: "Lenore says we're going camping." [Scene.current() == AStreet]
+Chuckie: "Lenore says someday we'll have money again." [Scene.current() == Bank]
+
+Delores: "That's nice."
+-> exit

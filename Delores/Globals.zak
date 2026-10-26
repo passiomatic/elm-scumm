@@ -1,0 +1,81 @@
+# ----------------------------------------------------------------------------
+#
+#  The story's globals: DeloresDev's `Scripts/Globals.dinky`, whose
+#  `GLOBAL(x)` and the yacks' `YACK(x)` become plain globals here, each
+#  declared once, so scenes, actors and yacks share them.
+#
+#  Not ported yet: the rest of `Globals.dinky`, which arrives with the
+#  code that reads it. That includes `GLOBAL(heard_about_count)`, which
+#  only Morena's yack reads.
+#
+# ----------------------------------------------------------------------------
+
+# Real `GLOBAL(hired_lenore_state)` (`Globals.dinky:37`): 0 before Lenore
+# takes the bank teller job, 1 once she's thinking about it, 2 once she
+# works at the Bank. Her yack hires her, and so does the "Lenore in bank"
+# debug scenario (`Boot.zak`). Read by the Bank, AStreet and Lenore
+# herself.
+let hired_lenore_state = 0
+
+# Real `GLOBAL(letter_mailed)` (`Globals.dinky:42`): Delores has mailed
+# Leonard's electricity bill (`Items.letter`), which he thanks her for.
+let letter_mailed = false
+
+# Real `YACK(dont_call_D)` (`Leonard.yack`): Delores has told Leonard not
+# to call her D.
+let dont_call_d = false
+
+# Real `YACK(received_stamps)` (`Natalie.yack`): Natalie has given Delores
+# the stamps for Leonard's letter.
+let received_stamps = false
+
+# Real `YACK(natalie_seen_work)` (`Natalie.yack`): Natalie has reviewed
+# Delores's photos since the conversation started.
+let natalie_seen_work = false
+
+# Real `YACK(knows_about_invicted)` (`Lenore.yack`): Lenore has told
+# Delores the bank took the Mansion mansion. DeloresDev's spelling.
+let knows_about_invicted = false
+
+# Real `YACK(heard_about_job)` (`Lenore.yack`): Delores has told Lenore
+# about the teller job.
+let heard_about_job = false
+
+# Real `YACK(a_reno_counter)` (`Sheriff.yack`) and `YACK(a_who_counter)`
+# (`Coroner.yack`): how far Delores has teased each about his catchphrase.
+let a_reno_counter = 0
+let a_who_counter = 0
+
+# Real `YACK(asked_for_coroner_time)` and `YACK(told_coroner_time)`, the
+# seeing double puzzle's clock (`Game.time()`, 0 for not yet): when the
+# Sheriff asked Delores to fetch the Coroner (`Sheriff.yack`), and when
+# the Coroner went over to him (`Coroner.yack`). CityHall and the
+# SheriffsOffice read them; `SheriffsOffice.reset_sheriff_coroner_puzzle`
+# zeroes them.
+let asked_for_coroner_time = 0
+let told_coroner_time = 0
+
+# Real `GLOBAL(heard_about)` (`Globals.dinky:33`): the clues Delores has
+# come across.
+let heard_about_subjects = []
+
+# Real `heardAbout(subject, state, force)` (`Globals.dinky:10-19`): the
+# first time Delores comes across a clue, the screen flashes and the clue
+# music plays. `force` flashes it again every time: the flashbacks do.
+# Every real call passes `state = YES`, so it's dropped.
+let heard_about = function(subject, force = false):
+    if force or not subject in heard_about_subjects:
+        Scene.flash("#ffffff80", 0.5)
+        Sound.play(Sounds.learn_clue)
+    end
+    if not subject in heard_about_subjects:
+        Array.push(heard_about_subjects, subject)
+    end
+    return nil
+end
+
+# Real `hasHeardAbout(subject)` (`Globals.dinky:21-23`). The Sheriff's and
+# the Coroner's yacks check it.
+let has_heard_about = function(subject):
+    return subject in heard_about_subjects
+end

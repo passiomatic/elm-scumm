@@ -6,12 +6,9 @@
 #  game's own text.
 #
 #  Ported: the three doors, the drinking fountain (it won't fill the
-#  glass), the seal, the two paintings, the music and the ambience.
-#
-#  Not ported, and why:
-#    - `enter`'s closing of the Sheriff's door behind him: it runs when
-#      `YACK(asked_for_coroner_time)` is set, within 10 seconds of telling
-#      the Coroner (the seeing double puzzle). Yacks aren't ported.
+#  glass), the seal, the two paintings, the music and the ambience; and
+#  the Sheriff's door closing behind the Coroner, on his way over
+#  (`enter`).
 #
 #  The other objects in `CityHall.json` (the staircase, the desk, the
 #  spots) have no script in the real game either; they stay JSON-only.
@@ -23,15 +20,23 @@
 # global itself.
 let defineCityHall = function():
     let CityHall = define_scene("CityHall", {
-        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
         music_pool = "cityhall",
         ambient_sound = Sounds.ambient_cityhall,
 
         enter = function(self, from_door):
-            # if (YACK(asked_for_coroner_time) && gametime() < YACK(told_coroner_time)+10) {
-            #     objectState(sheriffDoor, "open", INSTANT)
-            #     quickDelay(0.5, sheriffDoor.verb_close())
-            # } -- not ported: yacks aren't ported
+            # Within 10 seconds of the Coroner leaving for the Sheriff's
+            # office (`Yacks/Coroner.yack`), Delores sees its door closing
+            # behind him.
+            if asked_for_coroner_time != 0 and Game.time() < told_coroner_time + 10:
+                let door = self.sheriffDoor
+                _set_door_state(door, OPEN, true)
+                Scene.start_thread(function():
+                    Thread.wait_for(0.5)
+                    door.verb_close(door)
+                    return nil
+                end)
+            end
             return nil
         end,
         exit = function(self):

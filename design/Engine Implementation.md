@@ -209,16 +209,15 @@ Every actor, a character or a room object, lives in one flat `Dict ActorId Actor
 **TWP's model, now ours** (`engines/twp/resmanager.h:37-52`, `room.cpp:314-318`, `squtil.cpp:278-284`):
 - **Ids are numbers, allocated by the engine and partitioned by kind.** TWP: actors 1000–2000, rooms 2000–3000, objects 3000–100000. The kind is a range test (`isActor`/`isObject`), the name is `_key`, and a script table resolves as `_allObjects[table._id]`.
 - **Ours** (`src/Engine.elm`):
-  - `ActorId = Int`. Characters are 1000–2999, allocated by `_create_actor` (a `_next_character_id` global). Room objects are 3000+, allocated when the rooms load (`Engine.Actor.objectActors`, scene-name order then file order).
+  - `ActorId = Int`. Characters are 1000–2999, allocated by `Actor.define`, the next after the last character in the game. Room objects are 3000+, allocated when the rooms load (`Engine.Actor.objectActors`, scene-name order then file order).
   - `isCharacter`/`isObject` are the range tests. `Main.resolveCostumeAssets` uses `isObject` to pick room-JSON animations over a costume.
 - **Rooms are a separate namespace:** `SceneId = Int`, 1, 2, … in name order, assigned in `Main.startPlaying`. `Scene.name` stays the asset key (`model.scenes`, sheets, meshes, manifest) and the room's global name in Zak.
 - **Names moved out of ids:** `actor.name` in Elm, `_key` in Zak. Objects also get `_scene_id` (their room's id), as DeloresDev's `exitRoomFromDoor` reads (`roomForID(to_door._scene_id)`).
 - **How scripts get the ids:**
-  - Main seeds a `_scenes` global (`Engine.Boot.seedRooms`: `{ Diner = { id, objects = { star1 = 3000, … } } }`).
-  - `define_scene` stamps the room's `_id`, and each nested `define_object`'s `_id`/`_scene_id`, from it. That's TWP's `defineRoom`. It warns about a room or object key it has no data for.
+  - `Scene.define(name, table)` (`Engine.Natives.Scene`, which `define_scene` calls) stamps the room's `_id`, and each nested `define_object`'s `_id`/`_scene_id`, from the scenes and objects the game loaded. That's TWP's `defineRoom`. It warns about a room or object key it has no data for, and gives each object the script didn't define a table of its own.
   - `define_object` only sets `_key`.
-  - `Engine.Natives.System` provides an empty `_scenes` default, which the seed shadows.
-- **Attachment**, as each definition runs: a character through `_create_actor`, a room and its objects through `_attach_scene`, which `define_scene` calls, by their numeric `_id`s (`Engine.Natives.System`).
+  - Until 2026-10-22, `Main` seeded the ids into a `_scenes` Zak global and `define_scene` stamped them in Zak; the native reads the game instead.
+- **Attachment**, as each definition runs: a character through `Actor.define`, a room and its objects through `Scene.define`, by their numeric `_id`s (`Engine.Natives.Actor`, `Engine.Natives.Scene`).
 - **The inventory is keyed by `actor._key`**, as in DeloresDev.
 - Not done: TWP's numeric room *range* (not needed with separate namespaces); lights, sounds and threads ids.
 
@@ -328,14 +327,14 @@ Still open, for whichever lands first:
 
 **What `target` is.** DeloresDev's `actorWalkTo(actor,pos|object|actor[,dir])` takes three shapes, and so does `Actor.walk_to`. A table with an `_id` is an object or an actor (every scene object has one, `define_scene`), and queues `"walk_to_object"` with both ids; `Main.elm` resolves it from the live actors (`Engine.Actor.approach`, TWP's `Object::walk`) — an object's use position, facing its use direction, or a character's feet stopped 30 px short sideways / 15 px above or below, facing it. A plain `{ x, y }` table queues `"walk_to_position"`, with the optional `direction` the actor turns to on arrival (`WalkingData.facing`, TWP's `WalkTo._facing`). As in TWP, a direction only goes with a position.
 
-## Game time: `time()`
+## Game time: `Game.time()`
 
-`time()` gives back the seconds the game has been running: DeloresDev's `gametime()` ("Returns the number of seconds the game has been running", `HelpDocsHtml/system.html`). Its scripts call it 23 times, always to put something off until later: the SheriffsOffice's `radio._check_again_at <- gametime() + random(10.0,15.0)`, then `if (obj._check_again_at > gametime()) continue`.
+`Game.time()` gives back the seconds the game has been running: DeloresDev's `gametime()` ("Returns the number of seconds the game has been running", `HelpDocsHtml/system.html`). Its scripts call it 23 times, always to put something off until later: the SheriffsOffice's `radio._check_again_at <- gametime() + random(10.0,15.0)`, then `if (obj._check_again_at > gametime()) continue`.
 
-- **The clock is every frame's `dt`, added up** (`Main`'s `gameTime`), the same seconds `Zak.tick` gets. So it agrees with the waits: a `Thread.wait_for(10)` started at `t` and "`time()` is past `t + 10`" run out on the same frame. It stops when the game does: a background tab gets no frames, and a long gap counts as one clamped `dt` (1/15 s). The wall clock since boot would run ahead of every wait after either.
+- **The clock is every frame's `dt`, added up** (`Main`'s `gameTime`), the same seconds `Zak.tick` gets. So it agrees with the waits: a `Thread.wait_for(10)` started at `t` and "`Game.time()` is past `t + 10`" run out on the same frame. It stops when the game does: a background tab gets no frames, and a long gap counts as one clamped `dt` (1/15 s). The wall clock since boot would run ahead of every wait after either.
 - **It starts at 0** when `main()` runs and, like DeloresDev's, isn't saved: it's the time since the game was last started.
-- **How a script reads it.** `time` is an engine native (`Engine.Natives.System`) returning the game's `gameTime`, which `Main` advances at the start of every frame, before Zak's threads resume. A click handled between two frames sees the last frame's time.
-- **A bare global, not a table's field.** The engine's other natives live in tables (`Actor.`, `Scene.`, `Sound.`), but a `Game` table with `time` alone in it would be empty ceremony, and DeloresDev's own `gametime()` is global too.
+- **How a script reads it.** `Game.time` is an engine native (`Engine.Natives.Game`) returning the game's `gameTime`, which `Main` advances at the start of every frame, before Zak's threads resume. A click handled between two frames sees the last frame's time.
+- **In the `Game` table.** It was a bare global, `time()`, while a `Game` table with `time` alone in it would have been empty ceremony. Since the game's world handlers moved into `Game` (2026-10-23, `design/Event API cleanup.md`), it lives there, next to them.
 
 ## World loading
 

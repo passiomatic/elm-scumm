@@ -6,15 +6,16 @@ import Engine.Game exposing (Game)
 import Test.Engine.GameState exposing (logged)
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 
 
-{-| A fresh world seeded with `Engine.Natives.System.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`) and `Engine.Actor.natives` (`define_actor`'s own Zak
 source calls `Actor.set_hotspot` -- even a bare `define_actor(...)` call
 needs the `Actor` namespace in scope), with `define_actor`/`define_scene`/
@@ -27,7 +28,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives))
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -61,11 +62,11 @@ runWorldWithActor source =
 suite : Test
 suite =
     describe "Engine (ids in Zak, calling Zak)"
-        [ describe "startThread / startGlobalThread" <|
+        [ describe "startThread / startGlobalThread / startHandler" <|
             let
                 world =
-                    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives)
-                        |> DefineHelpersFixture.seedScenes
+                    Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
+                       
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
                                 Zak.run
@@ -79,6 +80,7 @@ suite =
                                     let fails = function():
                                         return missing
                                     end
+                                    Game.on_waiting = waits
                                     """
                                     loaded
                                     |> Result.map Tuple.second
@@ -101,6 +103,16 @@ suite =
                     [ Engine.startGlobalThread "game" "fails" [] world, Engine.startGlobalThread "game" "nowhere" [] world ]
                         |> List.map (logged LogError >> List.length)
                         |> Expect.equal [ 1, 1 ]
+            , test "startHandler starts the game's handler as a thread of its owner, and one the game didn't set changes nothing" <|
+                \_ ->
+                    let
+                        started =
+                            Engine.startHandler "scene:3" "Game" "on_waiting" [] world
+                    in
+                    ( ( logged LogPrint started, Zak.hasThreads "scene:3" started )
+                    , Engine.startHandler "scene:3" "Game" "on_nothing" [] world == world
+                    )
+                        |> Expect.equal ( ( [ "before" ], True ), True )
             , test "the owners the engine names are distinct per scene and per actor" <|
                 \_ ->
                     [ Engine.gameThreadsOwner, Engine.sceneThreadsOwner 3, Engine.sceneThreadsOwner 4, Engine.actionThreadsOwner 1000, Engine.inputOffThreadsOwner ]
@@ -122,16 +134,17 @@ suite =
                     worldWith "const Inventory = { view = function(n): return n * 10 end }"
                         |> query
                         |> Expect.equal (Just (Ok (Number 20)))
-            , test "without the global table, it's Nothing: the game doesn't have that part" <|
+            , test "without the table or the field, it's Nothing: the game doesn't have that part" <|
                 \_ ->
-                    worldWith "const Items = {}"
+                    [ worldWith "const Items = {}", worldWith "const Inventory = {}" ]
+                        |> List.map query
+                        |> Expect.equal [ Nothing, Nothing ]
+            , test "a field that isn't a function is an error" <|
+                \_ ->
+                    worldWith "const Inventory = { view = 3 }"
                         |> query
-                        |> Expect.equal Nothing
-            , test "a table without the field, or a field that isn't a function, is an error" <|
-                \_ ->
-                    [ worldWith "const Inventory = {}", worldWith "const Inventory = { view = 3 }" ]
-                        |> List.map (query >> Maybe.map (Result.toMaybe >> (==) Nothing))
-                        |> Expect.equal [ Just True, Just True ]
+                        |> Maybe.map (Result.toMaybe >> (==) Nothing)
+                        |> Expect.equal (Just True)
             ]
         , describe "actorId" <|
             [ test "reads back the id define_actor stamped on" <|

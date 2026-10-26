@@ -498,17 +498,17 @@ Checks:
 
 **Local sounds stop on scene exit.** The scene change in `Main` calls `Sound.stopLocal` before the old scene's `exit` runs, as DeloresDev's `_exitRoom` calls `stopLocalSounds()` (`SystemHelpers.dinky:396`). It's an engine rule, not a script call (decided 2026-10-14), so no scene change can skip it. What `exit` and `enter` start plays on, and so does anything started with `play_global`.
 
-**Animation frame triggers call `_on_animation_trigger(actor, name)`** in Zak (`Delores/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
+**Animation frame triggers call `Game.on_animation_triggered(actor, name)`** in Zak (`Delores/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
 - `"step"` plays the actor's `footstep_sound` at the actor; `nil` means none (DeloresDev's Ending sets it to 0);
 - any other name goes to the actor's `trigger_sound(self, name)`, which ignores the names it doesn't know (`@1`, `@soundEyeDrop`: no DeloresDev script handles them either).
 
-The name follows `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14); "animation" keeps it apart from the walk-in zone triggers.
+The name followed `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14; it was `_on_animation_trigger` until 2026-10-23, `design/Event API cleanup.md`); "animation" keeps it apart from the walk-in zone triggers.
 
 **Which frames fire** (`Engine.Animation.triggersReached`), as TWP's `Anim::update` (`scenegraph.cpp`, read from the source):
 - A layer fires the trigger of the frame it moves on to, including the first frame when a loop wraps, but not the first frame of a fresh start. Hidden layers fire too; `null` doesn't.
 - At most one frame per layer per engine frame, as TWP moves at most one frame per update, so a tab back from the background doesn't fire every step it skipped.
 - Our frames are worked out from the time, so `Main` compares each actor's frame at the last engine frame and at this one, for actors in the current scene. An animation that replaced another since the last frame fires as a fresh start (`Actor.triggersReached`). Stand and walk run on a shared clock that started at the epoch, so one that just came in fires from its next frame on, not on the frame it shows first.
-- It runs before finished animations settle, so a trigger on a non-looping animation's last frame still fires (George's `package`). What the scripts ask for is applied the next frame, as for `_on_trigger`.
+- It runs before finished animations settle, so a trigger on a non-looping animation's last frame still fires (George's `package`). What the scripts ask for is applied the next frame, as for a trigger's `trigger_enter`.
 
 **A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomitAnimation`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
 
@@ -532,7 +532,7 @@ Checks:
 Planned and decided 2026-10-14: music and ambience through a scene-entry hook, then the system sounds (doors, pickup, interface beeps), then the commented-out calls in ported code, one commit per file. Sounds whose code isn't ported yet stay with their features: the neon and Diner sign loops (light switching), the valve and hydrant scrapes (loosen and tighten), the radio's `water_pour` and `kscum_music`, the letter's `mailbox_drop`.
 
 **Music and ambience (done).**
-- **`_on_enter_scene(scene, from_door)`** (`Delores/SystemHelpers.zak`) is DeloresDev's `_enterRoom` stage 2. `Engine.Scene.runEnter` now calls it instead of the scene's `enter`. It starts the scene's `music_pool` and `ambient_sound`, stops the ambience if the scene has none, then runs `enter`, in the same scene-owned thread. Future entry logic (closeups, `enter_at_time`) goes there too.
+- **`Game.on_entered_scene(scene)`** (`Delores/SystemHelpers.zak`, `_on_enter_scene` until 2026-10-23) is DeloresDev's `_enterRoom` stage 2, called as TWP's `enteredRoom`: `Engine.Scene.runEnter` runs the scene's `enter`, then this, each as a scene-owned thread (the two used to be one: `_on_enter_scene` called `enter` itself, until exit got the same shape, 2026-10-22). It starts the scene's `music_pool` and `ambient_sound`, and stops the ambience if the scene has none. Future entry logic (closeups, `enter_at_time`) goes there too.
 - **`Delores/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
 - The five ported scenes set `music_pool = "town"`; the Diner and PostOffice use `ambient_inside`, the streets `ambient_town`.
 - Checked in Chromium: the town music starts once its file has loaded on demand, and keeps playing from the Diner to MainStreet; the inside ambience stops there and the town one starts.

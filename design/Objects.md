@@ -13,7 +13,7 @@ Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from Del
 | `Spot` | a named position, for walking and placing | never (no art) | never |
 | `Trigger` | a zone that fires when an actor walks in or out | never (no art) | never |
 
-A script defines an object with `define_object` inside its scene's `define_scene`. One no script defines still gets a table (`MainStreet.fireHydrant`, `Diner.daveSpot1`), so scripts can reach it (`_add_undefined_object`, `Delores/SystemHelpers.zak`).
+A script defines an object with `define_object` inside its scene's `define_scene`. One no script defines still gets a table (`MainStreet.fireHydrant`, `Diner.daveSpot1`), so scripts can reach it (`Scene.define`, `Engine.Natives.Scene`).
 
 ## Drawing
 
@@ -40,4 +40,4 @@ DeloresDev itself is less explicit. Its `objectState` doc says "If state is null
 
 - An object can be clicked when its kind is `Default`, a script defines it, it's visible, and it's interactive.
 - `Actor.set_interactive(obj, on)` switches it; setting the state `GONE` also makes it unclickable, until `Actor.set_interactive` makes it clickable again (as in DeloresDev and TWP).
-- An object no script defines can't be clicked (`_add_undefined_object`), as in TWP, whose `defineRoom` makes such objects untouchable.
+- An object no script defines can't be clicked (`Scene.define`), as in TWP, whose `defineRoom` makes such objects untouchable.

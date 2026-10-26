@@ -8,7 +8,7 @@ import Engine.Animation as Animation exposing (Animation, Content(..), Playback(
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Game exposing (Game)
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
@@ -141,7 +141,7 @@ scene's own other fields).
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources))
     in
     bootInto testSources actors dinerScenes state
 
@@ -354,7 +354,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -387,8 +387,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" )
-                            , ( 3002, Actor.make 3002 "daveSpot1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
+                            , ( 3002, Actor.make 3002 "daveSpot1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -419,8 +419,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3001, Actor.make 3001 "radio" )
-                            , ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3001, Actor.make 3001 "radio" |> Actor.setScene 3 )
+                            , ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -488,7 +488,7 @@ suite =
                             ]
 
                     state =
-                        Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
@@ -570,7 +570,7 @@ suite =
                             )
 
                     state =
-                        (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                     scenes =
                         dinerScenes
@@ -598,10 +598,27 @@ suite =
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
+        , describe "compileYacks"
+            [ test "every yack, by name" <|
+                \_ ->
+                    Boot.compileYacks (Dict.fromList [ ( "Willie", "=== start ===\nWillie: \"Hi\"\n" ), ( "Sandy", "=== start ===\n-> exit\n" ) ]) (Zak.init () [])
+                        |> Result.map (Tuple.first >> Dict.keys)
+                        |> Result.mapError (\_ -> ())
+                        |> Expect.equal (Ok [ "Sandy", "Willie" ])
+            , test "a yack's mistakes fail the boot, by its name and line" <|
+                \_ ->
+                    case Boot.compileYacks (Dict.fromList [ ( "Willie", "=== start ===\nWillie: \"Hi\" +\n-> start [1 <]\n" ) ]) (Zak.init () []) of
+                        Err (Boot.YackErrors name errors) ->
+                            ( name, List.map .line errors )
+                                |> Expect.equal ( "Willie", [ 2, 3 ] )
+
+                        _ ->
+                            Expect.fail "expected YackErrors"
+            ]
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives testSources)
+                    Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
@@ -612,7 +629,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes
@@ -627,7 +644,7 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives Dict.empty))
 
                         scenes =
                             dinerScenes
@@ -645,7 +662,7 @@ suite =
                                 """
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes
@@ -671,7 +688,7 @@ suite =
                                 """
 
                         state =
-                            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
                     in
                     case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
@@ -703,7 +720,7 @@ suite =
                                 )
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
 
                         scenes =
                             dinerScenes

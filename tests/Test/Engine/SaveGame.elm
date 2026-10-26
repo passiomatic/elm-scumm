@@ -119,7 +119,7 @@ played =
         scenes =
             game.scenes
                 |> Scene.setLayerVisible 1 0 False
-                |> Scene.setWalkboxVisible 1 "counter" False
+                |> Scene.enableWalkbox 1 "counter" False
                 |> Scene.setAmbientLight 1 (Color.rgb255 161 137 147)
                 |> Scene.enableLight 1 1 True
     in
@@ -161,7 +161,7 @@ suite =
                 reload game
                     |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( door.state, door.interactive )))
                     |> Expect.equal (Ok (Just ( Just "gone", True )))
-        , test "hidden walkboxes rebuild the walk regions" <|
+        , test "disabled walkboxes rebuild the walk regions" <|
             \_ ->
                 let
                     regions game =

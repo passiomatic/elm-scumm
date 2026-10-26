@@ -1,0 +1,79 @@
+# The Sheriff, in his office. Ported from DeloresDev's
+# `Scripts/Yacks/Sheriff.yack`, without its `init` label: its
+# `a_reno_counter` and `asked_for_coroner_time` are in `Globals.zak`. His
+# talk-to starts it (`Actors.zak`). With seeing double on the assignment,
+# every goodbye ends with him asking Delores to fetch the Coroner, which
+# starts the Coroner's part (`Yacks/Coroner.yack`).
+#
+# Changed from DeloresDev's: `other:` is `Sheriff:`; the line Delores
+# says only after talking to Lenore (`GLOBAL(talked_to_lenore)`) is
+# dropped, since nothing ever sets it; and the `get_coroner` label, which
+# only exits, is gone.
+
+=== start ===
+if Sheriff.locked_in_jail:
+    Sheriff: "I'm not in a talking-a-reno mood, just let me out!"
+    -> exit
+end
+
+-> done [Sheriff.busy]
+
+Delores: "Hi Sheriff!"
+Sheriff: "Hello-a-reno Delores."
+
+=== main ===
+1 "When did you start adding 'a-reno' after everything?" -> a_reno [once]
+1 "Just then! You did it again!" -> a_reno [a_reno_counter == 1] [showonce]
+1 "Whatever-a-reno." -> a_reno [a_reno_counter == 2] [showonce]
+2 "Not a lot of crime in Thimbleweed Park, is there?" -> crime
+3 "What's that I read about the circus being abandoned?" -> circus [has_heard_about("circus")]
+4 "I was thinking about becoming a federal agent..." -> agent [once]
+5 "Got to run... bye." -> done
+
+=== crime ===
+Sheriff: "Not really." [once]
+Sheriff: "A new vagrant family has been hanging out on A Street."
+Sheriff: "They haven't been causing any trouble-a-reno, so I leave them be." [once]
+Sheriff: "Probably fell on hard times."
+-> main
+
+=== a_reno ===
+Sheriff: "I don't understand-a-reno what you're asking?" [a_reno_counter == 0]
+Sheriff: "Are you on drugs-a-reno? Just say no-a-reno." [a_reno_counter == 1]
+Sheriff: "Hey, the 'a-reno' gag is mine!" [a_reno_counter == 2]
+Delores: "Ha! Got ya!" [a_reno_counter == 2]
+{ a_reno_counter = a_reno_counter + 1 }
+-> main
+
+=== circus ===
+Sheriff: "What-a-reno!"
+Sheriff: "Ransome's more popular than ever since he dropped the insult bit many years ago."
+Sheriff: "Where did you read that?"
+
+parrot off
+1 "I read it in your confidential police files." -> rumor
+2 "I read it in that trash-rag the Nickel News." -> rumor
+3 "I read it on an on-line BBS." -> rumor
+
+=== rumor ===
+Delores: "I don't know. I can't remember."
+parrot on
+-> main
+
+=== agent ===
+Delores: "Ever met one?"
+Sheriff: "Can't say-a-reno that I ever have."
+Delores: "Maybe I'll just make a game that has a federal agent in it."
+Delores: "Sounds easier."
+-> main
+
+=== done ===
+-> exit [not Note.is_active_story("seeing_double") or Note.is_story_photographed("seeing_double")]
+
+Sheriff: "Oh..."
+Sheriff: "Can you go get the Coroner-a-reno for me?"
+
+{ asked_for_coroner_time = Game.time() }
+
+1 "Sure, I'll go get the Coroner for you." -> exit
+2 "Right-a-reno, I'll let the Coroner know to come see you." -> exit

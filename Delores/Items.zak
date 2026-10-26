@@ -11,8 +11,8 @@
 #  Ported so far: the two items Delores starts with (real
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
 #  photos), the photos it takes, the bottle she can pick up in AStreet,
-#  the glass, the ThimbleCon poster, the Ransome candy dispenser and the
-#  screwdriver -- see
+#  the glass, the ThimbleCon poster, the Ransome candy dispenser, the
+#  screwdriver, and Leonard's letter with Natalie's stamps -- see
 #  `design/Inventory.md` for
 #  the phases, and `design/Stories.md` for the photos.
 #
@@ -419,9 +419,84 @@ const Items = {
         end
     }),
 
+    # Real `letter` (`Inventory.dinky:310-333`): Leonard's electricity
+    # bill, from his yack. With Natalie's stamps on it, mailing it turns
+    # the Bathroom's power back on.
+    letter = define_inventory("letter", {
+        has_stamps = false,
+        icon = function(self):
+            if self.has_stamps:
+                return "letter_with_stamps"
+            end
+            return "letter_no_stamps"
+        end,
+        name = function(self):
+            if self.has_stamps:
+                return "electricity bill with stamps"
+            end
+            return "electricity bill"
+        end,
+        article = "an",
+
+        verb_look_at = function(self):
+            if self.has_stamps:
+                Actor.say_line(Actor.current(), "It's the electricity bill from Leonard.", "Ready to mail.")
+            else:
+                Actor.say_line(Actor.current(), "It's the electricity bill from Leonard.", "It needs stamps.")
+            end
+            return nil
+        end,
+
+        # Real `VERB(dropin)`, into anything that `accepts_mail` (the
+        # PostOffice's and QuickiePal's mail drops). Not ported:
+        # `actorStopReach` (`actor_quick_reach`, SystemHelpers.zak).
+        can_drop_in = function(self, noun2 = nil):
+            return noun2 != nil and "accepts_mail" in noun2
+        end,
+        verb_drop_in = function(self, noun2):
+            if self.has_stamps:
+                Actor.say_line(Actor.current(), "There! All mailed.")
+                Sound.play(Sounds.mailbox_drop)
+                remove_inventory(self)
+                Bathroom.has_power = true
+                letter_mailed = true
+            else:
+                Actor.say_line(Actor.current(), "This needs stamps or it's not getting far.")
+            end
+            return nil
+        end
+    }),
+
+    # Real `stamps` (`Inventory.dinky:336-356`): Natalie's, from her yack,
+    # for Leonard's letter.
+    stamps = define_inventory("stamps", {
+        icon = "stamps",
+        name = "stamps",
+        article = "",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's some stamps from Natalie.")
+            return nil
+        end,
+        can_put_on = function(self, noun2 = nil):
+            return noun2 == Items.letter
+        end,
+        verb_put_on = function(self, noun2):
+            noun2.has_stamps = true
+            Actor.say_line(Actor.current(), "It's stamped and ready to mail.")
+            remove_inventory(self)
+            Sound.play(Sounds.small_splat)
+            return nil
+        end,
+        verb_lick = function(self):
+            Actor.say_line(Actor.current(), "Peppermint! Yum!")
+            return nil
+        end
+    }),
+
     # Real `bottle` (`Inventory.dinky:358-386`) -- only `verb_look_at` so
     # far; its `verb_give_to` (to Leonard, for the nickel deposit) needs
-    # two-noun verbs and Leonard himself.
+    # a nickel and a cutscene.
     bottle = define_inventory("bottle", {
         icon = "bottle",
         name = "bottle",

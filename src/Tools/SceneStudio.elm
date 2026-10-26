@@ -29,7 +29,7 @@ picks a free port each run, so there's no fixed URL to hardcode here).
 **Reuses `Engine.Scene`'s `Scene`/`codec` and `Engine.SpriteSheet`'s
 `SpriteSheet`/`frame`/`FrameGeometry` directly, the same way
 `AnimationStudio` reuses them for `Animation` playback** — a scene's
-`background` and each `layers[].name` are just more named frames in the
+`background` and each `layers[].names` are just more named frames in the
 scene's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
 `"foreground"`, `"near_foreground"` are all real frames in
 `SpriteSheets/Bank.json`, the same atlas the scene's 44 objects' own
@@ -79,7 +79,7 @@ left-to-right into one wider image — a real need, confirmed against
 `background` is `["background_left", "background_right"]`, and its
 `foreground` layer is `["foreground_left", "foreground_right"]` too
 (`Bank.json` never needed more than one frame per layer, but
-`Engine.Scene.LayerEntry.name`/`Scene.background` are both `List
+`Engine.Scene.LayerEntry.names`/`Scene.background` are both `List
 String` regardless, so this module doesn't special-case the
 single-frame case at all). Each tile's _untrimmed_ canvas
 (`sourceSize`) sits edge-to-edge with the next one — confirmed by real
@@ -110,14 +110,11 @@ sense as "roughly centered on the object's own anchor" against its real
 point.
 
 **Only `Default` and `Prop` objects actually render a sprite here.**
-`Trigger` is _"invisible... used for camera/logic triggers"_ and `Spot`
-is _"no rendering at all"_ (both per `ObjectKind`'s own doc) — and, not
-by coincidence, `zOrder` (needed to know _where_ in the stack to draw)
-is present on every real `Default`/`Prop`/`Trigger` object and absent on
-every real `Spot` (see `Engine.Scene`'s own doc for the exact count),
-so gating on "has a `zOrder`" and "has a first frame to show" already
-excludes exactly the kinds that shouldn't render, without needing to
-match on `kind` separately.
+A `Trigger` is an invisible zone and a `Spot` just a place to send
+actors to (see `Engine.Scene.ObjectKind`): a `Spot` has no `zOrder`
+(needed to know _where_ in the stack to draw) and a `Trigger` no
+animations, so gating on "has a `zOrder`" and "has a first frame to
+show" already leaves both out, without needing to match on `kind`.
 
 **Which animation, and which frame of it, for a static (non-playing)
 preview like this**: the object's own _first_ `animations` entry, and
@@ -1525,7 +1522,7 @@ layerLabel layer =
         "Background"
 
     else
-        String.join ", " layer.name
+        String.join ", " layer.names
 
 
 {-| The currently-selected object's full data, looked up by name in
@@ -2122,7 +2119,7 @@ viewParallaxLayer imageUrl sheet layer =
         , style "z-index" (zIndexFor layer.zOrder)
         , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax.x) ++ ")")
         ]
-        (viewTiles imageUrl sheet layer.name)
+        (viewTiles imageUrl sheet layer.names)
 
 
 {-| Lays out a layer's frame names left-to-right: tile _N_'s canvas
@@ -2500,10 +2497,10 @@ as "contains the point" with no smaller candidate to lose to,
 resolving to that decoration instead of whatever the click actually
 looked like it landed on. Rather than chase true per-pixel alpha
 hit-testing (would need loading the atlas into a canvas, a real,
-separate feature) for a kind the engine itself already documents as
-_"purely decorative (non-interactive)"_ (see `ObjectKind`'s own doc)
-and therefore not something this tool's selection needs to reach at
-all, `Prop` is dropped from the candidate list up front. `Default` is
+separate feature) for a kind that's only decoration, never clickable
+in the game (see `Engine.Scene.ObjectKind`), and therefore not something
+this tool's selection needs to reach at all, `Prop` is dropped from the
+candidate list up front. `Default` is
 the kind that actually matters here -- it's the one with a real,
 clickable `hotspot` in the live game.
 

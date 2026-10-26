@@ -8,21 +8,21 @@
     "sheet": "Bathroom",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground_light"
             ],
             "parallax": 1,
             "zOrder": -1
         },
         {
-            "name": [
+            "names": [
                 "foreground_dim"
             ],
             "parallax": 1,
             "zOrder": -2
         },
         {
-            "name": [
+            "names": [
                 "foreground_dark"
             ],
             "parallax": 1,

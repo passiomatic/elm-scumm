@@ -10,9 +10,11 @@ nav:
   - Home: index.md
   - Zak language reference: https://passiomatic.github.io/elm-zak/
   - Engine API:
+      - Game: Game.md
       - Actor: Actor.md
       - Scene: Scene.md
       - Thread: Thread.md
+      - Yack: Yack.md
       - Inventory: Inventory.md
       - Input: Input.md
 exclude_docs: |

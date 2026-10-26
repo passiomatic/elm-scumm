@@ -1,14 +1,36 @@
 # Scene
 
-A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table `define_scene` gives back, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](Actor.md) functions.
+A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table given to `Scene.define`, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](Actor.md) functions.
 
 Like the `Actor` functions, most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A screen effect plays on its own while the script carries on; wait out its duration with `Thread.wait_for` when the script should wait for it.
 
 A **color** is a `"#rrggbb"` or `"#rrggbbaa"` string, the way an actor's `talk_color` is written. Passing the wrong kind of value is a runtime error.
 
+## Scene.define(name, table)
+
+Gives the scene named `name` its table, and gives `table` back. The scene itself, with its objects, comes from its data file and is in the game before any script runs; this gives it its script side:
+
+- `table` gets the scene's id (`_id`) and its name (`_key`), and `name` becomes a global;
+- each object table among its fields (one with a `_key` naming an object of the scene) gets the object's id (`_id`) and the scene's (`_scene_id`); its `initial_state`, if any, is the state the object starts in;
+- each object of the scene that `table` doesn't have gets a table of its own, so scripts still reach it (`Kitchen.stove`), and can't be clicked.
+
+A scene with no data file, or an object the scene doesn't have, is warned about.
+
+```
+Scene.define("Kitchen", {
+    radio = { _key = "radio", initial_state = "off" },
+    enter = function(self, from_door):
+        Actor.say_line(Cook, "Welcome back.")
+        return nil
+    end
+})
+```
+
+A game usually wraps this in a helper of its own, as Delores's `define_scene` does with `define_object` for each object.
+
 ## Scene.enter_from(door)
 
-Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, and every thread it owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts. `exit` can't wait: it stops at its first wait, without an error (a known issue). An error in `exit` or `enter` is logged, and the scene change goes on.
+Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, then the game's `Game.on_exited_scene(scene)` runs, if the game set one, and every thread the scene owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts, then the game's `Game.on_entered_scene(scene)`, if the game set one (see [Game](Game.md)). `exit` and `Game.on_exited_scene` can't wait: it stops at its first wait, without an error (a known issue). An error in any of them is logged, and the scene change goes on.
 
 An error if no actor has been selected yet, or if `door` is in no scene. The game has to enter its first scene this way before the boot script first waits or returns.
 
@@ -20,7 +42,7 @@ Scene.enter_from(Lobby.kitchenDoor)
 
 ## Scene.current()
 
-The scene the player is in, as the table `define_scene` gave back. In a scene's `enter` hook, it's that scene already. Only meaningful once the game has entered its first scene.
+The scene the player is in, as the table given to `Scene.define`. In a scene's `enter` hook, it's that scene already. Only meaningful once the game has entered its first scene.
 
 ```
 if Scene.current() == Kitchen:
@@ -129,33 +151,57 @@ Shows or hides one of `scene`'s layers, by its number in the scene's data file.
 Scene.set_layer_visible(Cellar, -1, lamp_on)
 ```
 
-## Scene.show_walkbox(scene, name)
+## Scene.enable_walkbox(scene, name)
 
 Turns on `scene`'s walkbox called `name`, so actors can walk into it again. A name the scene has no walkbox for changes nothing, with a warning in the browser console.
 
 ```
-Scene.show_walkbox(Jail, "cell_door")   # the cell door is open
+Scene.enable_walkbox(Jail, "cell_door")   # the cell door is open
 ```
 
-## Scene.hide_walkbox(scene, name)
+## Scene.disable_walkbox(scene, name)
 
-Turns off `scene`'s walkbox called `name`. No actor can walk into a hidden walkbox, nor reach the walkboxes that only connect through it.
+Turns off `scene`'s walkbox called `name`. No actor can walk into a disabled walkbox, nor reach the walkboxes that only connect through it.
 
 ```
-Scene.hide_walkbox(Jail, "cell_door")   # the cell door is shut
+Scene.disable_walkbox(Jail, "cell_door")   # the cell door is shut
 ```
 
-## Scene.set_walkbox_visible(scene, name, visible)
+## Scene.set_walkbox_enabled(scene, name, enabled)
 
 Turns `scene`'s walkbox called `name` on or off.
 
 ```
-Scene.set_walkbox_visible(Jail, "cell_door", door_open)
+Scene.set_walkbox_enabled(Jail, "cell_door", door_open)
+```
+
+## Triggers
+
+A trigger is an invisible area of a scene that reacts when the player's actor walks into it or out of it. It's an object the scene's data file marks as a trigger, with its area as its hotspot. Give its table one or both of these:
+
+- `trigger_enter(self, actor)`: the actor has just walked in;
+- `trigger_leave(self, actor)`: the actor has just walked out.
+
+`self` is the trigger, and `actor` the one who crossed it. Only the player's actor (see `Actor.select`) sets triggers off. Each one runs as a thread the scene owns, so it can wait, and it stops when the scene is left.
+
+A trigger with neither method is just an area (see `Actor.in_trigger`). Every trigger is turned on again, with the actor outside it, whenever its scene is entered: an actor who arrives standing in one walks into it on the next frame.
+
+```
+Scene.define("Lobby", {
+    doormat = {
+        _key = "doormat",
+        trigger_enter = function(self, actor):
+            Scene.disable_trigger(self)
+            Actor.say_line(actor, "Something squeaked.")
+            return nil
+        end
+    }
+})
 ```
 
 ## Scene.disable_trigger(trigger)
 
-Turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again.
+Turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
 
 ```
 Scene.disable_trigger(Lobby.doormat)

@@ -94,7 +94,7 @@ type alias ActorState =
 -}
 type alias SceneState =
     { hiddenLayers : Set Int
-    , hiddenWalkboxes : Set String
+    , disabledWalkboxes : Set String
     , ambient : Color
     , lights : Dict Int Bool
     }
@@ -176,7 +176,7 @@ actorState actor =
 sceneState : Scene -> SceneState
 sceneState scene =
     { hiddenLayers = scene.hiddenLayers
-    , hiddenWalkboxes = scene.hiddenWalkboxes
+    , disabledWalkboxes = scene.disabledWalkboxes
     , ambient = scene.lighting.ambient
     , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
     }
@@ -252,7 +252,7 @@ applySceneState saved scene =
             keepKnown (\layer -> Scene.layerWarning layer scene) (Set.toList saved.hiddenLayers)
 
         ( walkboxes, walkboxWarnings ) =
-            keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.hiddenWalkboxes)
+            keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
 
         lightIds =
             Set.fromList (List.map .id scene.lighting.lights)
@@ -275,7 +275,7 @@ applySceneState saved scene =
         | hiddenLayers = Set.fromList layers
         , lighting = { lighting | ambient = saved.ambient }
       }
-        |> Scene.setHiddenWalkboxes (Set.fromList walkboxes)
+        |> Scene.rebuildWalkRegions (Set.fromList walkboxes)
     , layerWarnings ++ walkboxWarnings ++ lightWarnings
     )
 
@@ -494,7 +494,7 @@ sceneStateCodec : Codec SceneState
 sceneStateCodec =
     Codec.object SceneState
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.int)
-        |> Codec.field "hiddenWalkboxes" .hiddenWalkboxes (Codec.set Codec.string)
+        |> Codec.field "disabledWalkboxes" .disabledWalkboxes (Codec.set Codec.string)
         |> Codec.field "ambient" .ambient Color.Extra.codec
         |> Codec.field "lights" .lights (intKeyed Codec.bool)
         |> Codec.buildObject

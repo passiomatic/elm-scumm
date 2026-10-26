@@ -10,7 +10,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.System as SystemNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
@@ -37,7 +37,7 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Natives.System.natives` (`_create_actor`/
+under test) and `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
@@ -49,7 +49,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives)
+    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
@@ -58,7 +58,7 @@ closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| The objects the door and exit tests make by stamping their `_id`s by
@@ -111,7 +111,7 @@ runWithNatives natives source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame natives
-                |> DefineHelpersFixture.seedScenes
+               
                 |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundTable = Just sounds })
 
         state1 =
@@ -1119,6 +1119,25 @@ suite =
                 \_ ->
                     runWithState "return Actor.place_at(1, 2)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "Actor.remove(actor) -- DeloresDev's actorAt(actor, Void, ...)" <|
+            [ test "she's in no scene, no longer in_scene, and stops walking" <|
+                \_ ->
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", [Actor.in_scene(taylor, diner), Actor.is_walking(taylor)])"
+                        |> Result.map (Tuple.mapSecond (Maybe.map (\( scene, _, _ ) -> scene)))
+                        |> Expect.equal (Ok ( String "false false", Just Nothing ))
+            , test "place_at puts her back" <|
+                \_ ->
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.remove(taylor)\nActor.place_at(taylor, diner, { x = 30, y = 40 })\nreturn Actor.in_scene(taylor, diner)"
+                        |> Expect.equal (Ok ( Bool True, Just ( Just 3, vec2 30 40, Right ) ))
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    runWithState "return Actor.remove({ health = 100 })"
+                        |> isTypeError "an actor table (with an id field)"
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.remove()"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->

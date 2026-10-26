@@ -8,7 +8,7 @@
     "sheet": "Alleyway",
     "layers": [
         {
-            "name": [
+            "names": [
                 "foreground"
             ],
             "parallax": 1,

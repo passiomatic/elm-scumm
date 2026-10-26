@@ -1,17 +1,16 @@
 module Engine.Boot exposing
     ( BootError(..)
     , bootFile
+    , compileYacks
     , natives
     , run
-    , seedSceneData
-    , seedScenes
     )
 
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
 caller (see `Main.elm`'s `LoadingModel.sources`/`Engine.Assets.fetchText`,
 built from `Manifest.sources`) once, at boot, into one shared world. What
-it defines reaches the game as it's defined (`Engine.Natives.System`'s
-`_create_actor` and `_attach_scene`).
+it defines reaches the game as it's defined (`Actor.define` and
+`Scene.define`).
 
 **Load order lives in the scripts themselves, not an Elm list.** Real
 DeloresDev doesn't hardcode load order either: `Boot.dinky` declares its
@@ -43,17 +42,15 @@ call now happens from *inside* `main()`, not at `include` time -- each
 deliberate order, matching real `DefineActors.dinky`'s own
 "`DEFINE_ACTOR` calls live inside `defineAllActors()`, not at the top of
 the file" shape. `define_actor`/`define_scene` bind their own result into
-the shared world frame themselves (`_create_actor`, `_register_global`) --
+the shared world frame themselves (`Actor.define`, `Scene.define`) --
 the only reason a name defined *inside* one of these functions is still
 resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 -}
 
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor exposing (Actor)
-import Engine.Scene exposing (Scene)
-import List.Zipper as Zipper exposing (Zipper)
+import Engine
+import Engine.Yack as Yack exposing (Yack)
 import Zak exposing (Value, World)
 
 
@@ -72,11 +69,13 @@ ordinary `Zak.Error` (a `.zak` file, including a missing
 missing `main` deliberately isn't its own case here). `BootFileNotFound`
 (`bootFile` itself wasn't in the fetched map, a `Main.elm`-side wiring
 bug) is the one real failure mode that's genuinely this module's own,
-not the interpreter's.
+not the interpreter's. `YackErrors` are a `.yack` file's mistakes
+(`compileYacks`), by the yack's name.
 -}
 type BootError
     = ScriptError Zak.Error
     | BootFileNotFound
+    | YackErrors String (List Yack.Error)
 
 
 {-| The one native this module contributes to the world `Zak.init`
@@ -97,6 +96,28 @@ chicken-and-egg gap to work around.
 natives : Dict String String -> List ( String, Zak.Native game )
 natives sourceTexts =
     [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
+
+
+{-| Reads and compiles every `.yack` file in `yackTexts`, by name
+(`Manifest.yacks`), into `world` (`Engine.Yack`). Run before `run`, so
+`main()` could already start a conversation. The first yack with
+mistakes fails the boot, with all of them.
+-}
+compileYacks : Dict String String -> World game -> Result BootError ( Dict String (Yack Value), World game )
+compileYacks yackTexts world =
+    Dict.foldl
+        (\name source result ->
+            Result.andThen
+                (\( yacks, compiling ) ->
+                    Yack.parse name source
+                        |> Result.andThen (\yack -> Yack.compile yack compiling)
+                        |> Result.map (\( yack, compiled ) -> ( Dict.insert name yack yacks, compiled ))
+                        |> Result.mapError (YackErrors name)
+                )
+                result
+        )
+        (Ok ( Dict.empty, world ))
+        yackTexts
 
 
 {-| Runs `main()` as a thread the game owns (`Engine.gameThreadsOwner`),
@@ -141,57 +162,3 @@ run sourceTexts state =
             Zak.run bootSource state
                 |> Result.mapError ScriptError
                 |> Result.andThen (\( _, state1 ) -> callMain state1)
-
-
-{-| Seeds the global `_scenes` table the scripts read their engine ids
-from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
-one entry per scene, from the scenes' ids and their object actors. Must run
-before `run`: `define_scene` (Delores/SystemHelpers.zak) stamps
-the scene's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
-TWP's `defineRoom` does the same when a scene is defined.
--}
-seedScenes : Zipper Scene -> Dict ActorId Actor -> World game -> World game
-seedScenes scenes actors =
-    let
-        objectsIn scene =
-            actors
-                |> Dict.values
-                |> List.filter (\actor -> actor.sceneId == Just scene.id)
-                |> List.map (\actor -> ( actor.name, actor.id ))
-    in
-    scenes
-        |> Zipper.toList
-        |> List.map (\scene -> { name = scene.name, id = scene.id, objects = objectsIn scene })
-        |> seedSceneData
-
-
-{-| `seedScenes`' plain-data half: the `_scenes` table from each scene's name,
-id and `(name, id)` objects. Tests seed scenes with it directly.
--}
-seedSceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World game -> World game
-seedSceneData scenes state =
-    let
-        ( sceneEntries, state1 ) =
-            List.foldl
-                (\scene ( entries, st ) ->
-                    let
-                        ( objectsValue, st1 ) =
-                            table (List.map (Tuple.mapSecond Engine.idValue) scene.objects) st
-
-                        ( sceneValue, st2 ) =
-                            table [ ( "id", Engine.idValue scene.id ), ( "objects", objectsValue ) ] st1
-                    in
-                    ( ( scene.name, sceneValue ) :: entries, st2 )
-                )
-                ( [], state )
-                scenes
-
-        ( scenesValue, state2 ) =
-            table sceneEntries state1
-    in
-    Zak.setGlobal "_scenes" scenesValue state2
-
-
-table : List ( String, Value ) -> World game -> ( Value, World game )
-table entries state =
-    Zak.newTable entries state

@@ -1,7 +1,7 @@
 # ----------------------------------------------------------------------------
 #
 #  Maniac Mansion Deluxe's verbs, the same lists as Delores/Verbs.zak, read
-#  by the shared VerbHelpers.zak. MMD has ten verbs, not DeloresDev's 57:
+#  by Shared/VerbHelpers.zak. MMD has ten verbs, not DeloresDev's 57:
 #  the global script's `TranslateAction` builds one sentence per verb
 #  number, in this order, and its `UsedAction` makes Use on a selected
 #  item the two-object "Use ... with" (`A_USE_INV`). `design/Maniac.md`.

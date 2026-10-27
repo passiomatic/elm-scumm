@@ -480,7 +480,7 @@ Until then, natives couldn't reach the game: they queued `sound_play`, `sound_st
 
 **Zak content:**
 - **`Delores/Sounds.zak`** ports `DefineSounds.dinky`: `const Sounds = { door_open = Sound.define(...), ... }`, with names in snake_case. It has 96 of the 110 definitions: the 14 `jibber_*` talk-blips are left out, since their audio isn't in the source project and they'd only warn at every boot. `Boot.zak` includes it right after `Helpers.zak`, as `Boot.dinky:19` imports it early.
-- **`Thread.wait_while_sound(sound)`** in `Delores/SoundHelpers.zak` is `breakwhilesound`.
+- **`Thread.wait_while_sound(sound)`** in `Shared/SoundHelpers.zak` is `breakwhilesound`.
 - **PostOffice's mailbox break** is ported as the end-to-end check: `let sid = Sound.play(Sounds.break_mailbox)` and `while Sound.is_playing(sid):`, replacing the fixed three reaches.
 
 **The debug keys are gone.**
@@ -498,7 +498,7 @@ Checks:
 
 **Local sounds stop on scene exit.** The scene change in `Main` calls `Sound.stopLocal` before the old scene's `exit` runs, as DeloresDev's `_exitRoom` calls `stopLocalSounds()` (`SystemHelpers.dinky:396`). It's an engine rule, not a script call (decided 2026-10-14), so no scene change can skip it. What `exit` and `enter` start plays on, and so does anything started with `play_global`.
 
-**Animation frame triggers call `Game.on_animation_triggered(actor, name)`** in Zak (`Delores/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
+**Animation frame triggers call `Game.on_animation_triggered(actor, name)`** in Zak (`Shared/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
 - `"step"` plays the actor's `footstep_sound` at the actor; `nil` means none (DeloresDev's Ending sets it to 0);
 - any other name goes to the actor's `trigger_sound(self, name)`, which ignores the names it doesn't know (`@1`, `@soundEyeDrop`: no DeloresDev script handles them either).
 
@@ -532,8 +532,8 @@ Checks:
 Planned and decided 2026-10-14: music and ambience through a scene-entry hook, then the system sounds (doors, pickup, interface beeps), then the commented-out calls in ported code, one commit per file. Sounds whose code isn't ported yet stay with their features: the neon and Diner sign loops (light switching), the valve and hydrant scrapes (loosen and tighten), the radio's `water_pour` and `kscum_music`, the letter's `mailbox_drop`.
 
 **Music and ambience (done).**
-- **`Game.on_entered_scene(scene)`** (`Delores/SystemHelpers.zak`, `_on_enter_scene` until 2026-10-23) is DeloresDev's `_enterRoom` stage 2, called as TWP's `enteredRoom`: `Engine.Scene.runEnter` runs the scene's `enter`, then this, each as a scene-owned thread (the two used to be one: `_on_enter_scene` called `enter` itself, until exit got the same shape, 2026-10-22). It starts the scene's `music_pool` and `ambient_sound`, and stops the ambience if the scene has none. Future entry logic (closeups, `enter_at_time`) goes there too.
-- **`Delores/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
+- **`Game.on_entered_scene(scene)`** (`Shared/SystemHelpers.zak`, `_on_enter_scene` until 2026-10-23) is DeloresDev's `_enterRoom` stage 2, called as TWP's `enteredRoom`: `Engine.Scene.runEnter` runs the scene's `enter`, then this, each as a scene-owned thread (the two used to be one: `_on_enter_scene` called `enter` itself, until exit got the same shape, 2026-10-22). It starts the scene's `music_pool` and `ambient_sound`, and stops the ambience if the scene has none. Future entry logic (closeups, `enter_at_time`) goes there too.
+- **`Shared/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
 - The five ported scenes set `music_pool = "town"`; the Diner and PostOffice use `ambient_inside`, the streets `ambient_town`.
 - Checked in Chromium: the town music starts once its file has loaded on demand, and keeps playing from the Diner to MainStreet; the inside ambience stops there and the town one starts.
 

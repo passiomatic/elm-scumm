@@ -8,28 +8,26 @@
 #  no game baked in -- it always fetches whatever `Boot.zak` the manifest
 #  it was built from points at.
 #
-#  The helper files (`Helpers`, `SoundHelpers`, `ActorHelpers`,
-#  `VerbHelpers`, `SystemHelpers`, `DoorHelpers`, `YackHelpers`,
-#  `IdleHelpers`, `InventoryHelpers`) are exact copies of Delores's own:
-#  Maniac adapts to Delores's conventions (`design/Maniac.md`). Copy them
-#  again after a `rework` merge changes Delores's. This game's own data
-#  and content -- sounds and music pools, verbs, items, flags, actors,
-#  scenes -- lives here, in `Sounds.zak`/`Verbs.zak`/`Items.zak` and under
-#  `Scenes/`, same split as Delores.
+#  The helpers are the ones Delores uses, from the repo's Shared/ folder
+#  (`include("Shared/VerbHelpers.zak")`): Maniac adapts to Delores's
+#  conventions (`design/Maniac.md`). This game's own data and content --
+#  sounds and music pools, verbs, items, flags, actors, scenes -- lives
+#  here, in `Sounds.zak`/`Verbs.zak`/`Items.zak` and under `Scenes/`, same
+#  split as Delores.
 #
 # ----------------------------------------------------------------------------
 
-include("Helpers.zak")
+include("Shared/Helpers.zak")
 include("Sounds.zak")
-include("SoundHelpers.zak")
-include("ActorHelpers.zak")
+include("Shared/SoundHelpers.zak")
+include("Shared/ActorHelpers.zak")
 include("Verbs.zak")
-include("VerbHelpers.zak")
-include("SystemHelpers.zak")
-include("DoorHelpers.zak")
-include("YackHelpers.zak")
-include("IdleHelpers.zak")
-include("InventoryHelpers.zak")
+include("Shared/VerbHelpers.zak")
+include("Shared/SystemHelpers.zak")
+include("Shared/DoorHelpers.zak")
+include("Shared/YackHelpers.zak")
+include("Shared/IdleHelpers.zak")
+include("Shared/InventoryHelpers.zak")
 include("Items.zak")
 
 # ----------------------------------------------------------------------------

@@ -1,6 +1,6 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, yackHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
 
-{-| Hand-synced mirrors of the game's helper files -- `Delores/Helpers.zak`,
+{-| Hand-synced mirrors of the Zak helpers every game shares -- `Shared/Helpers.zak`,
 `SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
 `SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`,
 `IdleHelpers.zak` and `InventoryHelpers.zak`, one source each: each file's code with its
@@ -9,9 +9,10 @@ file's content, kept here as a plain string since `elm-test` can't
 fetch/read the real `.zak` files at test time the way `Main.elm`'s own
 `Engine.Assets.fetchText` does).
 
-`loadHelpers` runs them in `Boot.zak`'s order, with `soundsSource`, a
-stand-in for `Delores/Sounds.zak` (see its own doc), ahead of
-`SoundHelpers.zak`. Entering a scene stops the ambience and opening a
+`loadHelpers` runs them in `Boot.zak`'s order, with the game data they
+read: `soundsSource`, a stand-in for `Delores/Sounds.zak` (see its own
+doc), ahead of `SoundHelpers.zak`, and `verbsSource`, Delores's verb
+lists, ahead of `VerbHelpers.zak`. Entering a scene stops the ambience and opening a
 door and picking up an item play a sound, so a test that does any of
 these needs `Engine.Natives.Sound.natives` in its world.
 
@@ -110,7 +111,7 @@ loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
         (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
-        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
+        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbsSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
                 case result of
@@ -274,12 +275,7 @@ soundsSource =
         door_close = "event:/objects/doors/door_close",
         pickup = "event:/objects/misc/pickup"
     }
-    """
 
-
-soundHelpersSource : String
-soundHelpersSource =
-    """
     const MUSIC_POOLS = {
         town = Sounds.town_music,
         quickiepal = Sounds.quickiepal_music,
@@ -287,7 +283,12 @@ soundHelpersSource =
         cityhall = Sounds.cityhall_music,
         vista = Sounds.vista_music
     }
+    """
 
+
+soundHelpersSource : String
+soundHelpersSource =
+    """
     let _music_sid = nil
     let _playing_pool = nil
     let _ambient_sid = nil
@@ -664,8 +665,12 @@ systemHelpersSource =
     end
     """
 
-verbHelpersSource : String
-verbHelpersSource =
+
+{-| `Delores/Verbs.zak`'s lists, which `VerbHelpers.zak` reads: the game's
+own data, mirrored the same way.
+-}
+verbsSource : String
+verbsSource =
     """
     const master_verb_list = [
         "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
@@ -763,7 +768,12 @@ verbHelpersSource =
         "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
         "verb_instant", "verb_walk_to"
     ]
+    """
 
+
+verbHelpersSource : String
+verbHelpersSource =
+    """
     let _check_verbs = function(object, label):
         let verbs = []
         Table.each(object, function(key, value):
@@ -857,6 +867,7 @@ verbHelpersSource =
         return rows
     end
     """
+
 
 doorHelpersSource : String
 doorHelpersSource =
@@ -1019,6 +1030,7 @@ doorHelpersSource =
         return nil
     end
     """
+
 
 yackHelpersSource : String
 yackHelpersSource =

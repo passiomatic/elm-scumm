@@ -37,7 +37,7 @@
 #
 #  The hatch's `to_door` points at `Room22.door`, which doesn't exist yet
 #  (Room22 isn't ported) -- a forward reference, the same shape
-#  `DoorHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
+#  `Shared/DoorHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
 #  lazy thunk for exactly this reason). Confirmed by cross-referencing
 #  both rooms' real `any_click_on_door_special` calls (shared door id
 #  124, mirrored src/target coordinates) -- *not* assumed: Room24 calls
@@ -199,7 +199,7 @@ let defineRoom24 = function():
         # Real hotspot1 ("hatch>v") -- a door to Room22, confirmed
         # reciprocally (see header). `verb_open`/`verb_close`/`verb_use`
         # and the walk-to-open-door dance all come from `is_door` itself
-        # (`DoorHelpers.zak`'s `_base_door`).
+        # (`Shared/DoorHelpers.zak`'s `_base_door`).
         #
         # `usePosition` overrides the hotspot's own recorded walk-to point
         # (0,0 -- unwalkable, confirmed by testing: an actor placed there

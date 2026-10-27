@@ -250,7 +250,7 @@ loadedCostumeAssets name model =
 
 {-| Runs the Zak global `name` as a thread `owner` owns
 (`Engine.startGlobalThread`), so it can wait: the player's input, the
-`_on_*` globals of `Delores/SystemHelpers.zak`.
+`_on_*` globals of `Shared/SystemHelpers.zak`.
 -}
 callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> PlayingModel
 callZak owner name args model =
@@ -381,38 +381,35 @@ type alias LoadingModel =
 init : () -> ( Model, Cmd Msg )
 init () =
     let
-        assetUrl path =
-            Manifest.baseFolder ++ "/" ++ path
-
         ( sources, sourcesCmd ) =
             Assets.startAll Manifest.sources
-                (\key path -> Assets.fetchText (assetUrl path) (SourceReceived key))
+                (\key path -> Assets.fetchText path (SourceReceived key))
 
         ( scenes, scenesCmd ) =
             Assets.startAll Manifest.scenes
-                (\key path -> Assets.fetchJson (assetUrl path) Scene.codec (SceneReceived key))
+                (\key path -> Assets.fetchJson path Scene.codec (SceneReceived key))
 
         ( spriteSheetData, spriteSheetDataCmd ) =
             Assets.startAll Manifest.spriteSheetData
-                (\key path -> Assets.fetchJson (assetUrl path) SpriteSheet.codec (SpriteSheetDataReceived key))
+                (\key path -> Assets.fetchJson path SpriteSheet.codec (SpriteSheetDataReceived key))
 
         ( textures, texturesCmd ) =
             Assets.startAll Manifest.textures
-                (\key path -> Assets.fetchTexture (assetUrl path) (TextureReceived key))
+                (\key path -> Assets.fetchTexture path (TextureReceived key))
 
         ( costumes, costumesCmd ) =
             Assets.startAll Manifest.costumes
-                (\key path -> Assets.fetchJson (assetUrl path) Animation.codec (CostumeReceived key))
+                (\key path -> Assets.fetchJson path Animation.codec (CostumeReceived key))
 
         ( yacks, yacksCmd ) =
             Assets.startAll Manifest.yacks
-                (\key path -> Assets.fetchText (assetUrl path) (YackReceived key))
+                (\key path -> Assets.fetchText path (YackReceived key))
 
         -- At most one table; none for a game without sounds.
         ( soundTable, soundTableCmd ) =
             case Manifest.soundTable of
                 ( _, path ) :: _ ->
-                    ( Assets.Loading, Assets.fetchJson (assetUrl path) Sound.codec SoundTableReceived )
+                    ( Assets.Loading, Assets.fetchJson path Sound.codec SoundTableReceived )
 
                 [] ->
                     ( Assets.NotAsked, Cmd.none )
@@ -760,7 +757,7 @@ logError =
 
 {-| Sets `hoverText` -- the text under the mouse ("Look at hot dog",
 "Enter Diner"), drawn at `position` (screen pixels) -- by asking Zak:
-`Delores/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
+`Shared/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
 DeloresDev's own function of that name, for the hovered object's Zak
 table (a scene object's or an inventory item's alike). A string answer is
 shown; `nil` (no `name`, or no such default verb) shows nothing, as does
@@ -1045,7 +1042,7 @@ currentActorValue model =
 
 
 {-| Re-reads what the current actor carries -- the game's
-`Inventory.view(actor)` (`Delores/InventoryHelpers.zak`), asked once per
+`Inventory.view(actor)` (`Shared/InventoryHelpers.zak`), asked once per
 frame (read-only, like hover text) -- and lays it out on screen
 (`Engine.Ui.Inventory.layout`). Asking every frame, instead of
 DeloresDev's own hand-called `refreshInventory()`, means a pickup, a

@@ -433,7 +433,7 @@ setAnimation =
 {-| DeloresDev's `objectState`: records `state` and shows the animation
 of the same name (`setAnimation`). `Settled` for its `INSTANT` form.
 
-`"gone"` (`GONE` in `Delores/Helpers.zak`) also makes the object
+`"gone"` (`GONE` in `Shared/Helpers.zak`) also makes the object
 non-interactive, as in DeloresDev and TWP ("Once an object is set to
 GONE, if you want to make it visible and touchable again, you have to
 set both", `engines/twp/objlib.cpp`). One-way: another state doesn't
@@ -944,7 +944,7 @@ paired with each one's own original index (needed for z-order --
 filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist, the `blink` layer included, which the scripts show and hide
-(`start_blinking`, `Delores/ActorHelpers.zak`). And while the actor talks,
+(`start_blinking`, `Shared/ActorHelpers.zak`). And while the actor talks,
 the mouth: of the
 head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
 `hiddenLayers` says, since the scripts hide every head but `head1`.

@@ -3,7 +3,8 @@
 all: dev
 
 # The game folder to build and serve: Delores, or another of the same
-# shape (`make dev GAME=ManiacMansion`).
+# shape (`make dev GAME=ManiacMansion`). Shared/, the Zak helpers every
+# game includes as `Shared/<file>`, goes along with it.
 GAME ?= Delores
 
 # The DeloresDev checkout the sounds are baked from. Not part of `build`:
@@ -23,6 +24,7 @@ manifest:
 copy:
 	mkdir -p build
 	cp -r $(GAME) build/
+	cp -r Shared build/
 	cp Misc/* build/
 
 build: clean copy manifest

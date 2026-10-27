@@ -16,5 +16,5 @@ const Sounds = {
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
-# SoundHelpers.zak): none yet.
+# Shared/SoundHelpers.zak): none yet.
 const MUSIC_POOLS = {}

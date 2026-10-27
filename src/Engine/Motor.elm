@@ -189,7 +189,7 @@ none =
 
 {-| Advances every motor by `dt` seconds. The `Bool` is `True` on the
 frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
-(`Delores/SystemHelpers.zak`), which runs the verb the walk was for. A line
+(`Shared/SystemHelpers.zak`), which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}

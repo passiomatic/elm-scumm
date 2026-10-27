@@ -10,7 +10,7 @@ Triggers are invisible zones in a room that run script code when the selected ac
 
   DeloresDev's engine source isn't public, so its side comes from the scripts, docs and data. Most of the HTML docs are one line of markup, so they're cited by file and entry, not line.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-07), fetched with `gh`: `roomlib.cpp`, `twp.cpp`, `actorlib.cpp`, `object.{h,cpp}`, `room.{h,cpp}`.
-- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Delores/SystemHelpers.zak`, `Delores/Scenes/*.json`.
+- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Shared/SystemHelpers.zak`, `Delores/Scenes/*.json`.
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
@@ -146,7 +146,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
 - **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
-- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `Game.on_actor_arrived`. It ports `_triggerCallback`:
+- **New global `_on_trigger(trigger, actor, entered)`** in `Shared/SystemHelpers.zak`. The engine calls it the way it calls `Game.on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.

@@ -38,7 +38,7 @@ MMD's own two-object verbs are "Use with" and "Give to" (see "Maniac's own verbs
 
 DeloresDev has 57 verbs; MMD has ten, the ones its global script's `TranslateAction` builds a sentence for: Walk to, Look at, Talk to, Give, Pick up, Use, Open, Close, Push, Pull — plus "Use !s with %s", which its `UsedAction` makes of Use with an item selected (`A_USE_INV`), and "Give !s to %s".
 
-**Decision: each game brings its own verb lists.** The lists `VerbHelpers.zak` reads (every verb in pop-up order, their labels, the two-object verbs, the walk/reach/distance exceptions, the default chain) are game data in each game's `Verbs.zak`; the code stays one shared file, as do all the helpers. Maniac's lists follow MMD:
+**Decision: each game brings its own verb lists.** The lists `VerbHelpers.zak` reads (every verb in pop-up order, their labels, the two-object verbs, the walk/reach/distance exceptions, the default chain) are game data in each game's `Verbs.zak`; the code stays one file in `Shared/`, as do all the helpers. Maniac's lists follow MMD:
 
 - the pop-up lists its verbs in MMD's own numbering (0 Walk to … 9 Pull);
 - the two-object verbs are owned by their target, as AGS runs the target's handler: "Use $NOUN2$ with $NOUN1$", "Give $NOUN2$ to $NOUN1$";
@@ -56,7 +56,7 @@ Each `.crm` room object has a starting sprite and starts on (shown) or off. The 
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).
 
-**Decision: Maniac's interaction model becomes DeloresDev's, not the reverse.** The port carries over AGS's game *logic* (hotspot/object verb responses, the verb vocabulary, room-enter behavior) but not its on-screen *interface* — Maniac Mansion plays through the same floating-verb/floating-text UI Delores already does, same as it already shares the same engine, the same `Actor.define`/`Scene.define`/verb-dispatch machinery, and the same `SystemHelpers.zak`-style helpers. No second UI gets built or maintained.
+**Decision: Maniac's interaction model becomes DeloresDev's, not the reverse.** The port carries over AGS's game *logic* (hotspot/object verb responses, the verb vocabulary, room-enter behavior) but not its on-screen *interface* — Maniac Mansion plays through the same floating-verb/floating-text UI Delores already does, same as it already shares the same engine, the same `Actor.define`/`Scene.define`/verb-dispatch machinery, and the same helpers (`Shared/`). No second UI gets built or maintained.
 
 ## Open
 

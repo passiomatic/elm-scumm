@@ -12,7 +12,8 @@
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
 #  photos), the photos it takes, the bottle she can pick up in AStreet,
 #  the glass, the ThimbleCon poster, the Ransome candy dispenser, the
-#  screwdriver, and Leonard's letter with Natalie's stamps -- see
+#  screwdriver, the Fortran book from the BookStore, and Leonard's letter
+#  with Natalie's stamps -- see
 #  `design/Inventory.md` for
 #  the phases, and `design/Stories.md` for the photos.
 #
@@ -343,7 +344,7 @@ const Items = {
         end,
 
         can_drink = function(self, noun2 = nil):
-            return self.filled_with != nil and not Table.get_default(Actor.current(), "on_ladder", false)
+            return self.filled_with != nil and not ("on_ladder" in Actor.current())
         end,
 
         # The fourth time, she drinks it. DeloresDev runs that part as a
@@ -526,7 +527,7 @@ const Items = {
             return nil
         end,
         can_eat = function(self, noun2 = nil):
-            return self.eaten < 2 and not Table.get_default(Actor.current(), "on_ladder", false)
+            return self.eaten < 2 and not ("on_ladder" in Actor.current())
         end,
         verb_eat = function(self):
             self.eaten = self.eaten + 1
@@ -577,6 +578,23 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
+            return nil
+        end
+    }),
+
+    # Real `fortranBook` (`Inventory.dinky:414-430`), from the BookStore's
+    # top shelf.
+    #
+    # Not ported: `verb_read`, which opens the `Book` close-up (two pages
+    # of FORTRAN); there are no close-ups yet.
+    fortranBook = define_inventory("fortranBook", {
+        icon = "fortran_book",
+        name = "Fortran book",
+        photo_name = "a Fortran book",
+        for_story = "dead_languages",
+        # So Morena doesn't mention the sale any more.
+        done_taking_photo = function(self, photo):
+            BookStore.fortranBook.seen = true
             return nil
         end
     }),

@@ -33,6 +33,7 @@ sources =
     , ( "Scenes/Alleyway.zak", "Delores/Scenes/Alleyway.zak" )
     , ( "Scenes/Bank.zak", "Delores/Scenes/Bank.zak" )
     , ( "Scenes/Bathroom.zak", "Delores/Scenes/Bathroom.zak" )
+    , ( "Scenes/BookStore.zak", "Delores/Scenes/BookStore.zak" )
     , ( "Scenes/CityHall.zak", "Delores/Scenes/CityHall.zak" )
     , ( "Scenes/CoronersOffice.zak", "Delores/Scenes/CoronersOffice.zak" )
     , ( "Scenes/Diner.zak", "Delores/Scenes/Diner.zak" )
@@ -64,6 +65,7 @@ scenes =
     , ( "Alleyway", "Delores/Scenes/Alleyway.json" )
     , ( "Bank", "Delores/Scenes/Bank.json" )
     , ( "Bathroom", "Delores/Scenes/Bathroom.json" )
+    , ( "BookStore", "Delores/Scenes/BookStore.json" )
     , ( "CityHall", "Delores/Scenes/CityHall.json" )
     , ( "CoronersOffice", "Delores/Scenes/CoronersOffice.json" )
     , ( "Diner", "Delores/Scenes/Diner.json" )
@@ -84,6 +86,7 @@ spriteSheetData =
     , ( "Alleyway", "Delores/SpriteSheets/Alleyway.json" )
     , ( "Bank", "Delores/SpriteSheets/Bank.json" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.json" )
+    , ( "BookStore", "Delores/SpriteSheets/BookStore.json" )
     , ( "Chuckie", "Delores/SpriteSheets/Chuckie.json" )
     , ( "CityHall", "Delores/SpriteSheets/CityHall.json" )
     , ( "Coroner", "Delores/SpriteSheets/Coroner.json" )
@@ -122,6 +125,7 @@ textures =
     , ( "Alleyway", "Delores/SpriteSheets/Alleyway.png" )
     , ( "Bank", "Delores/SpriteSheets/Bank.png" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.png" )
+    , ( "BookStore", "Delores/SpriteSheets/BookStore.png" )
     , ( "Chuckie", "Delores/SpriteSheets/Chuckie.png" )
     , ( "CityHall", "Delores/SpriteSheets/CityHall.png" )
     , ( "Coroner", "Delores/SpriteSheets/Coroner.png" )
@@ -198,4 +202,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    139
+    143

@@ -16,8 +16,8 @@
 #  like standing, though it stays on its last frame.
 #
 #  Not ported: `actorLookLeftRight` and the pauses it sets (nothing calls
-#  it), and the `no_looking`, `no_idle_animations` and `on_ladder` flags
-#  (no ported actor or scene sets them).
+#  it), and the `no_looking` and `no_idle_animations` flags (no ported
+#  actor or scene sets them).
 #
 # ----------------------------------------------------------------------------
 
@@ -71,7 +71,7 @@ let start_actor_idle = function(actor):
             if _can_idle(actor, time):
                 actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
                 Thread.wait_for(Random.number(time * 0.75, time * 1.25))
-                if _can_idle(actor, time) and not Actor.is_walking(actor):
+                if _can_idle(actor, time) and not Actor.is_walking(actor) and not ("on_ladder" in actor):
                     if Actor.facing(actor) == FRONT:
                         Actor.play_animation(actor, Random.pick(actor.idle_animations))
                     end

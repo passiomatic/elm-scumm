@@ -1505,6 +1505,13 @@ suite =
                         |> List.map Actor.objectZOrder
                         |> List.all (\objectKey -> key >= objectKey)
                         |> Expect.equal True
+            , test "the BookStore's top-shelf objects (zOrder up to 1555) key in front of the background and behind the foreground layers" <|
+                \_ ->
+                    [ Actor.objectZOrder 1555, Actor.objectZOrder -24 ]
+                        -- The background keys 0, the nearest foreground layer 10001
+                        -- (`Engine.Scene.layerZOrder`).
+                        |> List.map (\key -> key > 0 && key < 10001)
+                        |> Expect.equal [ True, True ]
             , test "Diner's own real numbers: an actor at Dave's authored spot (y = 104) draws behind kitchen (zOrder 74)" <|
                 \_ ->
                     Actor.actorZOrder 180 104 |> Expect.lessThan (Actor.objectZOrder 74)

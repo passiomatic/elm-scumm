@@ -574,8 +574,12 @@ objectActors nextId scene =
 module -- unlike its own `layerZOrder`, which `entitiesWithZOrder` still
 needs). Objects negate their own `zOrder` (lower `zOrder` = closer to
 camera, same direction as `Engine.Scene.layerZOrder`), offset by a
-constant (`1000 - zOrder`) safely above every real object's own `zOrder`
-and safely below the foreground layers' huge offset -- see
+constant (`5000 - zOrder`) safely above every real object's own `zOrder`
+and safely below the foreground layers' huge offset (`10000 - zOrder`):
+any `zOrder` from -4999 to 4999 keys between the background and the
+foreground. The BookStore's top-shelf objects go up to `1555` (its upper
+ladder `1552`, the Fortran book `1555`); an offset of 1000 drew them
+behind the background. See
 `Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
 (`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
 Applied once, at promotion time, by `objectActor` below (onto its own
@@ -586,7 +590,7 @@ doc).
 -}
 objectZOrder : Int -> Int
 objectZOrder zOrder =
-    1000 - zOrder
+    5000 - zOrder
 
 
 {-| A costumed actor's own dynamic draw-order key -- the real engine's
@@ -606,13 +610,13 @@ use. Two boundary properties fall out for free, for any scene: an actor
 at the very back (`y = 0`) keys under every object whose own authored
 `zOrder` is less than that scene's height (real data never approaches
 this -- `Diner`'s own real range is `44-168`, well under its `180`
-height); an actor at the very front (`y = sceneHeight`) keys at `1000`,
+height); an actor at the very front (`y = sceneHeight`) keys at `5000`,
 at or above every real (positive-`zOrder`) object, with no such bound.
 Verified against `Delores/Diner.json`'s own real numbers (`sceneHeight =
-180`): `kitchen`'s `zOrder = 74` (key `926`) -- an actor at `y = 104`
-(Dave's own authored spot) keys `924`, under it (occluded, correct
+180`): `kitchen`'s `zOrder = 74` (key `4926`) -- an actor at `y = 104`
+(Dave's own authored spot) keys `4924`, under it (occluded, correct
 against the real game's own reference rendering); an actor at `y = 150`
-keys `970`, over it (drawn in front, correct).
+keys `4970`, over it (drawn in front, correct).
 
 Called once per frame per costumed actor, not cached -- see `Main.elm`'s
 `playingUpdate`, `AnimationFrame` branch, the same place `actor.position`

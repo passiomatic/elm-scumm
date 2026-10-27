@@ -2381,7 +2381,7 @@ every `zOrder` gets negated before becoming a `z-index` -- this
 function handles that for layers; `objectZIndexFor` (nearby) does the
 equivalent for objects, offset so the two ranges interleave correctly
 rather than colliding: layers land in `-2..2`, objects in roughly
-`809..956` (`1000 - zOrder`, see that function's own doc), comfortably
+`3445..5024` (`5000 - zOrder`, see that function's own doc), comfortably
 between `background`/`hills`/`sky`'s low end and `near_foreground`/
 `mid_foreground`'s deliberately huge high end (`10000 - zOrder`, only
 ever `-1`/`-2` in practice) -- confirmed live: `near_foreground`'s own
@@ -2423,16 +2423,17 @@ objects finally exposed it. Plain negation alone would send every
 object deeply negative (`-44` to `-191`), hiding all of them behind
 `background`'s `z-index: 0` -- the exact failure that motivated leaving
 objects un-negated in the first place. Offsetting by a constant safely
-above the largest real object `zOrder` (`191` in `AStreet`) and safely
-below `near_foreground`/`mid_foreground`'s own huge offset (`10000`+)
-fixes both problems at once: `1000 - zOrder` keeps every object above
+above the largest real object `zOrder` (`1555` in the BookStore) and
+safely below `near_foreground`/`mid_foreground`'s own huge offset
+(`10000`+) fixes both problems at once: `5000 - zOrder`, the game's own
+`Engine.Actor.objectZOrder`, keeps every object above
 `background`/`hills`/`sky`, below both foreground layers, and correctly
 ordered against each other.
 
 -}
 objectZIndexFor : Int -> String
 objectZIndexFor zOrder =
-    String.fromInt (1000 - zOrder)
+    String.fromInt (5000 - zOrder)
 
 
 {-| An object's `zOrder` and its first animation's first frame's

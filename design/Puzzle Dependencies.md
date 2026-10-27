@@ -103,8 +103,8 @@ flowchart TB
     CANDY --> CHUCKIE
 
     %% ---------- BookStore ----------
-    LADDER["Climb and push the library ladders<br/><i>BookStore</i>"]:::todo
-    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i>"]:::todo
+    LADDER["Climb and push the library ladders<br/><i>BookStore</i>"]:::done
+    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i><br/>missing: reading it (the Book close-up)"]:::partial
     LADDER --> BOOK
 
     %% ---------- Seeing double ----------
@@ -138,8 +138,8 @@ flowchart TB
         S_TELLER{{"bankteller"}}:::partial
         S_MANSION{{"mansion"}}:::todo
         S_POVERTY{{"poverty"}}:::todo
-        S_DEADLANG{{"dead_languages"}}:::todo
-        S_BIRDEYE{{"birdeye_view"}}:::todo
+        S_DEADLANG{{"dead_languages"}}:::partial
+        S_BIRDEYE{{"birdeye_view"}}:::partial
         S_DOUBLE{{"seeing_double"}}:::partial
         S_CLEANING{{"cleaning_up"}}:::todo
     end
@@ -230,6 +230,7 @@ These need the subject's scene and the story to be active, nothing else.
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
+- in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem;
 - in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
@@ -237,9 +238,10 @@ These need the subject's scene and the story to be active, nothing else.
 - the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
 - the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 23 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double), but not turned in yet.
+- the Fortran book can be taken from the top shelf, but not read: DeloresDev opens the Book close-up;
+- 25 stories can be photographed in the fifteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, TitleCards. Not started: BookStore, and the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore (Morena isn't in it yet), TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

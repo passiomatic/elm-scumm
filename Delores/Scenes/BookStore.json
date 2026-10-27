@@ -1,0 +1,3549 @@
+{
+    "ambientLight": "#7f84a4ff",
+    "background": [
+        "background"
+    ],
+    "name": "BookStore",
+    "pixelScale": 4,
+    "sheet": "BookStore",
+    "layers": [
+        {
+            "names": [
+                "sky"
+            ],
+            "parallax": {
+                "x": 0.25,
+                "y": 0.25
+            },
+            "zOrder": 2
+        },
+        {
+            "names": [
+                "landscape"
+            ],
+            "parallax": {
+                "x": 0.75,
+                "y": 0.75
+            },
+            "zOrder": 1
+        },
+        {
+            "names": [
+                "foreground"
+            ],
+            "parallax": {
+                "x": 1.2,
+                "y": 1.2
+            },
+            "zOrder": -2
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 156,
+                "y": 131
+            },
+            "color": "#79b8f7ff",
+            "innerRadius": 51,
+            "outerRadius": 93
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 158,
+                "y": 377
+            },
+            "color": "#79b8f7ff",
+            "innerRadius": 41,
+            "outerRadius": 81
+        },
+        {
+            "id": 2,
+            "position": {
+                "x": 134,
+                "y": 629
+            },
+            "color": "#79b9f8ff",
+            "innerRadius": 46,
+            "outerRadius": 75,
+            "clipping": {
+                "x": -38,
+                "y": -81,
+                "width": 118,
+                "height": 140
+            }
+        },
+        {
+            "id": 3,
+            "position": {
+                "x": 121,
+                "y": 784
+            },
+            "color": "#facc82ff",
+            "innerRadius": 9,
+            "outerRadius": 22
+        },
+        {
+            "id": 4,
+            "position": {
+                "x": 140,
+                "y": 768
+            },
+            "color": "#facc82ff",
+            "innerRadius": 9,
+            "outerRadius": 37
+        },
+        {
+            "id": 5,
+            "position": {
+                "x": 291,
+                "y": 768
+            },
+            "color": "#facc82ff",
+            "innerRadius": 9,
+            "outerRadius": 27
+        },
+        {
+            "id": 6,
+            "position": {
+                "x": 366,
+                "y": 776
+            },
+            "color": "#facc82ff",
+            "innerRadius": 19,
+            "outerRadius": 41
+        },
+        {
+            "id": 7,
+            "position": {
+                "x": 125,
+                "y": 623
+            },
+            "color": "#facc82ff",
+            "innerRadius": 19,
+            "outerRadius": 44
+        },
+        {
+            "id": 8,
+            "position": {
+                "x": 332,
+                "y": 624
+            },
+            "color": "#facc82ff",
+            "innerRadius": 58,
+            "outerRadius": 73
+        },
+        {
+            "id": 9,
+            "position": {
+                "x": 172,
+                "y": 695
+            },
+            "color": "#facc82ff",
+            "innerRadius": 17,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -19,
+                "y": -9,
+                "width": 38,
+                "height": 77
+            }
+        }
+    ],
+    "objects": [
+        {
+            "name": "railing",
+            "kind": "Prop",
+            "zOrder": 156,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "railing"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 271,
+                "y": 652
+            }
+        },
+        {
+            "name": "leftWall",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 58,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "left_wall"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 40,
+                "height": 40
+            },
+            "position": {
+                "x": 89,
+                "y": 410
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "counter",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 56,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "counter_mask"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -32,
+                "y": -20,
+                "width": 40,
+                "height": 34
+            },
+            "position": {
+                "x": 374,
+                "y": 768
+            },
+            "usePosition": {
+                "x": -35,
+                "y": 14
+            }
+        },
+        {
+            "name": "outsideDoor",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 57,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "door_opening2",
+                        "door_opening1",
+                        "door_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "door_opening1",
+                        "door_opening2",
+                        "door_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -15,
+                "y": -51,
+                "width": 32,
+                "height": 94
+            },
+            "position": {
+                "x": 59,
+                "y": 753
+            },
+            "usePosition": {
+                "x": 16,
+                "y": 40
+            }
+        },
+        {
+            "name": "mummy",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 56,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "mummy"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -50,
+                "y": -17,
+                "width": 100,
+                "height": 33
+            },
+            "position": {
+                "x": 215,
+                "y": 771
+            },
+            "usePosition": {
+                "x": 2,
+                "y": 4
+            }
+        },
+        {
+            "name": "cloak",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 81,
+            "hotspot": {
+                "x": -81,
+                "y": -45,
+                "width": 15,
+                "height": 50
+            },
+            "position": {
+                "x": 159,
+                "y": 762
+            },
+            "usePosition": {
+                "x": -77,
+                "y": 19
+            }
+        },
+        {
+            "name": "lowerLadder",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 155,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "lower_ladder"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -45,
+                "width": 21,
+                "height": 102
+            },
+            "position": {
+                "x": 178,
+                "y": 712
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 58
+            }
+        },
+        {
+            "name": "upperLadder",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 1552,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "upper_ladder"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -312,
+                "width": 20,
+                "height": 620
+            },
+            "position": {
+                "x": 157,
+                "y": 374
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 310
+            }
+        },
+        {
+            "name": "morenaSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 380,
+                "y": 780
+            }
+        },
+        {
+            "name": "registerLamp",
+            "kind": "Prop",
+            "zOrder": 76,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "lamp_register"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 370,
+                "y": 696
+            }
+        },
+        {
+            "name": "ravenEyes",
+            "kind": "Prop",
+            "zOrder": 138,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "raven_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 122,
+                "y": 725
+            }
+        },
+        {
+            "name": "skullEyes",
+            "kind": "Prop",
+            "zOrder": 79,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "skull_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 291,
+                "y": 731
+            }
+        },
+        {
+            "name": "registerRat1",
+            "kind": "Prop",
+            "zOrder": 70,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat2_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 345,
+                "y": 726
+            }
+        },
+        {
+            "name": "registerRat2",
+            "kind": "Prop",
+            "zOrder": 70,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat2_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 345,
+                "y": 736
+            }
+        },
+        {
+            "name": "registerRat3",
+            "kind": "Prop",
+            "zOrder": 70,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat2_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 345,
+                "y": 745
+            }
+        },
+        {
+            "name": "railRat1",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 376,
+                "y": 670
+            }
+        },
+        {
+            "name": "railRat2",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 385,
+                "y": 668
+            }
+        },
+        {
+            "name": "railRat3",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 392,
+                "y": 666
+            }
+        },
+        {
+            "name": "shelfRat1",
+            "kind": "Prop",
+            "zOrder": 125,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 393,
+                "y": 732
+            }
+        },
+        {
+            "name": "shelfRat2",
+            "kind": "Prop",
+            "zOrder": 125,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 415,
+                "y": 733
+            }
+        },
+        {
+            "name": "shelfRat3",
+            "kind": "Prop",
+            "zOrder": 125,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "rat_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 425,
+                "y": 734
+            }
+        },
+        {
+            "name": "backroomDoorMask",
+            "kind": "Prop",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "backroom_door_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 338,
+                "y": 734
+            }
+        },
+        {
+            "name": "morenaSpot2",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 340,
+                "y": 770
+            }
+        },
+        {
+            "name": "dollEyes",
+            "kind": "Prop",
+            "zOrder": 94,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "doll_eyes_open"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 134,
+                "y": 723
+            }
+        },
+        {
+            "name": "dollTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -33,
+                "y": 10,
+                "width": 49,
+                "height": 16
+            },
+            "position": {
+                "x": 160,
+                "y": 753
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "skullTriggerUR",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": 3,
+                "y": -104,
+                "width": 68,
+                "height": 64
+            },
+            "position": {
+                "x": 289,
+                "y": 770
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "skullTriggerUL",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -187,
+                "y": -107,
+                "width": 184,
+                "height": 65
+            },
+            "position": {
+                "x": 289,
+                "y": 770
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "skullTriggerDR",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": 3,
+                "y": -39,
+                "width": 72,
+                "height": 59
+            },
+            "position": {
+                "x": 289,
+                "y": 770
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "skullTriggerDL",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -111,
+                "y": -35,
+                "width": 108,
+                "height": 56
+            },
+            "position": {
+                "x": 289,
+                "y": 770
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "railRatsTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 115,
+            "hotspot": {
+                "x": -15,
+                "y": -90,
+                "width": 65,
+                "height": 49
+            },
+            "position": {
+                "x": 377,
+                "y": 728
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "doll",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -31,
+                "y": -36,
+                "width": 12,
+                "height": 19
+            },
+            "position": {
+                "x": 160,
+                "y": 753
+            },
+            "usePosition": {
+                "x": -15,
+                "y": 17
+            }
+        },
+        {
+            "name": "downstairsAmbient",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -76,
+                "y": 29,
+                "width": 268,
+                "height": 5
+            },
+            "position": {
+                "x": 160,
+                "y": 753
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "upstairsAmbient",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 204,
+            "hotspot": {
+                "x": -73,
+                "y": -573,
+                "width": 208,
+                "height": 224
+            },
+            "position": {
+                "x": 188,
+                "y": 639
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "morenaIntroSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 287,
+                "y": 787
+            }
+        },
+        {
+            "name": "bookStoreMoonbeam1",
+            "kind": "Prop",
+            "zOrder": 47,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "moonbeam1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 202,
+                "y": 642
+            }
+        },
+        {
+            "name": "bookStoreMoonbeam2",
+            "kind": "Prop",
+            "zOrder": 33,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "moonbeam2"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 238,
+                "y": 480
+            }
+        },
+        {
+            "name": "bookStoreMoonbeam3",
+            "kind": "Prop",
+            "zOrder": 47,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "moonbeam3"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 229,
+                "y": 144
+            }
+        },
+        {
+            "name": "closeDoorTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 76,
+            "hotspot": {
+                "x": -32,
+                "y": 1,
+                "width": 51,
+                "height": 18
+            },
+            "position": {
+                "x": 100,
+                "y": 776
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder1Trigger0",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 80,
+            "hotspot": {
+                "x": -40,
+                "y": -76,
+                "width": 10,
+                "height": 82
+            },
+            "position": {
+                "x": 213,
+                "y": 763
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder1Trigger1",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 80,
+            "hotspot": {
+                "x": -5,
+                "y": -76,
+                "width": 10,
+                "height": 82
+            },
+            "position": {
+                "x": 213,
+                "y": 763
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder1Trigger2",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 80,
+            "hotspot": {
+                "x": 30,
+                "y": -76,
+                "width": 12,
+                "height": 82
+            },
+            "position": {
+                "x": 213,
+                "y": 763
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder2Trigger0",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 213,
+            "hotspot": {
+                "x": -63,
+                "y": -548,
+                "width": 10,
+                "height": 601
+            },
+            "position": {
+                "x": 215,
+                "y": 630
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder2Trigger1",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 213,
+            "hotspot": {
+                "x": 0,
+                "y": -548,
+                "width": 8,
+                "height": 601
+            },
+            "position": {
+                "x": 215,
+                "y": 630
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "ladder2Trigger2",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 213,
+            "hotspot": {
+                "x": 62,
+                "y": -548,
+                "width": 8,
+                "height": 601
+            },
+            "position": {
+                "x": 215,
+                "y": 630
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "fortranBook",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 1555,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "book_of_dead"
+                    ]
+                },
+                {
+                    "name": "gone",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -11,
+                "y": -4,
+                "width": 20,
+                "height": 8
+            },
+            "position": {
+                "x": 201,
+                "y": 64
+            },
+            "usePosition": {
+                "x": 17,
+                "y": 47
+            }
+        },
+        {
+            "name": "bookOfDeadGlow",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 1554,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "book_of_dead_glow"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -11,
+                "y": -4,
+                "width": 19,
+                "height": 6
+            },
+            "position": {
+                "x": 200,
+                "y": 65
+            },
+            "usePosition": {
+                "x": 17,
+                "y": 47
+            }
+        },
+        {
+            "name": "navigatorHead",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 83,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "navigator_head"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -8,
+                "y": -7,
+                "width": 13,
+                "height": 13
+            },
+            "position": {
+                "x": 293,
+                "y": 731
+            },
+            "usePosition": {
+                "x": -8,
+                "y": 38
+            }
+        },
+        {
+            "name": "bookStoreEyedrops",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "backer_eyedrops"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -4,
+                "y": -7,
+                "width": 9,
+                "height": 11
+            },
+            "position": {
+                "x": 338,
+                "y": 717
+            },
+            "usePosition": {
+                "x": -12,
+                "y": 60
+            }
+        },
+        {
+            "name": "tea",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 70,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "backer_tea_pkg"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -4,
+                "width": 10,
+                "height": 8
+            },
+            "position": {
+                "x": 344,
+                "y": 734
+            },
+            "usePosition": {
+                "x": -17,
+                "y": 44
+            }
+        },
+        {
+            "name": "bookStoreStar1",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 22,
+                "y": 591
+            }
+        },
+        {
+            "name": "bookStoreStar2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 33,
+                "y": 583
+            }
+        },
+        {
+            "name": "bookStoreStar3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 53,
+                "y": 606
+            }
+        },
+        {
+            "name": "bookStoreStar4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 54,
+                "y": 623
+            }
+        },
+        {
+            "name": "bookStoreStar5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 6,
+                "y": 663
+            }
+        },
+        {
+            "name": "bookStoreStar6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 31,
+                "y": 716
+            }
+        },
+        {
+            "name": "bookStoreStar7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 674
+            }
+        },
+        {
+            "name": "bookStoreStar8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 8,
+                "y": 614
+            }
+        },
+        {
+            "name": "bookStoreStar9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 554
+            }
+        },
+        {
+            "name": "bookStoreStar10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 42,
+                "y": 645
+            }
+        },
+        {
+            "name": "bookStoreStar11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 20,
+                "y": 696
+            }
+        },
+        {
+            "name": "bookStoreStar12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 587
+            }
+        },
+        {
+            "name": "bookStoreStar13",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 82,
+                "y": 696
+            }
+        },
+        {
+            "name": "bookStoreStar14",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 21,
+                "y": 568
+            }
+        },
+        {
+            "name": "bookStoreStar15",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 13,
+                "y": 546
+            }
+        },
+        {
+            "name": "bookStoreStar16",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 0,
+                "y": 536
+            }
+        },
+        {
+            "name": "bookStoreStar17",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 25,
+                "y": 528
+            }
+        },
+        {
+            "name": "bookStoreStar18",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 45,
+                "y": 565
+            }
+        },
+        {
+            "name": "bookStoreStar19",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 45,
+                "y": 584
+            }
+        },
+        {
+            "name": "bookStoreStar20",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 28,
+                "y": 560
+            }
+        },
+        {
+            "name": "bookStoreStar21",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 41,
+                "y": 578
+            }
+        },
+        {
+            "name": "bookStoreStar22",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 10,
+                "y": 502
+            }
+        },
+        {
+            "name": "bookStoreStar23",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 32,
+                "y": 504
+            }
+        },
+        {
+            "name": "bookStoreStar24",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 690
+            }
+        },
+        {
+            "name": "bookStoreStar25",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 51,
+                "y": 684
+            }
+        },
+        {
+            "name": "bookStoreStar26",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 46,
+                "y": 535
+            }
+        },
+        {
+            "name": "bookStoreStar27",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 47,
+                "y": 508
+            }
+        },
+        {
+            "name": "bookStoreStar28",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 48,
+                "y": 528
+            }
+        },
+        {
+            "name": "bookStoreStar29",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 44,
+                "y": 517
+            }
+        },
+        {
+            "name": "bookStoreStar30",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 71,
+                "y": 612
+            }
+        },
+        {
+            "name": "bookStoreStar31",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 66,
+                "y": 506
+            }
+        },
+        {
+            "name": "bookStoreStar32",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 74,
+                "y": 551
+            }
+        },
+        {
+            "name": "bookStoreStar33",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 56,
+                "y": 545
+            }
+        },
+        {
+            "name": "bookStoreStar34",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 77,
+                "y": 660
+            }
+        },
+        {
+            "name": "bookStoreStar35",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 82,
+                "y": 632
+            }
+        },
+        {
+            "name": "bookStoreStar36",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 67,
+                "y": 545
+            }
+        },
+        {
+            "name": "bookStoreStar37",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 70,
+                "y": 561
+            }
+        },
+        {
+            "name": "bookStoreStar38",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 87,
+                "y": 671
+            }
+        },
+        {
+            "name": "bookStoreStar39",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 80,
+                "y": 599
+            }
+        },
+        {
+            "name": "bookStoreStarB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 15,
+                "y": 651
+            }
+        },
+        {
+            "name": "bookStoreStarB2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 52,
+                "y": 698
+            }
+        },
+        {
+            "name": "bookStoreStarB3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 55,
+                "y": 637
+            }
+        },
+        {
+            "name": "bookStoreStarB4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 38,
+                "y": 567
+            }
+        },
+        {
+            "name": "bookStoreStarB5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 7,
+                "y": 528
+            }
+        },
+        {
+            "name": "bookStoreStarB6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 65,
+                "y": 532
+            }
+        },
+        {
+            "name": "bookStoreStarB7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 92,
+                "y": 612
+            }
+        },
+        {
+            "name": "bookStoreStarB8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 79,
+                "y": 549
+            }
+        },
+        {
+            "name": "bookStoreStarB9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 16,
+                "y": 512
+            }
+        },
+        {
+            "name": "bookStoreStarB10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 94,
+                "y": 541
+            }
+        },
+        {
+            "name": "bookStoreStarB11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 98,
+                "y": 587
+            }
+        },
+        {
+            "name": "bookStoreStarB12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 14,
+                "y": 727
+            }
+        },
+        {
+            "name": "morenaTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 340,
+                "y": 780
+            }
+        },
+        {
+            "name": "jumpSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 213,
+                "y": 795
+            }
+        },
+        {
+            "name": "topWindow",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 449,
+            "hotspot": {
+                "x": -193,
+                "y": -302,
+                "width": 43,
+                "height": 110
+            },
+            "position": {
+                "x": 233,
+                "y": 394
+            },
+            "usePosition": {
+                "x": -75,
+                "y": -222
+            }
+        },
+        {
+            "name": "poem",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 218,
+            "animations": [
+                {
+                    "name": "here",
+                    "frames": [
+                        "poem"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -6,
+                "y": -9,
+                "width": 12,
+                "height": 17
+            },
+            "position": {
+                "x": 386,
+                "y": 608
+            },
+            "usePosition": {
+                "x": -1,
+                "y": 60
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 22,
+                "y": 591
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 33,
+                "y": 583
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 53,
+                "y": 606
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 54,
+                "y": 623
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 6,
+                "y": 663
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 31,
+                "y": 716
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 674
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 8,
+                "y": 614
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 554
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 42,
+                "y": 645
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 20,
+                "y": 696
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 587
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star13",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 82,
+                "y": 696
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star14",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 21,
+                "y": 568
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star15",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 13,
+                "y": 546
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star16",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 0,
+                "y": 536
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star17",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 25,
+                "y": 528
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star18",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 45,
+                "y": 565
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star19",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 45,
+                "y": 584
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star20",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 28,
+                "y": 560
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star21",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 41,
+                "y": 578
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star22",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 10,
+                "y": 502
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star23",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 32,
+                "y": 504
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star24",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 2,
+                "y": 690
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star25",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 51,
+                "y": 684
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star26",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 46,
+                "y": 535
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star27",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 47,
+                "y": 508
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star28",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 48,
+                "y": 528
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star29",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 44,
+                "y": 517
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star30",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 71,
+                "y": 612
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star31",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 66,
+                "y": 506
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star32",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 74,
+                "y": 551
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star33",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 56,
+                "y": 545
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star34",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 77,
+                "y": 660
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star35",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 82,
+                "y": 632
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star36",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 67,
+                "y": 545
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star37",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 70,
+                "y": 561
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star38",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 87,
+                "y": 671
+            }
+        },
+        {
+            "layer": 2,
+            "name": "star39",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 80,
+                "y": 599
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 15,
+                "y": 651
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 52,
+                "y": 698
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 55,
+                "y": 637
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 38,
+                "y": 567
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 7,
+                "y": 528
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB6",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 65,
+                "y": 532
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB7",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 92,
+                "y": 612
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB8",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 79,
+                "y": 549
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB9",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 16,
+                "y": 512
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB10",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 94,
+                "y": 541
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB11",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 98,
+                "y": 587
+            }
+        },
+        {
+            "layer": 2,
+            "name": "starB12",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 14,
+                "y": 727
+            }
+        },
+        {
+            "name": "windowLight1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 156,
+                "y": 131
+            }
+        },
+        {
+            "name": "windowLight2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 158,
+                "y": 377
+            }
+        },
+        {
+            "name": "windowLight3",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 134,
+                "y": 629
+            }
+        },
+        {
+            "name": "lampLight1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 121,
+                "y": 784
+            }
+        },
+        {
+            "name": "lampLight2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 140,
+                "y": 768
+            }
+        },
+        {
+            "name": "lampLight3",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 291,
+                "y": 768
+            }
+        },
+        {
+            "name": "lampLight4",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 366,
+                "y": 776
+            }
+        },
+        {
+            "name": "lampLight5",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 125,
+                "y": 623
+            }
+        },
+        {
+            "name": "lampLight6",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 332,
+                "y": 624
+            }
+        }
+    ],
+    "size": {
+        "x": 428,
+        "y": 843
+    },
+    "scaling": [
+        "1.00@789",
+        "0.85@770"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 137,
+                    "y": 768
+                },
+                {
+                    "x": 147,
+                    "y": 768
+                },
+                {
+                    "x": 157,
+                    "y": 770
+                },
+                {
+                    "x": 177,
+                    "y": 770
+                },
+                {
+                    "x": 178,
+                    "y": 770
+                },
+                {
+                    "x": 213,
+                    "y": 770
+                },
+                {
+                    "x": 214,
+                    "y": 770
+                },
+                {
+                    "x": 249,
+                    "y": 770
+                },
+                {
+                    "x": 250,
+                    "y": 770
+                },
+                {
+                    "x": 278,
+                    "y": 770
+                },
+                {
+                    "x": 282,
+                    "y": 768
+                },
+                {
+                    "x": 309,
+                    "y": 768
+                },
+                {
+                    "x": 317,
+                    "y": 771
+                },
+                {
+                    "x": 313,
+                    "y": 775
+                },
+                {
+                    "x": 274,
+                    "y": 775
+                },
+                {
+                    "x": 158,
+                    "y": 775
+                },
+                {
+                    "x": 124,
+                    "y": 779
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 69,
+                    "y": 779
+                },
+                {
+                    "x": 108,
+                    "y": 779
+                },
+                {
+                    "x": 94,
+                    "y": 784
+                },
+                {
+                    "x": 60,
+                    "y": 784
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 124,
+                    "y": 779
+                },
+                {
+                    "x": 158,
+                    "y": 775
+                },
+                {
+                    "x": 156,
+                    "y": 788
+                },
+                {
+                    "x": 274,
+                    "y": 788
+                },
+                {
+                    "x": 273,
+                    "y": 797
+                },
+                {
+                    "x": 61,
+                    "y": 797
+                },
+                {
+                    "x": 94,
+                    "y": 784
+                },
+                {
+                    "x": 108,
+                    "y": 779
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 274,
+                    "y": 775
+                },
+                {
+                    "x": 313,
+                    "y": 775
+                },
+                {
+                    "x": 330,
+                    "y": 777
+                },
+                {
+                    "x": 340,
+                    "y": 780
+                },
+                {
+                    "x": 358,
+                    "y": 792
+                },
+                {
+                    "x": 371,
+                    "y": 792
+                },
+                {
+                    "x": 375,
+                    "y": 797
+                },
+                {
+                    "x": 273,
+                    "y": 797
+                },
+                {
+                    "x": 274,
+                    "y": 788
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 130,
+                    "y": 684
+                },
+                {
+                    "x": 157,
+                    "y": 684
+                },
+                {
+                    "x": 158,
+                    "y": 684
+                },
+                {
+                    "x": 219,
+                    "y": 684
+                },
+                {
+                    "x": 220,
+                    "y": 684
+                },
+                {
+                    "x": 281,
+                    "y": 684
+                },
+                {
+                    "x": 282,
+                    "y": 684
+                },
+                {
+                    "x": 381,
+                    "y": 684
+                },
+                {
+                    "x": 381,
+                    "y": 686
+                },
+                {
+                    "x": 214,
+                    "y": 686
+                },
+                {
+                    "x": 213,
+                    "y": 686
+                },
+                {
+                    "x": 130,
+                    "y": 686
+                }
+            ]
+        },
+        {
+            "name": "upperLadder0",
+            "polygon": [
+                {
+                    "x": 157,
+                    "y": 105
+                },
+                {
+                    "x": 158,
+                    "y": 105
+                },
+                {
+                    "x": 158,
+                    "y": 684
+                },
+                {
+                    "x": 157,
+                    "y": 684
+                }
+            ]
+        },
+        {
+            "name": "upperLadder1",
+            "polygon": [
+                {
+                    "x": 219,
+                    "y": 105
+                },
+                {
+                    "x": 220,
+                    "y": 105
+                },
+                {
+                    "x": 220,
+                    "y": 684
+                },
+                {
+                    "x": 219,
+                    "y": 684
+                }
+            ]
+        },
+        {
+            "name": "upperLadder2",
+            "polygon": [
+                {
+                    "x": 281,
+                    "y": 105
+                },
+                {
+                    "x": 282,
+                    "y": 105
+                },
+                {
+                    "x": 282,
+                    "y": 684
+                },
+                {
+                    "x": 281,
+                    "y": 684
+                }
+            ]
+        },
+        {
+            "name": "lowerLadder0",
+            "polygon": [
+                {
+                    "x": 177,
+                    "y": 721
+                },
+                {
+                    "x": 178,
+                    "y": 721
+                },
+                {
+                    "x": 178,
+                    "y": 770
+                },
+                {
+                    "x": 177,
+                    "y": 770
+                }
+            ]
+        },
+        {
+            "name": "lowerLadder1",
+            "polygon": [
+                {
+                    "x": 213,
+                    "y": 686
+                },
+                {
+                    "x": 214,
+                    "y": 686
+                },
+                {
+                    "x": 214,
+                    "y": 770
+                },
+                {
+                    "x": 213,
+                    "y": 770
+                }
+            ]
+        },
+        {
+            "name": "lowerLadder2",
+            "polygon": [
+                {
+                    "x": 249,
+                    "y": 721
+                },
+                {
+                    "x": 250,
+                    "y": 721
+                },
+                {
+                    "x": 250,
+                    "y": 770
+                },
+                {
+                    "x": 249,
+                    "y": 770
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 385,
+                    "y": 776
+                },
+                {
+                    "x": 425,
+                    "y": 790
+                },
+                {
+                    "x": 403,
+                    "y": 790
+                },
+                {
+                    "x": 369,
+                    "y": 776
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 381,
+                    "y": 684
+                },
+                {
+                    "x": 418,
+                    "y": 668
+                },
+                {
+                    "x": 418,
+                    "y": 673
+                },
+                {
+                    "x": 381,
+                    "y": 686
+                }
+            ]
+        },
+        {
+            "name": "backroom",
+            "polygon": [
+                {
+                    "x": 309,
+                    "y": 768
+                },
+                {
+                    "x": 343,
+                    "y": 768
+                },
+                {
+                    "x": 344,
+                    "y": 770
+                },
+                {
+                    "x": 317,
+                    "y": 771
+                }
+            ]
+        }
+    ]
+}

@@ -50,7 +50,9 @@ DeloresDev has 57 verbs; MMD has ten, the ones its global script's `TranslateAct
 
 Each `.crm` room object has a starting sprite and starts on (shown) or off. The extraction once kept only the graphics scripts set later, so 198 of 244 objects had no art at all.
 
-**Decision: the starting sprite is a state, named after AGS's own on/off.** An object that starts on shows its sprite as `default`; one that starts off gets a frameless `default` and the sprite as `on`, so `ObjectOn (n)` ports as `Actor.set_state(object, "on")` — the same pattern as Delores's frameless `gone` state, no engine change (`decode_room_crm.py`'s `object_animations`). Until its room is ported, an off object is invisible but still clickable; its scene's script makes it non-interactive. For an object merged with a same-named hotspot (Room24's `wires`: the broken wires are background art, the fixed ones object1's sprite), staying clickable is right.
+**Decision: the starting sprite is a state, named after AGS's own on/off.** An object that starts on shows its sprite as `default`; one that starts off gets a frameless `default` and the sprite as `on`, so the art is there — the same pattern as Delores's frameless `gone` state, no engine change (`decode_room_crm.py`'s `object_animations`). Until its room is ported, an off object is invisible but still clickable. For an object merged with a same-named hotspot (Room24's `wires`: the broken wires are background art, the fixed ones object1's sprite), staying clickable is right.
+
+**Porting a room: `ObjectOn`/`ObjectOff` are `Actor.set_visible`.** An object that starts on has no frameless state to switch to (Room2's door mat in place), so states can't hide it. A hidden object is neither drawn nor clicked, as in AGS. An object that starts off gets `initial_state = "on"` in its definition, so showing it shows its art. Like AGS's `room_a`, which works out from the flags which objects are on whenever the room is entered, a scene has an `update_objects(self)` that sets each one's visibility from its fields, called from `enter` and after each change (Room2).
 
 ### Scene object names
 

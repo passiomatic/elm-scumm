@@ -3,32 +3,349 @@
 #  Room2: the mansion's front yard, with the porch and the front door.
 #  Ported from `../Manic Mansion Deluxe Assets/export/Scripts/Room2.ags.txt`.
 #
-#  Ported: the outdoor ambience, and the way east back to the road
-#  (Room1).
+#  Ported: the outdoor ambience; the door mat and the key under it; the
+#  front door, locked until the key opens it; the bushes and the grating
+#  under them; the doorbell; the address sign; the mailbox and its flag,
+#  empty; and the way east back to the road (Room1).
 #
-#  Not ported: everything else. The door mat and the key under it, the
-#  front door into Room3, the doorbell, the mailbox and its flag, the
-#  bushes and the grating under them, the address sign; the mail that
-#  arrives later (package, stamps, envelope, contract, film); and the
-#  cutscenes played here: Weird Ed at the door, kids dying, the final
-#  scene, and Dave's demo tour (flag 19). Until they're fields, none of
-#  the objects can be clicked.
+#  Not ported:
+#    - Where the front door and the grating lead: Room3 and Room36 aren't
+#      ported, so the door opens but goes nowhere, and walking into the
+#      open grating does nothing.
+#    - The mail: the package, stamps, envelope, contract and film that
+#      arrive in the mailbox or by it, letters put in it, and the timer
+#      that sends them (room_b). Their objects aren't fields, so they stay
+#      hidden and can't be clicked.
+#    - Weird Ed answering the doorbell (flag 235 and its timer).
+#    - The cutscenes played here (room_a/room_c): Ed at the door, kids
+#      dying, the final scene, and Dave's demo tour (flag 19).
+#    - `RemoveWalkableArea (2)`: area 2 is a hole in the walkable floor,
+#      and the scene's walkboxes have no holes, so it stays walkable.
+#
+#  AGS shows and hides objects (`ObjectOn`/`ObjectOff`), and room_a
+#  works out which are on from the flags on every entry. Here
+#  `update_objects` does that, from the scene's own fields, on entering
+#  and after each change. The objects that start off in AGS start in
+#  their `on` state, which has their art, and stay hidden until shown.
+#
+#  Every walk-to point is the script's own `SetWalkTo` (or door call),
+#  a hand fix in Scenes/Room2.json, as are the flag's and mailbox's
+#  draw order (AGS's `SetObjectBaseline (.., 150)` puts them in front of
+#  the kids) and their states' names: the flag's `up`, the mailbox's
+#  `open`.
 #
 # ----------------------------------------------------------------------------
 
 let define_room2 = function():
     let Room2 = define_scene("Room2", {
+        # The door mat has been pulled aside. AGS keeps it as the two mat
+        # objects' on/off.
+        mat_pulled = false,
+        # Flag 102: the key's been taken.
+        key_taken = false,
+        # Flag 248: the bushes in front of the grating have been pulled.
+        bushes_pulled = false,
+        # Flag 100: the mailbox flag is up.
+        flag_up = false,
+
         enter = function(self, from_door):
             # Real room_a's `PlayAmbientSound (1, 96, ...)`.
             self.ambient_sound = Sounds.outdoors
+            # `SetObjectClickable (4, 0)`: the open door's art isn't
+            # clicked, the door's hotspot is.
+            Actor.set_interactive(self.front_door_1, false)
+            self.update_objects(self)
             return nil
         end,
         exit = function(self):
             return nil
         end,
 
+        # room_a's `ObjectOn`/`ObjectOff`, and `init_object (104, 4)` for
+        # the open door's art.
+        update_objects = function(self):
+            Actor.set_visible(self.door_mat_2, not self.mat_pulled)
+            Actor.set_visible(self.door_mat_1, self.mat_pulled)
+            Actor.set_visible(self.key, self.mat_pulled and not self.key_taken)
+            Actor.set_interactive(self.bushes_2, not self.bushes_pulled)
+            Actor.set_visible(self.grating_1, self.bushes_pulled and not Flags.grating_open)
+            Actor.set_visible(self.grating_2, self.bushes_pulled and Flags.grating_open)
+            Actor.set_visible(self.front_door_1, Actor.state(self.front_door_2) == OPEN)
+            return nil
+        end,
+
         # --------------------------------------------------------------
         # Objects
+
+        # Real object5, the door mat lying in front of the door. Pulled
+        # aside, it uncovers the key, until the key's taken.
+        door_mat_2 = define_object("door_mat_2", {
+            name = "door mat",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It says 'Go Away!'")
+                return nil
+            end,
+            verb_pull = function(self):
+                Sound.play(Sounds.hatch_close)
+                Room2.mat_pulled = true
+                Room2.update_objects(Room2)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                return self.verb_pull(self)
+            end
+        }),
+
+        # Real object3, the door mat pulled aside.
+        door_mat_1 = define_object("door_mat_1", {
+            name = "door mat",
+            initial_state = "on",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It says 'Go Away!'")
+                return nil
+            end,
+            verb_push = function(self):
+                Sound.play(Sounds.hatch_close)
+                Room2.mat_pulled = false
+                Room2.update_objects(Room2)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Actor.say_line(Actor.current(), "I'll leave it here.")
+                return nil
+            end
+        }),
+
+        # Real object12, the front door's key. Its script waits `Wait (5)`,
+        # five cycles at AGS's 40 a second, before picking it up.
+        key = define_object("key", {
+            name = "key",
+            initial_state = "on",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It looks like an ordinary house key.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Thread.wait_for(0.125)
+                pickup_object(Items.key)
+                Room2.key_taken = true
+                Room2.update_objects(Room2)
+                return nil
+            end
+        }),
+
+        # Real hotspot4 ("front door>v"), the global script's
+        # `any_click_on_door_special (104, 4, ...)`: a door, locked at the
+        # start (`game_start` sets its flag 104 to 2). Opening it locked
+        # says so; the key unlocks it and opens it, any other item can't.
+        # Its open art is object4 (`front_door_1`), shown by its
+        # `state_change`.
+        #
+        # No `to_door` until Room3 is ported: it will be Room3's front
+        # door, whose `any_click_on_door (104, 0, ...)` shares the flag.
+        # Room3 opens it from inside, which unlocks it, so `locked` will
+        # need clearing from there.
+        front_door_2 = define_object("front_door_2", {
+            name = "front door",
+            is_door = true,
+            locked = true,
+            verb_open = function(self, noun2 = nil):
+                if self.locked:
+                    Actor.say_line(Actor.current(), "The door is locked.")
+                    return nil
+                end
+                return _base_door.verb_open(self, noun2)
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            verb_use_with = function(self, noun2):
+                if noun2 != Items.key:
+                    Actor.say_line(Actor.current(), "I can't unlock the door with this.")
+                else if self.locked:
+                    self.locked = false
+                    _base_door.verb_open(self)
+                end
+                return nil
+            end,
+            state_change = function(self):
+                Room2.update_objects(Room2)
+                return nil
+            end
+        }),
+
+        # Real object4, the front door's open art: shown while the door's
+        # open, never clicked (see `enter`).
+        front_door_1 = define_object("front_door_1", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot5 ("doorbell>s"). Ringing it also sends Weird Ed down
+        # to the door, not ported (see header).
+        doorbell = define_object("doorbell", {
+            name = "doorbell",
+            default_verb = "verb_push",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It says, 'This is the home of Dr. Fred,", "Nurse Edna, Weird Ed, Dead Cousin Ted,", "Green Tentacle and Purple Tentacle.'")
+                return nil
+            end,
+            verb_push = function(self):
+                Sound.play(Sounds.doorbell)
+                return nil
+            end,
+            verb_use = function(self):
+                return self.verb_push(self)
+            end
+        }),
+
+        # Real hotspot1, by the porch steps.
+        bushes_1 = define_object("bushes_1", {
+            name = "bushes",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's a patch of bushes.")
+                return nil
+            end
+        }),
+
+        # Real hotspot3, in front of the grating: pulled, they uncover it
+        # and can't be clicked again (`DisableHotspot (3)`).
+        bushes_2 = define_object("bushes_2", {
+            name = "bushes",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's a patch of bushes.")
+                return nil
+            end,
+            verb_pull = function(self):
+                Sound.play(Sounds.bushes)
+                Room2.bushes_pulled = true
+                Room2.update_objects(Room2)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                return self.verb_pull(self)
+            end
+        }),
+
+        # Real object2 ("grating>o"), the grating closed. Only a kid who's
+        # trained (Dave's `trained`) can open it.
+        grating_1 = define_object("grating_1", {
+            name = "grating",
+            initial_state = "on",
+            default_verb = "verb_open",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's welded shut.")
+                return nil
+            end,
+            verb_open = function(self):
+                if Actor.current().trained:
+                    Sound.play(Sounds.grate_open)
+                    Flags.grating_open = true
+                    Room2.update_objects(Room2)
+                    Actor.say_line(Actor.current(), "Easy.")
+                else:
+                    Actor.say_line(Actor.current(), "I can't budge it.", "It's rusted shut.")
+                end
+                return nil
+            end,
+            verb_pick_up = function(self):
+                return self.verb_open(self)
+            end,
+            verb_pull = function(self):
+                return self.verb_open(self)
+            end
+        }),
+
+        # Real object6 ("grating>c"), the grating open. Walking into it
+        # enters Room36, not ported (see header).
+        grating_2 = define_object("grating_2", {
+            name = "grating",
+            initial_state = "on",
+            default_verb = "verb_close",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It leads under the house.")
+                return nil
+            end,
+            verb_close = function(self):
+                Sound.play(Sounds.grate_close)
+                Flags.grating_open = false
+                Room2.update_objects(Room2)
+                return nil
+            end
+        }),
+
+        # Real hotspot2: a new house number every time it's read, as
+        # `1000 + Random (8999)`.
+        address_sign = define_object("address_sign", {
+            name = "address sign",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), String.format("%d Cemetery Lane", [Random.number(1000, 9999)]))
+                return nil
+            end
+        }),
+
+        # Real object1 and hotspot6 ("mailbox>v", one object here): opens
+        # and closes. The mail it can hold isn't ported, so it's empty
+        # (flag 209). `>v` makes the default verb open or close, by state.
+        mailbox = define_object("mailbox", {
+            name = "mailbox",
+            default_verb = "verb_open",
+            verb_look_at = function(self):
+                if Actor.state(self) != OPEN:
+                    Actor.say_line(Actor.current(), "It's rather old.")
+                else:
+                    Actor.say_line(Actor.current(), "It's empty.")
+                end
+                return nil
+            end,
+            can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+            can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+            verb_open = function(self):
+                Sound.play(Sounds.lid_open)
+                Actor.set_state(self, OPEN)
+                self.default_verb = "verb_close"
+                return nil
+            end,
+            verb_close = function(self):
+                Sound.play(Sounds.lid_open)
+                Actor.set_state(self, "default")
+                self.default_verb = "verb_open"
+                return nil
+            end
+        }),
+
+        # Real object0 ("flag>u"), the mailbox's flag: pulled (or used) it
+        # goes up or down, pushed it only goes down.
+        flag = define_object("flag", {
+            name = "flag",
+            default_verb = "verb_use",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's a mailbox flag.")
+                return nil
+            end,
+            verb_push = function(self):
+                if Room2.flag_up:
+                    Sound.play(Sounds.sound_85)
+                    Room2.flag_up = false
+                    Actor.set_state(self, "default")
+                else:
+                    Actor.say_line(Actor.current(), "I can't move it.")
+                end
+                return nil
+            end,
+            verb_pull = function(self):
+                Sound.play(Sounds.sound_85)
+                Room2.flag_up = not Room2.flag_up
+                if Room2.flag_up:
+                    Actor.set_state(self, "up")
+                else:
+                    Actor.set_state(self, "default")
+                end
+                return nil
+            end,
+            verb_use = function(self):
+                return self.verb_pull(self)
+            end
+        }),
 
         # Real region1, at the east edge, which AGS enters on walking onto
         # it: a street exit, as MainStreet's `alleywayDoor`, to Room1's

@@ -21,7 +21,12 @@
     "width": 31,
     "height": 21
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 5.5,
+    "y": 29.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "region_1",

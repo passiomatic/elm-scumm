@@ -46,7 +46,9 @@ include("Items.zak")
 #  by 12 rooms -- "it's dark"/"the power's off"), on at the start
 #  (`game_start`) until a timer in `repeatedly_execute` cuts it, which
 #  Room19 starts -- not ported, so the power never goes off yet.
-#  `wires_fixed` is AGS flag 208 (set by Room24, read by Room11). A flag
+#  `wires_fixed` is AGS flag 208 (set by Room24, read by Room11).
+#  `grating_open` is flag 137, the grating under Room2's bushes (opened
+#  from Room2, read by Room36 below it). A flag
 #  that belongs to one thing becomes that thing's field instead (the
 #  flashlight's 185/198/320, `Items.zak`).
 #
@@ -54,7 +56,8 @@ include("Items.zak")
 
 let Flags = {
     power_on = true,
-    wires_fixed = false
+    wires_fixed = false,
+    grating_open = false
 }
 
 # The global script's `AlarmSound`, which 36 rooms call on entering: the
@@ -81,7 +84,11 @@ end
 let define_dave = function():
     let Dave = define_actor("Dave", {
         name = "Dave",
-        default_costume = "Dave"
+        default_costume = "Dave",
+        # Whether the kid has worked out on Room20's Hunk-O-Matic, strong
+        # enough for Room2's grating: AGS keeps one flag per kid
+        # (`IsTrained`), so it's the kid's own field.
+        trained = false
     })
     return nil
 end

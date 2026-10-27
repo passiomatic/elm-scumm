@@ -1,6 +1,6 @@
 # Maniac Puzzle Dependencies
 
-Every puzzle in Maniac Mansion Deluxe, what each one needs, and which ones our port already plays. Updated 2026-10-26.
+Every puzzle in Maniac Mansion Deluxe, what each one needs, and which ones our port already plays. Updated 2026-10-27.
 
 Built from three walkthroughs of the original PC game:
 - Christophe Desmecht's FAQ, one full route per kid ([GameRevolution](https://www.gamerevolution.com/?p=29595));
@@ -48,7 +48,7 @@ How to read it:
   - amber: present, but reached through a stand-in, or not complete yet;
   - grey: not ported.
 
-  Nothing is green or amber yet (see "Where the port stands").
+  Nothing is green yet (see "Where the port stands").
 
 ```mermaid
 flowchart TB
@@ -59,7 +59,7 @@ flowchart TB
 
     %% ---------- Start ----------
     PARTY["Pick two kids to go with Dave<br/><i>Room50</i>"]:::todo
-    FRONT["Pull the doormat, take the key,<br/>unlock the front door<br/><i>Room2 front yard</i>"]:::todo
+    FRONT["Pull the doormat, take the key,<br/>unlock the front door<br/><i>Room2 front yard</i>"]:::partial
     PARTY --> FRONT
 
     GARGOYLE["Pull the right gargoyle: the basement door opens,<br/>a second kid walks through<br/><i>Room3 main hall</i>"]:::todo
@@ -104,7 +104,7 @@ flowchart TB
     FRONT --> PACKAGE --> STAMPS
 
     %% ---------- Pool ----------
-    GRATE["Pull the bushes, pull the grate open<br/><i>Room2, into Room36 under the pool</i>"]:::todo
+    GRATE["Pull the bushes, pull the grate open<br/><i>Room2, into Room36 under the pool</i>"]:::partial
     POOLDOOR["Unlock the pantry's back door<br/>with the silver key<br/><i>Room27 to Room28 pool</i>"]:::todo
     VALVE["Turn the water valve on: the pool drains;<br/>a kid at the bottom takes the radio<br/>and the glowing key; turn it back off<br/><i>Room36, Room29 pool bottom</i>"]:::todo
     HUNK --> GRATE
@@ -332,11 +332,14 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 
 **Scenes with scripts:**
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
-- `Room1` (the road, where the game starts) and `Room2` (the front yard): only the walk between them and the outdoor ambience.
+- `Room1` (the road, where the game starts): the sign, and the way to Room2.
+- `Room2` (the front yard): the door mat and key, the locked front door, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.
 
 All 36 playable scenes have art and walkboxes.
 
-**Nothing on the chart is ported.**
+**On the chart:** two steps are amber, both in Room2.
+- **Getting in:** the door mat, the key and the front door play through, but the door leads nowhere until Room3 is ported.
+- **The grate:** pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.
 
 **A mismatch found writing this:** `Room24.zak`'s header and the port memory say the wires are fixed "with a flashlight once the power's on". Deluxe's source says otherwise (`Room24:57-102`): the item is the **tools** (inventory 22), and the power must be **off**. With the power on, the kid gets a shock. The flashlight only lights the room (flag 198), and without it the fix still works in the dark. So the next Room24 step needs the tools item, not the flashlight.
 

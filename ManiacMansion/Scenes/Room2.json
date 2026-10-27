@@ -21,7 +21,7 @@
     "width": 15,
     "height": 13
    },
-   "zOrder": 89,
+   "zOrder": 49,
    "animations": [
     {
      "name": "default",
@@ -30,12 +30,17 @@
      ]
     },
     {
-     "name": "state2",
+     "name": "up",
      "frames": [
       "room2_138"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 36.0,
+    "y": 36.0
+   },
+   "useDirection": "Left"
   },
   {
    "name": "mailbox",
@@ -50,7 +55,7 @@
     "width": 30.0,
     "height": 46.0
    },
-   "zOrder": 88,
+   "zOrder": 50,
    "animations": [
     {
      "name": "default",
@@ -59,12 +64,17 @@
      ]
     },
     {
-     "name": "state2",
+     "name": "open",
      "frames": [
       "room2_140"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 15.5,
+    "y": 33.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "grating_1",
@@ -91,7 +101,12 @@
       "room2_141"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -6.5,
+    "y": 23.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "door_mat_1",
@@ -118,7 +133,12 @@
       "room2_142"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -12.0,
+    "y": -0.5
+   },
+   "useDirection": "Right"
   },
   {
    "name": "front_door_1",
@@ -168,7 +188,12 @@
       "room2_147"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -10.0,
+    "y": -1.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "grating_2",
@@ -195,7 +220,12 @@
       "room2_200"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -6.5,
+    "y": 23.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "package",
@@ -363,7 +393,12 @@
       "room2_143"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -47.0,
+    "y": -1.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "bushes_1",
@@ -378,7 +413,12 @@
     "width": 45,
     "height": 20
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 15.5,
+    "y": 18.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "address_sign",
@@ -393,7 +433,12 @@
     "width": 24,
     "height": 21
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -1.0,
+    "y": 36.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "bushes_2",
@@ -408,7 +453,12 @@
     "width": 50,
     "height": 19
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -7.0,
+    "y": 20.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "front_door_2",
@@ -424,10 +474,11 @@
     "height": 77
    },
    "usePosition": {
-    "x": -380.5,
-    "y": 9.5
+    "x": 19.5,
+    "y": 45.5
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "useDirection": "Back"
   },
   {
    "name": "doorbell",
@@ -442,7 +493,12 @@
     "width": 8,
     "height": 4
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 0.0,
+    "y": 57.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "region_1",

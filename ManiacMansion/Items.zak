@@ -14,6 +14,17 @@
 # ----------------------------------------------------------------------------
 
 const Items = {
+    # Real item 1, `key`: the front door's, under Room2's door mat.
+    key = define_inventory("key", {
+        name = "key",
+        icon = "key",
+        # Real `inventory1_a`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It looks like an ordinary house key.")
+            return nil
+        end
+    }),
+
     # Real item 8, `flashlight>u`. `batteries_in` is flag 185 (none, old,
     # new), as the batteries item inside; `on` is flag 198, its icon
     # sprite 93 or 94 (`SetInvItemPic(8, 93 + on)`).

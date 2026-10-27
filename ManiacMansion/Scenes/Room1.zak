@@ -3,15 +3,13 @@
 #  Room1: the road outside the mansion, where the game starts. Ported from
 #  `../Manic Mansion Deluxe Assets/export/Scripts/Room1.ags.txt`.
 #
-#  Ported: the outdoor ambience, and the way west to the front yard
-#  (Room2).
+#  Ported: the outdoor ambience, the sign, and the way west to the front
+#  yard (Room2).
 #
 #  Not ported:
 #    - The intro (room_a/room_b, while flag 1 is INTRO): Dave and the two
 #      kids the player picked arrive, talk, and the cutscene ends. It
 #      needs the kid roster and cutscenes.
-#    - The sign (hotspot1): "WARNING!!", "Trespassers will be horribly
-#      mutilated." It isn't a field yet, so it can't be clicked.
 #
 # ----------------------------------------------------------------------------
 
@@ -29,6 +27,17 @@ let define_room1 = function():
 
         # --------------------------------------------------------------
         # Objects
+
+        # Real hotspot1, the global script's `any_click_walk_look`, whose
+        # look line comes first. Its walk-to point (30,138), facing front,
+        # is a hand fix in Scenes/Room1.json.
+        sign = define_object("sign", {
+            name = "sign",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "WARNING!!", "Trespassers will be...", "...horribly mutilated.")
+                return nil
+            end
+        }),
 
         # Real region1, at the west edge, which AGS enters on walking onto
         # it: a street exit, as MainStreet's `alleywayDoor`, to Room2's

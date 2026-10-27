@@ -34,10 +34,8 @@
 #  flashlight's own flags (185, 198, 320) are fields of its items
 #  instead (`Items.zak`).
 #
-#  The hatch's `to_door` points at `Room22.door`, which doesn't exist yet
-#  (Room22 isn't ported) -- a forward reference, the same shape
-#  `Shared/DoorHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
-#  lazy thunk for exactly this reason). Confirmed by cross-referencing
+#  The hatch leads to `Room22.door2`, left out of its `to_door` until
+#  Room22 is ported (see `hatch`). Confirmed by cross-referencing
 #  both rooms' real `any_click_on_door_special` calls (shared door id
 #  124, mirrored src/target coordinates) -- *not* assumed: Room24 calls
 #  `any_click_on_door_special (124, 0, 163, 140, DIR_UP, 22, 328, 132,
@@ -46,10 +44,9 @@
 #  DIR_RIGHT, 24, 163, 140, DIR_UP, ...)` right back -- same shared id,
 #  coordinates swapped src/target, confirming the pairing and the
 #  argument order: (doorId, side, srcX, srcY, srcDir, targetRoom, targetX,
-#  targetY, targetDir, ...). The exact Zak key Room22 ends up using for
-#  that object is this port's own guess (`door`, matching its JSON name
-#  "door>v"'s own meaning) -- whoever ports Room22 should confirm it
-#  still matches, not assume this guess was right.
+#  targetY, targetDir, ...). Room22's hotspot2 is its second "door>v",
+#  so its scene JSON names it `door2` (`decode_room_crm.py` numbers
+#  shared names in scene order).
 #
 #  Walk-to-then-verb boilerplate (every branch's own `MovePlayer(x,y)` /
 #  `FaceLocation(...)` pair) isn't ported at all -- `Alleyway.zak`'s own
@@ -59,8 +56,8 @@
 #  hand; porting them literally would just be redundant, not more correct.
 #
 #  A real finding worth any future room port watching for: a door hotspot's
-#  own recorded walk-to point (`Scenes/RoomN.json`'s `"hatch>v"` Spot
-#  entry, decoded straight off the AGS hotspot's own `walk_to` field) isn't
+#  own recorded walk-to point (`Scenes/RoomN.json`'s `"hatch"` entry,
+#  decoded straight off the AGS hotspot's own `walk_to` field) isn't
 #  trustworthy -- confirmed here by testing (it's `{0,0}`, unwalkable;
 #  `Scene.enter_from` placed Dave there and nothing could path anywhere).
 #  AGS doors don't actually read a hotspot's generic walk-to at all; the
@@ -68,7 +65,8 @@
 #  `(163,140)` from the same `any_click_on_door_special` call already
 #  cited above.
 #
-#  Fixed in `Scenes/Room24.json` itself (`"hatch>v"`'s own `usePosition`),
+#  Fixed in `Scenes/Room24.json` itself (`"hatch"`'s own `usePosition`,
+#  relative to its position like every use position),
 #  not here -- confirmed the hard way: `Actor.usePlace` (`src/Engine/
 #  Actor.elm`) is an Elm-side field populated once from the JSON at
 #  scene-load, never read back out of a Zak `define_object` table (unlike
@@ -153,7 +151,7 @@ let defineRoom24 = function():
         # Real object2/hotspot4, merged the same way as `wires`. AGS
         # routes A_OPEN and A_PICK_UP to the identical response, so both
         # verbs share one function here too.
-        boardedWindow = define_object("boarded up window", {
+        boardedUpWindow = define_object("boardedUpWindow", {
             name = "boarded up window",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Looks like this job was done in a rush.")
@@ -182,8 +180,10 @@ let defineRoom24 = function():
         # the light comes on with the power. Not the mansion's power: a
         # timer turns that off (`Flags.powerOn`). The room's light itself
         # isn't shown (see header). It clicks, then waits AGS's `Wait (10)`:
-        # ten cycles at its default 40 a second.
-        lightSwitch = define_object("light>u", {
+        # ten cycles at its default 40 a second. Its use position is the
+        # call's own (113,133), facing front, a hand fix in
+        # Scenes/Room24.json like the hatch's.
+        light = define_object("light", {
             name = "light switch",
             default_verb = "verb_use",
             light_on = false,
@@ -208,13 +208,16 @@ let defineRoom24 = function():
         # `usePosition` overrides the hotspot's own recorded walk-to point
         # (0,0 -- unwalkable, confirmed by testing: an actor placed there
         # can't path to anything). Fixed in Scenes/Room24.json's own
-        # "hatch>v" entry (a real `usePosition`), not here -- see this
+        # "hatch" entry (a real `usePosition`), not here -- see this
         # file's own header for why a Zak-side override doesn't work.
-        hatch = define_object("hatch>v", {
+        #
+        # No `to_door` until Room22 is ported: opening the hatch opens the
+        # door on the other side too, and Room22 isn't defined. It will be
+        # `function(): return Room22.door2 end` (see header).
+        hatch = define_object("hatch", {
             name = "hatch",
             is_door = true,
-            door_sound = { open = Sounds.hatch_open, close = Sounds.hatch_close },
-            to_door = function(): return Room22.door end
+            door_sound = { open = Sounds.hatch_open, close = Sounds.hatch_close }
         })
     })
     return nil

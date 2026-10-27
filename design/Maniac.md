@@ -52,6 +52,12 @@ Each `.crm` room object has a starting sprite and starts on (shown) or off. The 
 
 **Decision: the starting sprite is a state, named after AGS's own on/off.** An object that starts on shows its sprite as `default`; one that starts off gets a frameless `default` and the sprite as `on`, so `ObjectOn (n)` ports as `Actor.set_state(object, "on")` — the same pattern as Delores's frameless `gone` state, no engine change (`decode_room_crm.py`'s `object_animations`). Until its room is ported, an off object is invisible but still clickable; its scene's script makes it non-interactive. For an object merged with a same-named hotspot (Room24's `wires`: the broken wires are background art, the fixed ones object1's sprite), staying clickable is right.
 
+### Scene object names
+
+The engine links a scene table's fields to the scene's objects by name: an object whose JSON name isn't a field of its scene table gets an empty placeholder table and stops being clickable (`defineScene`, `Engine.Natives.Scene`). Delores never meets this, since its JSON names are its Zak field names (`hotDog1`). AGS names aren't identifiers (`light>u`, `boarded up window`), so Room24's `lightSwitch = define_object("light>u", …)` left the light switch, hatch and boarded window unclickable.
+
+**Decision: the extraction names objects as Delores does, no engine change.** `decode_room_crm.py` turns each AGS name into an identifier: the default-verb suffix dropped, camelCased (`light>u` → `light`, `boarded up window` → `boardedUpWindow`). Names shared within a room are numbered in scene order (`door1` … `door5`), which also settles AGS's sibling objects sharing one name (Room16's three "cassette tape"s). The AGS names stay in each room script's legend (`hotspot2 = light>u`); a hotspot merged with the object of the same AGS name adds no entry of its own, as before.
+
 ### Sound effects
 
 MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them only by number: `PlaySound (72)` plays `sound72`. The Assets repo's `tools/convert_sounds.py` makes each an MP3 and an event in a `Sounds.json` of the same shape as Delores's, so the engine plays them unchanged. The six `PlayAmbientSound` plays loop over their whole length; everything else is a one-shot in the `effects` group.
@@ -68,9 +74,7 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 
 ### Clickable AGS hotspots
 
-AGS hotspots that aren't merged with a same-named object (Room24's light switch and hatch) are extracted as `Spot`s, which the engine never makes clickable, so they can't be hovered or clicked yet. Their click areas exist: every `.crm` has a full-resolution hotspot mask, which `decode_room_crm.py` already reads and throws away — 266 hotspots over 53 rooms. Their walk-to points don't: MMD leaves them unset, each script's `MovePlayer` has the real one.
-
-The engine only knows rectangles (`Engine.Actor.findAt`), and AGS hotspot shapes don't fit them, measured over every room:
+Every `.crm` has a full-resolution hotspot mask, 266 hotspots over 53 rooms. The engine only knows rectangles (`Engine.Actor.findAt`), and AGS hotspot shapes don't fit them, measured over every room:
 
 | | Rectangles (bounding box, smaller box wins) | Exact shapes |
 |---|---|---|
@@ -79,12 +83,15 @@ The engine only knows rectangles (`Engine.Actor.findAt`), and AGS hotspot shapes
 
 With rectangles, empty floor inside a box names a hotspot on hover and runs a verb on click instead of walking (Room6's `wall lamp` fills 3% of its box).
 
-**Not decided:**
+**For now: rectangles, to unblock room porting.** `decode_room_crm.py` makes each hotspot a `Default` object with no art, its mask's bounding box as `hotspot`. Its `zOrder` is the scene height + 1 + its rank by box size: `findAt` clicks the highest key (`1000 − zOrder`), so a hotspot loses to every object and character, as in AGS, and a smaller box wins over a bigger one it overlaps. A hotspot merged with an object widens the object's click box to cover its own (Room2's mailbox, Room22's paint blotch, Room31's fuse box). The false hits above come with it.
 
-- **Exact shapes** need an engine change: an optional polygon hotspot on an object, tested by `findAt` (Walkbox already has the point-in-polygon test). That's shared engine code under Delores too, which is why it isn't done; Delores itself wouldn't use it.
-- **Rectangles** need no engine change — each hotspot a frameless `Default` object with its box as `hotspot`, behind every object and character as in AGS — but come with the false hits above.
+Walk-to points: MMD leaves most unset, so a ported room sets each from its script's `MovePlayer` (or door/light-switch call) as a hand fix in its scene JSON, as Room24 does for the wires, the hatch and the light switch; otherwise the kid tries to reach the hotspot itself ("I can't reach that.").
 
-Either way, the extraction side is the same: trace each hotspot's mask (the walk-area tracer, keeping holes), give the 6 hotspots merged with an object their mask as click area, and recompute Room24's hand-set hatch `usePosition` once the hatch has a real position.
+**Still open: exact shapes.** They need an engine change: an optional polygon hotspot on an object, tested by `findAt` (Walkbox already has the point-in-polygon test). That's shared engine code under Delores too, which Delores itself wouldn't use. The extraction side would trace each hotspot's mask with the walk-area tracer, keeping holes.
+
+### Delores's interface sounds
+
+The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
 
 ### Music and the rest of AGS's audio
 
@@ -94,13 +101,6 @@ Deferred, not converted with the sound effects:
 - **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room.
 - **Footsteps and other frame sounds.** AGS plays a sound on an animation frame: `sound97` on every kid's walk, five more on other views. Playing them needs frame triggers in the extracted costumes.
 - **Ambient volume and position.** `PlayAmbientSound (channel, sound, volume, x, y)` places a loop in the room at a volume; the loops play from nowhere at full volume.
-
-### Duplicate object names from extraction
-
-Two distinct issues found by testing, both in the asset-extraction tooling, not the engine:
-
-1. A hotspot sharing its display name with a same-named object silently broke Zak's name-based object-to-actor linking (`Engine.Boot`'s scene seeding). Fixed for 24 of 53 rooms by dropping the redundant hotspot entry (`decode_room_crm.py`).
-2. 22 rooms have genuinely distinct sibling objects sharing one display name (for example Room16's three "cassette tape"s). These need disambiguating, not dropping — still open, deferred until those rooms are ported.
 
 ### The global script (AGS's shared logic)
 

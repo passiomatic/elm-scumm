@@ -47,7 +47,7 @@
    ]
   },
   {
-   "name": "old fashion radio",
+   "name": "oldFashionRadio",
    "kind": "Default",
    "position": {
     "x": 138.5,
@@ -59,6 +59,7 @@
     "width": 45,
     "height": 25
    },
+   "zOrder": 97,
    "animations": [
     {
      "name": "default",
@@ -70,11 +71,10 @@
       "room4_432"
      ]
     }
-   ],
-   "zOrder": 97
+   ]
   },
   {
-   "name": "radio tube",
+   "name": "radioTube",
    "kind": "Default",
    "position": {
     "x": 124.0,
@@ -101,7 +101,7 @@
    ]
   },
   {
-   "name": "cabinet door>c",
+   "name": "cabinetDoor1",
    "kind": "Default",
    "position": {
     "x": 105.0,
@@ -113,6 +113,7 @@
     "width": 14,
     "height": 19
    },
+   "zOrder": 77,
    "animations": [
     {
      "name": "default",
@@ -124,11 +125,10 @@
       "room4_434"
      ]
     }
-   ],
-   "zOrder": 77
+   ]
   },
   {
-   "name": "cassette player>u",
+   "name": "cassettePlayer",
    "kind": "Default",
    "position": {
     "x": 129.0,
@@ -140,6 +140,7 @@
     "width": 34,
     "height": 17
    },
+   "zOrder": 78,
    "animations": [
     {
      "name": "default",
@@ -157,11 +158,10 @@
       "room4_437"
      ]
     }
-   ],
-   "zOrder": 78
+   ]
   },
   {
-   "name": "cassette tape",
+   "name": "cassetteTape1",
    "kind": "Default",
    "position": {
     "x": 121.5,
@@ -188,7 +188,7 @@
    ]
   },
   {
-   "name": "cassette tape",
+   "name": "cassetteTape2",
    "kind": "Default",
    "position": {
     "x": 121.5,
@@ -215,7 +215,7 @@
    ]
   },
   {
-   "name": "glass chandelier",
+   "name": "glassChandelier",
    "kind": "Default",
    "position": {
     "x": 315.0,
@@ -227,6 +227,7 @@
     "width": 52,
     "height": 46
    },
+   "zOrder": 137,
    "animations": [
     {
      "name": "default",
@@ -240,8 +241,7 @@
       "room4_459"
      ]
     }
-   ],
-   "zOrder": 137
+   ]
   },
   {
    "name": "key",
@@ -267,7 +267,7 @@
    ]
   },
   {
-   "name": "broken chandelier",
+   "name": "brokenChandelier",
    "kind": "Default",
    "position": {
     "x": 314.0,
@@ -294,7 +294,7 @@
    ]
   },
   {
-   "name": "old rusty key",
+   "name": "oldRustyKey",
    "kind": "Default",
    "position": {
     "x": 362.0,
@@ -327,6 +327,7 @@
     "x": 207.5,
     "y": 74.5
    },
+   "zOrder": 96,
    "animations": [
     {
      "name": "default",
@@ -338,8 +339,7 @@
       "room4_457"
      ]
     }
-   ],
-   "zOrder": 96
+   ]
   },
   {
    "name": "object13",
@@ -348,6 +348,7 @@
     "x": 424.0,
     "y": 75.5
    },
+   "zOrder": 95,
    "animations": [
     {
      "name": "default",
@@ -359,64 +360,116 @@
       "room4_458"
      ]
     }
-   ],
-   "zOrder": 95
+   ]
   },
   {
-   "name": "door>v",
-   "kind": "Spot",
+   "name": "door1",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 39.0,
+    "y": 87.5
+   },
+   "hotspot": {
+    "x": -13.0,
+    "y": -51.5,
+    "width": 26,
+    "height": 103
+   },
+   "zOrder": 203
   },
   {
-   "name": "door>v",
-   "kind": "Spot",
+   "name": "door2",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 591.5,
+    "y": 83.0
+   },
+   "hotspot": {
+    "x": -20.5,
+    "y": -55.0,
+    "width": 41,
+    "height": 110
+   },
+   "zOrder": 204
   },
   {
-   "name": "cabinet door>o",
-   "kind": "Spot",
+   "name": "cabinetDoor2",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 140
-   }
+    "x": 128.0,
+    "y": 114.0
+   },
+   "hotspot": {
+    "x": -17.0,
+    "y": -9.0,
+    "width": 34,
+    "height": 18
+   },
+   "usePosition": {
+    "x": -128.0,
+    "y": 26.0
+   },
+   "zOrder": 201
   },
   {
-   "name": "window",
-   "kind": "Spot",
+   "name": "window1",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 208.0,
+    "y": 74.0
+   },
+   "hotspot": {
+    "x": -33.0,
+    "y": -42.0,
+    "width": 66,
+    "height": 84
+   },
+   "zOrder": 205
   },
   {
-   "name": "window",
-   "kind": "Spot",
+   "name": "window2",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 424.0,
+    "y": 74.0
+   },
+   "hotspot": {
+    "x": -33.0,
+    "y": -42.0,
+    "width": 66,
+    "height": 84
+   },
+   "zOrder": 206
   },
   {
    "name": "couch",
-   "kind": "Spot",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 315.5,
+    "y": 103.5
+   },
+   "hotspot": {
+    "x": -66.5,
+    "y": -24.5,
+    "width": 133,
+    "height": 49
+   },
+   "zOrder": 207
   },
   {
    "name": "picture",
-   "kind": "Spot",
+   "kind": "Default",
    "position": {
-    "x": 0,
-    "y": 0
-   }
+    "x": 507.0,
+    "y": 53.5
+   },
+   "hotspot": {
+    "x": -28.0,
+    "y": -16.5,
+    "width": 56,
+    "height": 33
+   },
+   "zOrder": 202
   }
  ],
  "size": {
@@ -449,5 +502,5 @@
    ]
   }
  ],
- "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own; a hotspot-derived entry is always kind Spot (no sprite/rendering, matching Spot's own \"no rendering at all\" doc), even though AGS hotspots are real clickable regions, not just named waypoints -- the closest real fit given we only have a name + walk-to point, not the hotspot's mask shape. (2) hotspot (Default objects only) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition/useDirection have no AGS source data and are omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}. A hotspot sharing its name with a real object (the same thing's sprite and click region, e.g. \"wires\") contributes no separate Spot entry -- process_room's own comment on this has the reason: the collision isn't just redundant, it breaks Zak's own name-based object linking (Engine/Boot.elm's seedScenes/attachAll). (3) animations: the .crm starting sprite is `default` for an object that starts on; one that starts off gets a frameless `default` and the sprite as `on` (object_animations()), then the states its scripts set.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\npixelScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real pixelScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: real geometry, traced from the room's own WalkAreaMask (see walk_area_polygons() for the raster-to-polygon algorithm and its two accepted approximations) -- one polygon per walkable pixel-region, holes (e.g. furniture sitting inside an otherwise-walkable area) dropped rather than subtracted, since Engine.Walkbox's own polygon has no hole concept.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
+ "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own. A hotspot is a Default object with no art (no animations) whose click box is its HotspotMask area's bounding box, an approximation: the engine only clicks rectangles, so empty pixels inside the box hit it too. Its zOrder (scene height + 1 + its rank by box size, smallest first) puts it behind every object and character for clicks, as in AGS, and lets a smaller box win over a bigger one it overlaps; drawing nothing, zOrder means nothing else for it. A hotspot with no mask pixels stays a Spot. (2) hotspot (other Default objects) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition is a hotspot's AGS walk-to point when it has one (MMD leaves most unset; its scripts' MovePlayer calls have the real ones); useDirection has no AGS source data and is omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}. A hotspot sharing its name with a real object (the same thing's sprite and click region, e.g. \"wires\") contributes no separate entry: its box widens the object's click box, both being clickable in AGS -- process_room's own comment on this has the reason: the name collision breaks Zak's own name-based object linking (Engine/Boot.elm's seedScenes/attachAll). (3) name: the AGS name as a Zak identifier, as Delores names its objects (name_entries()): the default-verb suffix dropped, camelCased (\"light>u\" -> \"light\", \"boarded up window\" -> \"boardedUpWindow\"), names shared within the room numbered in scene order (\"door1\", \"door2\"). The engine links a scene table's fields to its objects by this name. The AGS names stay in the room script's legend. (4) animations: the .crm starting sprite is `default` for an object that starts on; one that starts off gets a frameless `default` and the sprite as `on` (object_animations()), then the states its scripts set.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\npixelScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real pixelScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: real geometry, traced from the room's own WalkAreaMask (see walk_area_polygons() for the raster-to-polygon algorithm and its two accepted approximations) -- one polygon per walkable pixel-region, holes (e.g. furniture sitting inside an otherwise-walkable area) dropped rather than subtracted, since Engine.Walkbox's own polygon has no hole concept.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
 }

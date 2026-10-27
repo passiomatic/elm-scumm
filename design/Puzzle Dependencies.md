@@ -241,7 +241,7 @@ These need the subject's scene and the story to be active, nothing else.
 - the Fortran book can be taken from the top shelf, but not read: DeloresDev opens the Book close-up;
 - 25 stories can be photographed in the fifteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore (Morena isn't in it yet), TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
@@ -255,7 +255,7 @@ These need the subject's scene and the story to be active, nothing else.
   - boris: the Coroner;
   - two or more clues: Morena's "anything odd?".
 
-  None gates a story or the ending. Ported: the flash (`heard_about`, `Globals.zak`) for all but willie2 and bullet_hole, whose MainStreet flashbacks aren't ported; the yacks' reads aren't yet.
+  None gates a story or the ending. Ported: the flash (`heard_about`, `Globals.zak`) for all but willie2 and bullet_hole, whose MainStreet flashbacks aren't ported; and the yacks' reads, the Sheriff's, the Coroner's and Morena's.
 - **Optional detours:**
   - Morena's hint about the Fortran book;
   - tightening or loosening the hydrant with the screwdriver (tight, it gives no water);

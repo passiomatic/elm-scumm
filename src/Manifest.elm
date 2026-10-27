@@ -193,6 +193,7 @@ yacks =
     , ( "Dave", "Delores/Yacks/Dave.yack" )
     , ( "Lenore", "Delores/Yacks/Lenore.yack" )
     , ( "Leonard", "Delores/Yacks/Leonard.yack" )
+    , ( "Morena", "Delores/Yacks/Morena.yack" )
     , ( "Natalie", "Delores/Yacks/Natalie.yack" )
     , ( "Sandy", "Delores/Yacks/Sandy.yack" )
     , ( "Sheriff", "Delores/Yacks/Sheriff.yack" )
@@ -202,4 +203,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    143
+    144

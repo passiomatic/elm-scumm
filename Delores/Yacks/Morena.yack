@@ -1,0 +1,101 @@
+# Madame Morena, behind the BookStore's counter. Ported from DeloresDev's
+# `Scripts/Yacks/Morena.yack`, without its `init` label: its `see_loop`
+# is in `Globals.zak`. Her talk-to starts it (`Actors.zak`). Asking about
+# the sale gets her hint about the Fortran book on the top shelf.
+#
+# DeloresDev's `start` and `abandoned_circus` labels are written
+# `== name ===`; here they're proper labels. Its commented-out camera
+# zooms in `odd` stay out.
+
+=== start ===
+Delores: "Hello Madame Morena."
+
+=== main ===
+1 "How have things been?" -> things_been [once]
+1 "Got any eye-of-newt?" -> eye_of_newt [once]
+1 "Yes, I see." -> see_loop [see_loop == 1] [showonce]
+1 "Yes, I really see." -> see_loop [see_loop == 2] [showonce]
+1 "I really really see!" -> see_loop [see_loop == 3] [showonce]
+1 "I can see!" -> see_loop [see_loop == 4] [showonce]
+1 "But I can see." -> see_loop [see_loop == 5] [showonce]
+1 "Ok fine, I can't see." -> see_loop [see_loop == 6] [showonce]
+1 "*sigh*" -> main [see_loop == 7] [showonce]
+2 "Have you heard about the circus being abandoned? " -> abandoned_circus [has_heard_about("circus")]
+2 "Seen Ransome the Clown's latest show yet?" -> ransome [once]
+3 "You noticed anything odd?" -> odd [heard_about_count >= 2] [once]
+4 "Sign out front says you're having a blow-out sale." -> sale [not BookStore.fortranBook.seen] [once]
+9 "See ya!" -> done
+
+=== things_been ===
+Morena: "Been a while since I've seen you around, Delores."
+Delores: "That game designer job has kept me pretty busy."
+Delores: "I'm on my post-crunch vacation, helping Natalie out."
+-> main
+
+=== ransome ===
+Morena: "Yes! It's his best show yet. I go every week."
+Delores: "I hope to see it before I leave."
+-> main
+
+=== abandoned_circus ===
+Morena: "Nothing..."
+Morena: "...And you should leave well enough alone my dear."
+Morena: "Only misery lies down that path of thought."
+Morena: "Besides, I don't know what I'd do without my weekly hit of Ransome!"
+-> main
+
+=== eye_of_newt ===
+Morena: "Please!"
+Morena: "Eye of Newt is right out of the back of comic books!"
+Morena: "It's not real magic."
+Delores: "I see."
+Morena: "Do you see?"
+{ see_loop = 1 }
+-> morena_point
+
+=== see_loop ===
+{ see_loop = see_loop + 1 }
+Morena: "Do you really see?" [see_loop == 2]
+-> morena_point [see_loop == 2]
+Morena: "Do you really really see?" [see_loop == 3]
+-> morena_point [see_loop == 3]
+Morena: "I don't think you see." [see_loop == 4]
+-> morena_point [see_loop == 4]
+Morena: "I wish you could see." [see_loop == 5]
+-> morena_point [see_loop == 5]
+Morena: "I don't think you can see." [see_loop == 6]
+-> morena_point [see_loop == 6]
+Morena: "I told you, you can't see." [see_loop == 7]
+
+# She points at Delores while she says it.
+=== morena_point ===
+{
+    Actor.play_animation(Morena, "curse_start")
+    Thread.wait_while_animating(Morena)
+    Actor.play_animation(Morena, "curse_loop", true)
+    Thread.wait_while_talking(Morena)
+    Actor.play_animation(Morena, "curse_end")
+}
+-> main
+
+=== odd ===
+Morena: "In the last day I've noticed some odd ripples in the fabric of reality."
+Delores: "If I believed that mumbo-jumbo, that would sound scary."
+Morena: "BELIEVE!"
+Morena: "Scary forces are at work."
+Morena: "Many years ago, there was a tear that has gone unnoticed until a few days ago."
+Morena: "I fear you might be connected."
+Delores: "Take a chill-pill."
+Delores: "And maybe some breath mints."
+-> main
+
+=== sale ===
+{ BookStore.knows_about_Fortran_book = true }
+Delores: "Got any books on Fortran?"
+Morena: "Might be one at the very top."
+Morena: "If you find it, you can take it."
+Morena: "The only dead languages we need books on is ancient capsipan."
+-> main
+
+=== done ===
+-> exit

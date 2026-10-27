@@ -5,10 +5,11 @@
 #  the top. Ported from DeloresDev's `Scripts/Rooms/BookStore.dinky`;
 #  every line is the real game's own text.
 #
-#  Ported: the ladders (climbing them, and pushing them along their
-#  rails), the Fortran book on the top shelf, the mummy, the doll and its
-#  eyes, the top window, the poem, the rats, the skull's eyes following
-#  Delores, and the two ambient sounds.
+#  Ported: Morena at her counter (her yack is `Yacks/Morena.yack`), the
+#  ladders (climbing them, and pushing them along their rails), the
+#  Fortran book on the top shelf, the mummy, the doll and its eyes, the
+#  top window, the poem, the rats, the skull's eyes following Delores,
+#  and the two ambient sounds.
 #
 #  Not ported, and why:
 #    - the shelf books (`createBooks`, `nameBooks`) and Morena's `scold`
@@ -337,5 +338,10 @@ let defineBookStore = function():
             end
         })
     })
+
+    # Morena's `init()` (`DefineActors.dinky:226-229`): behind the counter,
+    # and Delores talks to her from in front of it.
+    Actor.place_at(Morena, BookStore, BookStore.morenaSpot)
+    Actor.set_use_position(Morena, BookStore.morenaTalkSpot)
     return nil
 end

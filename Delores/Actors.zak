@@ -21,9 +21,7 @@
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`), and
-#    the talk-to of everyone whose yack isn't ported yet: only Morena's
-#    isn't;
+#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`);
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet.
 #
@@ -266,7 +264,13 @@ let define_all_actors = function():
         idle_time = 6.0,
         idle_animations = ["stand", "stand", "stand", "stand", "pull_up_skirt", "hands_on_hips8", "hands_on_hips4", "rubbing_hands", "rubbing_hands", "rubbing_hands"],
         default_verb = "verb_talk_to",
-        article = ""
+        article = "",
+
+        # Real `VERB(talkto)`.
+        verb_talk_to = function(self):
+            Yack.start(Actor.current(), self, Yacks.Morena)
+            return nil
+        end
     })
 
     define_actor("PostalWorker", {

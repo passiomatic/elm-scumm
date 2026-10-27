@@ -72,6 +72,8 @@ Not every region is an exit: some run an event when walked onto (Room3's, Room25
 
 **Decision: an exit region is a street exit, as Delores's; the rest stay triggers.** `decode_room_crm.py` makes each region a `Trigger` named `region_N` over its mask's bounding box. Porting a room turns each exit region into a fake door, as MainStreet's `alleywayDoor`: a hand fix in its scene JSON makes it `Default` (its `zOrder` behind everything else, as a hotspot's), and its Zak has `default_verb = "verb_walk_to"` and a `verb_walk_to` calling `exit_scene_from_door` with the other room's exit. The player clicks the exit rather than walking onto it.
 
+An exit is named after where it leads, as Delores's are ("A Street", "alley"): Room1's is "mansion", Room2's "road". MMD's own exits have no name. Its sentence line names what `GetLocationName` finds under the mouse (the global script's `CheckDefaultAction`), which is never a region, so an exit reads "Walk to" like bare floor, in the original game too (checked in ScummVM). That makes exits hard to find; a named one shows "Walk to mansion" on hover.
+
 The engine enters a scene only through an object, so where the other room's `EnterRoom` puts the player becomes this exit's `usePosition`, and its `useDirection` faces out (the arrival faces the opposite way, as through a door). Room2's `region_1` stands the player at (945,132), and Room1's exit calls `exit_scene_from_door(self, Room2.region_1)`.
 
 A trigger isn't used to change scene: `Scene.enter_from` doesn't end the walk that crossed it, so the player would arrive still walking toward the point clicked in the old scene.

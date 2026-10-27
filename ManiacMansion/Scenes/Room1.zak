@@ -33,7 +33,9 @@ let define_room1 = function():
         # Real region1, at the west edge, which AGS enters on walking onto
         # it: a street exit, as MainStreet's `alleywayDoor`, to Room2's
         # own. Its use position (15,136) is where Room2's `EnterRoom`
-        # puts the player, a hand fix in Scenes/Room1.json.
+        # puts the player, a hand fix in Scenes/Room1.json. AGS shows no
+        # name for it; it's named after where it leads, as Delores's
+        # exits are, so the player can find it (design/Maniac.md).
         region_1 = define_object("region_1", {
             name = "mansion",
             default_verb = "verb_walk_to",

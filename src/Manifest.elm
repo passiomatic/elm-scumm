@@ -26,6 +26,8 @@ sources : List ( String, String )
 sources =
     [ ( "Boot.zak", "ManiacMansion/Boot.zak" )
     , ( "Items.zak", "ManiacMansion/Items.zak" )
+    , ( "Scenes/Room1.zak", "ManiacMansion/Scenes/Room1.zak" )
+    , ( "Scenes/Room2.zak", "ManiacMansion/Scenes/Room2.zak" )
     , ( "Scenes/Room24.zak", "ManiacMansion/Scenes/Room24.zak" )
     , ( "Shared/ActorHelpers.zak", "Shared/ActorHelpers.zak" )
     , ( "Shared/DoorHelpers.zak", "Shared/DoorHelpers.zak" )
@@ -301,4 +303,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    242
+    244

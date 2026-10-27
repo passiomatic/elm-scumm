@@ -330,7 +330,11 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 
 ## Where the port stands
 
-**Scenes with scripts:** only `Room24` (the wires room), as the pilot. It has the wires' look line, the light switch flipping `Flags.powerOn`, and the hatch to `Room22`. All 36 playable scenes have art and walkboxes.
+**Scenes with scripts:**
+- `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
+- `Room1` (the road, where the game starts) and `Room2` (the front yard): only the walk between them and the outdoor ambience.
+
+All 36 playable scenes have art and walkboxes.
 
 **Nothing on the chart is ported.**
 

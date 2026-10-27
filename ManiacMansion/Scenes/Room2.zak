@@ -1,0 +1,47 @@
+# ----------------------------------------------------------------------------
+#
+#  Room2: the mansion's front yard, with the porch and the front door.
+#  Ported from `../Manic Mansion Deluxe Assets/export/Scripts/Room2.ags.txt`.
+#
+#  Ported: the outdoor ambience, and the way east back to the road
+#  (Room1).
+#
+#  Not ported: everything else. The door mat and the key under it, the
+#  front door into Room3, the doorbell, the mailbox and its flag, the
+#  bushes and the grating under them, the address sign; the mail that
+#  arrives later (package, stamps, envelope, contract, film); and the
+#  cutscenes played here: Weird Ed at the door, kids dying, the final
+#  scene, and Dave's demo tour (flag 19). Until they're fields, none of
+#  the objects can be clicked.
+#
+# ----------------------------------------------------------------------------
+
+let define_room2 = function():
+    let Room2 = define_scene("Room2", {
+        enter = function(self, from_door):
+            # Real room_a's `PlayAmbientSound (1, 96, ...)`.
+            self.ambient_sound = Sounds.outdoors
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real region1, at the east edge: walking onto it enters Room1 at
+        # (15,136) facing right, its own region's use position, stopping
+        # the walk that got here, as AGS's room change does (the engine
+        # carries it into the new scene, design/Maniac.md). Arriving
+        # from Room1 puts the player at this one's, (945,132) facing left.
+        region_1 = define_object("region_1", {
+            trigger_enter = function(self, actor):
+                Actor.stop_walking(actor)
+                Scene.enter_from(Room1.region_1)
+                return nil
+            end
+        })
+    })
+    return nil
+end

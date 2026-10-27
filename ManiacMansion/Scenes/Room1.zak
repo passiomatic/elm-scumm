@@ -1,0 +1,47 @@
+# ----------------------------------------------------------------------------
+#
+#  Room1: the road outside the mansion, where the game starts. Ported from
+#  `../Manic Mansion Deluxe Assets/export/Scripts/Room1.ags.txt`.
+#
+#  Ported: the outdoor ambience, and the way west to the front yard
+#  (Room2).
+#
+#  Not ported:
+#    - The intro (room_a/room_b, while flag 1 is INTRO): Dave and the two
+#      kids the player picked arrive, talk, and the cutscene ends. It
+#      needs the kid roster and cutscenes.
+#    - The sign (hotspot1): "WARNING!!", "Trespassers will be horribly
+#      mutilated." It isn't a field yet, so it can't be clicked.
+#
+# ----------------------------------------------------------------------------
+
+let define_room1 = function():
+    let Room1 = define_scene("Room1", {
+        enter = function(self, from_door):
+            # Real room_a's `PlayAmbientSound (1, 96, ...)`. Its
+            # `StopMusic` has nothing to stop, music isn't ported.
+            self.ambient_sound = Sounds.outdoors
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real region1, at the west edge: walking onto it enters Room2 at
+        # (945,132) facing left, its own region's use position, stopping
+        # the walk that got here, as AGS's room change does (the engine
+        # carries it into the new scene, design/Maniac.md). Arriving
+        # from Room2 puts the player at this one's, (15,136) facing right.
+        region_1 = define_object("region_1", {
+            trigger_enter = function(self, actor):
+                Actor.stop_walking(actor)
+                Scene.enter_from(Room2.region_1)
+                return nil
+            end
+        })
+    })
+    return nil
+end

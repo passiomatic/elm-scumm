@@ -64,6 +64,12 @@ MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them
 
 **Decision: the event keeps the AGS number, the field gets a name.** `Sounds.hatch_open = Sound.define("sound72")`: a ported `PlaySound (n)` finds its sound by number, and the Zak reads by name. A field is named after what the scripts play it for, `sound_N` where they don't make that clear. The ids the shared helpers play are MMD's own: `door_open`/`door_close` are the global script's door defaults (2, 3), `pickup` its pick-up sound (4).
 
+### Walk-on exits (AGS regions)
+
+AGS rooms lead into each other through regions: walking onto one runs its `regionN_a`, which calls `EnterRoom (room, x, y, dir)` (Room1's west edge into Room2, Room2's east edge back). The `.crm` keeps them in its RegionMask, 23 regions over the rooms.
+
+**Decision: a region is a `Trigger` whose `trigger_enter` changes scene through the other room's region.** `decode_room_crm.py` makes each region a `Trigger` named `region_N` over its mask's bounding box. The engine enters a scene only through an object (`Scene.enter_from`), so where the other room's `EnterRoom` puts the player becomes that room's region's `usePosition`/`useDirection`, a hand fix in its scene JSON: Room2's `region_1` stands the player at (945,132) facing left, and Room1's `trigger_enter` calls `Scene.enter_from(Room2.region_1)`. The direction is the opposite of the arrival's, as for a door. A region with no script is a trigger nothing arms.
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).
@@ -92,6 +98,10 @@ Walk-to points: MMD leaves most unset, so a ported room sets each from its scrip
 ### Delores's interface sounds
 
 The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
+
+### A scene change keeps the walk going
+
+`Scene.enter_from` places the actor in the new scene but doesn't end the walk that brought it to a trigger: Dave arrives in Room2 and keeps walking to the point clicked in Room1. AGS's room change ends it. For now each region's `trigger_enter` calls `Actor.stop_walking(actor)` first. The fix is an engine one (`enter_from` stopping the walk, as `Actor.place_at` does), shared with Delores, which never changes scene from a trigger.
 
 ### Music and the rest of AGS's audio
 

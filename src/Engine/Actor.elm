@@ -17,10 +17,12 @@ module Engine.Actor exposing
     , objectZOrder
     , placeIntoScene
     , renderScale
+    , resolveAnimation
     , resolveUsePlace
     , runEnter
     , talkColor
     , setDirection
+    , setAnimationRemap
     , setFacingLock
     , setFastWalk
     , setHotspot
@@ -267,6 +269,16 @@ type alias Actor =
        `Engine.Actor.shownDirection`.
     -}
     , facingLock : Maybe Direction
+
+    {- Animation names the actor shows other animations for, DeloresDev's
+       `actorRemapAnimation` (`Actor.remap_animations`): on the BookStore's
+       ladders, `"walk"` shows `"climb_walk"`. Applied when the name is
+       looked up (`resolveAnimation`), before the facing suffix, so
+       `animation` keeps the name asked for, and an emptied remap shows
+       the usual animations from the next frame on, mid-walk included.
+       One level only: a remapped name isn't remapped again.
+    -}
+    , animationRemap : Dict String String
 
     {- Whether the scene's lights and ambient color light this actor
        (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
@@ -729,10 +741,29 @@ make id name =
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
     , facingLock = Nothing
+    , animationRemap = Dict.empty
     , useLighting = Engine.isCharacter id
     , offset = Vector2.zero
     , fastWalk = False
     }
+
+
+{-| Replaces the actor's animation remap (`Actor.remap_animations`); an
+empty one clears it. See the `animationRemap` field of `Engine.Actor`.
+-}
+setAnimationRemap : Dict String String -> Actor -> Actor
+setAnimationRemap remap actor =
+    { actor | animationRemap = remap }
+
+
+{-| The animation the actor shows for `name`, from `animations` (its
+costume's, or its scene object's): `name` through its remap
+(`animationRemap`), then the facing it's shown with
+(`Animation.resolve`).
+-}
+resolveAnimation : Actor -> String -> List Animation -> Maybe Animation
+resolveAnimation actor name =
+    Animation.resolve (shownDirection actor) (Dict.get name actor.animationRemap |> Maybe.withDefault name)
 
 
 {-| Locks the direction the actor is shown facing (`Just`), or unlocks it
@@ -863,7 +894,7 @@ settleIfFinished time animations actor =
         Just current ->
             let
                 finished =
-                    case Animation.resolve (shownDirection actor) current.name animations of
+                    case resolveAnimation actor current.name animations of
                         Just animation ->
                             Animation.isFinished time current.playback animation
 
@@ -911,7 +942,7 @@ triggersReached before now previous animations actor =
                         Settled ->
                             now
             in
-            case Animation.resolve (shownDirection actor) current.name animations of
+            case resolveAnimation actor current.name animations of
                 Just animation ->
                     Animation.triggersReached from now current.playback animation
 
@@ -1019,7 +1050,8 @@ renderScale scale actor =
 {-| An actor's own entities for this frame, one path for every actor:
 
   - `actor.animation` is looked up in `costumeAssets.animations` for the
-    direction the actor is shown facing (`Engine.Animation.resolve`);
+    direction the actor is shown facing, through its remap
+    (`resolveAnimation`);
   - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
     `actor.hiddenLayers`, the talking head) is a sprite of its current frame
     (`Engine.Animation.frameAt`), at `actor.zOrder + index`, moved by the
@@ -1072,7 +1104,7 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor ac
                                 sprite (actor.zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
                             )
             in
-            Animation.resolve direction current.name costumeAssets.animations
+            resolveAnimation actor current.name costumeAssets.animations
                 |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
                 |> Maybe.withDefault []
 

@@ -750,6 +750,72 @@ suite =
                     )
                         |> Expect.equal ( Err (WrongArgCount { expected = 2, got = 1 }), Err (WrongArgCount { expected = 1, got = 2 }) )
             ]
+        , describe "Actor.remap_animations(actor, remaps) -- DeloresDev's actorRemapAnimation" <|
+            [ test "sets the actor's remap at once" <|
+                \_ ->
+                    taylorAfter "Actor.remap_animations(taylor, { stand = \"climb_stand\", walk = \"climb_walk\" })"
+                        |> Result.map (Maybe.map (.animationRemap >> Dict.toList))
+                        |> Expect.equal (Ok (Just [ ( "stand", "climb_stand" ), ( "walk", "climb_walk" ) ]))
+            , test "a new table replaces the old one, and {} clears it" <|
+                \_ ->
+                    ( taylorAfter "Actor.remap_animations(taylor, { stand = \"a\", walk = \"b\" })\nActor.remap_animations(taylor, { walk = \"c\" })"
+                    , taylorAfter "Actor.remap_animations(taylor, { stand = \"a\" })\nActor.remap_animations(taylor, {})"
+                    )
+                        |> Tuple.mapBoth (Result.map (Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.map (.animationRemap >> Dict.toList)))
+                        |> Expect.equal ( Ok (Just [ ( "walk", "c" ) ]), Ok (Just []) )
+            , test "a name that isn't a string, or remaps that aren't a table, are TypeErrors" <|
+                \_ ->
+                    [ runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor, { walk = 1 })"
+                    , runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor, \"walk\")"
+                    ]
+                        |> List.map
+                            (\result ->
+                                case result of
+                                    Err (TypeError { expected }) ->
+                                        expected
+
+                                    _ ->
+                                        "no TypeError"
+                            )
+                        |> Expect.equal [ "an animation name", "a table of animation names" ]
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Actor.resolveAnimation: the remap, then the facing suffix" <|
+            let
+                flat name =
+                    Animation name Nothing Nothing True (Frames []) Nothing []
+
+                animations =
+                    [ flat "climb_walk_back", flat "walk_back", flat "stand_back", flat "climb_stand_back" ]
+
+                onLadder =
+                    Actor.make 1000 "Hero"
+                        |> Actor.setFacingLock (Just Back)
+                        |> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ), ( "climb_walk", "walk" ) ])
+
+                resolve actor name =
+                    Actor.resolveAnimation actor name animations |> Maybe.map .name
+            in
+            [ test "a remapped name shows its remap, with the facing suffix after" <|
+                \_ ->
+                    resolve onLadder "walk"
+                        |> Expect.equal (Just "climb_walk_back")
+            , test "a name the remap doesn't have is left alone" <|
+                \_ ->
+                    resolve onLadder "stand"
+                        |> Expect.equal (Just "stand_back")
+            , test "one level only: a remapped name isn't remapped again" <|
+                \_ ->
+                    resolve onLadder "climb_walk"
+                        |> Expect.equal (Just "walk_back")
+            , test "an empty remap shows the usual animation" <|
+                \_ ->
+                    resolve (Actor.setAnimationRemap Dict.empty onLadder) "walk"
+                        |> Expect.equal (Just "walk_back")
+            ]
         , describe "Actor.face(actor, direction) -- folds actorTurnTo/actorFace into one instant facing change (design/Actor Functions.md)" <|
             [ test "turns the actor at once" <|
                 \_ ->

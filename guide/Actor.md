@@ -27,7 +27,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- How a name is found: the exact name first, then `<name>_front`, `_back` or `_right` for the way the actor faces. Facing left draws the `_right` animation mirrored: no costume has `_left` art.
+- How a name is found: through the actor's remap first (`Actor.remap_animations`), then the exact name, then `<name>_front`, `_back` or `_right` for the way the actor faces. Facing left draws the `_right` animation mirrored: no costume has `_left` art.
 - What the engine plays by itself: `stand` at rest, `walk` while walking. Everything else is the scripts': `Actor.play_animation`, once or looping, a one-off staying on its last frame, and `Actor.is_animating`.
 - Objects: one animation per state (`Actor.set_state`), starting on `default`, and `instant` for the last frame at once.
 - Talking heads: `head1` is the closed mouth; while an actor talks, the engine shows one of `head1` to `head5` at random, about every 0.11 s. `head6` never shows.
@@ -311,6 +311,18 @@ True while `actor` plays an animation other than `"stand"`: a one-off one that i
 if not Actor.is_animating(Kitchen.toaster):
     Actor.set_state(Kitchen.toaster, "pop")
 end
+```
+
+### Actor.remap_animations(actor, remaps)
+
+From now on, `actor` shows another animation in place of each one named in `remaps`, a table of animation names: walking on a ladder shows `"climb_walk"` where it would show `"walk"`. The facing suffix still comes after: facing back, `"climb_walk_back"`. Animations not in `remaps` are left alone, and a remapped name isn't looked up in `remaps` again. Each call replaces the whole table, and `{}` clears it. The change shows at once, even halfway through a walk.
+
+```
+Actor.lock_facing(Hero, BACK)
+Actor.remap_animations(Hero, { stand = "climb_stand", walk = "climb_walk" })
+...
+Actor.remap_animations(Hero, {})
+Actor.unlock_facing(Hero)
 ```
 
 ### Actor.set_costume(actor, costume)

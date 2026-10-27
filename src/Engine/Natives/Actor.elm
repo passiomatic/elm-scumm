@@ -42,6 +42,7 @@ natives =
             , ( "set_costume", Zak.nativeFunction setCostume )
             , ( "face", Zak.nativeFunction face )
             , ( "lock_facing", Zak.nativeFunction lockFacing )
+            , ( "remap_animations", Zak.nativeFunction remapAnimations )
             , ( "unlock_facing", Zak.nativeFunction unlockFacing )
             , ( "set_use_position", Zak.nativeFunction setUsePosition )
             , ( "set_hotspot", Zak.nativeFunction setHotspot )
@@ -226,7 +227,8 @@ shutUp args world =
 {-| `Actor.play_animation(actor, animation, loop=false)`, DeloresDev's
 `playAnimation(actor, animation[, loop])`: the actor plays `animation`
 from now on. The name is matched against the actor's costume when it's
-drawn (exact name first, else direction-suffixed, `Engine.Animation.resolve`),
+drawn (through its remap, `Actor.remap_animations`, then exact name first,
+else direction-suffixed, `Engine.Actor.resolveAnimation`),
 since only then is the costume's animation list in scope. A native gets
 exactly the arguments the script passed, so the omittable `loop` is two
 argument lists here.
@@ -379,6 +381,43 @@ unlockFacing args world =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.remap_animations(actor, remaps)`, DeloresDev's
+`actorRemapAnimation(actor, remap_table)`: from now on, each animation
+named in `remaps` shows the one it maps to instead, with the facing
+suffix after, until the next call replaces the whole table, or `{}`
+clears it (`Engine.Actor.setAnimationRemap`). On the BookStore's ladders,
+`{ stand = "climb_stand", walk = "climb_walk" }`. The actor's animation
+keeps its own name, so clearing the remap shows the usual one again at
+once, mid-walk included. DeloresDev clears one name by mapping it to
+`""`; here `{}` clears them all.
+-}
+remapAnimations : List Value -> World Game -> Result Problem ( Value, World Game )
+remapAnimations args world =
+    case args of
+        [ actorValue, remapsValue ] ->
+            let
+                toName value =
+                    case value of
+                        String name ->
+                            Ok name
+
+                        other ->
+                            Err (TypeError { expected = "an animation name", got = other })
+
+                remaps =
+                    case Zak.fields remapsValue world of
+                        Just table ->
+                            Dict.foldl (\from to result -> Result.map2 (Dict.insert from) (toName to) result) (Ok Dict.empty) table
+
+                        Nothing ->
+                            Err (TypeError { expected = "a table of animation names", got = remapsValue })
+            in
+            actOn world actorValue (\actor -> remaps |> Result.map (\remap -> update actor (Actor.setAnimationRemap remap) world))
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 directionArg : Value -> Result Problem Direction

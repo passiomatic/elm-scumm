@@ -224,8 +224,21 @@ Scene.define("Lobby", {
 
 ## Scene.disable_trigger(trigger)
 
-Turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
+Turns `trigger` off: it stops reacting to actors walking in and out of it until it's turned on again, or the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
 
 ```
 Scene.disable_trigger(Lobby.doormat)
 ```
+
+## Scene.enable_trigger(trigger)
+
+Turns `trigger` back on, counting the player's actor as outside it: if she's standing in it, its `trigger_enter` runs on the next frame. A trigger that's already on is left as it is. Only the triggers of the scene the player is in react, so turning on one of another scene does nothing.
+
+```
+Scene.disable_trigger(Library.ladderLeft)
+Scene.enable_trigger(Library.ladderRight)
+```
+
+## Scene.set_trigger_enabled(trigger, enabled)
+
+`Scene.enable_trigger` or `Scene.disable_trigger`, picked by `enabled`.

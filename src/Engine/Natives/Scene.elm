@@ -35,7 +35,9 @@ natives =
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
-            , ( "disable_trigger", Zak.nativeFunction disableTrigger )
+            , ( "set_trigger_enabled", Zak.nativeFunction setTriggerEnabled )
+            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True setTriggerEnabled) )
+            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False setTriggerEnabled) )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
             , ( "set_light_enabled", Zak.nativeFunction (setLightEnabled "Scene.set_light_enabled") )
             , ( "enable_light", Zak.nativeFunction (withValue 2 True (setLightEnabled "Scene.enable_light")) )
@@ -534,28 +536,47 @@ flash args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Scene.disable_trigger(trigger)`, DeloresDev's `enableTrigger(trigger,
-NO)`: stops `trigger` reporting until the scene is entered again
-(`Engine.Trigger.disable`). `_on_trigger` uses it for a `once` trigger.
-A trigger of a scene the player isn't in isn't armed, so it changes
-nothing.
+{-| `Scene.set_trigger_enabled(trigger, enabled)`, and
+`Scene.enable_trigger(trigger)` and `Scene.disable_trigger(trigger)` with
+`enabled` fixed: DeloresDev's `enableTrigger(trigger, state)`, with
+`state` a boolean.
 
-There's no `enable_trigger` yet: whether turning a trigger back on resets
-it to "outside" is still undecided (`design/Triggers.md`, "Decisions"),
-and no ported scene needs it.
+Disabling stops `trigger` reporting until it's enabled or the scene is
+entered again (`Engine.Trigger.disable`); `_on_trigger` uses it for a
+`once` trigger. Enabling arms it again with the actor outside, so one
+standing in it enters it on the next frame (`Engine.Trigger.enable`).
+The BookStore's ladders switch theirs as they move. Both act on the
+scene the player is in: a trigger of another scene isn't armed, and
+entering it arms its triggers afresh.
 -}
-disableTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
-disableTrigger args world =
+setTriggerEnabled : List Value -> World Game -> Result Problem ( Value, World Game )
+setTriggerEnabled args world =
     case args of
-        [ triggerValue ] ->
+        [ triggerValue, Bool enabled ] ->
             Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
-                        ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
+                        ( Nil
+                        , Zak.updateGame
+                            (\game ->
+                                { game
+                                    | triggers =
+                                        if enabled then
+                                            Trigger.enable world (Zipper.current game.scenes) trigger game.triggers
+
+                                        else
+                                            Trigger.disable trigger.id game.triggers
+                                }
+                            )
+                            world
+                        )
                     )
 
+        [ _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
         _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Scene.set_ambient_light(scene, color)`: DeloresDev's

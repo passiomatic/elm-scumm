@@ -11,6 +11,7 @@ module Engine.Motor exposing
     , sayLine
     , setOffset
     , silence
+    , skipLine
     , slide
     , stopWalking
     , update
@@ -417,6 +418,27 @@ say color text queued actor =
 silence : { a | motors : Motors } -> { a | motors : Motors }
 silence actor =
     setTalking Nothing actor
+
+
+{-| The player's skip of the line on screen (the `.` key): the actor
+moves on to its next queued line, at its full time, or stops talking
+after its last, as when the line times out (`updateTalking`). One line
+per skip, unlike TWP's skip text, which drops the queued lines too
+(`TwpEngine::stopTalking`).
+-}
+skipLine : { a | motors : Motors } -> { a | motors : Motors }
+skipLine actor =
+    case talking actor of
+        Just data ->
+            case data.queued of
+                next :: rest ->
+                    setTalking (Just (talkingLine data.color next rest)) actor
+
+                [] ->
+                    setTalking Nothing actor
+
+        Nothing ->
+            actor
 
 
 isTalking : { a | motors : Motors } -> Bool

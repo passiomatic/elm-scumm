@@ -25,6 +25,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 import Test.Engine.GameState exposing (lines, spoken, walkTarget)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Thread as ThreadNatives
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -206,6 +207,49 @@ suite =
                 \_ ->
                     runWithState "return Actor.shut_up(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            ]
+        , describe "Game.skipLines (the `.` key)" <|
+            [ test "each actor talking in the current scene moves on one line; one elsewhere doesn't" <|
+                \_ ->
+                    runWithState
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        let rob = define_actor("Rob", {})
+                        let sam = define_actor("Sam", {})
+                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        Actor.place_at(rob, { _id = 5 }, { x = 20, y = 10 })
+                        Actor.place_at(sam, { _id = 3 }, { x = 10, y = 10 })
+                        Actor.say_line(taylor, "A")
+                        Actor.say_line(rob, "B", "C")
+                        Actor.say_line(sam, "D", "E")
+                        return nil
+                        """
+                        |> Result.map (Tuple.second >> Zak.updateGame Game.skipLines >> lines >> List.sort)
+                        |> Expect.equal (Ok [ ( 1001, "C" ), ( 1002, "D" ) ])
+            , test "Thread.wait_while_talking lets its thread go on once the last line is skipped" <|
+                \_ ->
+                    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ ThreadNatives.natives)
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        let log = { value = "waiting" }
+                        Thread.start(function():
+                            Actor.say_line(taylor, "A", "B")
+                            Thread.wait_while_talking(taylor)
+                            log.value = "done"
+                        end)
+                        return log
+                        """
+                        |> Result.map
+                            (\( log, world ) ->
+                                let
+                                    after skips =
+                                        List.foldl (\_ w -> Zak.updateGame Game.skipLines w |> Zak.tick 0 |> Tuple.second) world (List.range 1 skips)
+                                            |> Zak.getField "value" log
+                                in
+                                ( after 1, after 2 )
+                            )
+                        |> Expect.equal (Ok ( Just (String "waiting"), Just (String "done") ))
             ]
         , describe "Actor.walk_to(actor, target)" <|
             [ test "walks to the position at once" <|

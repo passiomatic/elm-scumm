@@ -542,6 +542,8 @@ type Msg
     | ChoicePicked Int
       -- ESC: skips the cutscene that's running, if the player may.
     | CutsceneSkipped
+      -- `.`: skips the lines on screen, one each.
+    | LinesSkipped
 
 
 {-| Every console line goes out as *one* ordered list per call, not
@@ -1669,6 +1671,9 @@ playingUpdate msg model =
         CutsceneSkipped ->
             ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
 
+        LinesSkipped ->
+            ( { model | world = Zak.updateGame Game.skipLines model.world }, Cmd.none )
+
         SoundReceived file result ->
             let
                 ( sounds, warning ) =
@@ -2429,8 +2434,10 @@ viewChoiceMenu model =
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
 toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
-choice, as DeloresDev's `onKeyYack` does, and ESC skips a cutscene, as
-DeloresDev's `_keyDown` does.
+choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
+DeloresDev's `_keyDown` does, and `.` skips the line on screen, as in
+DeloresDev and TWP (`Game.skipLines`), whatever the input, cutscenes and
+conversations included.
 -}
 shortcutKey : Decode.Decoder Msg
 shortcutKey =
@@ -2449,6 +2456,9 @@ shortcutKey =
 
                     "Escape" ->
                         Just CutsceneSkipped
+
+                    "." ->
+                        Just LinesSkipped
 
                     _ ->
                         String.toInt key

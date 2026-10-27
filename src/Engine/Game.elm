@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, silence, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
+module Engine.Game exposing (Game, init, actor, updateActor, silence, skipLines, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -125,6 +125,31 @@ cutsceneHost =
 silence : Game -> Game
 silence game =
     { game | actors = Dict.map (\_ -> Motor.silence) game.actors }
+
+
+{-| The player's skip of the lines on screen (the `.` key): each actor in
+the current scene moves on to its next queued line, or stops talking
+(`Motor.skipLine`). Only the current scene's, as TWP's skip text only
+reaches its room's: a line elsewhere isn't on screen.
+-}
+skipLines : Game -> Game
+skipLines game =
+    let
+        sceneId =
+            Just (Zipper.current game.scenes).id
+    in
+    { game
+        | actors =
+            Dict.map
+                (\_ a ->
+                    if a.sceneId == sceneId then
+                        Motor.skipLine a
+
+                    else
+                        a
+                )
+                game.actors
+    }
 
 
 {-| The actor with this id, if the game has it.

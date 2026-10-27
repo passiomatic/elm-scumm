@@ -2,6 +2,90 @@
 
 Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
 
+Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
+
+## Characters and objects
+
+*To write.*
+
+- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`.
+- What tells them apart: where their art comes from (a costume, or the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
+- Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
+- What the engine reads from an actor's table: `talk_color`, `default_costume`, the verbs.
+- The kinds of scene object: clickable objects, props, trigger zones and spots (see [Scene](Scene.md#triggers) for triggers).
+
+## Costumes
+
+*To write.*
+
+- A costume file, `Costumes/<Name>.json`: its sprite sheet, and its animations, each made of layers (body, heads, eyes, hats) with their frames, offsets and triggers.
+- `default_costume`, and changing it with `Actor.set_costume`.
+- Layers: every layer is drawn unless hidden; hiding a costume's extras (a hat, the spare heads) is the game's job, as Delores's `define_actor` does.
+- Where a character stands in its frame: its feet at 95% of the frame's height, which is what its position names; its hotspot is relative to the frame's center.
+
+## Animation
+
+*To write.*
+
+- How a name is found: the exact name first, then `<name>_front`, `_back` or `_right` for the way the actor faces. Facing left draws the `_right` animation mirrored: no costume has `_left` art.
+- What the engine plays by itself: `stand` at rest, `walk` while walking. Everything else is the scripts': `Actor.play_animation`, once or looping, a one-off staying on its last frame, and `Actor.is_animating`.
+- Objects: one animation per state (`Actor.set_state`), starting on `default`, and `instant` for the last frame at once.
+- Talking heads: `head1` is the closed mouth; while an actor talks, the engine shows one of `head1` to `head5` at random, about every 0.11 s. `head6` never shows.
+- Frame triggers: a frame can carry a name, and the engine calls `Game.on_animation_triggered(actor, name)` when it's reached.
+- What a game adds on top, in scripts: blinking (the `blink` layer), idles (`Shared/IdleHelpers.zak`), reaching before a verb (`Shared/ActorHelpers.zak`).
+
+## Footsteps
+
+*To write.*
+
+- Not an engine feature: the walk animations' frames carry a `"step"` trigger, the engine calls `Game.on_animation_triggered(actor, "step")`, and the game plays a sound at the actor (`Sound.play_at`).
+- Delores's way: each character's `footstep_sound`, and `trigger_sound(self, name)` for any other trigger (`Shared/SystemHelpers.zak`).
+
+## Facing
+
+*To write.*
+
+- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place_at`.
+- Locking: the direction shown against the real one (`Actor.lock_facing`, `Actor.unlock_facing`), for an actor behind a counter or seated.
+- Facing picks the animation (see [Animation](#animation)).
+- Turning toward something: a game helper (Delores's `_face_toward`, by TWP's rule).
+
+## Placing actors in scenes
+
+*To write.*
+
+- A character starts in no scene: `Actor.place_at` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
+- The player's actor: `Actor.select`, and `Scene.enter_from`, which takes it into a scene at a door.
+- Entering the current scene: `Game.on_actor_entered`, where a game starts what each character does while it's there (blinking, idles).
+- Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character.
+- Drawing order: characters by how low their feet are, objects by their `zOrder` in the scene's data.
+
+## Walking
+
+*To write.*
+
+- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.use_walkbox_set` turns them off.
+- Where a walk ends: a position, an object's use position, or a little short of another actor.
+- Arriving: `Game.on_actor_arrived`, and waiting with `Thread.wait_while_walking`.
+- The player's double click walks faster.
+
+## Talking
+
+*To write.*
+
+- `Actor.say_line`: the lines' color (`talk_color`), how long each stays up, and replacing what the actor was saying.
+- Waiting for a line (`Thread.wait_while_talking`), and `Actor.shut_up`.
+- Conversations are [Yack](Yack.md)'s.
+
+## Clicking
+
+*To write.*
+
+- What the player can point at: an actor's hotspot (`Actor.set_hotspot`), whether it's interactive (`Actor.set_interactive`, the `"gone"` state), and whether it's shown (`Actor.hide`, `Actor.show`).
+- What a click does is the game's (see [Input](Input.md)).
+
+## Function reference
+
 Most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) calls the matching wait from the [Thread](Thread.md) page: `Thread.wait_while_walking`, `Thread.wait_while_talking`, or `Thread.wait_while_animating`.
 
 ```
@@ -18,7 +102,7 @@ A few conventions hold for the whole page:
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
 
-## Actor.define(name, table)
+### Actor.define(name, table)
 
 Adds a new character to the game, with `table` as its own, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
 
@@ -32,7 +116,7 @@ Actor.place_at(Cook, Kitchen, Kitchen.stove)
 
 A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
 
-## Actor.select(actor)
+### Actor.select(actor)
 
 Makes `actor` the one the player controls: the one who walks where the player clicks, uses the verbs, and enters a scene with `Scene.enter_from`. Select an actor before entering the first scene.
 
@@ -41,7 +125,7 @@ Actor.select(Hero)
 Scene.enter_from(Kitchen.backDoor)
 ```
 
-## Actor.current()
+### Actor.current()
 
 The actor the player controls, as set by `Actor.select`. An error if no actor has been selected yet.
 
@@ -49,7 +133,7 @@ The actor the player controls, as set by `Actor.select`. An error if no actor ha
 Actor.say_line(Actor.current(), "I don't think so.")
 ```
 
-## Actor.place_at(actor, scene, target)
+### Actor.place_at(actor, scene, target)
 
 Puts `actor` in `scene`, standing still, wherever it was before. `target` is where:
 
@@ -63,7 +147,7 @@ Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
 Actor.place_at(Guard, Lobby, { x = 210, y = 140 })
 ```
 
-## Actor.remove(actor)
+### Actor.remove(actor)
 
 Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place_at` puts it somewhere again.
 
@@ -71,7 +155,7 @@ Takes `actor` out of its scene, standing still. It's in no scene, as before anyt
 Actor.remove(Guard)   # gone on his break
 ```
 
-## Actor.in_scene(actor, scene)
+### Actor.in_scene(actor, scene)
 
 True if `actor` is in `scene`.
 
@@ -81,7 +165,7 @@ if Actor.in_scene(Guard, Lobby):
 end
 ```
 
-## Actor.walk_to(actor, target, direction)
+### Actor.walk_to(actor, target, direction)
 
 Starts `actor` walking to `target`, along the scene's walkboxes:
 
@@ -97,7 +181,7 @@ Actor.walk_to(Hero, { x = 120, y = 150 }, "Back")
 Actor.walk_to(Guard, Hero)
 ```
 
-## Actor.walk_forward(actor, distance)
+### Actor.walk_forward(actor, distance)
 
 Starts `actor` walking `distance` pixels the way it's facing, as `Actor.walk_to` does.
 
@@ -106,7 +190,7 @@ Actor.face(Hero, "Back")
 Actor.walk_forward(Hero, 8)
 ```
 
-## Actor.stop_walking(actor)
+### Actor.stop_walking(actor)
 
 Stops `actor` where it is. `Actor.is_walking(actor)` is `false` from this call on.
 
@@ -114,7 +198,7 @@ Stops `actor` where it is. `Actor.is_walking(actor)` is `false` from this call o
 Actor.stop_walking(Guard)
 ```
 
-## Actor.is_walking(actor)
+### Actor.is_walking(actor)
 
 True while `actor` is walking.
 
@@ -124,7 +208,7 @@ if not Actor.is_walking(Cook):
 end
 ```
 
-## Actor.position(actor)
+### Actor.position(actor)
 
 Where `actor` is in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
 
@@ -135,7 +219,7 @@ let spot = Actor.position(Kitchen.stove)
 let start = Actor.position(Hero)
 ```
 
-## Actor.use_walkbox_set(actor, use_walkboxes)
+### Actor.use_walkbox_set(actor, use_walkboxes)
 
 With `false`, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent. `true` brings the walkboxes back.
 
@@ -143,7 +227,7 @@ With `false`, `actor` ignores the scene's walkboxes and walks in a straight line
 Actor.use_walkbox_set(Ghost, false)
 ```
 
-## Actor.face(actor, direction)
+### Actor.face(actor, direction)
 
 Turns `actor` to face `direction` at once.
 
@@ -151,7 +235,7 @@ Turns `actor` to face `direction` at once.
 Actor.face(Hero, "Front")
 ```
 
-## Actor.facing(actor)
+### Actor.facing(actor)
 
 The direction `actor` is shown facing: its locked direction while it has one (see `Actor.lock_facing`), otherwise the way it's really facing.
 
@@ -161,7 +245,7 @@ if Actor.facing(Hero) == "Back":
 end
 ```
 
-## Actor.lock_facing(actor, direction)
+### Actor.lock_facing(actor, direction)
 
 From now on, `actor` is shown facing `direction` whatever it does, walking included, until `Actor.unlock_facing`. The way it's really facing keeps changing underneath, and shows again once unlocked.
 
@@ -169,7 +253,7 @@ From now on, `actor` is shown facing `direction` whatever it does, walking inclu
 Actor.lock_facing(Cook, "Front")   # behind the counter, always facing the customers
 ```
 
-## Actor.unlock_facing(actor)
+### Actor.unlock_facing(actor)
 
 Undoes `Actor.lock_facing`: `actor` is shown facing the way it really faces again.
 
@@ -177,7 +261,7 @@ Undoes `Actor.lock_facing`: `actor` is shown facing the way it really faces agai
 Actor.unlock_facing(Cook)
 ```
 
-## Actor.say_line(actor, line, ...)
+### Actor.say_line(actor, line, ...)
 
 Makes `actor` say each `line`, one after the other, above its head in its `talk_color`. Each line stays up for about two seconds, plus a little more for each character. Replaces whatever the actor was saying, lines still to come included. A `nil` line is skipped, and with no lines left nothing happens. The lines can also come as one array.
 
@@ -189,7 +273,7 @@ Actor.say_line(Cook, "What'll it be?", "We're out of pie.")
 Actor.say_line(Cook, ["What'll it be?", "We're out of pie."])
 ```
 
-## Actor.shut_up()
+### Actor.shut_up()
 
 Stops every actor talking, lines still to come included.
 
@@ -197,7 +281,7 @@ Stops every actor talking, lines still to come included.
 Actor.shut_up()
 ```
 
-## Actor.is_talking(actor)
+### Actor.is_talking(actor)
 
 True while `actor` is saying a line.
 
@@ -207,7 +291,7 @@ if not Actor.is_talking(Hero):
 end
 ```
 
-## Actor.play_animation(actor, animation, loop = false)
+### Actor.play_animation(actor, animation, loop = false)
 
 Plays `animation` from `actor`'s costume, once, or over and over with `loop`. When the costume has no animation called exactly `animation`, the one for the direction the actor is facing plays: `"kick"` while facing back plays `"kick_back"`. A one-off animation stays on its last frame once it's over.
 
@@ -219,7 +303,7 @@ Thread.wait_for(2)
 Actor.play_animation(Cook, "stand")
 ```
 
-## Actor.is_animating(actor)
+### Actor.is_animating(actor)
 
 True while `actor` plays an animation other than `"stand"`: a one-off one that isn't over yet, or a looping one.
 
@@ -229,7 +313,7 @@ if not Actor.is_animating(Kitchen.toaster):
 end
 ```
 
-## Actor.set_costume(actor, costume)
+### Actor.set_costume(actor, costume)
 
 Dresses `actor` in `costume`, a costume by name, from now on. The actor's `default_costume` is the one it starts with; set it back to that to undo the change.
 
@@ -239,7 +323,7 @@ Thread.wait_for(3)
 Actor.set_costume(Hero, "HeroAnimation")
 ```
 
-## Actor.hide_layer(actor, layer)
+### Actor.hide_layer(actor, layer)
 
 Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads).
 
@@ -247,7 +331,7 @@ Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one 
 Actor.hide_layer(Hero, "hat")
 ```
 
-## Actor.show_layer(actor, layer)
+### Actor.show_layer(actor, layer)
 
 Shows the layer called `layer` in `actor`'s costume.
 
@@ -255,7 +339,7 @@ Shows the layer called `layer` in `actor`'s costume.
 Actor.show_layer(Hero, "hat")
 ```
 
-## Actor.set_layer_visible(actor, layer, visible)
+### Actor.set_layer_visible(actor, layer, visible)
 
 Shows or hides the layer called `layer` in `actor`'s costume.
 
@@ -263,7 +347,7 @@ Shows or hides the layer called `layer` in `actor`'s costume.
 Actor.set_layer_visible(Hero, "hat", wearing_hat)
 ```
 
-## Actor.set_state(object, state, instant = false)
+### Actor.set_state(object, state, instant = false)
 
 Puts `object` in `state`, a name like `"open"` or `"on"`, and plays the animation of the same name. With `instant`, the object shows that animation's last frame right away instead. The state `"gone"` also makes the object non-interactive (see `Actor.set_interactive`).
 
@@ -274,7 +358,7 @@ Actor.set_state(Kitchen.radio, "on")
 Actor.set_state(Lobby.frontDoor, "open", true)
 ```
 
-## Actor.state(object)
+### Actor.state(object)
 
 The state `object` is in, as a string, or `nil` if it has none.
 
@@ -284,7 +368,7 @@ if Actor.state(Kitchen.radio) == "on":
 end
 ```
 
-## Actor.set_interactive(object, interactive)
+### Actor.set_interactive(object, interactive)
 
 Whether the player can point at and click `object`. Setting an object's state to `"gone"` turns this off; this turns it back on.
 
@@ -292,7 +376,7 @@ Whether the player can point at and click `object`. Setting an object's state to
 Actor.set_interactive(Kitchen.knife, false)
 ```
 
-## Actor.is_interactive(object)
+### Actor.is_interactive(object)
 
 True if the player can point at and click `object`.
 
@@ -302,7 +386,7 @@ if not Actor.is_interactive(Kitchen.knife):
 end
 ```
 
-## Actor.hide(object)
+### Actor.hide(object)
 
 Hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
 
@@ -310,7 +394,7 @@ Hides `object`. A hidden actor or object isn't drawn and can't be clicked. Wheth
 Actor.hide(Lobby.poster)
 ```
 
-## Actor.show(object)
+### Actor.show(object)
 
 Shows `object` again.
 
@@ -318,7 +402,7 @@ Shows `object` again.
 Actor.show(Lobby.poster)
 ```
 
-## Actor.set_visible(object, visible)
+### Actor.set_visible(object, visible)
 
 Shows or hides `object`, as `Actor.show` and `Actor.hide` do.
 
@@ -326,7 +410,7 @@ Shows or hides `object`, as `Actor.show` and `Actor.hide` do.
 Actor.set_visible(Lobby.poster, Random.pick([true, false]))
 ```
 
-## Actor.set_offset(object, offset, time = 0, curve = "linear")
+### Actor.set_offset(object, offset, time = 0, curve = "linear")
 
 Shifts what's drawn of `object`, its hotspot, and its use position by `offset`, a `{ x, y }` table in pixels, while its position stays where it is. Replaces any earlier offset; `{ x = 0, y = 0 }` puts the object back.
 
@@ -338,7 +422,7 @@ Actor.set_offset(Lobby.elevator, { x = 0, y = -40 }, 1.5, "ease_inout")
 Thread.wait_for(1.5)
 ```
 
-## Actor.set_hotspot(actor, top_left, bottom_right)
+### Actor.set_hotspot(actor, top_left, bottom_right)
 
 Sets the area of `actor` the player can point at and click, as the rectangle between two corners, each a `{ x, y }` table. The corners are relative to the actor's position: for a character, the center of its costume's frame; for an object, its own position. `y` grows downward.
 
@@ -346,7 +430,7 @@ Sets the area of `actor` the player can point at and click, as the rectangle bet
 Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
 ```
 
-## Actor.set_use_position(actor, target)
+### Actor.set_use_position(actor, target)
 
 Where another actor stands to use `actor` (to talk to it, for instance), and which way it faces there, taken from `target`'s own use position: a spot, an object, or another actor. It stays put while `actor` walks around. Set it again when `actor` moves to another scene.
 
@@ -355,7 +439,7 @@ Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
 Actor.set_use_position(Cook, Kitchen.counterSpot)
 ```
 
-## Actor.use_position(actor)
+### Actor.use_position(actor)
 
 Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object or spot has the use position the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
 
@@ -364,7 +448,7 @@ let use = Actor.use_position(Kitchen.stove)
 Actor.walk_to(Cook, { x = use.x, y = use.y }, use.direction)
 ```
 
-## Actor.in_trigger(actor, trigger)
+### Actor.in_trigger(actor, trigger)
 
 True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it.
 

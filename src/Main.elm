@@ -17,6 +17,7 @@ import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Game as GameNatives
@@ -28,6 +29,7 @@ import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Conversation as Conversation
+import Engine.Cutscene as Cutscene
 import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
@@ -476,7 +478,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
             Game.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
+            Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -538,6 +540,8 @@ type Msg
       -- A conversation's choice, by slot: a click on the menu or its
       -- number key.
     | ChoicePicked Int
+      -- ESC: skips the cutscene that's running.
+    | CutsceneSkipped
 
 
 {-| Every console line goes out as *one* ordered list per call, not
@@ -1088,8 +1092,9 @@ refreshInventory model =
 
 {-| Whether the inventory row shows with this input (`Engine.Game.Input`):
 a conversation hides it, as DeloresDev's `_startYack` does
-(`hideInventory`); a `Thread.with_input_off` block leaves it on screen,
-though clicks on it do nothing.
+(`hideInventory`), and so does a cutscene, as TWP hides its HUD; a
+`Thread.with_input_off` block leaves it on screen, though clicks on it do
+nothing.
 -}
 inventoryShown : Input -> Bool
 inventoryShown input =
@@ -1098,6 +1103,9 @@ inventoryShown input =
             True
 
         Yacking ->
+            False
+
+        Cutscene _ ->
             False
 
         InputOff ->
@@ -1585,6 +1593,9 @@ playingUpdate msg model =
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
                         |> updateGame (Camera.update dt (Game.actorSize model.world))
+                        -- Before the threads run, so `Cutscene.run`'s
+                        -- caller carries on the frame the cutscene ends.
+                        |> (\settling -> { settling | world = Cutscene.settle Game.cutsceneHost settling.world })
                         |> tickZak dt
                         |> (\ticked -> { ticked | world = Conversation.update Game.conversationHost dt ticked.world })
                         |> dropInteractionsWhileLocked
@@ -1654,6 +1665,9 @@ playingUpdate msg model =
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
+
+        CutsceneSkipped ->
+            ( { model | world = Cutscene.skip Game.cutsceneHost model.world }, Cmd.none )
 
         SoundReceived file result ->
             let
@@ -1741,8 +1755,8 @@ it's an item, a scene object or the floor (`clickedOutsideMenu`).
 pressed : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
 pressed event model =
     if isInputOff model then
-        -- A `Thread.with_input_off` block or a conversation is running
-        -- (`isInputOff`).
+        -- A conversation, a cutscene or a `Thread.with_input_off` block
+        -- is running (`isInputOff`).
         ( model, Cmd.none )
 
     else
@@ -2415,7 +2429,8 @@ viewChoiceMenu model =
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
 toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
-choice, as DeloresDev's `onKeyYack` does.
+choice, as DeloresDev's `onKeyYack` does, and ESC skips a cutscene, as
+DeloresDev's `_keyDown` does.
 -}
 shortcutKey : Decode.Decoder Msg
 shortcutKey =
@@ -2431,6 +2446,9 @@ shortcutKey =
 
                     "o" ->
                         Just OptionsOpened
+
+                    "Escape" ->
+                        Just CutsceneSkipped
 
                     _ ->
                         String.toInt key

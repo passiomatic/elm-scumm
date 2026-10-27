@@ -27,7 +27,7 @@ end
 
 ## Game.is_input_off()
 
-True while the player's input is off: while a `Thread.with_input_off` block runs, and during a conversation (see [Yack](Yack.md)). The engine ignores the player's clicks on the scene and the inventory then. For what the game does on its own, such as an idle animation, that shouldn't play in the middle of a scripted moment.
+True while the player's input is off: during a cutscene (see [Cutscene](Cutscene.md)) or a conversation (see [Yack](Yack.md)), and while a `Thread.with_input_off` block runs. The engine ignores the player's clicks on the scene and the inventory then. For what the game does on its own, such as an idle animation, that shouldn't play in the middle of a scripted moment.
 
 ```
 if not Game.is_input_off():

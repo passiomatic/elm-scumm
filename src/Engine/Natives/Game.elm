@@ -52,10 +52,9 @@ time args world =
 
 
 {-| `Game.is_input_off()`: whether the player's input is off
-(`Engine.Game.isInputOff`), while a `Thread.with_input_off` block or a
-conversation runs. DeloresDev's idles check `inputState() == INPUT_OFF`
-and `isYacking()` for this; its `inCutscene()` will count too once
-cutscenes switch input off.
+(`Engine.Game.isInputOff`), while a conversation, a cutscene or a
+`Thread.with_input_off` block runs. DeloresDev's idles check
+`inCutscene()`, `isYacking()` and `inputState() == INPUT_OFF` for this.
 -}
 isInputOff : List Value -> World Game -> Result Problem ( Value, World Game )
 isInputOff args world =

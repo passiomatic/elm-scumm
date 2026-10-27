@@ -12,6 +12,7 @@ module Engine exposing
     , isObject
     , actionThreadsOwner
     , gameThreadsOwner
+    , cutsceneThreadsOwner
     , handler
     , inputOffThreadsOwner
     , isInputLocked
@@ -131,6 +132,15 @@ player's input is off while it has threads (`isInputLocked`).
 inputOffThreadsOwner : Zak.ThreadOwner
 inputOffThreadsOwner =
     "input_off"
+
+
+{-| A cutscene (`Cutscene.run`): its body, or its `on_skip` once
+skipped, and what that starts. They stop when the cutscene ends or is
+skipped (`Engine.Cutscene`).
+-}
+cutsceneThreadsOwner : Zak.ThreadOwner
+cutsceneThreadsOwner =
+    "cutscene"
 
 
 {-| A conversation (`Yack.start`): its `Game.on_yack_started` handler and

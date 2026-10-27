@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost, isInputOff)
+module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost, Input(..), input, isInputOff)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -135,14 +135,44 @@ actorSize world subject =
         |> Maybe.withDefault (vec2 0 0)
 
 
-{-| Whether the player's input is off: while a `Thread.with_input_off`
-block runs (`Engine.isInputLocked`), and during a conversation
-(`Yack.start`), whose menu takes its own clicks
-(`Engine.Ui.ChoiceMenu`), as DeloresDev's `_startYack` pushes its own
-key handler and hides the inventory. `Main` ignores the player's clicks
-on the scene and the inventory then, and scripts ask it with
-`Game.is_input_off()`.
+{-| What the player's input does right now:
+
+  - `InputOn`: the player plays, clicking the scene and the inventory;
+  - `Yacking`: a conversation runs (`Yack.start`). Its menu takes its own
+    clicks (`Engine.Ui.ChoiceMenu`), and the inventory is hidden, as
+    DeloresDev's `_startYack` pushes its own key handler and hides it;
+  - `InputOff`: a `Thread.with_input_off` block runs
+    (`Engine.isInputLocked`). Clicks do nothing, and the inventory stays.
+
+-}
+type Input
+    = InputOn
+    | Yacking
+    | InputOff
+
+
+{-| What the player's input does right now (`Input`), worked out from what
+is running, never stored, so it can't be left stale when a thread fails or
+is stopped. When more than one runs, a conversation wins, since its choices
+take the clicks: one started inside a `Thread.with_input_off` block is
+`Yacking`.
+-}
+input : World Game -> Input
+input world =
+    if Conversation.isRunning (Zak.game world).conversations then
+        Yacking
+
+    else if Engine.isInputLocked world then
+        InputOff
+
+    else
+        InputOn
+
+
+{-| Whether the player's input is off (`input`), anything but `InputOn`.
+`Main` ignores the player's clicks on the scene and the inventory then,
+and scripts ask it with `Game.is_input_off()`.
 -}
 isInputOff : World Game -> Bool
 isInputOff world =
-    Engine.isInputLocked world || Conversation.isRunning (Zak.game world).conversations
+    input world /= InputOn

@@ -1,7 +1,7 @@
 module Test.Engine.Natives.Thread exposing (suite)
 
 import Engine
-import Engine.Game exposing (Game)
+import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Game as GameNatives
@@ -101,6 +101,14 @@ suite =
                     end
                     """
                     |> Expect.equal [ ( True, "off inside" ), ( False, "off inside" ), ( False, "on after" ) ]
+        , test "the input is InputOff while the body runs, and InputOn once it ends" <|
+            \_ ->
+                let
+                    started =
+                        Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
+                in
+                ( Game.input started, Game.input (Zak.tick 1 started |> Tuple.second) )
+                    |> Expect.equal ( Game.InputOff, Game.InputOn )
         , test "outside a thread it's an error: the caller has to wait" <|
             \_ ->
                 Zak.run "Thread.with_input_off(function(): return nil end)" (inputOffWorld "return nil")

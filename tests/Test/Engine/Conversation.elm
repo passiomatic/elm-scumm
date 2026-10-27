@@ -305,6 +305,20 @@ suite =
                     in
                     ( inputOff atMenu, inputOff (run "Yack.stop()" atMenu) )
                         |> Expect.equal ( Just (Bool True), Just (Bool False) )
+            , test "the input is Yacking while it runs, and back on once it has ended" <|
+                \_ ->
+                    ( Game.input atMenu, Game.input (run "Yack.stop()" atMenu) )
+                        |> Expect.equal ( Game.Yacking, Game.InputOn )
+            , test "one started inside a Thread.with_input_off block is Yacking, and the block's InputOff shows again once it has ended" <|
+                \_ ->
+                    let
+                        blocked =
+                            atMenu
+                                |> run "let hold = function(): Thread.wait_for(10) end"
+                                |> Engine.startGlobalThread Engine.inputOffThreadsOwner "hold" []
+                    in
+                    ( Game.input blocked, Game.input (run "Yack.stop()" blocked) )
+                        |> Expect.equal ( Game.Yacking, Game.InputOff )
             , test "a loop with nothing to wait on ends it, with an error" <|
                 \_ ->
                     worldWith "=== start ===\n-> start\n" "Yack.start(Delores, Sandy, Yacks.Test)"

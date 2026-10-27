@@ -13,7 +13,7 @@ import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Game as Game exposing (Game)
+import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
@@ -291,7 +291,7 @@ cancelAction model =
 
 
 {-| Whether the player's clicks on the scene and the inventory do
-nothing (`Engine.Game.isInputOff`).
+nothing: the input (`Engine.Game.input`) is anything but `InputOn`.
 -}
 isInputOff : PlayingModel -> Bool
 isInputOff model =
@@ -1052,8 +1052,8 @@ failure is logged every frame, deliberately (see `createHoverText`).
 -}
 refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
-    case ( inventoryAssets model, currentActorValue model, Conversation.isRunning (game model).conversations ) of
-        ( Just ( sheet, _ ), Just actorValue, False ) ->
+    case ( inventoryAssets model, currentActorValue model, inventoryShown (Game.input model.world) ) of
+        ( Just ( sheet, _ ), Just actorValue, True ) ->
             case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
                 Just (Ok ( value, state )) ->
                     let
@@ -1080,11 +1080,28 @@ refreshInventory model =
                     { model | inventory = [] }
 
         -- Nothing to show: the sheet hasn't loaded, nobody is selected
-        -- (`Actor.select`), so there's no actor to ask about, or a
-        -- conversation is running, which hides it, as DeloresDev's
-        -- `_startYack` does (`hideInventory`).
+        -- (`Actor.select`), so there's no actor to ask about, or the
+        -- input hides it (`inventoryShown`).
         _ ->
             { model | inventory = [] }
+
+
+{-| Whether the inventory row shows with this input (`Engine.Game.Input`):
+a conversation hides it, as DeloresDev's `_startYack` does
+(`hideInventory`); a `Thread.with_input_off` block leaves it on screen,
+though clicks on it do nothing.
+-}
+inventoryShown : Input -> Bool
+inventoryShown input =
+    case input of
+        InputOn ->
+            True
+
+        Yacking ->
+            False
+
+        InputOff ->
+            True
 
 
 {-| A thread's own error (from `Zak.tick`). No source line snippet: a

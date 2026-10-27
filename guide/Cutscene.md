@@ -8,7 +8,7 @@ For a short moment the player mustn't interrupt, with the inventory still on scr
 
 Runs `body` as a cutscene and waits until it's over. Only a thread can call it, as a statement of its own, like any wait. The cutscene lasts as long as `body`: when `body` ends, the threads it started stop too.
 
-ESC, or `Cutscene.skip()`, stops `body` and the threads it started, makes everyone stop talking, and runs `on_skip`. The cutscene then lasts as long as `on_skip`. `on_skip` puts the game where `body` would have left it: the actors where they end up, the objects in their final state. Without `on_skip` (it's optional, or `nil`), the cutscene can't be skipped.
+ESC (unless `Cutscene.set_skippable(false)`), or `Cutscene.skip()`, stops `body` and the threads it started, makes everyone stop talking, and runs `on_skip`. The cutscene then lasts as long as `on_skip`. `on_skip` puts the game where `body` would have left it: the actors where they end up, the objects in their final state. Without `on_skip` (it's optional, or `nil`), the cutscene can't be skipped.
 
 Only one cutscene runs at a time: starting another one, or starting one during a conversation, is an error. A conversation can start inside a cutscene, and the player picks its choices as usual. Skipping the cutscene ends that conversation too.
 
@@ -41,6 +41,25 @@ Cutscene.run(function():
     Cutscene.skip()
 end, function():
     Actor.set_costume(Hero, "Hero")
+end)
+```
+
+## Cutscene.set_skippable(skippable)
+
+Whether ESC skips the cutscene that's running. A cutscene starts skippable when it has an `on_skip`; `false` makes ESC do nothing, and `true` makes it skip again. `Cutscene.skip()` still skips either way. It's an error when no cutscene is running, so a cutscene the player must never skip says so on the first line of `body`.
+
+Turn it off partway through when `on_skip` would only repeat what's already on screen:
+
+```
+Cutscene.run(function():
+    Actor.walk_to(Hero, Office.desk)
+    Thread.wait_while_walking(Hero)
+    Cutscene.set_skippable(false)
+    Actor.say_line(Boss, "You're late.")
+    Thread.wait_while_talking(Boss)
+end, function():
+    Actor.place_at(Hero, Office, Office.desk)
+    Actor.say_line(Boss, "You're late.")
 end)
 ```
 

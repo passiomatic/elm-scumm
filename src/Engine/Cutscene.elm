@@ -1,14 +1,15 @@
 module Engine.Cutscene exposing
     ( Cutscene, Host
-    , start, skip, settle, isRunning
+    , start, skip, skipByPlayer, setSkippable, settle, isRunning
     )
 
 {-| The game's cutscene (`Game.cutscene`), DeloresDev's `cutscene(body,
 override)`: a sequence the player watches, input off, that the player can
 skip with ESC when it has an `on_skip` (`design/Cutscene.md`).
-`Engine.Natives.Cutscene` gives scripts `Cutscene.run`, `Cutscene.skip`
-and `Cutscene.is_running`; `Main` skips on ESC (`skip`) and ends the
-cutscene once its thread has (`settle`), every frame.
+`Engine.Natives.Cutscene` gives scripts `Cutscene.run`, `Cutscene.skip`,
+`Cutscene.set_skippable` and `Cutscene.is_running`; `Main` skips on ESC
+(`skipByPlayer`) and ends the cutscene once its thread has (`settle`),
+every frame.
 
 Its body runs as a thread of `Engine.cutsceneThreadsOwner`. The cutscene
 lasts as long as that one thread, as TWP's does (`thread.cpp:210-297`):
@@ -18,7 +19,7 @@ long as `on_skip`. It works on any `World game`: what it needs from the
 game comes through a `Host` (`Game.cutsceneHost`).
 
 @docs Cutscene, Host
-@docs start, skip, settle, isRunning
+@docs start, skip, skipByPlayer, setSkippable, settle, isRunning
 
 -}
 
@@ -27,16 +28,17 @@ import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
 {-| A running cutscene: the thread it lasts as long as, its body's or,
-once skipped, `on_skip`'s, and the `on_skip` it hasn't run yet. With no
-`on_skip`, it can't be skipped, as in TWP (`twp.cpp:2092-2100`): there was
-none, or it's already running.
+once skipped, `on_skip`'s, the `on_skip` it hasn't run yet, and whether
+the player may skip it (`setSkippable`). With no `on_skip`, it can't be
+skipped, as in TWP (`twp.cpp:2092-2100`): there was none, or it's already
+running.
 
 The cutscene is stored before its thread starts, with `thread` at `Nil`
 until the thread reaches its first wait, so the code before that already
 sees it running, and a skip there isn't undone (`startUnder`).
 -}
 type Cutscene
-    = Cutscene { thread : Value, onSkip : Maybe Value }
+    = Cutscene { thread : Value, onSkip : Maybe Value, skippable : Bool }
 
 
 {-| What a cutscene needs from the game it runs in: where its `Maybe
@@ -139,6 +141,40 @@ skip host world =
             world
 
 
+{-| Skips the running cutscene for the player, on ESC: `skip`, unless a
+script made it unskippable (`setSkippable`), as DeloresDev's ESC handler
+asks `cutsceneCanOverride()` first.
+-}
+skipByPlayer : Host game -> World game -> World game
+skipByPlayer host world =
+    case host.get (Zak.game world) of
+        Just (Cutscene { skippable }) ->
+            if skippable then
+                skip host world
+
+            else
+                world
+
+        Nothing ->
+            world
+
+
+{-| Whether the player may skip the running cutscene (`skipByPlayer`),
+DeloresDev's `cutsceneCanOverride(state)`: the opening turns it off once
+Delores is in the Nickel, where `on_skip` would only replay what's on
+screen. `skip` itself doesn't ask, as `cutsceneDoOverride()` doesn't. Each
+cutscene starts skippable. An error with no cutscene running.
+-}
+setSkippable : Host game -> Bool -> World game -> Result Problem (World game)
+setSkippable host skippable world =
+    case host.get (Zak.game world) of
+        Just (Cutscene cutscene) ->
+            Ok (Zak.updateGame (host.set (Just (Cutscene { cutscene | skippable = skippable }))) world)
+
+        Nothing ->
+            Err (Problem "no cutscene is running")
+
+
 {-| Stores the cutscene, skipped with `onSkip`, then starts `fn` as its
 thread, which runs up to its first wait, and fills in that thread. Unless
 `fn` has replaced the cutscene by then: skipped it, so its `on_skip`'s
@@ -160,7 +196,7 @@ startUnder host fn onSkip world =
                     started
     in
     world
-        |> Zak.updateGame (host.set (Just (Cutscene { thread = Nil, onSkip = onSkip })))
+        |> Zak.updateGame (host.set (Just (Cutscene { thread = Nil, onSkip = onSkip, skippable = True })))
         |> Zak.startThread Engine.cutsceneThreadsOwner fn []
         |> Result.map (\( thread, started ) -> fillThread thread started)
 

@@ -540,7 +540,7 @@ type Msg
       -- A conversation's choice, by slot: a click on the menu or its
       -- number key.
     | ChoicePicked Int
-      -- ESC: skips the cutscene that's running.
+      -- ESC: skips the cutscene that's running, if the player may.
     | CutsceneSkipped
 
 
@@ -1667,7 +1667,7 @@ playingUpdate msg model =
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
 
         CutsceneSkipped ->
-            ( { model | world = Cutscene.skip Game.cutsceneHost model.world }, Cmd.none )
+            ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
 
         SoundReceived file result ->
             let

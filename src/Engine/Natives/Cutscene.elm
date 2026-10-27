@@ -1,8 +1,8 @@
 module Engine.Natives.Cutscene exposing (natives)
 
-{-| The script side of cutscenes: `Cutscene.run`, `Cutscene.skip` and
-`Cutscene.is_running`, DeloresDev's `cutscene`, `cutsceneDoOverride` and
-`inCutscene`. The cutscene itself is `Engine.Cutscene`
+{-| The script side of cutscenes: `Cutscene.run`, `Cutscene.skip`,
+`Cutscene.set_skippable` and `Cutscene.is_running`, DeloresDev's
+`cutscene`, `cutsceneDoOverride`, `cutsceneCanOverride` and `inCutscene`. The cutscene itself is `Engine.Cutscene`
 (`design/Cutscene.md`).
 -}
 
@@ -17,6 +17,7 @@ natives =
       , Zak.nativeTable
             [ ( "run", Zak.nativeWaitingFunction run )
             , ( "skip", Zak.nativeFunction skip )
+            , ( "set_skippable", Zak.nativeFunction setSkippable )
             , ( "is_running", Zak.nativeFunction isRunning )
             ]
       )
@@ -67,6 +68,26 @@ skip args world =
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Cutscene.set_skippable(skippable)`, DeloresDev's
+`cutsceneCanOverride(state)`: whether ESC skips the running cutscene
+(`Cutscene.setSkippable`). `Cutscene.skip()` skips it either way. It's
+the running cutscene's own, so a body that's never skippable says so on
+its first line.
+-}
+setSkippable : List Value -> World Game -> Result Problem ( Value, World Game )
+setSkippable args world =
+    case args of
+        [ Bool skippable ] ->
+            Cutscene.setSkippable Game.cutsceneHost skippable world
+                |> Result.map (Tuple.pair Nil)
+
+        [ other ] ->
+            Err (TypeError { expected = "a bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Cutscene.is_running()`, DeloresDev's `inCutscene()`: whether a

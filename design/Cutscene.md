@@ -70,7 +70,7 @@ Their model (see "Background" below) works, but each rule patches the one before
 | `cutscene(body, override)` | `Cutscene.run(body, on_skip)` |
 | `inCutscene()` | `Cutscene.is_running()` |
 | `cutsceneDoOverride()` | `Cutscene.skip()` |
-| `cutsceneCanOverride(state)` | not ported yet: the opening needs it |
+| `cutsceneCanOverride(state)` | `Cutscene.set_skippable(state)`, on the running cutscene only: a call before `cutscene(...)` moves to the body's first line |
 | `inputOff(@{ ... })` | `Thread.with_input_off(function(): ... end)` |
 | `threadpause*`, `threadpausable` | dropped |
 | `inputState(INPUT_PUSH/POP)` around a sequence | dropped: the owner's lifetime does it |
@@ -128,7 +128,9 @@ One phase at a time, with a review after each.
       2. **`Engine.Cutscene`:** the game stores only the running cutscene (`Game.cutscene`): the thread it lasts as long as, and the `on_skip` it hasn't run. It's stored before the body's thread starts, so the body already sees it running, and a skip before the body's first wait isn't undone. As in TWP, the cutscene lasts as long as its body, not as long as its owner has threads (unlike `with_input_off`): `settle`, every frame before the scripts run, ends it once that thread has, stopping what the body left running. `Cutscene.run(body [, on_skip])` waits while it's stored; a nested one, or one during a conversation, is an error (DeloresDev ends the conversation instead; not needed so far). ESC and `Cutscene.skip()` skip at once, not on the next frame: they end a running conversation (DeloresDev's `_overrideCutscene`), stop the cutscene's threads, silence everyone, so a line the body started doesn't play on over `on_skip`'s, and start `on_skip` under the same owner, which the cutscene then lasts as long as. With no `on_skip` left, a skip does nothing.
       3. **First use:** `Diner.delores_dance`, ported from `deloresDance` with its `DeloresDancingAnimation` costume, started by the Diner radio's and the SheriffsOffice radio's `verb_dance`; turning the SheriffsOffice radio off ends it, as its `stateChange` does. It needed `Actor.set_costume` to make the actor stand, as TWP's `Object::setCostume` does (`object.cpp:600`): Delores was left playing `airpunch`, which her own costume doesn't have, and drew nothing.
 
-      Not yet: `cutsceneCanOverride` (the opening and `Natalie.yack`), TWP's "can't skip" cue, a cutscene ending a conversation it starts in, and following the selected actor with the camera when a cutscene ends.
+      Since 2026-10-27, `Cutscene.set_skippable(bool)` is `cutsceneCanOverride`: ESC asks it, `Cutscene.skip()` doesn't, as DeloresDev's key handler asks and `cutsceneDoOverride()` doesn't. It's kept on the running cutscene, not in a global as `_can_override_cutscenes` is, so each cutscene starts skippable; `doOpening`'s call before its `cutscene(...)` becomes the body's first line. The opening needs it partway through: `Natalie.yack` turns ESC off once Delores is in the Nickel, where `on_skip` would only replay what's on screen.
+
+      Not yet: TWP's "can't skip" cue, a cutscene ending a conversation it starts in, and following the selected actor with the camera when a cutscene ends.
 5. ~~**Doc cleanup:**~~ **Done** (2026-10-09): `design/Doors.md`'s threads section describes owners instead of the dropped "thread mark", and the comment over `Boot.zak`'s `main` no longer describes the scene-entry transitions nothing uses.
 6. ~~**A thread the scene owns, from anywhere:**~~ **Done** (2026-10-19): `Scene.start_thread(fn)` starts `fn` under the current scene's owner and gives back its id, as DeloresDev's `startthread` gives its thread to the room whoever starts it ("the thread will be killed when leaving the current room"). Used for:
    - the Bathroom's flush, from `verb_flush`. A click during the flush used to stop it, leaving `toilet.in_use` set, so every later flush said "It's in use.";
@@ -354,7 +356,7 @@ Only 3 have an override block (`StartScreen.dinky:31`, `Diner.dinky:169`, `BookS
 
 #### This engine
 
-`Cutscene.run`, `Cutscene.skip` and `Cutscene.is_running` (phase 4, step 4), skipped with ESC. The dance (`Diner.delores_dance`) is the first one ported.
+`Cutscene.run`, `Cutscene.skip`, `Cutscene.set_skippable` and `Cutscene.is_running` (phase 4, step 4), skipped with ESC. The dance (`Diner.delores_dance`) is the first one ported.
 
 ### Global and room-scoped state
 

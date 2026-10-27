@@ -12,7 +12,7 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState as GameState
-import Zak exposing (Value(..), World)
+import Zak exposing (Problem(..), Value(..), World)
 
 
 suite : Test
@@ -111,6 +111,98 @@ suite =
                 \_ ->
                     Zak.run "Cutscene.run(function(): return nil end)" (cutsceneWorld "return nil")
                         |> Expect.err
+            ]
+        , describe "Cutscene.set_skippable(skippable)"
+            [ test "ESC skips a cutscene by default" <|
+                \_ ->
+                    steps [ Escape, Tick 1, Tick 0 ] skippable
+                        |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "skipped" ), ( "cutscene", "cleanup done" ), ( "on", "after" ) ]
+            , test "false on the body's first line: ESC does nothing, Cutscene.skip() still runs on_skip" <|
+                \_ ->
+                    let
+                        unskippable =
+                            """
+                            Cutscene.run(function():
+                                Cutscene.set_skippable(false)
+                                log.value = "body"
+                                Thread.wait_for(5)
+                                log.value = "not skipped"
+                            end, function():
+                                log.value = "skipped"
+                            end)
+                            """
+                    in
+                    ( steps [ Escape ] unskippable, steps [ Skip ] unskippable )
+                        |> Expect.equal
+                            ( [ ( "cutscene", "body" ), ( "cutscene", "body" ) ]
+                            , [ ( "cutscene", "body" ), ( "cutscene", "skipped" ) ]
+                            )
+            , test "false partway through: ESC skips before, not after" <|
+                \_ ->
+                    let
+                        partway =
+                            """
+                            Cutscene.run(function():
+                                log.value = "skippable"
+                                Thread.wait_for(1)
+                                Cutscene.set_skippable(false)
+                                log.value = "unskippable"
+                                Thread.wait_for(5)
+                            end, function():
+                                log.value = "skipped"
+                            end)
+                            """
+                    in
+                    ( steps [ Escape ] partway, steps [ Tick 1, Escape ] partway )
+                        |> Expect.equal
+                            ( [ ( "cutscene", "skippable" ), ( "cutscene", "skipped" ) ]
+                            , [ ( "cutscene", "skippable" ), ( "cutscene", "unskippable" ), ( "cutscene", "unskippable" ) ]
+                            )
+            , test "true makes it skippable again" <|
+                \_ ->
+                    steps [ Escape ]
+                        """
+                        Cutscene.run(function():
+                            Cutscene.set_skippable(false)
+                            Cutscene.set_skippable(true)
+                            log.value = "body"
+                            Thread.wait_for(5)
+                        end, function():
+                            log.value = "skipped"
+                        end)
+                        """
+                        |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "skipped" ) ]
+            , test "the next cutscene starts skippable" <|
+                \_ ->
+                    steps [ Tick 0, Escape ]
+                        """
+                        Cutscene.run(function(): Cutscene.set_skippable(false) end)
+                        Cutscene.run(function():
+                            log.value = "second"
+                            Thread.wait_for(5)
+                        end, function():
+                            log.value = "skipped"
+                        end)
+                        """
+                        |> Expect.equal [ ( "cutscene", "" ), ( "cutscene", "second" ), ( "cutscene", "skipped" ) ]
+            , test "with no cutscene running it's an error" <|
+                \_ ->
+                    Zak.run "return Cutscene.set_skippable(false)" (cutsceneWorld "return nil")
+                        |> Result.mapError Zak.errorProblem
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (Problem "no cutscene is running"))
+            , test "a value that isn't a bool is a TypeError" <|
+                \_ ->
+                    Zak.run "return Cutscene.set_skippable(1)" (cutsceneWorld "return nil")
+                        |> Result.mapError Zak.errorProblem
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (TypeError { expected = "a bool", got = Number 1 }))
+            , test "wrong argument count" <|
+                \_ ->
+                    Zak.run "return Cutscene.set_skippable()" (cutsceneWorld "return nil")
+                        |> Result.mapError Zak.errorProblem
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , describe "skipping (ESC, Cutscene.skip())"
             [ test "stops the body and runs on_skip, which the cutscene then lasts as long as" <|
@@ -269,11 +361,13 @@ cutsceneWorld callerBody =
 
 
 {-| What happens between two looks at the game: a frame of `dt` seconds,
-as `Main` runs one (`Cutscene.settle`, then the threads), or ESC.
+as `Main` runs one (`Cutscene.settle`, then the threads), a skip as
+`Cutscene.skip()` makes one, or ESC.
 -}
 type Step
     = Tick Float
     | Skip
+    | Escape
 
 
 {-| Starts `caller` as a thread, as the engine starts a verb, then takes
@@ -314,6 +408,9 @@ steps stepsToTake callerBody =
 
                 Skip ->
                     Cutscene.skip Game.cutsceneHost world
+
+                Escape ->
+                    Cutscene.skipByPlayer Game.cutsceneHost world
     in
     List.foldl
         (\step ( looks, world ) ->

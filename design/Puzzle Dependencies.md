@@ -31,7 +31,7 @@ flowchart TB
     classDef goal fill:#e1d5f5,stroke:#6a4c9c,color:#2e1f4a
 
     %% ---------- Start ----------
-    OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>TitleCards, AStreet, Nickel, Natalie yack</i><br/>missing: the StartScreen, the camera zoom"]:::partial
+    OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>TitleCards, AStreet, Nickel, Natalie yack</i><br/>missing: the camera zoom"]:::partial
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i>"]:::done
     SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints, Natalie's film<br/>missing: flash, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
@@ -233,13 +233,13 @@ These need the subject's scene and the story to be active, nothing else.
 - in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
-- the opening starts the game, without DeloresDev's StartScreen before it or its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
+- the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
 - the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
 - the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
 - 23 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, TitleCards. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, Ending; see `design/Close-ups.md`).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, TitleCards. Not started: BookStore, and the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

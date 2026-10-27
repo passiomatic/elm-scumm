@@ -20,7 +20,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 | **Newspaper** | 640×360 | yes | A headline. | the Nickel's headlines (`Nickel.dinky:114`, `genericNewspaper`) |
 | **Ending** | 320×180 | yes | The credits, after the ending cutscene. | Natalie's final turn-in (`Natalie.yack:176`, `startEnding`) |
 | TitleCards | 640×360 | **no** | The opening cards. | the opening (`StartScreen.dinky:21`) |
-| StartScreen | 1280×720 | **no** | The reference card and "click to continue". | boot (`Boot.dinky:197`) |
+| StartScreen | 1280×720 | **no** | The reference card and "click to continue". Won't do (`design/Unimplemented.md`). | boot (`Boot.dinky:197`) |
 
 ### Note (`Note.dinky:169-181`)
 
@@ -62,7 +62,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 
 ### TitleCards and StartScreen
 
-TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening (`Boot.zak`'s `start_opening`) plays it.
+TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening (`Boot.zak`'s `start_opening`) plays it. StartScreen won't be ported: the game starts with the opening (`design/Unimplemented.md`, "Won't do").
 
 - **No text drawing:** the words are in the art.
   - TitleCards' `date`, `title`, `line` and `text` objects switch between `show` and `hide` states, between fades to and from black (`showTitles`, `TitleCards.dinky:13-41`).
@@ -93,9 +93,9 @@ TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_t
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
   - The back key: Esc, and maybe a right-click.
-- **For StartScreen:** scene-level click and key handlers. Full-screen fades are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
+- **Full-screen fades** are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
-This part is independent of text. TitleCards is ported; StartScreen still needs the click.
+This part is independent of text. TitleCards is ported.
 
 ## Problem 2: drawing the text
 
@@ -167,7 +167,7 @@ So the credits need one text object, not 403 images.
 
 ## Proposal
 
-1. **Problem 1 first:** showing a scene without the actor, the `closeup` flag, and the exit button and back key. It's a small native set, independent of text, and it unblocks TitleCards and StartScreen. Those also need fades and the start screen's click.
+1. **Problem 1 first:** showing a scene without the actor, the `closeup` flag, and the exit button and back key. It's a small native set, independent of text. The part TitleCards needed, showing a scene, and the fades are done.
 2. **Text: interface 2, rendered with A (HTML) first.**
    - It's enough for Note, Book and Newspaper, where nothing draws over the text, and it matches how we already draw text.
    - Its two losses go in `design/Unimplemented.md`: smooth SpecialElite, and no sorting with the scene.

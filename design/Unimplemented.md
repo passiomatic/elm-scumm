@@ -4,6 +4,7 @@ What we know is missing or wrong:
 
 - **Issues** are known bugs: something the engine does wrong today.
 - **Unimplemented** is the to-do list: features of DeloresDev (or TWP) the engine doesn't have yet, highest priority first. Each one's priority says why: **high** when ported content can't be finished without it, **medium** when it shows in play, **low** when it barely does.
+- **Won't do** are parts of DeloresDev left out on purpose.
 
 Each entry says what DeloresDev (and TWP, when it differs) does, what our engine does instead, and what fixing or implementing it would take.
 
@@ -213,3 +214,11 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `actor_eyes_look` also taking an actor or object to look toward, by the same 10 px rule.
 - `Game.on_yack_started` calling it for the second actor, in the current scene, as `_startYack` does.
 - Dave's `beginYack`/`endYack`, which turn his eyes front, if his eyes ever end up elsewhere when a conversation starts or ends.
+
+## Won't do
+
+### The start screen (`StartScreen`)
+
+**What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.
+
+**Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `Delores/`.

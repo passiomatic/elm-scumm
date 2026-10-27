@@ -76,7 +76,7 @@ end
 Covers or reveals the whole screen over `time` seconds:
 
 - `"fade_out"` covers the screen with black, and `"fade_in"` reveals it again;
-- `"blinds_down"` closes a set of blinds over the screen, and `"blinds_up"` opens them again.
+- `"blinds_down"` closes a set of black blinds over the screen, and `"blinds_up"` opens them again.
 
 The screen stays covered until a `"fade_in"` or `"blinds_up"`, through scene changes too. A time of 0 covers or reveals it at once. A reveal starts from however much is covered, so a `"fade_in"` on a clear screen does nothing, and either way works: a fade reveals what blinds covered. Starting an effect replaces the one under way, from where it had got to. A negative time is an error.
 

@@ -53,20 +53,12 @@ import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 
 
-{-| What the blinds are drawn in. A fade is black, DeloresDev's
-`COLOR_BLACK`.
--}
-backgroundColor : Color
-backgroundColor =
-    Color.rgb (26 / 255) (39 / 255) (59 / 255)
-
-
 blindCount =
     8
 
 
-{-| How a cover covers the screen: a black fade, or blinds closing over
-it (our own, not DeloresDev's).
+{-| How a cover covers the screen in black, DeloresDev's `COLOR_BLACK`:
+fading, or blinds closing over it (our own, not DeloresDev's).
 -}
 type Cover
     = Fade
@@ -377,7 +369,7 @@ entitiesWithZOrder projection width height fx =
             []
 
         Covering Blinds ramp ->
-            entity (blindsMesh width height (rampAmount ramp)) backgroundColor 1
+            entity (blindsMesh width height (rampAmount ramp)) Color.black 1
 
         Covering Fade ramp ->
             entity (overlayMesh width height) Color.black (rampAmount ramp)

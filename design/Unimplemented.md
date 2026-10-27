@@ -160,6 +160,18 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 
 **What it takes.** A native over it, say `Actor.set_fast_walk(actor, fast)`, and the two calls in the Coroner's walk-out.
 
+### Camera zoom (`cameraZoomFromTo`)
+
+**Priority: low.** The opening cuts to AStreet at its usual size, where DeloresDev pulls back from Delores.
+
+**What it is.** DeloresDev's `cameraZoomFromTo(time, from, to)` zooms the camera from one scale to another over `time` seconds.
+
+**Where Delores uses it.** Once: the opening's first line in AStreet, `cameraZoomFromTo(20.0, 1.0, 1.5)` (`Natalie.yack:15-16`). Morena's yack has four more, all commented out.
+
+**What we do.** `Natalie.yack`'s `start_assignment` leaves it out: AStreet shows at once.
+
+**What it takes.** A zoom on the camera (`Engine.Camera`), drawn at the scene's `pixelScale` times the zoom, with the click hit-testing (`Main.toScenePoint`) scaled to match, and a native over it, say `Camera.zoom(from, to, time)`.
+
 ### Camera bounds (`room_bounds`)
 
 **Priority: low.** Our camera goes up to 10 px further than DeloresDev's, in the Diner and the Vista only.

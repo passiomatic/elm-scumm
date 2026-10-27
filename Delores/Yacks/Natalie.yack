@@ -1,18 +1,72 @@
 # Natalie, at her typewriter in the Nickel. Ported from DeloresDev's
 # `Scripts/Yacks/Natalie.yack`, without its `init` label: its
-# `received_stamps` is in `Globals.zak`, as is `natalie_seen_work`. Her
-# talk-to starts it from `returning`, and giving her a photo from
-# `see_work` (`Actors.zak`). Asking her for stamps, with Leonard's letter
-# in hand, gets them.
+# `received_stamps` is in `Globals.zak`, as is `natalie_seen_work`. The
+# opening starts it from `start_assignment` (`Boot.zak`'s
+# `start_opening`), her talk-to from `returning`, and giving her a photo
+# from `see_work` (`Actors.zak`). Asking her for stamps, with Leonard's
+# letter in hand, gets them.
 #
 # Not ported:
-#   - `start_assignment`, `games` and `excited`, which the opening
-#     (`StartScreen.dinky`) starts: no opening yet.
+#   - the opening's camera zoom, `cameraZoomFromTo(20.0, 1.0, 1.5)`: the
+#     engine has no zoom (`design/Unimplemented.md`). AStreet shows at
+#     once.
 #   - the turn-in: `assignment_done` only exits, as giving her the
 #     finished assignment does (`Actors.zak`). The rest of it
 #     (`assignment_main`, `nope`, `ok_quit`, `end_game`) needs the
 #     completed stories kept between sessions, quitting and the ending.
 #   - `401k` is `retirement`: a label is a Zak name.
+
+# The opening, inside its cutscene: Delores in AStreet, walking into the
+# Nickel. Once she's in, the cutscene can't be skipped any more: skipping
+# would put her where she already is and replay Natalie's line.
+=== start_assignment ===
+pause 1.5
+if Note.total_completed_count() == 0:
+    Delores: "I'm excited about my new job!"
+    Delores: "Natalie has hired me to be the Nickel News photographer."
+    Delores: "I can't wait to get started!"
+else:
+    Delores: "Another exciting assignment as the Nickel News photographer!"
+    Delores: "I wonder what Natalie has for me now?"
+end
+pause 0.5
+{ Actor.walk_to(Delores, AStreet.nickelDoor) }
+waitfor Delores
+{ AStreet.nickelDoor.verb_open(AStreet.nickelDoor) }
+pause 0.5
+{ AStreet.nickelDoor.verb_use(AStreet.nickelDoor) }
+pause 0.75
+{
+    Cutscene.set_skippable(false)
+    Actor.walk_to(Delores, Nickel.natalieTalkSpot)
+}
+waitfor Delores
+
+Natalie: "My, aren't we the eager beaver this morning."
+1 "I'm excited to get started!" -> excited
+2 "It will be a nice creative break from making games." -> games
+3 "It's not really the morning, it's just after 5pm." -> games
+
+=== games ===
+Natalie: "Interesting."
+
+=== excited ===
+Natalie: "I'm working on several stories for upcoming editions of the Thimbleweed Nickel, and we need photographs."
+Natalie: "I've made a list for you, and the camera is in the file cabinet by the door."
+Natalie: "Let me know if you need anything. More film, office supplies, info on your 401k."
+
+if Note.total_completed_count() == 0:
+    Natalie: "Good luck on your first day as a photojournalist."
+    Delores: "Photojournalist! That makes it sound important!"
+else:
+    Natalie: (String.format("You need to turn in %d more photos before returning to your game developer job at MMucasFlem.", [Note.total_left_to_turn_in()]))
+    waitfor Natalie
+end
+
+{ Actor.face(Delores, FRONT) }
+
+Delores: "I better find that camera, take a look at the list, and get cracking."
+-> done
 
 === returning ===
 { natalie_seen_work = false }

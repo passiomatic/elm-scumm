@@ -62,7 +62,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 
 ### TitleCards and StartScreen
 
-TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening doesn't call it yet.
+TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening (`Boot.zak`'s `start_opening`) plays it.
 
 - **No text drawing:** the words are in the art.
   - TitleCards' `date`, `title`, `line` and `text` objects switch between `show` and `hide` states, between fades to and from black (`showTitles`, `TitleCards.dinky:13-41`).

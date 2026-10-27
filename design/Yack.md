@@ -7,7 +7,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 
 Sections 1–5 are the research: they separate what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior. Sections 6–11 are what we built: the questions answered, our `.yack` format, the runtime, the Delores yacks, the decisions, and what's still waiting.
 
-Status: built. Every yack the ported scenes reach plays (section 9). Morena's waits for the BookStore scene, and Natalie's opening and turn-in for cutscenes and saving between sessions (section 11).
+Status: built. Every yack the ported scenes reach plays (section 9). Morena's waits for the BookStore scene, and Natalie's turn-in for saving between sessions (section 11).
 
 # Summary
 
@@ -521,7 +521,7 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 | Dave | his talk-to | his empty `main` dropped | |
 | Sandy | the Diner's `enter` on the first visit (`start_first_time`), her talk-to (`returning`) | her sink dip is `{ x = 0, y = 10 }` (DeloresDev's y points up) | |
 | Leonard | his talk-to | his ramble restarts through `QuickiePal.start_ramble` (a scene thread) | |
-| Natalie | her talk-to (`returning`), giving her a photo (`see_work`) | `401k` is `retirement`; `last`'s ternary is an `if`/`else`; `assignment_done` only exits | `start_assignment`, `games`, `excited` (the opening); the turn-in, `nope`, `ok_quit`, `end_game` |
+| Natalie | the opening (`start_assignment`), her talk-to (`returning`), giving her a photo (`see_work`) | `401k` is `retirement`; `last`'s ternary is an `if`/`else`; `assignment_done` only exits; `start_assignment` has no camera zoom | the turn-in, `nope`, `ok_quit`, `end_game` |
 | Lenore | her talk-to, showing her the bank sign's photo (`show_photo`) | the opening is an `intro` label entered by `-> intro [once]`; the dead `yackChoices() == 0` "Nice weather." and its `weather`, the commented choice and the repeated photo choice dropped; the teller's `chuckie` is `bankteller_chuckie` | her `takefrom` of the nickel |
 | Sheriff | his talk-to | the dead `talked_to_lenore` line dropped | |
 | Coroner | his talk-to | the `// TESTING` re-set dropped | `actorFastWalk` |
@@ -535,11 +535,11 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-23:** `no_yack_face` is a field, not a facing lock, after Leonard, the Coroner and Natalie showed a lock doesn't fit an actor that walks. A code block's threads stop with the conversation; Leonard's ramble restarts through `Scene.start_thread`. The Coroner's fast walk, Natalie's opening and turn-in, and Morena are deferred; Lenore's dead code is dropped.
 * **2026-10-26:** `Actor.remove` for DeloresDev's `Void`. The SheriffsOffice's yack hooks aren't ported. `invicted` keeps DeloresDev's spelling.
 * **2026-10-26:** the runtime and its state in `Engine.Conversation`, generic over `World game` through a `Host`; the earlier types-only `Engine.Conversation`, with the runner in `Engine.Natives.Yack`, was the wrong partition.
+* **2026-10-27:** Natalie's opening (`start_assignment`, `games`, `excited`), started by `Boot.zak`'s `start_opening` inside its cutscene. It changes scene partway, through the AStreet door's `verb_use`: the conversation's threads and the cutscene's survive the change, as only the scene's own stop. Its camera zoom isn't ported (`design/Unimplemented.md`).
 
 # 11. What's still waiting
 
 * **Morena's yack**, with the BookStore scene, which needs `enableTrigger`, objects made at runtime and a cutscene for the poem. It also reads `heard_about_count` and her `see_loop`.
-* **Natalie's opening** (`start_assignment`): cutscenes, camera natives (`cameraFollow`, `cameraZoomFromTo`) and the StartScreen. It changes scene mid-conversation, which hasn't been tried. Until then the game starts as DeloresDev's opening does when it's skipped (`StartScreen.dinky:32-47`, `Boot.zak`'s `start_in_nickel`): in the Nickel, in front of Natalie's desk, without the camera, and Natalie sends Delores off to find it.
 * **Natalie's turn-in** (`assignment_done` onward): the completed stories kept between sessions, quitting (`ok_quit`) and the ending.
 * **Saving the once flags,** with save games.
 * **The Coroner's fast walk** (`design/Unimplemented.md`).

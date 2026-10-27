@@ -111,6 +111,21 @@ DeloresDev's own code has a slip: when all 10 tries land on an object, `createSp
 
 Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
 
+### Settings (`getSetting`, `setuserpref`)
+
+**Priority: medium.** The first opening can be skipped, the volumes are lost on reload, and the debug starts are edited by hand in `Boot.zak`.
+
+**What it is.** DeloresDev reads its settings at boot (`Settings.dinky`), from user preferences that outlive the game, and writes some back with `setuserpref`:
+- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverPop`, `smallFont`, `language` and fullscreen, and the volumes from the options screen.
+- **For testing (`DEBUG(...)`):** `skipIntro` (start in the Nickel, with the camera, skipping the opening and the start screen), `scenario`, `startRoom` and `startPos` (Ctrl-J saves where Delores stands), `force_story`, `unlimited_photos`, `retake_photos`, and more.
+
+**What we do.**
+- Nothing is stored between sessions. The options dialog (`Engine.Ui.Options`) changes the volumes for this session only.
+- The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
+- The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
+
+**What it takes.** A settings store in `localStorage`, through the port pair `design/Save Games.md` plans, read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes there too. The debug settings could be set from the browser console, or a debug panel.
+
 ### Lighting an object (`objectUseLighting`)
 
 **Priority: low.** One chair, in two scenes, misses the fire's glow.

@@ -290,7 +290,8 @@ costumes =
 
 soundTable : List ( String, String )
 soundTable =
-    []
+    [ ( "Sounds", "ManiacMansion/Sounds/Sounds.json" )
+    ]
 
 
 yacks : List ( String, String )
@@ -300,4 +301,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    241
+    242

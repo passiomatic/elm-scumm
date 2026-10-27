@@ -52,6 +52,12 @@ Each `.crm` room object has a starting sprite and starts on (shown) or off. The 
 
 **Decision: the starting sprite is a state, named after AGS's own on/off.** An object that starts on shows its sprite as `default`; one that starts off gets a frameless `default` and the sprite as `on`, so `ObjectOn (n)` ports as `Actor.set_state(object, "on")` — the same pattern as Delores's frameless `gone` state, no engine change (`decode_room_crm.py`'s `object_animations`). Until its room is ported, an off object is invisible but still clickable; its scene's script makes it non-interactive. For an object merged with a same-named hotspot (Room24's `wires`: the broken wires are background art, the fixed ones object1's sprite), staying clickable is right.
 
+### Sound effects
+
+MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them only by number: `PlaySound (72)` plays `sound72`. The Assets repo's `tools/convert_sounds.py` makes each an MP3 and an event in a `Sounds.json` of the same shape as Delores's, so the engine plays them unchanged. The six `PlayAmbientSound` plays loop over their whole length; everything else is a one-shot in the `effects` group.
+
+**Decision: the event keeps the AGS number, the field gets a name.** `Sounds.hatch_open = Sound.define("sound72")`: a ported `PlaySound (n)` finds its sound by number, and the Zak reads by name. A field is named after what the scripts play it for, `sound_N` where they don't make that clear. The ids the shared helpers play are MMD's own: `door_open`/`door_close` are the global script's door defaults (2, 3), `pickup` its pick-up sound (4).
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).
@@ -79,6 +85,15 @@ With rectangles, empty floor inside a box names a hotspot on hover and runs a ve
 - **Rectangles** need no engine change — each hotspot a frameless `Default` object with its box as `hotspot`, behind every object and character as in AGS — but come with the false hits above.
 
 Either way, the extraction side is the same: trace each hotspot's mask (the walk-area tracer, keeping holes), give the 6 hotspots merged with an object their mask as click area, and recompute Room24's hand-set hatch `usePosition` once the hatch has a real position.
+
+### Music and the rest of AGS's audio
+
+Deferred, not converted with the sound effects:
+
+- **Music.** 18 MIDI tracks (`musicN.mid`), 15 of them played: `PlayMusic (n)`, looped by `SetMusicRepeat (1)`, Room24 plays 8. MIDI needs rendering to audio first, for example FluidSynth with the Roland SC-55 soundfont ScummVM ships; a room would then start its track with `play_room_music`.
+- **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room.
+- **Footsteps and other frame sounds.** AGS plays a sound on an animation frame: `sound97` on every kid's walk, five more on other views. Playing them needs frame triggers in the extracted costumes.
+- **Ambient volume and position.** `PlayAmbientSound (channel, sound, volume, x, y)` places a loop in the room at a volume; the loops play from nowhere at full volume.
 
 ### Duplicate object names from extraction
 

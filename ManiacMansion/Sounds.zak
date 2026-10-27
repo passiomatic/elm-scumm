@@ -1,20 +1,129 @@
 # ----------------------------------------------------------------------------
 #
-#  Sound ids, as `Delores/Sounds.zak`: only the ones the shared helpers
-#  play (pickups, doors, drawers). Maniac has no audio and no sound table
-#  yet, so `Sound.define` takes them without a warning and `Sound.play`
-#  stays silent (`Engine.Natives.Sound`).
+#  Sound ids, as `Delores/Sounds.zak`: one field per Maniac Mansion
+#  Deluxe sound effect. AGS has no names for its sounds, only numbers
+#  (`PlaySound (72)` plays `sound72`), so a sound's id keeps its number
+#  (`Sound.define("sound72")`, the event in `Sounds/Sounds.json`, made by
+#  the Assets repo's `tools/convert_sounds.py`), and its field is named
+#  after what the scripts play it for. Where they don't make that clear,
+#  the field is `sound_N`.
+#
+#  The comment after each field says where MMD plays it: a room script,
+#  the global script's door, light-switch and pick-up helpers, or an
+#  inventory item's handler (item N's `inventoryN_*`).
+#
+#  No sounds 52-55: AGS's own interface clicks, with no file. No music:
+#  MMD's music is MIDI (`musicN.mid`), not converted yet.
 #
 # ----------------------------------------------------------------------------
 
 const Sounds = {
-    pickup = Sound.define("pickup"),
-    door_open = Sound.define("door_open"),
-    door_close = Sound.define("door_close"),
-    drawer_open = Sound.define("drawer_open"),
-    drawer_close = Sound.define("drawer_close")
+    # Doors, drawers and lids
+    door_open = Sound.define("sound2"),           # any_click_on_door
+    door_close = Sound.define("sound3"),          # any_click_on_door
+    drawer_open = Sound.define("sound1"),         # Room4's cabinet, Room10's desk
+    drawer_close = Sound.define("sound5"),        # Room4's cabinet, Room11's coin boxes
+    hatch_open = Sound.define("sound72"),         # hatches (Room16, 18, 23, 24), gates, loose panels
+    hatch_close = Sound.define("sound84"),        # hatches, toilet lid, door mat
+    gate_close = Sound.define("sound73"),         # Room28/30's gate
+    lab_door_open = Sound.define("sound43"),      # Room32-34's doors, loose brick, card slot
+    lab_door_close = Sound.define("sound44"),     # Room32-35's doors
+    outer_door_open = Sound.define("sound18"),    # Room32's outer door
+    outer_door_close = Sound.define("sound17"),   # Room32's outer door
+    garage_door = Sound.define("sound74"),        # Room30
+    grate_open = Sound.define("sound81"),         # Room2's grating, Room36's grate
+    grate_close = Sound.define("sound82"),        # Room2's grating, Room36's grate
+    lid_open = Sound.define("sound83"),           # mailbox, toilet lid, microwave
+    safe_open = Sound.define("sound46"),          # Room18's wall safe, Room20's sarcophagus
+    safe_close = Sound.define("sound47"),         # Room18's wall safe, Room20's sarcophagus
+    shower_curtain = Sound.define("sound37"),     # Room21
+
+    # Items
+    pickup = Sound.define("sound4"),              # any_click_walk_look_pick
+    put_item = Sound.define("sound77"),           # mailbox, Victrola, desk, faucet, many items
+    insert = Sound.define("sound60"),             # cassettes, the flashlight's batteries
+    tube_insert = Sound.define("sound66"),        # the radio tube
+    envelope_open = Sound.define("sound45"),      # the sealed envelope (item 48)
+    pour_water = Sound.define("sound33"),         # a jar of water on the vase, Chuck the plant
+    pour_into_tray = Sound.define("sound25"),     # Room13's developer tray
+    fill_jar = Sound.define("sound32"),           # Room13's developer tray, Room28's pool
+    fill_jar_at_tap = Sound.define("sound34"),    # Room21's sink, Room25's faucet
+    sponge_soak = Sound.define("sound28"),        # Room36's puddle of developer
+    paint_remover = Sound.define("sound65"),      # Room7's painting and sketch, Room22's paint blotch
+
+    # Switches, buttons and machines
+    light_switch = Sound.define("sound93"),       # any_click_on_light_switch, the flashlight, TV
+    switch_push = Sound.define("sound19"),        # Room35's switch
+    keypad_button = Sound.define("sound8"),       # Room45/50's keypads
+    button_1_tone = Sound.define("sound23"),      # Room34's buttons, card slot
+    button_2_tone = Sound.define("sound20"),      # Room34
+    button_3_tone = Sound.define("sound21"),      # Room34
+    button_4_tone = Sound.define("sound22"),      # Room34
+    tape_button = Sound.define("sound94"),        # cassette player and recorder, stereo
+    typewriter = Sound.define("sound29"),         # Room22
+    hunk_o_matic = Sound.define("sound31"),       # Room20
+    microwave = Sound.define("sound90"),          # Room25
+    arcade_game = Sound.define("sound64"),        # Room11's arcade games
+    victrola = Sound.define("sound41"),           # Room8
+    water_valve = Sound.define("sound79"),        # Room36
+    toilet_flush = Sound.define("sound38"),       # Room21's pull chain
+    edsel = Sound.define("sound75"),              # Room30's weird Edsel
+    doorbell = Sound.define("sound99"),           # Room2
+
+    # Phone (Room5)
+    phone_dial_1 = Sound.define("sound61"),
+    phone_dial_2 = Sound.define("sound62"),
+    phone_dial_3 = Sound.define("sound63"),
+    phone_hang_up = Sound.define("sound89"),
+    wrong_number = Sound.define("sound87"),
+
+    # Events
+    electric_shock = Sound.define("sound40"),     # Room24's wires
+    glass_break = Sound.define("sound59"),        # Room4's cassette player
+    piggy_bank_break = Sound.define("sound26"),   # Room19
+    plant_eats = Sound.define("sound16"),         # Room22's man-eating plant
+    bushes = Sound.define("sound71"),             # Room2
+    rumble = Sound.define("sound49"),             # Room23's buttons, with ShakeScreen
+    drowning = Sound.define("sound80"),           # Room28's pool
+
+    # Loops (PlayAmbientSound)
+    alarm = Sound.define("sound27"),              # the global AlarmSound, power off
+    device_music = Sound.define("sound70"),       # radio, Victrola, cassette player, stereo
+    phone_ringing = Sound.define("sound88"),      # Room5
+    running_water = Sound.define("sound95"),      # Room21's sink
+    outdoors = Sound.define("sound96"),           # Room1, 2, 28, 29, 30
+    sound_76 = Sound.define("sound76"),           # Room47
+
+    # Animation frames
+    footstep = Sound.define("sound97"),           # every kid's walk
+    sound_13 = Sound.define("sound13"),           # view 111
+    sound_14 = Sound.define("sound14"),           # view 110
+    sound_36 = Sound.define("sound36"),           # views 25, 27
+    sound_91 = Sound.define("sound91"),           # view 102
+    sound_92 = Sound.define("sound92"),           # view 102
+
+    # Played, purpose unclear
+    sound_42 = Sound.define("sound42"),           # Room32/35/38, the police taking the meteor
+    sound_48 = Sound.define("sound48"),           # Room41, entering
+    sound_58 = Sound.define("sound58"),           # Room4's cassette player, Room37
+    sound_67 = Sound.define("sound67"),           # paint remover (item 15)
+    sound_68 = Sound.define("sound68"),           # paint remover, paint brush (items 15, 16)
+    sound_69 = Sound.define("sound69"),           # Room4's cassette player, Room27's developer
+    sound_78 = Sound.define("sound78"),           # Room30's trunk, Room34's locker
+    sound_85 = Sound.define("sound85"),           # Room2's flag, Room25's fridge, Room30's trunk
+    sound_86 = Sound.define("sound86"),           # Room5, 17, 52, entering
+    sound_98 = Sound.define("sound98"),           # Room40, entering
+
+    # Never played
+    sound_15 = Sound.define("sound15"),
+    sound_24 = Sound.define("sound24"),
+    sound_30 = Sound.define("sound30"),
+    sound_35 = Sound.define("sound35"),
+    sound_39 = Sound.define("sound39"),
+    sound_50 = Sound.define("sound50"),
+    sound_51 = Sound.define("sound51")
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
-# Shared/SoundHelpers.zak): none yet.
+# Shared/SoundHelpers.zak): none, MMD's music isn't converted yet.
 const MUSIC_POOLS = {}

@@ -1517,18 +1517,36 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , describe "Scene.transition(name, time) -- starts a whole-screen scene effect in the game; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
-            [ test "starts each real effect name, the last one playing" <|
+            [ test "covers the screen in the game" <|
+                \_ ->
+                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nreturn nil"
+                        |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                        |> Expect.equal (Ok 1)
+            , test "reveals from where the screen is: a fade_in after an instant fade_out starts fully covered" <|
+                \_ ->
+                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nScene.transition(\"fade_in\", 1.0)\nreturn nil"
+                        |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                        |> Expect.equal (Ok 1)
+            , test "the screen stays covered through a scene change" <|
                 \_ ->
                     runWithStateResult
                         """
-                        Scene.transition("blinds_down", 0.4)
-                        Scene.transition("blinds_up", 0.4)
-                        Scene.transition("fade_out", 1.0)
-                        Scene.transition("fade_in", 1.0)
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        Scene.transition("fade_out", 0)
+                        Scene.enter_from({ _id = 3100 })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Just (Zak.game state).fx)
-                        |> Expect.equal (Ok (SceneFx.fromName "fade_in" 1.0))
+                        |> Result.map (\( _, state ) -> ( (Zipper.current (Zak.game state).scenes).id, SceneFx.coverAmount (Zak.game state).fx ))
+                        |> Expect.equal (Ok ( 2, 1 ))
+            , test "a negative time is a Problem" <|
+                \_ ->
+                    case runWithStateResult "return Scene.transition(\"fade_out\", -1)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
             , test "an unknown effect name is a Problem, not a crash" <|
                 \_ ->
                     case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of

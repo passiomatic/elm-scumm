@@ -73,12 +73,14 @@ end
 
 ## Scene.transition(effect, time)
 
-Plays a whole-screen effect over `time` seconds:
+Covers or reveals the whole screen over `time` seconds:
 
 - `"fade_out"` covers the screen with black, and `"fade_in"` reveals it again;
 - `"blinds_down"` closes a set of blinds over the screen, and `"blinds_up"` opens them again.
 
-Entering a scene is an instant cut: pair the effects with `Scene.enter_from` for a transition, waiting out each one.
+The screen stays covered until a `"fade_in"` or `"blinds_up"`, through scene changes too. A time of 0 covers or reveals it at once. A reveal starts from however much is covered, so a `"fade_in"` on a clear screen does nothing, and either way works: a fade reveals what blinds covered. Starting an effect replaces the one under way, from where it had got to. A negative time is an error.
+
+Entering a scene is an instant cut: pair the effects with `Scene.enter_from` for a transition. The script waits out each effect itself.
 
 ```
 Scene.transition("fade_out", 0.5)
@@ -87,9 +89,18 @@ Scene.enter_from(Street.lobbyDoor)
 Scene.transition("fade_in", 0.5)
 ```
 
+To start a scene on a black screen, cover it at once and fade in later:
+
+```
+Scene.transition("fade_out", 0)
+Scene.enter_from(Street.lobbyDoor)
+Thread.wait_for(1)
+Scene.transition("fade_in", 2)
+```
+
 ## Scene.flash(color, time)
 
-Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0.
+Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0. It replaces a cover still on screen (see `Scene.transition`), so flash only a screen that isn't covered.
 
 ```
 Scene.flash("#ffffff", 0.25)   # a camera flash

@@ -425,9 +425,11 @@ startThread args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Scene.transition(name, time)`: starts a whole-screen effect,
-`"blinds_up"`/`"blinds_down"`/`"fade_in"`/`"fade_out"`
-(`Engine.SceneFx.fromName`), lasting `time` seconds. Fire-and-continue:
+{-| `Scene.transition(name, time)`: covers the screen (`"fade_out"`,
+`"blinds_down"`) or reveals it (`"fade_in"`, `"blinds_up"`) over `time`
+seconds, at once for 0 (`Engine.SceneFx.transition`). A cover holds until
+something reveals the screen, as DeloresDev's `overlayColor` does; a
+negative time is an error. Fire-and-continue:
 it doesn't hold back a scene change or anything else after it; a script
 waits out the effect itself, with `Thread.wait_for(time)`, as DeloresDev
 scripts follow `overlayColorTo(...)` with `breaktime(...)` and TWP's
@@ -438,9 +440,13 @@ transition : List Value -> World Game -> Result Problem ( Value, World Game )
 transition args world =
     case args of
         [ String name, Number time ] ->
-            case SceneFx.fromName name time of
+            case SceneFx.transition name time (Zak.game world).fx of
                 Just fx ->
-                    Ok ( Nil, startFx fx world )
+                    if time < 0 then
+                        Err (Problem "Scene.transition: the time can't be negative")
+
+                    else
+                        Ok ( Nil, startFx fx world )
 
                 Nothing ->
                     Err (Problem ("Scene.transition: unknown effect name " ++ name))

@@ -91,7 +91,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
   - The back key: Esc, and maybe a right-click.
-- **For TitleCards and StartScreen:** full-screen fades (we have `Scene.transition` and `Scene.flash`; `overlayColorTo` may fit as a variant), and scene-level click and key handlers.
+- **For TitleCards and StartScreen:** scene-level click and key handlers. Full-screen fades are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
 This part is independent of text. Once it's done, TitleCards and StartScreen can be ported.
 

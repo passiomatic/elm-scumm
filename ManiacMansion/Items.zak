@@ -9,8 +9,7 @@
 #  The behavior comes from the global script (`tools/decode_global_script.py`
 #  in the Assets repo), whose `inventoryN_*` functions are item N's
 #  handlers. Its numbered flags become fields of the item they belong to.
-#  Not ported: the sounds (`PlaySound`, no audio yet) and `SetCursorMode`
-#  (AGS's own cursor).
+#  Not ported: `SetCursorMode` (AGS's own cursor).
 #
 # ----------------------------------------------------------------------------
 
@@ -54,6 +53,7 @@ const Items = {
                 Actor.say_line(Actor.current(), "Looks like the batteries went dead.")
             else:
                 self.on = not self.on
+                Sound.play(Sounds.light_switch)
             end
             return nil
         end,
@@ -65,6 +65,7 @@ const Items = {
         end,
         verb_open = function(self):
             pickup_object(self.batteries_in, Actor.current(), true)
+            Sound.play(Sounds.insert)
             self.batteries_in = nil
             return nil
         end,
@@ -76,6 +77,7 @@ const Items = {
             return noun2 == Items.batteries or noun2 == Items.old_batteries
         end,
         verb_use_with = function(self, noun2):
+            Sound.play(Sounds.insert)
             remove_inventory(noun2)
             if self.batteries_in != nil:
                 pickup_object(self.batteries_in, Actor.current(), true)

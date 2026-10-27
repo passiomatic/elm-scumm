@@ -15,9 +15,8 @@
 #  window, an unscripted "dummy" prop, and a hatch to Room22.
 #
 #  Not ported, and why:
-#    - Sounds (`PlaySound`, `AlarmSound`) and music (`PlayMusic`,
-#      `SetMusicVolume`) -- no audio engine, as in every DeloresDev port;
-#      kept as commented lines where they belong.
+#    - Music (`PlayMusic`, `SetMusicVolume`): MMD's music is MIDI, not
+#      converted yet (`design/Maniac.md`).
 #    - The room going dark or lit (the global script's `AdjustLights`,
 #      after the light switch or when the batteries die) -- no
 #      toggleable scene lighting yet, the same gap `Alleyway.zak`'s own
@@ -86,8 +85,9 @@
 let defineRoom24 = function():
     let Room24 = define_scene("Room24", {
         enter = function(self, from_door):
-            # Real room_a: StopMusic/SetMusicVolume/PlayMusic/AlarmSound --
-            # not ported, no audio engine (see header).
+            # Real room_a's `AlarmSound ()`. Its music isn't ported (see
+            # header).
+            self.ambient_sound = alarm_ambience()
             return nil
         end,
         exit = function(self):
@@ -118,7 +118,7 @@ let defineRoom24 = function():
             # rather than "fixed" into giving feedback it never gave.
             verb_pick_up = function(self):
                 if not Flags.wiresFixed and Flags.powerOn:
-                    # PlaySound (40) -- not ported, no audio.
+                    Sound.play(Sounds.electric_shock)
                     Actor.say_line(Actor.current(), "YOWL!")
                 end
                 return nil
@@ -133,7 +133,7 @@ let defineRoom24 = function():
             verb_use_with = function(self, noun2):
                 let flashlight = Items.flashlight
                 if Flags.powerOn:
-                    # PlaySound (40) -- not ported, no audio.
+                    Sound.play(Sounds.electric_shock)
                     Actor.say_line(Actor.current(), "YOWL!")
                 else if not flashlight.on:
                     Actor.say_line(Actor.current(), "It's kind of dark,", "but I think I fixed it.")
@@ -181,13 +181,15 @@ let defineRoom24 = function():
         # the power's off -- and, like the real one, flips it anyway, so
         # the light comes on with the power. Not the mansion's power: a
         # timer turns that off (`Flags.powerOn`). The room's light itself
-        # isn't shown (see header).
+        # isn't shown (see header). It clicks, then waits AGS's `Wait (10)`:
+        # ten cycles at its default 40 a second.
         lightSwitch = define_object("light>u", {
             name = "light switch",
             default_verb = "verb_use",
             light_on = false,
             verb_use = function(self):
-                # PlaySound (93) -- not ported, no audio.
+                Sound.play(Sounds.light_switch)
+                Thread.wait_for(0.25)
                 if not self.light_on and not Flags.powerOn:
                     Actor.say_line(Actor.current(), "The power is off.")
                 end
@@ -199,7 +201,9 @@ let defineRoom24 = function():
         # Real hotspot1 ("hatch>v") -- a door to Room22, confirmed
         # reciprocally (see header). `verb_open`/`verb_close`/`verb_use`
         # and the walk-to-open-door dance all come from `is_door` itself
-        # (`Shared/DoorHelpers.zak`'s `_base_door`).
+        # (`Shared/DoorHelpers.zak`'s `_base_door`). Its sounds are the
+        # door call's own (its 10th and 11th arguments, 72 and 84), not
+        # the default door's.
         #
         # `usePosition` overrides the hotspot's own recorded walk-to point
         # (0,0 -- unwalkable, confirmed by testing: an actor placed there
@@ -209,6 +213,7 @@ let defineRoom24 = function():
         hatch = define_object("hatch>v", {
             name = "hatch",
             is_door = true,
+            door_sound = { open = Sounds.hatch_open, close = Sounds.hatch_close },
             to_door = function(): return Room22.door end
         })
     })

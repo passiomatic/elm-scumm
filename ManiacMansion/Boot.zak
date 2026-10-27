@@ -57,6 +57,20 @@ let Flags = {
     wiresFixed = false
 }
 
+# The global script's `AlarmSound`, which 36 rooms call on entering: the
+# alarm rings while the power is off. AGS starts it as the room's
+# ambience; here a scene's `enter` makes it its `ambient_sound`, which
+# `Game.on_entered_scene` starts or, when `nil`, stops. Not ported: the
+# alarm's other conditions, flags set by unported rooms -- it also rings
+# while flag 312 (Room34's buttons) or 138 (Room36's water valve) is set,
+# and not for the power while 85 is 1 (Room32's inner door).
+let alarm_ambience = function():
+    if not Flags.powerOn:
+        return Sounds.alarm
+    end
+    return nil
+end
+
 # A minimal stand-in for AGS's real multi-protagonist roster (any of 7
 # kids can be `GetPlayerCharacter()`) -- that whole system (choosing 2 of
 # 6 at the mansion gate, swapping control, per-kid dialogue) isn't

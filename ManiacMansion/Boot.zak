@@ -42,19 +42,19 @@ include("Items.zak")
 #  scene sees `Flags.<name>` -- no engine mechanism, fields added as rooms
 #  need them.
 #
-#  Only flags that span rooms go here. `powerOn` is AGS flag 199 (read
+#  Only flags that span rooms go here. `power_on` is AGS flag 199 (read
 #  by 12 rooms -- "it's dark"/"the power's off"), on at the start
 #  (`game_start`) until a timer in `repeatedly_execute` cuts it, which
 #  Room19 starts -- not ported, so the power never goes off yet.
-#  `wiresFixed` is AGS flag 208 (set by Room24, read by Room11). A flag
+#  `wires_fixed` is AGS flag 208 (set by Room24, read by Room11). A flag
 #  that belongs to one thing becomes that thing's field instead (the
 #  flashlight's 185/198/320, `Items.zak`).
 #
 # ----------------------------------------------------------------------------
 
 let Flags = {
-    powerOn = true,
-    wiresFixed = false
+    power_on = true,
+    wires_fixed = false
 }
 
 # The global script's `AlarmSound`, which 36 rooms call on entering: the
@@ -65,7 +65,7 @@ let Flags = {
 # while flag 312 (Room34's buttons) or 138 (Room36's water valve) is set,
 # and not for the power while 85 is 1 (Room32's inner door).
 let alarm_ambience = function():
-    if not Flags.powerOn:
+    if not Flags.power_on:
         return Sounds.alarm
     end
     return nil
@@ -78,7 +78,7 @@ end
 # box-art/default protagonist, standing in for "whichever kid" wherever a
 # ported scene says `Actor.current()` (AGS's own `GetPlayerCharacter()`),
 # so there's a real, costumed actor to test a scene with at all.
-let defineDave = function():
+let define_dave = function():
     let Dave = define_actor("Dave", {
         name = "Dave",
         default_costume = "Dave"
@@ -98,7 +98,7 @@ const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
     if name == "Fix the wires":
-        Flags.powerOn = false
+        Flags.power_on = false
         pickup_object(Items.tools, Dave, true)
         pickup_object(Items.flashlight, Dave, true)
         pickup_object(Items.batteries, Dave, true)
@@ -111,9 +111,9 @@ end
 
 let main = function():
     print("ManiacMansion/Boot.zak: main() running...")
-    defineDave()
+    define_dave()
     Actor.select(Dave)
-    defineRoom24()
+    define_room24()
     if DEBUG_SCENARIO != nil:
         start_debug_scenario(DEBUG_SCENARIO)
     end

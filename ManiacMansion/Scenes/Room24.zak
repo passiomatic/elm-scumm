@@ -22,19 +22,19 @@
 #      toggleable scene lighting yet, the same gap `Alleyway.zak`'s own
 #      `flicker_light` already documents.
 #
-#  `Flags` (this file's own `powerOn`/`wiresFixed`, defined in
+#  `Flags` (this file's own `power_on`/`wires_fixed`, defined in
 #  `ManiacMansion/Boot.zak`) is a NEW, proposed mechanism, not an agreed
 #  one: DeloresDev's own Zak port has no equivalent of AGS's numbered
 #  `GetGlobalInt`/`SetGlobalInt` (persistent flags spanning scenes), and
-#  needed one for the first time here -- `powerOn` (AGS flag 199, read by
+#  needed one for the first time here -- `power_on` (AGS flag 199, read by
 #  12 different rooms with the same "it's dark"/"the power's off" meaning)
-#  and `wiresFixed` (AGS flag 208, set here, read by Room11) are both
+#  and `wires_fixed` (AGS flag 208, set here, read by Room11) are both
 #  genuinely cross-room, confirmed by grepping every extracted room
 #  script, not scene-local state like a plain `self.field` would be. The
 #  flashlight's own flags (185, 198, 320) are fields of its items
 #  instead (`Items.zak`).
 #
-#  The hatch leads to `Room22.door2`, left out of its `to_door` until
+#  The hatch leads to `Room22.door_2`, left out of its `to_door` until
 #  Room22 is ported (see `hatch`). Confirmed by cross-referencing
 #  both rooms' real `any_click_on_door_special` calls (shared door id
 #  124, mirrored src/target coordinates) -- *not* assumed: Room24 calls
@@ -45,7 +45,7 @@
 #  coordinates swapped src/target, confirming the pairing and the
 #  argument order: (doorId, side, srcX, srcY, srcDir, targetRoom, targetX,
 #  targetY, targetDir, ...). Room22's hotspot2 is its second "door>v",
-#  so its scene JSON names it `door2` (`decode_room_crm.py` numbers
+#  so its scene JSON names it `door_2` (`decode_room_crm.py` numbers
 #  shared names in scene order).
 #
 #  Walk-to-then-verb boilerplate (every branch's own `MovePlayer(x,y)` /
@@ -80,7 +80,7 @@
 #
 # ----------------------------------------------------------------------------
 
-let defineRoom24 = function():
+let define_room24 = function():
     let Room24 = define_scene("Room24", {
         enter = function(self, from_door):
             # Real room_a's `AlarmSound ()`. Its music isn't ported (see
@@ -104,7 +104,7 @@ let defineRoom24 = function():
         wires = define_object("wires", {
             name = "wires",
             verb_look_at = function(self):
-                if Flags.wiresFixed:
+                if Flags.wires_fixed:
                     Actor.say_line(Actor.current(), "The wires are fixed now.")
                 else:
                     Actor.say_line(Actor.current(), "It's broken electrical wires.")
@@ -115,7 +115,7 @@ let defineRoom24 = function():
             # branch in the source) -- an original-game quirk, kept as is
             # rather than "fixed" into giving feedback it never gave.
             verb_pick_up = function(self):
-                if not Flags.wiresFixed and Flags.powerOn:
+                if not Flags.wires_fixed and Flags.power_on:
                     Sound.play(Sounds.electric_shock)
                     Actor.say_line(Actor.current(), "YOWL!")
                 end
@@ -126,11 +126,11 @@ let defineRoom24 = function():
             # on to see, and its old batteries die doing it. Like the
             # real one, any other case says nothing.
             can_use_with = function(self, noun2 = nil):
-                return not Flags.wiresFixed and noun2 == Items.tools
+                return not Flags.wires_fixed and noun2 == Items.tools
             end,
             verb_use_with = function(self, noun2):
                 let flashlight = Items.flashlight
-                if Flags.powerOn:
+                if Flags.power_on:
                     Sound.play(Sounds.electric_shock)
                     Actor.say_line(Actor.current(), "YOWL!")
                 else if not flashlight.on:
@@ -141,7 +141,7 @@ let defineRoom24 = function():
                     Actor.say_line(Actor.current(), "Looks like the batteries went dead.", "Maybe I can find some others.")
                 else if flashlight.batteries_in == Items.batteries:
                     Actor.set_state(self, "on")
-                    Flags.wiresFixed = true
+                    Flags.wires_fixed = true
                     Actor.say_line(Actor.current(), "There, that should do it.")
                 end
                 return nil
@@ -151,7 +151,7 @@ let defineRoom24 = function():
         # Real object2/hotspot4, merged the same way as `wires`. AGS
         # routes A_OPEN and A_PICK_UP to the identical response, so both
         # verbs share one function here too.
-        boardedUpWindow = define_object("boardedUpWindow", {
+        boarded_up_window = define_object("boarded_up_window", {
             name = "boarded up window",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Looks like this job was done in a rush.")
@@ -178,7 +178,7 @@ let defineRoom24 = function():
         # here, starting off like any unset AGS flag), complaining when
         # the power's off -- and, like the real one, flips it anyway, so
         # the light comes on with the power. Not the mansion's power: a
-        # timer turns that off (`Flags.powerOn`). The room's light itself
+        # timer turns that off (`Flags.power_on`). The room's light itself
         # isn't shown (see header). It clicks, then waits AGS's `Wait (10)`:
         # ten cycles at its default 40 a second. Its use position is the
         # call's own (113,133), facing front, a hand fix in
@@ -190,7 +190,7 @@ let defineRoom24 = function():
             verb_use = function(self):
                 Sound.play(Sounds.light_switch)
                 Thread.wait_for(0.25)
-                if not self.light_on and not Flags.powerOn:
+                if not self.light_on and not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
                 end
                 self.light_on = not self.light_on
@@ -213,7 +213,7 @@ let defineRoom24 = function():
         #
         # No `to_door` until Room22 is ported: opening the hatch opens the
         # door on the other side too, and Room22 isn't defined. It will be
-        # `function(): return Room22.door2 end` (see header).
+        # `function(): return Room22.door_2 end` (see header).
         hatch = define_object("hatch", {
             name = "hatch",
             is_door = true,

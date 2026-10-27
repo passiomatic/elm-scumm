@@ -41,7 +41,8 @@ type Cutscene
 
 {-| What a cutscene needs from the game it runs in: where its `Maybe
 Cutscene` is (`get`, `set`), whether a conversation is running
-(`isYacking`), and how to end one (`stopYack`), as skipping does.
+(`isYacking`), and, for skipping, how to end one (`stopYack`) and to make
+everyone stop talking (`silence`).
 `Game.cutsceneHost` is the one for `Engine.Game`.
 -}
 type alias Host game =
@@ -49,6 +50,7 @@ type alias Host game =
     , set : Maybe Cutscene -> game -> game
     , isYacking : game -> Bool
     , stopYack : World game -> World game
+    , silence : game -> game
     }
 
 
@@ -93,8 +95,9 @@ start host body onSkip world =
 
 {-| Skips the running cutscene, ESC or `Cutscene.skip()`, DeloresDev's
 `cutsceneDoOverride()`: ends a running conversation, as DeloresDev's
-`_overrideCutscene` does, stops the cutscene's threads, and starts its
-`on_skip` under the same owner. At once, not on the next frame: a thread
+`_overrideCutscene` does, stops the cutscene's threads, silences everyone,
+so a line the body started doesn't play on over what `on_skip` says, and
+starts its `on_skip` under the same owner. At once, not on the next frame: a thread
 that called it, such as the body, carries on to its next wait and ends
 there (`Zak.stopThreads`).
 
@@ -118,6 +121,7 @@ skip host world =
                                         identity
                                    )
                                 |> Zak.stopThreads Engine.cutsceneThreadsOwner
+                                |> Zak.updateGame host.silence
                     in
                     case startUnder host fn Nothing stopped of
                         Ok started ->

@@ -8,7 +8,7 @@ For a short moment the player mustn't interrupt, with the inventory still on scr
 
 Runs `body` as a cutscene and waits until it's over. Only a thread can call it, as a statement of its own, like any wait. The cutscene lasts as long as `body`: when `body` ends, the threads it started stop too.
 
-ESC, or `Cutscene.skip()`, stops `body` and the threads it started, and runs `on_skip`. The cutscene then lasts as long as `on_skip`. `on_skip` puts the game where `body` would have left it: the actors where they end up, the objects in their final state. Without `on_skip` (it's optional, or `nil`), the cutscene can't be skipped.
+ESC, or `Cutscene.skip()`, stops `body` and the threads it started, makes everyone stop talking, and runs `on_skip`. The cutscene then lasts as long as `on_skip`. `on_skip` puts the game where `body` would have left it: the actors where they end up, the objects in their final state. Without `on_skip` (it's optional, or `nil`), the cutscene can't be skipped.
 
 Only one cutscene runs at a time: starting another one, or starting one during a conversation, is an error. A conversation can start inside a cutscene, and the player picks its choices as usual. Skipping the cutscene ends that conversation too.
 
@@ -29,7 +29,7 @@ end)
 
 ## Cutscene.skip()
 
-Skips the cutscene that's running, as ESC does: stops it and runs its `on_skip`. Nothing happens when no cutscene is running, when it has no `on_skip`, or when `on_skip` is already running.
+Skips the cutscene that's running, as ESC does: stops it, makes everyone stop talking, and runs its `on_skip`. Nothing happens when no cutscene is running, when it has no `on_skip`, or when `on_skip` is already running.
 
 Called as the last line of `body`, it runs `on_skip` whether or not the player skipped, so the cleanup that both need is written once:
 

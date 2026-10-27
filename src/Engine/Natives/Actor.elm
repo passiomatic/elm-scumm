@@ -217,7 +217,7 @@ shutUp : List Value -> World Game -> Result Problem ( Value, World Game )
 shutUp args world =
     case args of
         [] ->
-            Ok ( Nil, Zak.updateGame (\game -> { game | actors = Dict.map (\_ -> Motor.silence) game.actors }) world )
+            Ok ( Nil, Zak.updateGame Game.silence world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })

@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
+module Engine.Game exposing (Game, init, actor, updateActor, silence, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -19,6 +19,7 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
+import Engine.Motor as Motor
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
@@ -105,7 +106,8 @@ conversationHost =
 
 {-| How the game's cutscene reaches it (`Engine.Cutscene.Host`): it
 lives in `cutscene`, and skipping it ends the conversation that's
-running, if one is (`Conversation.stop`).
+running, if one is (`Conversation.stop`), and silences everyone
+(`silence`).
 -}
 cutsceneHost : Cutscene.Host Game
 cutsceneHost =
@@ -113,7 +115,16 @@ cutsceneHost =
     , set = \cutscene game -> { game | cutscene = cutscene }
     , isYacking = .conversations >> Conversation.isRunning
     , stopYack = Conversation.stop conversationHost
+    , silence = silence
     }
+
+
+{-| Everyone stops talking, queued lines included (`Motor.silence`):
+`Actor.shut_up()`, and skipping a cutscene.
+-}
+silence : Game -> Game
+silence game =
+    { game | actors = Dict.map (\_ -> Motor.silence) game.actors }
 
 
 {-| The actor with this id, if the game has it.

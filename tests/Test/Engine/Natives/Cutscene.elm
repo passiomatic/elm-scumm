@@ -11,6 +11,7 @@ import Engine.Natives.Thread as ThreadNatives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState as GameState
 import Zak exposing (Value(..), World)
 
 
@@ -116,6 +117,33 @@ suite =
                 \_ ->
                     steps [ Skip, Tick 1, Tick 0 ] skippable
                         |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "skipped" ), ( "cutscene", "cleanup done" ), ( "on", "after" ) ]
+            , test "silences everyone, so only what on_skip says is heard" <|
+                \_ ->
+                    let
+                        world =
+                            cutsceneWorld
+                                """
+                                Cutscene.run(function():
+                                    Actor.say_line(Hero, "A long line.")
+                                    Actor.say_line(Cook, "Another one.")
+                                    Thread.wait_for(5)
+                                end, function():
+                                    Actor.say_line(Hero, "Skipped.")
+                                end)
+                                """
+                                |> Zak.run "Actor.define(\"Hero\", {})\nActor.define(\"Cook\", {})"
+                                |> (\ran ->
+                                        case ran of
+                                            Ok ( _, defined ) ->
+                                                defined
+
+                                            Err error ->
+                                                Debug.todo (Zak.errorToString "" error)
+                                   )
+                                |> Engine.startGlobalThread callerOwner "caller" []
+                    in
+                    ( List.sort (GameState.lines world), GameState.lines (Cutscene.skip Game.cutsceneHost world) )
+                        |> Expect.equal ( [ ( 1000, "A long line." ), ( 1001, "Another one." ) ], [ ( 1000, "Skipped." ) ] )
             , test "a second skip is ignored" <|
                 \_ ->
                     steps [ Skip, Skip, Tick 1, Tick 0 ] skippable

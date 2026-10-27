@@ -1481,7 +1481,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
     -- starts. What it logged (a script error, say) still reaches the
     -- console.
     if Scene.isVoid (Zipper.current (game newModel).scenes) then
-        ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from). See the console."
+        ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from or Scene.show). See the console."
         , logToConsole (List.map consoleEntry newModel.consoleLogs)
         )
 

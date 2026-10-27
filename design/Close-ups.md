@@ -82,11 +82,11 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 - **The exit button** (`createExitButton`, `Helpers.dinky:19-45`): the `exit_cu` sprite at the top left, scaled ×3, which wiggles and changes color on hover and runs the given code on click.
 
 **What we have.**
-- `Scene.enter_from(door)` is the only way into a scene, and it places the selected actor at the door.
+- `Scene.enter_from(door)` places the selected actor at the door. Since 2026-10-27, `Scene.show(scene)` shows a scene without moving anyone: the camera parks at its center, and input is off while the selected actor is elsewhere.
 - Scenes already carry their own `pixelScale` (`Main.sceneScalingFor`), so a 640×360 scene at scale 2 and a 1280×720 one at scale 1 should fill the 1280×720 screen. That needs checking live, hit-testing included.
 
 **What it would take.**
-- **A native to show a scene without moving anyone**, say `Scene.show(scene)`, and a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
+- **A native to show a scene without moving anyone**: done, `Scene.show(scene)`. Still to do: a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
 - **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.

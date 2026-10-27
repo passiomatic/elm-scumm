@@ -2,7 +2,7 @@ module Engine.Natives.Scene exposing (natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
-in the game, the scene change (`enter_from`) included.
+in the game, the scene changes (`enter_from`, `show`) included.
 
 A scene argument must be a scene the game has (`Shared.gameScene`).
 
@@ -13,7 +13,7 @@ import Dict
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
-import Engine.Camera as Camera
+import Engine.Camera as Camera exposing (Camera)
 import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
@@ -31,6 +31,7 @@ natives =
       , Zak.nativeTable
             [ ( "define", Zak.nativeFunction define )
             , ( "enter_from", Zak.nativeFunction enterFrom )
+            , ( "show", Zak.nativeFunction show )
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
@@ -258,7 +259,8 @@ initialState world value scenes actor =
 through `door` into the door's scene, at its use position, facing away
 from it. One argument only, not DeloresDev's broader
 `enterRoom(room|object[,door])`: a door gives both the scene and where
-the actor arrives, and this engine has no other way in.
+the actor arrives. `Scene.show(scene)` is the other half of `enterRoom`,
+a scene with nobody arriving.
 
 It all happens before the script's next line, as in TWP's `enterRoom`
 (`engines/twp/twp.cpp:1584`), in its order:
@@ -335,9 +337,7 @@ changeScene : ActorId -> Actor -> Int -> World Game -> World Game
 changeScene actorId door sceneId world =
     let
         exited =
-            world
-                |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
-                |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+            leaveScene world
 
         game =
             Zak.game exited
@@ -351,36 +351,79 @@ changeScene actorId door sceneId world =
         place actor =
             Actor.placeIntoScene (Game.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
     in
+    exited
+        |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
+        |> enterScene sceneId (Camera.at arrival.position >> Camera.follow actorId)
+
+
+{-| The first half of a scene change: every sound not started as global
+stops, then the current scene's `exit` runs (`Scene.runExit`).
+-}
+leaveScene : World Game -> World Game
+leaveScene world =
+    world
+        |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
+        |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+
+
+{-| The second half: the scene `sceneId` becomes the current one, with
+the camera `Camera.init` gives it, then `aim`ed, and its triggers armed,
+then its `enter` runs (`Scene.runEnter`), then each of its characters
+enters (`Actor.runEnter`).
+-}
+enterScene : SceneId -> (Camera -> Camera) -> World Game -> World Game
+enterScene sceneId aim world =
+    let
+        game =
+            Zak.game world
+    in
     case Scene.find sceneId game.scenes of
         Just scenes ->
             let
                 scene =
                     Zipper.current scenes
 
-                actors =
-                    Dict.update actorId (Maybe.map place) game.actors
-
                 entering =
                     Zak.updateGame
                         (\g ->
                             { g
                                 | scenes = scenes
-                                , actors = actors
-                                , camera =
-                                    Camera.init scene
-                                        |> Camera.at arrival.position
-                                        |> Camera.follow actorId
-                                , triggers = Trigger.arm exited scene actors
+                                , camera = aim (Camera.init scene)
+                                , triggers = Trigger.arm world scene g.actors
                             }
                         )
-                        exited
+                        world
             in
             List.foldl (Actor.runEnter sceneId)
                 (Scene.runEnter scene entering)
-                (Actor.actorsInScene (Just sceneId) actors)
+                (Actor.actorsInScene (Just sceneId) game.actors)
 
         Nothing ->
-            exited
+            world
+
+
+{-| `Scene.show(scene)`, DeloresDev's `enterRoom(room)` with no door:
+`scene` becomes the one on screen, and nobody moves. The selected actor
+stays in her own scene, so she isn't drawn, and the player's input is off
+until she's in the one on screen again (`Game.input`), as `enter_from`
+brings her. For a scene nobody walks into, such as the opening's title
+cards.
+
+It's `enter_from`'s scene change without the actor: the old scene's
+`exit`, then the new one's `enter` and its characters' (see
+`enter_from`), the camera parked at its center, following nobody. A cover
+`Scene.transition` left holds across it. Not a scene the game has is an
+error.
+-}
+show : List Value -> World Game -> Result Problem ( Value, World Game )
+show args world =
+    case args of
+        [ sceneValue ] ->
+            Shared.gameScene world sceneValue
+                |> Result.map (\scene -> ( Nil, world |> leaveScene |> enterScene scene.id identity ))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the

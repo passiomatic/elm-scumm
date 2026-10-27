@@ -174,7 +174,9 @@ actorSize world subject =
     the inventory is hidden, as TWP hides its HUD (`twp.cpp:558-562`);
     ESC skips it;
   - `InputOff`: a `Thread.with_input_off` block runs
-    (`Engine.isInputLocked`). Clicks do nothing, and the inventory stays.
+    (`Engine.isInputLocked`), or the selected actor isn't in the scene on
+    screen (`Scene.show`), where a click would walk her through a scene
+    the player can't see. Clicks do nothing, and the inventory stays.
 
 -}
 type Input
@@ -206,11 +208,24 @@ input world =
             Cutscene cutscene
 
         ( False, Nothing ) ->
-            if Engine.isInputLocked world then
+            if Engine.isInputLocked world || isAway game then
                 InputOff
 
             else
                 InputOn
+
+
+{-| Whether the selected actor is in a scene other than the one on screen
+(`Scene.show`). Nobody selected isn't.
+-}
+isAway : Game -> Bool
+isAway game =
+    case game.currentActorId |> Maybe.andThen (\id -> actor id game) of
+        Just selected ->
+            selected.sceneId /= Just (Zipper.current game.scenes).id
+
+        Nothing ->
+            False
 
 
 {-| Whether the player's input is off (`input`), anything but `InputOn`.

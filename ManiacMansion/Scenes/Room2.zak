@@ -30,15 +30,15 @@ let define_room2 = function():
         # --------------------------------------------------------------
         # Objects
 
-        # Real region1, at the east edge: walking onto it enters Room1 at
-        # (15,136) facing right, its own region's use position, stopping
-        # the walk that got here, as AGS's room change does (the engine
-        # carries it into the new scene, design/Maniac.md). Arriving
-        # from Room1 puts the player at this one's, (945,132) facing left.
+        # Real region1, at the east edge, which AGS enters on walking onto
+        # it: a street exit, as MainStreet's `alleywayDoor`, to Room1's
+        # own. Its use position (945,132) is where Room1's `EnterRoom`
+        # puts the player, a hand fix in Scenes/Room2.json.
         region_1 = define_object("region_1", {
-            trigger_enter = function(self, actor):
-                Actor.stop_walking(actor)
-                Scene.enter_from(Room1.region_1)
+            name = "road",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, Room1.region_1)
                 return nil
             end
         })

@@ -68,7 +68,13 @@ MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them
 
 AGS rooms lead into each other through regions: walking onto one runs its `regionN_a`, which calls `EnterRoom (room, x, y, dir)` (Room1's west edge into Room2, Room2's east edge back). The `.crm` keeps them in its RegionMask, 23 regions over the rooms.
 
-**Decision: a region is a `Trigger` whose `trigger_enter` changes scene through the other room's region.** `decode_room_crm.py` makes each region a `Trigger` named `region_N` over its mask's bounding box. The engine enters a scene only through an object (`Scene.enter_from`), so where the other room's `EnterRoom` puts the player becomes that room's region's `usePosition`/`useDirection`, a hand fix in its scene JSON: Room2's `region_1` stands the player at (945,132) facing left, and Room1's `trigger_enter` calls `Scene.enter_from(Room2.region_1)`. The direction is the opposite of the arrival's, as for a door. A region with no script is a trigger nothing arms.
+Not every region is an exit: some run an event when walked onto (Room3's, Room25's Edna), and some change scene after one (Room3's region2).
+
+**Decision: an exit region is a street exit, as Delores's; the rest stay triggers.** `decode_room_crm.py` makes each region a `Trigger` named `region_N` over its mask's bounding box. Porting a room turns each exit region into a fake door, as MainStreet's `alleywayDoor`: a hand fix in its scene JSON makes it `Default` (its `zOrder` behind everything else, as a hotspot's), and its Zak has `default_verb = "verb_walk_to"` and a `verb_walk_to` calling `exit_scene_from_door` with the other room's exit. The player clicks the exit rather than walking onto it.
+
+The engine enters a scene only through an object, so where the other room's `EnterRoom` puts the player becomes this exit's `usePosition`, and its `useDirection` faces out (the arrival faces the opposite way, as through a door). Room2's `region_1` stands the player at (945,132), and Room1's exit calls `exit_scene_from_door(self, Room2.region_1)`.
+
+A trigger isn't used to change scene: `Scene.enter_from` doesn't end the walk that crossed it, so the player would arrive still walking toward the point clicked in the old scene.
 
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
@@ -98,10 +104,6 @@ Walk-to points: MMD leaves most unset, so a ported room sets each from its scrip
 ### Delores's interface sounds
 
 The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
-
-### A scene change keeps the walk going
-
-`Scene.enter_from` places the actor in the new scene but doesn't end the walk that brought it to a trigger: Dave arrives in Room2 and keeps walking to the point clicked in Room1. AGS's room change ends it. For now each region's `trigger_enter` calls `Actor.stop_walking(actor)` first. The fix is an engine one (`enter_from` stopping the walk, as `Actor.place_at` does), shared with Delores, which never changes scene from a trigger.
 
 ### Music and the rest of AGS's audio
 

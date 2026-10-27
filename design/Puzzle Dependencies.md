@@ -239,7 +239,7 @@ These need the subject's scene and the story to be active, nothing else.
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
 - 23 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending; see `design/Close-ups.md`).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, TitleCards (not called yet: the opening). Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, Ending; see `design/Close-ups.md`).
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

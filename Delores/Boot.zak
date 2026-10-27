@@ -114,6 +114,7 @@ include("Scenes/Bathroom.zak")
 include("Scenes/Nickel.zak")
 include("Scenes/SheriffsOffice.zak")
 include("Scenes/Bank.zak")
+include("Scenes/TitleCards.zak")
 
 # Required (see this file's own header) -- `Engine.Boot.run`
 # calls this once every `include(...)` above has finished, matching real
@@ -239,6 +240,7 @@ let main = function():
     defineNickel()
     defineSheriffsOffice()
     defineBank()
+    defineTitleCards()
     # Real `doOpening`'s override: Delores already has her assignment.
     # Silent, as the override picks it up.
     pickup_object(Items.assignment, Delores, true)

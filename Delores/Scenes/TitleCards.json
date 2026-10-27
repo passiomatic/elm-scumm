@@ -1,0 +1,102 @@
+{
+    "ambientLight": "#ffffffff",
+    "background": [
+        "background"
+    ],
+    "name": "TitleCards",
+    "pixelScale": 2,
+    "sheet": "TitleCards",
+    "layers": [],
+    "objects": [
+        {
+            "name": "date",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "hide",
+                    "frames": []
+                },
+                {
+                    "name": "show",
+                    "frames": [
+                        "1988"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 320,
+                "y": 180
+            }
+        },
+        {
+            "name": "line",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "hide",
+                    "frames": []
+                },
+                {
+                    "name": "show",
+                    "frames": [
+                        "line"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 320,
+                "y": 180
+            }
+        },
+        {
+            "name": "title",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "hide",
+                    "frames": []
+                },
+                {
+                    "name": "show",
+                    "frames": [
+                        "part10_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 320,
+                "y": 180
+            }
+        },
+        {
+            "name": "text",
+            "kind": "Prop",
+            "zOrder": 180,
+            "animations": [
+                {
+                    "name": "hide",
+                    "frames": []
+                },
+                {
+                    "name": "show",
+                    "frames": [
+                        "part10_title_en"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 320,
+                "y": 180
+            }
+        }
+    ],
+    "size": {
+        "x": 640,
+        "y": 360
+    },
+    "scaling": [],
+    "walkboxes": []
+}

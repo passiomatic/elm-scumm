@@ -42,6 +42,7 @@ sources =
     , ( "Scenes/QuickiePal.zak", "Delores/Scenes/QuickiePal.zak" )
     , ( "Scenes/QuickiePalOutside.zak", "Delores/Scenes/QuickiePalOutside.zak" )
     , ( "Scenes/SheriffsOffice.zak", "Delores/Scenes/SheriffsOffice.zak" )
+    , ( "Scenes/TitleCards.zak", "Delores/Scenes/TitleCards.zak" )
     , ( "Scenes/Vista.zak", "Delores/Scenes/Vista.zak" )
     , ( "Shared/ActorHelpers.zak", "Shared/ActorHelpers.zak" )
     , ( "Shared/DoorHelpers.zak", "Shared/DoorHelpers.zak" )
@@ -72,6 +73,7 @@ scenes =
     , ( "QuickiePal", "Delores/Scenes/QuickiePal.json" )
     , ( "QuickiePalOutside", "Delores/Scenes/QuickiePalOutside.json" )
     , ( "SheriffsOffice", "Delores/Scenes/SheriffsOffice.json" )
+    , ( "TitleCards", "Delores/Scenes/TitleCards.json" )
     , ( "Vista", "Delores/Scenes/Vista.json" )
     ]
 
@@ -108,6 +110,7 @@ spriteSheetData =
     , ( "Sandy", "Delores/SpriteSheets/Sandy.json" )
     , ( "Sheriff", "Delores/SpriteSheets/Sheriff.json" )
     , ( "SheriffsOffice", "Delores/SpriteSheets/SheriffsOffice.json" )
+    , ( "TitleCards", "Delores/SpriteSheets/TitleCards.json" )
     , ( "Vista", "Delores/SpriteSheets/Vista.json" )
     , ( "Willie", "Delores/SpriteSheets/Willie.json" )
     ]
@@ -145,6 +148,7 @@ textures =
     , ( "Sandy", "Delores/SpriteSheets/Sandy.png" )
     , ( "Sheriff", "Delores/SpriteSheets/Sheriff.png" )
     , ( "SheriffsOffice", "Delores/SpriteSheets/SheriffsOffice.png" )
+    , ( "TitleCards", "Delores/SpriteSheets/TitleCards.png" )
     , ( "Vista", "Delores/SpriteSheets/Vista.png" )
     , ( "Willie", "Delores/SpriteSheets/Willie.png" )
     ]
@@ -194,4 +198,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    135
+    139

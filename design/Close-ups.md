@@ -62,6 +62,8 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 
 ### TitleCards and StartScreen
 
+TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening doesn't call it yet.
+
 - **No text drawing:** the words are in the art.
   - TitleCards' `date`, `title`, `line` and `text` objects switch between `show` and `hide` states, between fades to and from black (`showTitles`, `TitleCards.dinky:13-41`).
   - StartScreen's `refcard` is shown, and `clickToContinue` blinks every second (`showRefCard`, `StartScreen.dinky:59-76`). A click or Esc starts the opening.
@@ -91,9 +93,9 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
   - The back key: Esc, and maybe a right-click.
-- **For TitleCards and StartScreen:** scene-level click and key handlers. Full-screen fades are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
+- **For StartScreen:** scene-level click and key handlers. Full-screen fades are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
-This part is independent of text. Once it's done, TitleCards and StartScreen can be ported.
+This part is independent of text. TitleCards is ported; StartScreen still needs the click.
 
 ## Problem 2: drawing the text
 

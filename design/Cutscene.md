@@ -1,6 +1,6 @@
 # Threads, Cutscenes and Input
 
-How script threads, cutscenes and blocking input should work in this engine. The first part is the proposed model, **ownership**. The second part is the background it came from: how DeloresDev and TWP handle the same things, and what this engine does today. It's a working design log, like the other `design/` docs. Phases 1 to 3, 5 and 6 are implemented; phase 4, cutscenes, is under way, starting with a change to the thread model (see "Proposed order of work").
+How script threads, cutscenes and blocking input should work in this engine. The first part is the proposed model, **ownership**. The second part is the background it came from: how DeloresDev and TWP handle the same things, and what this engine does today. It's a working design log, like the other `design/` docs. All six phases are implemented; phase 4, cutscenes, came last, after a change to the thread model (see "Proposed order of work").
 
 **Sources:**
 - DeloresDev, local checkout `~/Projects/DeloresDev`:
@@ -67,9 +67,10 @@ Their model (see "Background" below) works, but each rule patches the one before
 | `startthread(f)` | `Thread.start(f)`, inheriting the owner |
 | `startglobalthread(f)` | start under the game (rare) |
 | `breakwhilerunning(startthread(f))` | `f()` |
-| `cutscene(body, override)` | `Cutscene.run(body, on_skip)` (phase 4) |
-| `inCutscene()` | `Cutscene.is_running()` (phase 4) |
-| `cutsceneDoOverride()` | `Cutscene.skip()` (phase 4) |
+| `cutscene(body, override)` | `Cutscene.run(body, on_skip)` |
+| `inCutscene()` | `Cutscene.is_running()` |
+| `cutsceneDoOverride()` | `Cutscene.skip()` |
+| `cutsceneCanOverride(state)` | not ported yet: the opening needs it |
 | `inputOff(@{ ... })` | `Thread.with_input_off(function(): ... end)` |
 | `threadpause*`, `threadpausable` | dropped |
 | `inputState(INPUT_PUSH/POP)` around a sequence | dropped: the owner's lifetime does it |
@@ -113,7 +114,7 @@ One phase at a time, with a review after each.
    - first use: the Alleyway valve's `verb_turn`.
 
    The caller joins the body's thread rather than waiting for the owner to have no threads, because a nested block would then wait for the outer block, which is waiting for it. For that, `Zak.startThread` now gives back the new thread's id, as `Thread.start` does.
-4. **Cutscenes.** A first version (2026-10-20) was reverted: Zak threads could only wait on Zak things (time, other threads), so `Cutscene.run` had to be Zak source inside Elm, and its state a hidden Zak global, as the `Thread.wait_while_*` helpers already copy the actors' state into Zak (`expectLiveState`). The thread model changed first, in four steps, one at a time:
+4. ~~**Cutscenes.**~~ **Done** (2026-10-27). A first version (2026-10-20) was reverted: Zak threads could only wait on Zak things (time, other threads), so `Cutscene.run` had to be Zak source inside Elm, and its state a hidden Zak global, as the `Thread.wait_while_*` helpers already copy the actors' state into Zak (`expectLiveState`). The thread model changed first, in four steps, one at a time:
    1. ~~**elm-zak:**~~ **Done** (2026-10-20):
       - waits the host defines (`Zak.nativeWaitingFunction`, `Zak.Wait`, checked by `Zak.tick`), as TWP's `breakwhile*` are engine conditions it checks every frame (`syslib.cpp:222-234`, `task.h`);
       - a thread exists from its first instruction, as TWP adds it to `_threads` before running it;
@@ -122,13 +123,12 @@ One phase at a time, with a review after each.
       Here, only the `Zak.tick` calls changed.
    2. ~~**The engine's waits for walking, talking and animating:**~~ **Done** (2026-10-20): `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)` are host waits, read from the actors in the model (`Engine.Actor.stillWaiting`; since 2026-10-21, a condition reading the actor in the game Zak's world carries, `Engine.Natives.Thread`, `design/TWP-like Model.md`), replacing the Zak helpers of the same names in `SystemHelpers.zak`. They were first named `Actor.wait_while_*`, since the engine couldn't add to Zak's `Thread` namespace; elm-zak now merges a host's `Thread` into its own (`8cd9af9`), and the names went back to `Thread`, since what waits is the thread, not the actor. `expectLiveState` stays, for the queries (`Actor.is_walking` right after `Actor.walk_to`), which still read the flags stamped on the actor's table. `Thread.wait_while_sound` is still a Zak helper.
    3. ~~**`Thread.with_input_off` in Elm**, without its Zak half.~~ **Done** (2026-10-22, after the TWP-like rewrite, `design/TWP-like Model.md` C.1): a waiting native in `Engine.Natives.Thread`. It starts `body` under the input-off owner and waits while that one thread runs, with elm-zak's new `Zak.isThreadRunning`, the check `Thread.join` waits on. `_start_input_off` and the Zak half in `SystemHelpers.zak` went.
-   4. **Cutscenes**, in Elm:
-      - `Engine.Cutscene` holds a real type in the model (idle, running with its `on_skip`, skipping);
-      - `Cutscene.run(body [, on_skip])` is an Elm native: an error if a cutscene is running, it starts `body` under the cutscene owner, hands `on_skip` to the engine as an effect, and waits on a host wait that ends with the cutscene;
-      - ESC and `Cutscene.skip()` skip on the next frame, as TWP's override does: stop the cutscene's threads, run `on_skip` under the same owner. A cutscene without `on_skip` can't be skipped, as in TWP (`twp.cpp:2092-2100`), and a second skip is ignored;
-      - the input lock adds the cutscene owner, and the inventory row is hidden, as TWP hides its HUD.
+   4. ~~**Cutscenes**, in Elm.~~ **Done** (2026-10-27), in three steps:
+      1. **The player's input as a type:** `Engine.Game.input` gives `InputOn`, `Yacking`, `Cutscene` or `InputOff`, worked out each time from what's running, never stored, so a failed or stopped thread can't leave it stale. A conversation wins, since its choices take the clicks (DeloresDev's opening runs Natalie's yack inside a cutscene); then a cutscene, which a `Thread.with_input_off` inside it doesn't change, as TWP's `inputOff` does nothing during a cutscene. `Game.is_input_off()` is anything but `InputOn`, so idles stop during cutscenes too. `Main` hides the inventory row for `Yacking` and `Cutscene`.
+      2. **`Engine.Cutscene`:** the game stores only the running cutscene (`Game.cutscene`): the thread it lasts as long as, and the `on_skip` it hasn't run. It's stored before the body's thread starts, so the body already sees it running, and a skip before the body's first wait isn't undone. As in TWP, the cutscene lasts as long as its body, not as long as its owner has threads (unlike `with_input_off`): `settle`, every frame before the scripts run, ends it once that thread has, stopping what the body left running. `Cutscene.run(body [, on_skip])` waits while it's stored; a nested one, or one during a conversation, is an error (DeloresDev ends the conversation instead; not needed so far). ESC and `Cutscene.skip()` skip at once, not on the next frame: they end a running conversation (DeloresDev's `_overrideCutscene`), stop the cutscene's threads, silence everyone, so a line the body started doesn't play on over `on_skip`'s, and start `on_skip` under the same owner, which the cutscene then lasts as long as. With no `on_skip` left, a skip does nothing.
+      3. **First use:** `Diner.delores_dance`, ported from `deloresDance` with its `DeloresDancingAnimation` costume, started by the Diner radio's and the SheriffsOffice radio's `verb_dance`; turning the SheriffsOffice radio off ends it, as its `stateChange` does. It needed `Actor.set_costume` to make the actor stand, as TWP's `Object::setCostume` does (`object.cpp:600`): Delores was left playing `airpunch`, which her own costume doesn't have, and drew nothing.
 
-      First real use: Diner's `verb_dance`, ported from `deloresDance` with its `DeloresDancingAnimation` costume (already converted), and the SheriffsOffice radio, whose `verb_dance` starts the same dance and whose `stateChange` ends it.
+      Not yet: `cutsceneCanOverride` (the opening and `Natalie.yack`), TWP's "can't skip" cue, a cutscene ending a conversation it starts in, and following the selected actor with the camera when a cutscene ends.
 5. ~~**Doc cleanup:**~~ **Done** (2026-10-09): `design/Doors.md`'s threads section describes owners instead of the dropped "thread mark", and the comment over `Boot.zak`'s `main` no longer describes the scene-entry transitions nothing uses.
 6. ~~**A thread the scene owns, from anywhere:**~~ **Done** (2026-10-19): `Scene.start_thread(fn)` starts `fn` under the current scene's owner and gives back its id, as DeloresDev's `startthread` gives its thread to the room whoever starts it ("the thread will be killed when leaving the current room"). Used for:
    - the Bathroom's flush, from `verb_flush`. A click during the flush used to stop it, leaving `toilet.in_use` set, so every later flush said "It's in use.";
@@ -253,6 +253,7 @@ One phase at a time, with a review after each.
 | `_on_object_clicked`, `_on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `actionThreadsOwner id` (`"action:1000"`) |
 | a trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`) | the current scene |
 | the body of `Thread.with_input_off(body)` | `inputOffThreadsOwner` (`"input_off"`) |
+| the body of `Cutscene.run(body, on_skip)`, then `on_skip` once skipped | `cutsceneThreadsOwner` (`"cutscene"`) |
 
 `exit` stays a plain call, run under its scene's owner. Code run outside any thread (the top level of the `.zak` files) is the game's (`Zak.setThreadOwner` at `Zak.init`).
 
@@ -353,7 +354,7 @@ Only 3 have an override block (`StartScreen.dinky:31`, `Diner.dinky:169`, `BookS
 
 #### This engine
 
-**No cutscene support yet.** Diner's `verb_dance` is a stand-in for DeloresDev's `deloresDance` cutscene (`Diner.zak:188-198`).
+`Cutscene.run`, `Cutscene.skip` and `Cutscene.is_running` (phase 4, step 4), skipped with ESC. The dance (`Diner.delores_dance`) is the first one ported.
 
 ### Global and room-scoped state
 

@@ -201,7 +201,7 @@ end
 # Real `doOpening`'s override (`StartScreen.dinky:32-47`), which is how
 # the game starts once the opening is skipped: Delores in the Nickel, in
 # front of Natalie's desk, facing front. The opening itself (AStreet,
-# Natalie's `start_assignment`) needs cutscenes: not ported, so the game
+# Natalie's `start_assignment`, the title cards) isn't ported, so the game
 # always starts here. `with_lines` is real `!DEBUG(skip_intro)`: Natalie
 # sends Delores off, and she has to find the camera first, in the file
 # cabinet.

@@ -318,8 +318,9 @@ setStateOf world objectValue name instant =
 
 
 {-| `Actor.set_costume(actor, costume)`, DeloresDev's `actorCostume`: the
-actor wears `costume` from now on, its size included (`Game.actorSize`).
-Every real use swaps to a special costume for a scripted sequence and back.
+actor wears `costume` from now on, its size included (`Game.actorSize`),
+and stands (`Engine.Actor.setCostume`). Every real use swaps to a special
+costume for a scripted sequence and back.
 -}
 setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
 setCostume args world =

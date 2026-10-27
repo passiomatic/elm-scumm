@@ -315,7 +315,7 @@ end
 
 ### Actor.set_costume(actor, costume)
 
-Dresses `actor` in `costume`, a costume by name, from now on. The actor's `default_costume` is the one it starts with; set it back to that to undo the change.
+Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The actor's `default_costume` is the one it starts with; set it back to that to undo the change.
 
 ```
 Actor.set_costume(Hero, "HeroWetAnimation")

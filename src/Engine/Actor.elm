@@ -796,11 +796,15 @@ defaultCostumeName world actor =
             )
 
 
-{-| Sets `actor.currentCostume` (`Actor.set_costume`).
+{-| Sets `actor.currentCostume` (`Actor.set_costume`), and the actor
+stands, as TWP's `Object::setCostume` ends with `stand()`
+(`engines/twp/object.cpp`): the animation it was playing belongs to the
+old costume, and the new one may not have it, which would draw nothing.
 -}
 setCostume : String -> Actor -> Actor
 setCostume name actor =
     { actor | currentCostume = Just name }
+        |> setAnimation "stand" Animation.looping
 
 
 {-| Sets `actor.zOrder` -- `objectActor`'s own use (from an object's

@@ -643,6 +643,11 @@ suite =
                     taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
                         |> Result.map (Maybe.andThen .currentCostume)
                         |> Expect.equal (Ok (Just "DeloresDancingAnimation"))
+            , test "the actor stands in it: an animation it was playing stops, as TWP's setCostume does" <|
+                \_ ->
+                    taylorAfter "Actor.play_animation(taylor, \"airpunch\")\nActor.set_costume(taylor, \"DeloresDancingAnimation\")"
+                        |> Result.map (Maybe.andThen .animation >> Maybe.map .name)
+                        |> Expect.equal (Ok (Just "stand"))
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"

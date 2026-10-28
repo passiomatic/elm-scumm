@@ -166,7 +166,7 @@ inputOffSteps dts callerBody =
             Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld callerBody)
 
         step world =
-            ( Game.isInputLocked world
+            ( Zak.hasThreads Game.inputOffThreadsOwner world
             , case Zak.getGlobal "log" world |> Maybe.andThen (\log -> Zak.getField "value" log world) of
                 Just (String value) ->
                     value

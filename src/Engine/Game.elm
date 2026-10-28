@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, Input(..), actor, actorSize, conversationHost, cutsceneHost, init, input, inputOffThreadsOwner, isInputLocked, isInputOff, sceneOf, silence, skipLines, updateActor)
+module Engine.Game exposing (Game, Input(..), actor, actorSize, conversationHost, cutsceneHost, init, input, inputOffThreadsOwner, isInputOff, sceneOf, silence, skipLines, updateActor)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -190,21 +190,20 @@ actorSize world subject =
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The
-player's input is off while it has threads (`isInputLocked`).
+player's input is off while it has threads (`hasInputOffThreads`).
 -}
 inputOffThreadsOwner : Zak.ThreadOwner
 inputOffThreadsOwner =
     "input_off"
 
 
-{-| Whether the player's input is off: a `Thread.with_input_off` block is
-running.
-Derived from its threads, not a stack the scripts push and pop, so it
-comes back on when the block ends, even when its body fails (Zak drops a
-failed thread).
+{-| Whether a `Thread.with_input_off` block is running, one of the
+reasons input is `InputOff` (`input`). Derived from its threads, not a
+stack the scripts push and pop, so input comes back on when the block
+ends, even when its body fails (Zak drops a failed thread).
 -}
-isInputLocked : World game -> Bool
-isInputLocked =
+hasInputOffThreads : World game -> Bool
+hasInputOffThreads =
     Zak.hasThreads inputOffThreadsOwner
 
 
@@ -218,7 +217,7 @@ isInputLocked =
     the inventory is hidden, as TWP hides its HUD (`twp.cpp:558-562`);
     ESC skips it;
   - `InputOff`: a `Thread.with_input_off` block runs
-    (`isInputLocked`), or the selected actor isn't in the scene on
+    (`hasInputOffThreads`), or the selected actor isn't in the scene on
     screen (`Scene.show`), where a click would walk her through a scene
     the player can't see. Clicks do nothing, and the inventory stays.
 
@@ -252,7 +251,7 @@ input world =
             Cutscene cutscene
 
         ( False, Nothing ) ->
-            if isInputLocked world || isAway game then
+            if hasInputOffThreads world || isAway game then
                 InputOff
 
             else

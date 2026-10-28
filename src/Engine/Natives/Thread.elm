@@ -81,7 +81,7 @@ interrupt (the Alleyway valve). It can't be skipped. The caller waits for
 `body` to end, so it has to be a thread, as every script entry point is.
 
 `body` runs as a thread of `Game.inputOffThreadsOwner`, and input is off
-while that owner has threads (`Game.isInputLocked`): the threads `body`
+while that owner has threads (`Game.input`): the threads `body`
 starts keep it off too. The caller waits for `body`'s own thread, as
 `breakwhilerunning(startthread(code))` does, rather than for the owner to
 have no threads: a nested block would otherwise wait for the outer one,

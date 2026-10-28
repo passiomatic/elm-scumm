@@ -459,7 +459,7 @@ type Waiting
 * **Once flags:** `once` is spent when the statement runs (a choice's when it's picked), `showonce` and `temponce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`; `temponce` ones live in it.
 * **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending clears it, stops `Engine.Conversation.yackThreadsOwner`'s threads (so a thread a code block started stops too: one that must outlive the conversation is started with `Scene.start_thread`), and starts `Game.on_yack_ended` as a thread of the current scene.
 * **A runtime error** in a condition, text, speaker or code block before its first wait is logged with the yack's name and the statement's line, and ends the conversation.
-* **Input:** while a conversation runs, `Main` ignores clicks, hover and drags on the scene and hides the inventory (`Main.isInputOff`), but the menu still takes clicks, and keys 1–9 go through `shortcutKey`. `Engine.Game.isInputLocked` stays as it is.
+* **Input:** while a conversation runs, `Main` ignores clicks, hover and drags on the scene and hides the inventory (`Main.isInputOff`), but the menu still takes clicks, and keys 1–9 go through `shortcutKey`. `Engine.Game.hasInputOffThreads` stays as it is.
 
 ## How scripts start a conversation and wait for it: `Yack.*`
 

@@ -204,17 +204,31 @@ main{
     user-select: none;
 }
 
-/* The text following the mouse over an object (`Engine.Ui.HoverText`), which
-   sets `left`/`top` to the point its center sits on. */
+/* The text following the mouse over an object. Its box
+   (`Engine.Ui.HoverText.placement`) has no height and is centered on the
+   mouse. The text's auto margins center it in the box; when it doesn't fit,
+   they become 0, and the text starts from the box's edge instead, so it
+   stays on screen. Vertically it's centered on the box's top, overflowing
+   it both ways. */
 .hover-text {
     position: absolute;
-    /* `translate`, not `transform`: the browser applies `translate`, then
-       `scale`, then `transform`, so this way the pop below scales the text
-       around its own center. */
-    translate: -50% -50%;
+    height: 0;
+    display: flex;
+    align-items: center;
+    pointer-events: none;
+}
+
+/* Nearer the right edge of the screen than the left: the text starts from
+   the right. */
+.hover-text--from-right {
+    flex-direction: row-reverse;
+}
+
+.hover-text__text {
+    flex: none;
+    margin-inline: auto;
     text-shadow: 0 0 1px black, 0 0 2px black, 0 0 3px black, 0 0 4px black;
     white-space: nowrap;
-    pointer-events: none;
     font-family: Savior1, sans-serif;
     font-size: 3rem;
     color: white;
@@ -222,7 +236,7 @@ main{
 
 /* DeloresDev's hover pop: `imageQuickPop(image, 0.25, 1.40)`, up to 1.4x
    and back over 0.25 s, each time the text appears for an object. */
-.hover-text {
+.hover-text__text {
     animation: hover-pop 0.25s ease-in-out;
 }
 

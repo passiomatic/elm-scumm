@@ -1,0 +1,7 @@
+# Delores's settings, compiled into src/Settings.elm by `make manifest
+# GAME=Delores` (scripts/manifest.py, which documents each one).
+
+# DeloresDev's own window, 1280x720 (16:9).
+[screen]
+width = 1280
+height = 720

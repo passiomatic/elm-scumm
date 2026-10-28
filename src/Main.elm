@@ -2080,7 +2080,7 @@ view model =
 
         BootFailed message ->
             H.main_ []
-                [ H.div [ A.class "loading" ] [ H.text message ]
+                [ H.div [ A.class "loading loading--error" ] [ H.text message ]
                 ]
 
 

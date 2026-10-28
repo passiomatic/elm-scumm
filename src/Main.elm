@@ -2434,6 +2434,7 @@ webglLayer physicalWidth physicalHeight entities =
 viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
+        { width = Camera.screenWidth, height = Camera.screenHeight }
         (sceneScalingFor (loadedSceneAssets (Zipper.current (game model).scenes) model))
         (Camera.translation (game model).camera)
         (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)

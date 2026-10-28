@@ -2067,15 +2067,33 @@ view model =
             playingView model_
 
         Loading loading ->
+            let
+                total =
+                    loadingTotal loading
+            in
             H.main_ []
                 [ H.div [ A.class "loading" ]
-                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt (loadingTotal loading)) ]
+                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt total)
+                    , loadingBar loading.loaded total
+                    ]
                 ]
 
         BootFailed message ->
             H.main_ []
                 [ H.div [ A.class "loading" ] [ H.text message ]
                 ]
+
+
+{-| The bar under the loading text: filled to `loaded` out of `total`.
+-}
+loadingBar : Int -> Int -> Html msg
+loadingBar loaded total =
+    let
+        percent =
+            100 * toFloat loaded / toFloat (max 1 total) |> min 100
+    in
+    H.div [ A.class "loading__bar" ]
+        [ H.div [ A.class "loading__fill", A.style "width" (String.fromFloat percent ++ "%") ] [] ]
 
 
 {-| Every file the loading screen waits for: `Manifest`'s, plus the

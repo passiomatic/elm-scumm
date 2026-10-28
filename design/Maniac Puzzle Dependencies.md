@@ -67,7 +67,7 @@ flowchart TB
     FRONT --> GARGOYLE --> SILVER
 
     %% ---------- Ground floor pickups ----------
-    KITCHEN["Dodge Nurse Edna, take the flashlight;<br/>open the fridge, take the Pepsi<br/><i>Room25 kitchen</i>"]:::todo
+    KITCHEN["Dodge Nurse Edna, take the flashlight;<br/>open the fridge, take the Pepsi<br/><i>Room25 kitchen</i>"]:::done
     PANTRY["Take the fruit drinks and the glass jar<br/><i>Room27 pantry</i>"]:::todo
     STUDIO["Take the wax fruit and the paint remover<br/><i>Room7 studio</i>"]:::todo
     FRONT --> KITCHEN
@@ -335,11 +335,13 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
 - `Room2` (the front yard): the door mat and key, the locked front door into Room3, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.
 - `Room3` (the main hall): the front door, both sides sharing its lock; the kitchen door and the door to Room4; the basement door and the loose gargoyle; the clock, the other gargoyle, the vases and the stairs.
+- `Room25` (the kitchen): Nurse Edna and her hunt; the doors; the fridge and its five things, which can go back; the microwave, empty; the stove, the faucet, the chainsaw, the flashlight, the knives, the blood and the window.
 
 All 36 playable scenes have art and walkboxes.
 
 **On the chart:**
 - **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
+- **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
 - **The gargoyle** is amber: pushing it opens the basement door and stepping away shuts it, but only one kid plays, so nobody can walk through, and Room31 isn't ported.
 - **The grate** is amber: pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.
 

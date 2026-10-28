@@ -82,7 +82,12 @@
       "room24_867"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.5,
+    "y": 71.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "dummy",

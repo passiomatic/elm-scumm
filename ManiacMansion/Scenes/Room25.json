@@ -88,7 +88,12 @@
       "room25_221"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -2.5,
+    "y": 65.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "object4",
@@ -132,7 +137,12 @@
       "room25_393"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -0.5,
+    "y": 48.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "object6",
@@ -180,7 +190,12 @@
       "room25_395"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -2.0,
+    "y": 71.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "old_batteries",
@@ -207,7 +222,12 @@
       "room25_396"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -0.5,
+    "y": 71.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "lettuce",
@@ -234,7 +254,12 @@
       "room25_397"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -0.5,
+    "y": 54.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "can_of_pepsi",
@@ -261,7 +286,12 @@
       "room25_398"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -1.0,
+    "y": 54.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "broken_bottles_of_ketchup",
@@ -288,7 +318,12 @@
       "room25_399"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -0.5,
+    "y": 39.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "jar_of_water",
@@ -390,7 +425,12 @@
     "width": 26,
     "height": 114
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -24.0,
+    "y": 53.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "microwave_oven",
@@ -405,7 +445,12 @@
     "width": 53,
     "height": 24
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": -0.5,
+    "y": 73.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "refrigerator",
@@ -420,7 +465,12 @@
     "width": 60,
     "height": 94
    },
-   "zOrder": 209
+   "zOrder": 209,
+   "usePosition": {
+    "x": -24.0,
+    "y": 55.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "door_2",
@@ -435,7 +485,12 @@
     "width": 26,
     "height": 113
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": 26.0,
+    "y": 53.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "stove",
@@ -450,7 +505,12 @@
     "width": 58,
     "height": 32
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": 2.0,
+    "y": 28.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "window",
@@ -465,7 +525,12 @@
     "width": 83,
     "height": 41
    },
-   "zOrder": 208
+   "zOrder": 208,
+   "usePosition": {
+    "x": -2.5,
+    "y": 83.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "very_dull_knives",
@@ -480,7 +545,12 @@
     "width": 26,
     "height": 28
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": 0.0,
+    "y": 64.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "faucet",
@@ -495,7 +565,12 @@
     "width": 32,
     "height": 14
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 1.0,
+    "y": 53.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "blood",
@@ -510,7 +585,12 @@
     "width": 57,
     "height": 30
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -12.5,
+    "y": 96.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "region_1",

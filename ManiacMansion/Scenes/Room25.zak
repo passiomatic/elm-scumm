@@ -1,0 +1,478 @@
+# ----------------------------------------------------------------------------
+#
+#  Room25: the kitchen. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room25.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; Nurse Edna at the open fridge until she's
+#  hunted once, and her hunt (Hunting.zak); the door back to the main hall
+#  and the door to Room26; the fridge and what's in it, which can go back
+#  in; the microwave, empty; the stove; the faucet and its running water;
+#  the chainsaw and the flashlight; the knives, the blood, the window.
+#
+#  Not ported:
+#    - Where the right-hand door leads: Room26 isn't ported.
+#    - What goes in the microwave (the jar of water, the sealed envelope,
+#      the hamster: objects 12-14) and filling a jar at the faucet: those
+#      items aren't ported, so the objects stay hidden.
+#    - Weird Ed coming down for the cheese (the ED_IN_KITCHEN cutscene,
+#      room_a/room_c).
+#    - The timer the first fridge opening starts (flag 272, timer 2), and
+#      the global one that keeps Edna away from the fridge about two
+#      minutes after the first visit to the main hall (timer 29, flag
+#      184): she waits at the fridge until she's hunted.
+#    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
+#
+#  As Room2, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change: the doors' open art
+#  (object0, object1), the open microwave (object2), the open fridge
+#  (object4) and what's in it, the running water (object6). AGS makes the
+#  art unclickable; here it's props. Every walk-to point is the script's
+#  own, a hand fix in Scenes/Room25.json, each fridge item's at its own
+#  spot in front of it.
+#
+# ----------------------------------------------------------------------------
+
+let define_room25 = function():
+    let Room25 = define_scene("Room25", {
+        # Real room_a's `PlayMusic (6)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's,
+        # which carries on between the two.
+        music_pool = "ground_floor",
+
+        # Flag 184: Edna has hunted here, and no longer waits at the fridge.
+        edna_away = false,
+        # Flag 133: the fridge is open.
+        fridge_open = false,
+        # Flag 132: the microwave is open.
+        microwave_open = false,
+        # Flag 4: the water is running.
+        water_on = false,
+
+        enter = function(self, from_door):
+            # Real room_a: until she's hunted, Edna is at the fridge, which
+            # she's opened.
+            if not self.edna_away:
+                Actor.place_at(Edna, self, { x = 518, y = 135 })
+                Actor.face(Edna, BACK)
+                self.fridge_open = true
+            end
+            # `AlarmSound ()`, which takes over the faucet's channel.
+            let alarm = alarm_ambience()
+            if alarm != nil:
+                self.ambient_sound = alarm
+            else if self.water_on:
+                self.ambient_sound = Sounds.running_water
+            else:
+                self.ambient_sound = nil
+            end
+            self.update_objects(self)
+            return nil
+        end,
+        # Real room_b: leaving while Edna's in the kitchen, the fridge
+        # closes, silently.
+        exit = function(self):
+            if Actor.in_scene(Edna, self):
+                self.fridge_open = false
+            end
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door_2) == OPEN)
+            Actor.set_visible(self.object1, Actor.state(self.door_1) == OPEN)
+            Actor.set_visible(self.object2, self.microwave_open)
+            Actor.set_visible(self.object4, self.fridge_open)
+            Actor.set_visible(self.object6, self.water_on)
+            Actor.set_visible(self.chainsaw, not self.chainsaw.taken)
+            Actor.set_visible(self.flashlight, not self.flashlight.taken)
+            Array.each(self.fridge_items(self), function(entry):
+                Actor.set_visible(entry.object, self.fridge_open and not entry.object.taken)
+            end)
+            return nil
+        end,
+
+        # What's in the fridge: each object, and the item it is. An
+        # object's `taken` is flags 5-9.
+        fridge_items = function(self):
+            return [
+                { object = self.cheese, item = Items.cheese },
+                { object = self.old_batteries, item = Items.old_batteries },
+                { object = self.lettuce, item = Items.lettuce },
+                { object = self.can_of_pepsi, item = Items.can_of_pepsi },
+                { object = self.broken_bottles_of_ketchup, item = Items.broken_bottle_of_ketchup }
+            ]
+        end,
+
+        # Real `OpenRefrigerator`/`CloseRefrigerator`.
+        open_fridge = function(self):
+            Sound.play(Sounds.sound_85)
+            self.fridge_open = true
+            self.refrigerator.default_verb = "verb_close"
+            self.update_objects(self)
+            return nil
+        end,
+        close_fridge = function(self):
+            Sound.play(Sounds.drawer_close)
+            self.fridge_open = false
+            self.refrigerator.default_verb = "verb_open"
+            self.update_objects(self)
+            return nil
+        end,
+
+        # Picking something out of the fridge, from its own spot: it's the
+        # kid's, then the kid steps back to the middle of the fridge
+        # (`Wait (5)`, then `MoveCharacterBlocking (.., 490, 136)`).
+        take_from_fridge = function(self, object, item):
+            pickup_object(item)
+            object.taken = true
+            self.update_objects(self)
+            Thread.wait_for(0.125)
+            let kid = Actor.current()
+            Actor.walk_to(kid, { x = 490, y = 136 }, BACK)
+            Thread.wait_while_walking(kid)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real region1, in the middle of the kitchen: the first time the
+        # kid steps on it with Edna at the fridge, she shuts it and starts
+        # hunting (`StartHunting (EDNA)`), calling out as she comes
+        # (`DisplaySpeechBackground`).
+        region_1 = define_object("region_1", {
+            trigger_enter = function(self, actor):
+                if Actor.in_scene(Edna, Room25) and not Room25.edna_away:
+                    Room25.edna_away = true
+                    Scene.disable_trigger(self)
+                    Scene.start_thread(function():
+                        Actor.say_line(Edna, "Want some food? Come here dearie!")
+                    end)
+                    Room25.close_fridge(Room25)
+                    start_hunting(Edna)
+                end
+                return nil
+            end
+        }),
+
+        # Real hotspot4 ("door>v"), `any_click_on_door (105, 0, ...)`: the
+        # door to the main hall, Room3's kitchen door from this side. Open
+        # art: object0.
+        door_2 = define_object("door_2", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room3.door_3 end,
+            autoclose = false,
+            state_change = function(self):
+                Room25.update_objects(Room25)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (106, 1, ...)`: the
+        # door to Room26, not ported (no `to_door` yet). Open art: object1.
+        door_1 = define_object("door_1", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room25.update_objects(Room25)
+                return nil
+            end
+        }),
+        object1 = define_object("object1", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot3 ("refrigerator>v"): opens on what's in it, which
+        # can go back while it's open.
+        refrigerator = define_object("refrigerator", {
+            name = "refrigerator",
+            default_verb = "verb_open",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "There's red stuff oozing out of it.")
+                return nil
+            end,
+            verb_open = function(self):
+                if Room25.fridge_open:
+                    Actor.say_line(Actor.current(), "It's already opened.")
+                else:
+                    Room25.open_fridge(Room25)
+                end
+                return nil
+            end,
+            verb_close = function(self):
+                if Room25.fridge_open:
+                    Room25.close_fridge(Room25)
+                else:
+                    Actor.say_line(Actor.current(), "It's already closed.")
+                end
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            # Real `A_USE_INV`: one of the fridge's own things goes back
+            # in, while it's open. Anything else does nothing.
+            verb_use_with = function(self, noun2):
+                if not Room25.fridge_open:
+                    return nil
+                end
+                Array.each(Room25.fridge_items(Room25), function(entry):
+                    if entry.item == noun2:
+                        Sound.play(Sounds.put_item)
+                        remove_inventory(noun2)
+                        entry.object.taken = false
+                        Room25.update_objects(Room25)
+                    end
+                end)
+                return nil
+            end
+        }),
+        object4 = define_object("object4", {
+            initial_state = "on"
+        }),
+
+        # Real objects 7-11, in the fridge.
+        cheese = define_object("cheese", {
+            name = "cheese",
+            initial_state = "on",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's quite moldy.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room25.take_from_fridge(Room25, self, Items.cheese)
+                return nil
+            end
+        }),
+        old_batteries = define_object("old_batteries", {
+            name = "old batteries",
+            initial_state = "on",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "I doubt these would last long.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room25.take_from_fridge(Room25, self, Items.old_batteries)
+                return nil
+            end
+        }),
+        lettuce = define_object("lettuce", {
+            name = "lettuce",
+            initial_state = "on",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's very dirty.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room25.take_from_fridge(Room25, self, Items.lettuce)
+                return nil
+            end
+        }),
+        can_of_pepsi = define_object("can_of_pepsi", {
+            name = "can of Pepsi",
+            initial_state = "on",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "'12 fluid ounces (354 ml)'")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room25.take_from_fridge(Room25, self, Items.can_of_pepsi)
+                return nil
+            end
+        }),
+        broken_bottles_of_ketchup = define_object("broken_bottles_of_ketchup", {
+            name = "broken bottles of ketchup",
+            initial_state = "on",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "What a mess!")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room25.take_from_fridge(Room25, self, Items.broken_bottle_of_ketchup)
+                return nil
+            end
+        }),
+
+        # Real hotspot2 ("microwave oven>v"): opens and closes; nothing can
+        # go in yet (see header). Open art: object2.
+        microwave_oven = define_object("microwave_oven", {
+            name = "microwave oven",
+            default_verb = "verb_open",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "These things are powerful.")
+                return nil
+            end,
+            can_open = function(self, noun2 = nil): return not Room25.microwave_open end,
+            can_close = function(self, noun2 = nil): return Room25.microwave_open end,
+            verb_open = function(self):
+                Sound.play(Sounds.lid_open)
+                Room25.microwave_open = true
+                self.default_verb = "verb_close"
+                Room25.update_objects(Room25)
+                return nil
+            end,
+            verb_close = function(self):
+                Sound.play(Sounds.lid_open)
+                Room25.microwave_open = false
+                self.default_verb = "verb_open"
+                Room25.update_objects(Room25)
+                return nil
+            end,
+            verb_use = function(self):
+                if Flags.power_on:
+                    Actor.say_line(Actor.current(), "I shouldn't turn on an empty microwave.")
+                else:
+                    Actor.say_line(Actor.current(), "I guess the power's out.")
+                end
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            verb_use_with = function(self, noun2):
+                if not Room25.microwave_open:
+                    Actor.say_line(Actor.current(), "The door is closed.")
+                end
+                return nil
+            end
+        }),
+        object2 = define_object("object2", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot5.
+        stove = define_object("stove", {
+            name = "stove",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "I don't think it's been used for awhile.")
+                return nil
+            end,
+            verb_use = function(self):
+                Actor.say_line(Actor.current(), "I'd rather use the microwave.")
+                return nil
+            end,
+            verb_open = function(self):
+                self.verb_use(self)
+                return nil
+            end
+        }),
+
+        # Real hotspot8 ("faucet>v"): the water runs, and is heard, while
+        # it's open (`PlayAmbientSound (1, 95, ...)`). It has no look line
+        # (an empty one, so the standard response). Running water: object6.
+        faucet = define_object("faucet", {
+            name = "faucet",
+            default_verb = "verb_open",
+            verb_open = function(self):
+                if Room25.water_on:
+                    Actor.say_line(Actor.current(), "It's already opened.")
+                else:
+                    Room25.turn_water(Room25, true)
+                end
+                return nil
+            end,
+            verb_close = function(self):
+                if Room25.water_on:
+                    Room25.turn_water(Room25, false)
+                else:
+                    Actor.say_line(Actor.current(), "It's already closed.")
+                end
+                return nil
+            end,
+            verb_use = function(self):
+                Room25.turn_water(Room25, not Room25.water_on)
+                return nil
+            end
+        }),
+        object6 = define_object("object6", {
+            initial_state = "on"
+        }),
+
+        turn_water = function(self, on):
+            self.water_on = on
+            if on:
+                self.faucet.default_verb = "verb_close"
+                start_ambient(Sounds.running_water)
+            else:
+                self.faucet.default_verb = "verb_open"
+                stop_ambient()
+            end
+            self.update_objects(self)
+            return nil
+        end,
+
+        # Real object3.
+        chainsaw = define_object("chainsaw", {
+            name = "chainsaw",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Heh, heh, heh.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Items.chainsaw)
+                self.taken = true
+                Room25.update_objects(Room25)
+                return nil
+            end
+        }),
+
+        # Real object5.
+        flashlight = define_object("flashlight", {
+            name = "flashlight",
+            taken = false,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It needs batteries.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Items.flashlight)
+                self.taken = true
+                Room25.update_objects(Room25)
+                return nil
+            end
+        }),
+
+        # Real hotspot7.
+        very_dull_knives = define_object("very_dull_knives", {
+            name = "very dull knives",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "They're very dull.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Actor.say_line(Actor.current(), "They're glued to the wall.")
+                return nil
+            end
+        }),
+
+        # Real hotspot9.
+        blood = define_object("blood", {
+            name = "blood",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Yuck!")
+                return nil
+            end
+        }),
+
+        # Real hotspot6, `any_click_walk_look` with an empty look line: it
+        # walks there, and every other verb gets the standard response.
+        window = define_object("window", {
+            name = "window",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                return nil
+            end
+        })
+    })
+    return nil
+end

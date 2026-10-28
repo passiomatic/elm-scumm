@@ -91,7 +91,8 @@ let define_room2 = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                return self.verb_pull(self)
+                self.verb_pull(self)
+                return nil
             end
         }),
 
@@ -191,7 +192,8 @@ let define_room2 = function():
                 return nil
             end,
             verb_use = function(self):
-                return self.verb_push(self)
+                self.verb_push(self)
+                return nil
             end
         }),
 
@@ -219,7 +221,8 @@ let define_room2 = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                return self.verb_pull(self)
+                self.verb_pull(self)
+                return nil
             end
         }),
 
@@ -245,10 +248,12 @@ let define_room2 = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                return self.verb_open(self)
+                self.verb_open(self)
+                return nil
             end,
             verb_pull = function(self):
-                return self.verb_open(self)
+                self.verb_open(self)
+                return nil
             end
         }),
 
@@ -340,7 +345,8 @@ let define_room2 = function():
                 return nil
             end,
             verb_use = function(self):
-                return self.verb_pull(self)
+                self.verb_pull(self)
+                return nil
             end
         }),
 

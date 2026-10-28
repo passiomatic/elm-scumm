@@ -15,8 +15,7 @@
 #  window, an unscripted "dummy" prop, and a hatch to Room22.
 #
 #  Not ported, and why:
-#    - Music (`PlayMusic`, `SetMusicVolume`): MMD's music is MIDI, not
-#      converted yet (`design/Maniac.md`).
+#    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
 #    - The room going dark or lit (the global script's `AdjustLights`,
 #      after the light switch or when the batteries die) -- no
 #      toggleable scene lighting yet, the same gap `Alleyway.zak`'s own
@@ -82,9 +81,12 @@
 
 let define_room24 = function():
     let Room24 = define_scene("Room24", {
+        # Real room_a's `PlayMusic (8)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "third_floor",
+
         enter = function(self, from_door):
-            # Real room_a's `AlarmSound ()`. Its music isn't ported (see
-            # header).
+            # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             return nil
         end,
@@ -162,7 +164,8 @@ let define_room24 = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                return self.verb_open(self)
+                self.verb_open(self)
+                return nil
             end
         }),
 

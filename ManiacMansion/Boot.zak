@@ -85,6 +85,7 @@ include("Hunting.zak")
 include("Scenes/Room1.zak")
 include("Scenes/Room2.zak")
 include("Scenes/Room3.zak")
+include("Scenes/Room25.zak")
 include("Scenes/Room24.zak")
 
 # Debug scenarios, as `Delores/Boot.zak`'s: set `DEBUG_SCENARIO` to one of
@@ -93,8 +94,8 @@ include("Scenes/Room24.zak")
 #
 # "Fix the wires": in Room24, with the power off, which nothing ported
 # can do yet, and everything its wires need.
-# "Edna hunts": Nurse Edna chasing the kid in the main hall (Room3), its
-# front door unlocked to run away through.
+# "Kitchen": in the kitchen (Room25), Nurse Edna at the fridge, and the
+# front door unlocked, to run away from her through the main hall.
 const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
@@ -105,11 +106,9 @@ let start_debug_scenario = function(name):
         pickup_object(Items.batteries, Dave, true)
         pickup_object(Items.old_batteries, Dave, true)
         Scene.enter_from(Room24.hatch)
-    else if name == "Edna hunts":
+    else if name == "Kitchen":
         Flags.front_door_locked = false
-        Scene.enter_from(Room3.front_door)
-        Actor.place_at(Edna, Room3, { x = 520, y = 133 })
-        start_hunting(Edna)
+        Scene.enter_from(Room25.door_2)
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
@@ -123,6 +122,7 @@ let main = function():
     define_room1()
     define_room2()
     define_room3()
+    define_room25()
     define_room24()
     if DEBUG_SCENARIO != nil:
         start_debug_scenario(DEBUG_SCENARIO)

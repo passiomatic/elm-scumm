@@ -123,6 +123,10 @@ MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The sam
 
 **Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `MUSIC_POOLS` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. Records, tapes and cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
 
+### Unhandled verbs (AGS's `Unhandled`)
+
+A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled_event`), which answers by verb and by kid: Look at is "Fascinating." for some kids, "Neat." or "Bitchin'." for others; Push "I can't move it."/"It won't budge."/"Take that."; Pick up "I can't."/"I don't think I can pick that up."; and so on (global script, source lines 3450-3500). The port has none of these: as in Delores, the verb pop-up offers only the verbs an object defines (`_verbs_for`), so the kid is never asked to push a window. Offering all ten verbs with these answers would be Maniac game data (default verb responses, by kid), not an engine change, and needs the kid roster to pick the line.
+
 ### Delores's interface sounds
 
 The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).

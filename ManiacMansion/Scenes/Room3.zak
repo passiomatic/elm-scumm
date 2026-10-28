@@ -3,18 +3,18 @@
 #  Room3: the mansion's main hall. Ported from `../Manic Mansion Deluxe
 #  Assets/export/Scripts/Room3.ags.txt`.
 #
-#  Ported: the alarm ambience; the front door back out to Room2; the
-#  kitchen door and the door to Room4; the basement door, which has no
+#  Ported: the music and the alarm ambience; the front door back out to Room2; the
+#  kitchen door to Room25 and the door to Room4; the basement door, which has no
 #  handle and opens while a kid pushes the loose gargoyle; the grandfather
 #  clock and its pendulum; the other gargoyle; the vases; the stairs.
 #
 #  Not ported:
-#    - Where the other doors lead: Room25 (the kitchen), Room4, Room31
-#      (the basement) and, up the stairs, Room6 aren't ported. Their
-#      doors open but go nowhere, and the stairs only walk up.
+#    - Where the other doors lead: Room4, Room31 (the basement) and, up
+#      the stairs, Room6 aren't ported. Their doors open but go nowhere,
+#      and the stairs only walk up.
 #    - Watering the vases' plants with a jar of water (items 39 and 56,
 #      which become item 38): those items aren't ported.
-#    - The music (`PlayMusic (6)`, `SetMusicVolume`, `SetMusicRepeat`).
+#    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
 #    - The timers the first visit starts (room_d's `SetOwnTimer` 1 and
 #      29), which set off events elsewhere in the mansion.
 #    - Dave's demo tour (flag 19, room_a and room_b).
@@ -33,6 +33,10 @@
 
 let define_room3 = function():
     let Room3 = define_scene("Room3", {
+        # Real room_a's `PlayMusic (6)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "ground_floor",
+
         # Flag 126 being 1: the basement door is open.
         basement_open = false,
         # Flag 3: the kid holding the loose gargoyle, which keeps the
@@ -40,7 +44,7 @@ let define_room3 = function():
         gargoyle_pusher = nil,
 
         enter = function(self, from_door):
-            # Real room_a's `AlarmSound ()`. Its music isn't ported.
+            # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             Actor.set_interactive(self.object0, false)
             Actor.set_interactive(self.object2, false)
@@ -119,11 +123,11 @@ let define_room3 = function():
         object0 = define_object("object0", {}),
 
         # Real hotspot4 ("door>v"), `any_click_on_door (105, 2, ...)`: the
-        # kitchen door, to Room25, not ported (no `to_door` yet). Open
-        # art: object2.
+        # kitchen door, to Room25's `door_2`. Open art: object2.
         door_3 = define_object("door_3", {
             name = "door",
             is_door = true,
+            to_door = function(): return Room25.door_2 end,
             autoclose = false,
             state_change = function(self):
                 Room3.update_objects(Room3)
@@ -160,7 +164,8 @@ let define_room3 = function():
                 return nil
             end,
             verb_close = function(self):
-                return self.verb_open(self)
+                self.verb_open(self)
+                return nil
             end
         }),
         door_1 = define_object("door_1", {

@@ -129,5 +129,59 @@ const Items = {
             Actor.say_line(Actor.current(), "It's a box of tools.")
             return nil
         end
+    }),
+
+    # Real item 28, `chainsaw`, from the kitchen (Room25).
+    chainsaw = define_inventory("chainsaw", {
+        name = "chainsaw",
+        icon = "chainsaw",
+        # Real `inventory28_b`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "Heh, heh, heh.")
+            return nil
+        end,
+        # Real `inventory28_a`.
+        verb_use = function(self):
+            Actor.say_line(Actor.current(), "I think it's out of gas.")
+            return nil
+        end
+    }),
+
+    # Real items 29, 30, 11 and 31, from the kitchen's fridge (Room25),
+    # where they can go back. Their look lines are the global script's
+    # (`inventory29_b`, `inventory30_a`, `inventory11_a`, `inventory31_a`).
+    # Not ported: what the Pepsi does given to the Green Tentacle
+    # (`inventory11_a`'s other lines), the cheese for the hamster.
+    cheese = define_inventory("cheese", {
+        name = "cheese",
+        icon = "cheese",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's quite moldy.")
+            return nil
+        end
+    }),
+    lettuce = define_inventory("lettuce", {
+        name = "lettuce",
+        icon = "lettuce",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's very dirty.")
+            return nil
+        end
+    }),
+    can_of_pepsi = define_inventory("can_of_pepsi", {
+        name = "can of Pepsi",
+        icon = "can_of_pepsi",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "'12 fluid ounces (354 ml)'")
+            return nil
+        end
+    }),
+    broken_bottle_of_ketchup = define_inventory("broken_bottle_of_ketchup", {
+        name = "broken bottle of ketchup",
+        icon = "broken_bottle_of_ketchup",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "What a mess!")
+            return nil
+        end
     })
 }

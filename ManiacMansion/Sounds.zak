@@ -1,19 +1,21 @@
 # ----------------------------------------------------------------------------
 #
 #  Sound ids, as `Delores/Sounds.zak`: one field per Maniac Mansion
-#  Deluxe sound effect. AGS has no names for its sounds, only numbers
-#  (`PlaySound (72)` plays `sound72`), so a sound's id keeps its number
-#  (`Sound.define("sound72")`, the event in `Sounds/Sounds.json`, made by
-#  the Assets repo's `tools/convert_sounds.py`), and its field is named
-#  after what the scripts play it for. Where they don't make that clear,
-#  the field is `sound_N`.
+#  Deluxe sound effect and music track. AGS has no names for them, only
+#  numbers (`PlaySound (72)` plays `sound72`, `PlayMusic (6)` plays
+#  `music6`), so an id keeps its number (`Sound.define("sound72")`, the
+#  event in `Sounds/Sounds.json`, made by the Assets repo's
+#  `tools/convert_sounds.py`), and its field is named after what the
+#  scripts play it for. Where they don't make that clear, the field is
+#  `sound_N` or `music_N`.
 #
 #  The comment after each field says where MMD plays it: a room script,
 #  the global script's door, light-switch and pick-up helpers, or an
 #  inventory item's handler (item N's `inventoryN_*`).
 #
-#  No sounds 52-55: AGS's own interface clicks, with no file. No music:
-#  MMD's music is MIDI (`musicN.mid`), not converted yet.
+#  No sounds 52-55: AGS's own interface clicks, with no file. No music
+#  12. The music is MIDI (`musicN.mid`), rendered through the Roland
+#  SC-55 soundfont, and every track loops.
 #
 # ----------------------------------------------------------------------------
 
@@ -121,9 +123,48 @@ const Sounds = {
     sound_35 = Sound.define("sound35"),
     sound_39 = Sound.define("sound39"),
     sound_50 = Sound.define("sound50"),
-    sound_51 = Sound.define("sound51")
+    sound_51 = Sound.define("sound51"),
+
+    # Music: a room's own, played on entering it
+    ground_floor_music = Sound.define("music6"),  # Room3, 6, 7, 8, 25, 26, 27, and the basement, Room31
+    living_room_music = Sound.define("music13"),  # Room4 (its cassette player off), Room5
+    second_floor_music = Sound.define("music14"), # Room9-13
+    third_floor_music = Sound.define("music8"),   # Room14-24
+    dungeon_music = Sound.define("music11"),      # Room32
+    lab_music = Sound.define("music7"),           # Room33-35
+
+    # Music: records and tapes, on Room4's cassette player, Room8's
+    # Victrola and Room16's stereo, and at the publisher's (Room37)
+    old_record_music = Sound.define("music4"),    # the old record, or a tape of it
+    piano_music = Sound.define("music2"),         # Syd or Razor at Room8's piano, or a tape of it
+    demo_tape_music = Sound.define("music3"),     # the Green Tentacle's demo tape (item 26)
+
+    # Music: cutscenes
+    theme_music = Sound.define("music1"),         # the title (Room50), the endings (Room2, 38, 40), Room53
+    cutscene_music = Sound.define("music9"),      # Room17 and Room33's cutscenes, Room53
+    weird_ed_music = Sound.define("music16"),     # Ed's cutscenes in Room19 and Room25
+    space_music = Sound.define("music17"),        # Room38 (the meteor), Room47 (the Edsel), Room52
+    showdown_music = Sound.define("music19"),     # Room11, Dave facing Ed (flag 284)
+
+    # Music: never played
+    music_5 = Sound.define("music5"),             # Room16's death, commented out
+    music_10 = Sound.define("music10"),
+    music_15 = Sound.define("music15"),
+    music_18 = Sound.define("music18")
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
-# Shared/SoundHelpers.zak): none, MMD's music isn't converted yet.
-const MUSIC_POOLS = {}
+# Shared/SoundHelpers.zak): the music a room plays on entering it. AGS's
+# `PlayMusic` leaves a track that's already playing alone, as
+# `start_music_pool` does, so walking between rooms of a floor keeps it
+# going. Not ported: the volume each room sets (`SetMusicVolume`), and a
+# room's own exceptions, such as Room4's cassette player or Room16's
+# stereo playing a tape on entering.
+const MUSIC_POOLS = {
+    ground_floor = Sounds.ground_floor_music,
+    living_room = Sounds.living_room_music,
+    second_floor = Sounds.second_floor_music,
+    third_floor = Sounds.third_floor_music,
+    dungeon = Sounds.dungeon_music,
+    lab = Sounds.lab_music
+}

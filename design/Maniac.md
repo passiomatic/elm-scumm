@@ -111,6 +111,12 @@ Walk-to points: MMD leaves most unset, so a ported room sets each from its scrip
 
 **Still open: exact shapes.** They need an engine change: an optional polygon hotspot on an object, tested by `findAt` (Walkbox already has the point-in-polygon test). That's shared engine code under Delores too, which Delores itself wouldn't use. The extraction side would trace each hotspot's mask with the walk-area tracer, keeping holes.
 
+### Music
+
+MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The same `tools/convert_sounds.py` renders each through FluidSynth with the Roland SC-55 soundfont ScummVM ships, into an event `musicN` in the `music` group, file `music/musicN.mp3`. Every room that plays music sets `SetMusicRepeat (1)`, so every track loops, from the start to the MIDI song's end; the render's tail past it (reverb, released notes) plays only when a loop finishes gracefully. Music events are over the 2 MB preload limit, so they load on first play.
+
+**Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `MUSIC_POOLS` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. Records, tapes and cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
+
 ### Delores's interface sounds
 
 The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
@@ -119,8 +125,7 @@ The engine plays two interface sounds itself, by Delores's event names (`event:/
 
 Deferred, not converted with the sound effects:
 
-- **Music.** 18 MIDI tracks (`musicN.mid`), 15 of them played: `PlayMusic (n)`, looped by `SetMusicRepeat (1)`, Room24 plays 8. MIDI needs rendering to audio first, for example FluidSynth with the Roland SC-55 soundfont ScummVM ships; a room would then start its track with `play_room_music`.
-- **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room.
+- **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room. Neither has an engine counterpart: a sound can't start at an offset, and the game has no per-sound volume. `StopMusic` (Room1, 2, 28-30 on entering) needs `stop_music`, not ported from DeloresDev yet. The tracks' own loudness varies a lot (about -14 to -28 LUFS) and is kept as rendered.
 - **Footsteps and other frame sounds.** AGS plays a sound on an animation frame: `sound97` on every kid's walk, five more on other views. Playing them needs frame triggers in the extracted costumes.
 - **Ambient volume and position.** `PlayAmbientSound (channel, sound, volume, x, y)` places a loop in the room at a volume; the loops play from nowhere at full volume.
 

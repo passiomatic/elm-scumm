@@ -1323,6 +1323,330 @@
           "loop": null
         }
       ]
+    },
+    {
+      "path": "music1",
+      "group": "music",
+      "positional": false,
+      "gain": 0.12,
+      "variants": [
+        {
+          "file": "music/music1.mp3",
+          "channels": 2,
+          "samples": 4388928,
+          "duration": 99.522177,
+          "loop": {
+            "start": 0.0,
+            "end": 97.125
+          }
+        }
+      ]
+    },
+    {
+      "path": "music2",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music2.mp3",
+          "channels": 2,
+          "samples": 1746176,
+          "duration": 39.595828,
+          "loop": {
+            "start": 0.0,
+            "end": 36.8
+          }
+        }
+      ]
+    },
+    {
+      "path": "music3",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music3.mp3",
+          "channels": 2,
+          "samples": 4791872,
+          "duration": 108.659229,
+          "loop": {
+            "start": 0.0,
+            "end": 102.455
+          }
+        }
+      ]
+    },
+    {
+      "path": "music4",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music4.mp3",
+          "channels": 2,
+          "samples": 6553728,
+          "duration": 148.610612,
+          "loop": {
+            "start": 0.0,
+            "end": 146.0
+          }
+        }
+      ]
+    },
+    {
+      "path": "music5",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music5.mp3",
+          "channels": 2,
+          "samples": 3954176,
+          "duration": 89.663855,
+          "loop": {
+            "start": 0.0,
+            "end": 85.683333
+          }
+        }
+      ]
+    },
+    {
+      "path": "music6",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music6.mp3",
+          "channels": 2,
+          "samples": 6064832,
+          "duration": 137.524535,
+          "loop": {
+            "start": 0.0,
+            "end": 134.389615
+          }
+        }
+      ]
+    },
+    {
+      "path": "music7",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music7.mp3",
+          "channels": 2,
+          "samples": 3988928,
+          "duration": 90.451882,
+          "loop": {
+            "start": 0.0,
+            "end": 87.374121
+          }
+        }
+      ]
+    },
+    {
+      "path": "music8",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music8.mp3",
+          "channels": 2,
+          "samples": 5104960,
+          "duration": 115.75873,
+          "loop": {
+            "start": 0.0,
+            "end": 113.712217
+          }
+        }
+      ]
+    },
+    {
+      "path": "music9",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music9.mp3",
+          "channels": 2,
+          "samples": 4811584,
+          "duration": 109.106213,
+          "loop": {
+            "start": 0.0,
+            "end": 105.006807
+          }
+        }
+      ]
+    },
+    {
+      "path": "music10",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music10.mp3",
+          "channels": 2,
+          "samples": 2855616,
+          "duration": 64.753197,
+          "loop": {
+            "start": 0.0,
+            "end": 60.0
+          }
+        }
+      ]
+    },
+    {
+      "path": "music11",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music11.mp3",
+          "channels": 2,
+          "samples": 3716992,
+          "duration": 84.285533,
+          "loop": {
+            "start": 0.0,
+            "end": 82.265625
+          }
+        }
+      ]
+    },
+    {
+      "path": "music13",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music13.mp3",
+          "channels": 2,
+          "samples": 1912448,
+          "duration": 43.366168,
+          "loop": {
+            "start": 0.0,
+            "end": 41.277113
+          }
+        }
+      ]
+    },
+    {
+      "path": "music14",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music14.mp3",
+          "channels": 2,
+          "samples": 3471680,
+          "duration": 78.722902,
+          "loop": {
+            "start": 0.0,
+            "end": 73.166722
+          }
+        }
+      ]
+    },
+    {
+      "path": "music15",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music15.mp3",
+          "channels": 2,
+          "samples": 2735296,
+          "duration": 62.024853,
+          "loop": {
+            "start": 0.0,
+            "end": 57.272712
+          }
+        }
+      ]
+    },
+    {
+      "path": "music16",
+      "group": "music",
+      "positional": false,
+      "gain": 1.94,
+      "variants": [
+        {
+          "file": "music/music16.mp3",
+          "channels": 2,
+          "samples": 3827264,
+          "duration": 86.786032,
+          "loop": {
+            "start": 0.0,
+            "end": 84.48
+          }
+        }
+      ]
+    },
+    {
+      "path": "music17",
+      "group": "music",
+      "positional": false,
+      "gain": 0.43,
+      "variants": [
+        {
+          "file": "music/music17.mp3",
+          "channels": 2,
+          "samples": 3681472,
+          "duration": 83.480091,
+          "loop": {
+            "start": 0.0,
+            "end": 78.752
+          }
+        }
+      ]
+    },
+    {
+      "path": "music18",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music18.mp3",
+          "channels": 2,
+          "samples": 5468480,
+          "duration": 124.001814,
+          "loop": {
+            "start": 0.0,
+            "end": 121.5
+          }
+        }
+      ]
+    },
+    {
+      "path": "music19",
+      "group": "music",
+      "positional": false,
+      "gain": 0.0,
+      "variants": [
+        {
+          "file": "music/music19.mp3",
+          "channels": 2,
+          "samples": 16696000,
+          "duration": 378.594104,
+          "loop": {
+            "start": 0.0,
+            "end": 375.782329
+          }
+        }
+      ]
     }
   ]
 }

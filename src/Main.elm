@@ -51,6 +51,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Manifest
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Random
+import Settings
 import Task
 import Time exposing (Posix)
 import WebGL
@@ -1078,7 +1079,7 @@ refreshInventory model =
                                 |> Maybe.withDefault []
                                 |> List.filterMap entry
                     in
-                    { model | inventory = Inventory.layout Camera.screenWidth Camera.screenHeight sheet entries }
+                    { model | inventory = Inventory.layout Settings.screenWidth Settings.screenHeight sheet entries }
                         |> keepLogs state
 
                 Just (Err message) ->
@@ -1908,7 +1909,7 @@ openVerbMenu table clickPoint model =
                         |> Maybe.withDefault []
                         |> List.filterMap entry
             in
-            case VerbMenu.open Camera.screenWidth Camera.screenHeight table entries clickPoint of
+            case VerbMenu.open Settings.screenWidth Settings.screenHeight table entries clickPoint of
                 Just menu ->
                     { model | verbMenu = Just menu, hoverText = Nothing }
                         |> keepLogs state
@@ -2266,7 +2267,7 @@ sceneView model =
         maybeSceneAssets =
             loadedSceneAssets scene model
 
-        -- The fixed screen (`Camera.screenWidth`/`screenHeight`) in real
+        -- The fixed screen (`Settings.screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
         -- this wrapper's own CSS box. `width`/`height` are the camera
         -- window in scene-space pixels, at the current scene's own scale
@@ -2281,10 +2282,10 @@ sceneView model =
             (game model).camera.height
 
         physicalWidth =
-            round Camera.screenWidth
+            round Settings.screenWidth
 
         physicalHeight =
-            round Camera.screenHeight
+            round Settings.screenHeight
     in
     H.div
         [ A.class "scene__canvas"
@@ -2369,7 +2370,7 @@ sceneView model =
 
                 Nothing ->
                     []
-            , model.hoverText |> Maybe.map (HoverText.view { width = Camera.screenWidth, height = Camera.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
+            , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
             , viewChoiceMenu model
@@ -2434,7 +2435,7 @@ webglLayer physicalWidth physicalHeight entities =
 viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
-        { width = Camera.screenWidth, height = Camera.screenHeight }
+        { width = Settings.screenWidth, height = Settings.screenHeight }
         (sceneScalingFor (loadedSceneAssets (Zipper.current (game model).scenes) model))
         (Camera.translation (game model).camera)
         (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)

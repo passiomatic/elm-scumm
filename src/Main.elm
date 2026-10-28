@@ -2369,7 +2369,7 @@ sceneView model =
 
                 Nothing ->
                     []
-            , model.hoverText |> Maybe.map (HoverText.view Camera.screenWidth) |> Maybe.map List.singleton |> Maybe.withDefault []
+            , model.hoverText |> Maybe.map (HoverText.view { width = Camera.screenWidth, height = Camera.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
             , viewChoiceMenu model

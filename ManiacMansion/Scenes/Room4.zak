@@ -1,0 +1,439 @@
+# ----------------------------------------------------------------------------
+#
+#  Room4: the living room. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room4.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the door back to the main
+#  hall (Room3) and the door to the library (Room5); the old radio and
+#  its tube; the cabinet and the cassette player in it, which plays the
+#  cassette tape or the demo tape; the glass chandelier, which a tape of
+#  the screeching record shatters, dropping the old rusty key; the
+#  windows, the couch and the picture.
+#
+#  Not ported:
+#    - Where the right-hand door leads: Room5 isn't ported.
+#    - Bernard, the only kid who can take the radio tube (item 37) and
+#      put it back: every kid gets the other kids' lines.
+#    - `StopMusic` before the screeching tape: there's no stopping the
+#      music (design/Maniac.md, "Music control"), so the living room's
+#      music plays on under the screech.
+#    - Dave's demo tour with Sandy (flag 19, room_a and room_b).
+#    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
+#
+#  As Room2, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change (room_a's
+#  `init_object` calls). The doors' open art (object0, object1) and the
+#  broken window panes (object12, object13) are props. The radio is one
+#  object for both the closed radio (hotspot3) and the open one
+#  (object2), its art the open state's; the cabinet is a hotspot while
+#  closed (`cabinet_door_2`) and its open door's art while open
+#  (`cabinet_door_1`), as in AGS. Every walk-to point is the script's
+#  own, a hand fix in Scenes/Room4.json, as are the radio's, the cassette
+#  player's and the chandelier's state names.
+#
+# ----------------------------------------------------------------------------
+
+let define_room4 = function():
+    let Room4 = define_scene("Room4", {
+        # Real room_a's `PlayMusic (13)`, or the music of the tape that's
+        # playing (`player_music_pool`), started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "living_room",
+
+        # Flag 18: the radio tube is out of the radio.
+        tube_taken = false,
+        # Flag 50: the tape in the cassette player (`nil`, the cassette
+        # tape or the demo tape), and whether it's playing.
+        player_tape = nil,
+        player_playing = false,
+        # Flag 253: the screech has shattered the chandelier and the
+        # windows.
+        chandelier_broken = false,
+        # The cabinet is open (its hotspot disabled, its door's art on).
+        cabinet_open = false,
+
+        enter = function(self, from_door):
+            self.music_pool = self.player_music_pool(self)
+            # `AlarmSound ()` after the player's sound, which it takes
+            # over.
+            self.ambient_sound = self.player_ambience(self)
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door_1) == OPEN)
+            Actor.set_visible(self.object1, Actor.state(self.door_2) == OPEN)
+            let radio_open = Actor.state(self.old_fashion_radio) == OPEN
+            Actor.set_visible(self.radio_tube, radio_open and not self.tube_taken)
+            let cabinet_open = self.cabinet_open
+            Actor.set_visible(self.cabinet_door_1, cabinet_open)
+            Actor.set_visible(self.cabinet_door_2, not cabinet_open)
+            Actor.set_visible(self.cassette_player, cabinet_open)
+            Actor.set_visible(self.cassette_tape_1, cabinet_open and self.player_tape == Items.cassette_tape)
+            Actor.set_visible(self.cassette_tape_2, cabinet_open and self.player_tape == Items.demo_tape)
+            Actor.set_visible(self.key, not self.chandelier_broken)
+            Actor.set_visible(self.broken_chandelier, self.chandelier_broken)
+            Actor.set_visible(self.old_rusty_key, self.chandelier_broken and not self.old_rusty_key.taken)
+            Actor.set_visible(self.object12, self.chandelier_broken)
+            Actor.set_visible(self.object13, self.chandelier_broken)
+            return nil
+        end,
+
+        # The music room_a plays for the cassette player: the tape's while
+        # it plays one with music on it, else the living room's.
+        player_music_pool = function(self):
+            if self.player_playing:
+                if self.player_tape == Items.demo_tape:
+                    return "demo_tape"
+                end
+                let recording = Items.cassette_tape.recording
+                if recording == "old_record" or recording == "piano":
+                    return recording
+                end
+            end
+            return "living_room"
+        end,
+
+        # The ambience room_a plays: the alarm, else the screech while the
+        # tape of it plays (`PlayAmbientSound (1, 70, ...)`).
+        player_ambience = function(self):
+            let alarm = alarm_ambience()
+            if alarm != nil:
+                return alarm
+            end
+            if self.player_playing and self.player_tape == Items.cassette_tape and Items.cassette_tape.recording == "record":
+                return Sounds.device_music
+            end
+            return nil
+        end,
+
+        # Starts the player's music and ambience after a change, as
+        # `enter` does on entering.
+        play_player = function(self):
+            self.music_pool = self.player_music_pool(self)
+            start_music_pool(self.music_pool)
+            self.ambient_sound = self.player_ambience(self)
+            if self.ambient_sound != nil:
+                start_ambient(self.ambient_sound)
+            else:
+                stop_ambient()
+            end
+            return nil
+        end,
+
+        # The screech, the first time it plays: the windows crack one
+        # after the other, then the chandelier falls, and with it the
+        # old rusty key.
+        shatter = function(self):
+            Thread.with_input_off(function():
+                Thread.wait_for(1.5)
+                Sound.play(Sounds.glass_break)
+                Actor.set_visible(Room4.object13, true)
+                Thread.wait_for(1.5)
+                Sound.play(Sounds.sound_58)
+                Actor.set_visible(Room4.object12, true)
+                Thread.wait_for(1.5)
+                Sound.play(Sounds.sound_69)
+                Actor.set_state(Room4.glass_chandelier, "broken")
+                Room4.chandelier_broken = true
+                Room4.update_objects(Room4)
+            end)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (109, 0, ...)`: the
+        # door to the main hall, Room3's door to Room4 from this side.
+        # Open art: object0.
+        door_1 = define_object("door_1", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room3.door_2 end,
+            autoclose = false,
+            state_change = function(self):
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspot2 ("door>v"), `any_click_on_door (110, 1, ...)`: the
+        # door to the library (Room5), not ported (no `to_door` yet). Open
+        # art: object1.
+        door_2 = define_object("door_2", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+        object1 = define_object("object1", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot3 (closed) and object2 (open), "old fashion radio":
+        # it opens on the radio tube.
+        old_fashion_radio = define_object("old_fashion_radio", {
+            name = "old fashion radio",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It sure is old.")
+                return nil
+            end,
+            can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+            can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+            verb_open = function(self):
+                Sound.play(Sounds.drawer_open)
+                Actor.set_state(self, OPEN)
+                Room4.update_objects(Room4)
+                return nil
+            end,
+            verb_close = function(self):
+                Sound.play(Sounds.drawer_open)
+                Actor.set_state(self, "default")
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+
+        # Real object3, in the open radio. Only Bernard knows how to take
+        # it (see header).
+        radio_tube = define_object("radio_tube", {
+            name = "radio tube",
+            initial_state = "on",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "This looks pretty technical.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Actor.say_line(Actor.current(), "I don't know how this stuff works!")
+                return nil
+            end
+        }),
+
+        # Real hotspot4 ("cabinet door>o"): the closed cabinet.
+        cabinet_door_2 = define_object("cabinet_door_2", {
+            name = "cabinet door",
+            default_verb = "verb_open",
+            verb_open = function(self):
+                Sound.play(Sounds.drawer_open)
+                Room4.cabinet_open = true
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+
+        # Real object4 ("cabinet door>c"): the open cabinet's door.
+        cabinet_door_1 = define_object("cabinet_door_1", {
+            name = "cabinet door",
+            initial_state = "on",
+            default_verb = "verb_close",
+            verb_close = function(self):
+                Sound.play(Sounds.drawer_close)
+                Room4.cabinet_open = false
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+
+        # Real object5 ("cassette player>u"), in the open cabinet: plays
+        # and stops the tape in it, with the power on.
+        cassette_player = define_object("cassette_player", {
+            name = "cassette player",
+            initial_state = "on",
+            default_verb = "verb_use",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Nice! Looks like it can only play tapes, though.")
+                return nil
+            end,
+            verb_use = function(self):
+                if Room4.player_tape == nil:
+                    Actor.say_line(Actor.current(), "There's no tape in the player.")
+                    return nil
+                end
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                    return nil
+                end
+                Sound.play(Sounds.tape_button)
+                Room4.player_playing = not Room4.player_playing
+                if Room4.player_playing:
+                    Actor.set_state(self, "playing")
+                else:
+                    Actor.set_state(self, "on")
+                end
+                Room4.play_player(Room4)
+                if Room4.player_playing and Room4.player_tape == Items.cassette_tape:
+                    if Items.cassette_tape.recording == nil:
+                        Actor.say_line(Actor.current(), "It's blank.")
+                    else if Items.cassette_tape.recording == "record" and not Room4.chandelier_broken:
+                        Room4.shatter(Room4)
+                    end
+                end
+                return nil
+            end,
+            # Real `UsedInvItem (14)`/`(26)`: in goes a tape, with the
+            # power on and the player empty.
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.cassette_tape or noun2 == Items.demo_tape
+            end,
+            verb_use_with = function(self, noun2):
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                else if Room4.player_tape != nil:
+                    Actor.say_line(Actor.current(), "It's not empty.")
+                else:
+                    Sound.play(Sounds.insert)
+                    remove_inventory(noun2)
+                    Room4.player_tape = noun2
+                    Room4.update_objects(Room4)
+                end
+                return nil
+            end
+        }),
+
+        # Real objects 6 and 7 (`AnyClickOntoCassette`): the cassette tape
+        # and the demo tape, in the player.
+        cassette_tape_1 = define_object("cassette_tape_1", {
+            name = "cassette tape",
+            initial_state = "on",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room4.take_tape(Room4)
+                return nil
+            end
+        }),
+        cassette_tape_2 = define_object("cassette_tape_2", {
+            name = "cassette tape",
+            initial_state = "on",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room4.take_tape(Room4)
+                return nil
+            end
+        }),
+
+        take_tape = function(self):
+            if self.player_playing:
+                Actor.say_line(Actor.current(), "It's still playing!")
+                return nil
+            end
+            pickup_object(self.player_tape)
+            self.player_tape = nil
+            self.update_objects(self)
+            return nil
+        end,
+
+        # Real object8.
+        glass_chandelier = define_object("glass_chandelier", {
+            name = "glass chandelier",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It looks expensive.")
+                return nil
+            end
+        }),
+
+        # Real object9, hanging from the chandelier.
+        key = define_object("key", {
+            name = "key",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "I can't reach it.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                self.verb_look_at(self)
+                return nil
+            end
+        }),
+
+        # Real object10: what's left of the chandelier.
+        broken_chandelier = define_object("broken_chandelier", {
+            name = "broken chandelier",
+            initial_state = "on",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+
+        # Real object11, `any_click_walk_look_pick (.., 11, 5, ...)`.
+        old_rusty_key = define_object("old_rusty_key", {
+            name = "old rusty key",
+            initial_state = "on",
+            taken = false,
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Items.old_rusty_key)
+                self.taken = true
+                Room4.update_objects(Room4)
+                return nil
+            end
+        }),
+        object12 = define_object("object12", {
+            initial_state = "on"
+        }),
+        object13 = define_object("object13", {
+            initial_state = "on"
+        }),
+
+        # Real hotspots 5 and 6.
+        window_1 = define_object("window_1", {
+            name = "window",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_look_at = function(self):
+                Room4.look_out(Room4)
+                return nil
+            end
+        }),
+        window_2 = define_object("window_2", {
+            name = "window",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_look_at = function(self):
+                Room4.look_out(Room4)
+                return nil
+            end
+        }),
+
+        look_out = function(self):
+            if self.chandelier_broken:
+                Actor.say_line(Actor.current(), "It's broken from the noise.")
+            else:
+                Actor.say_line(Actor.current(), "It's dark outside.")
+            end
+            return nil
+        end,
+
+        # Real hotspot7.
+        couch = define_object("couch", {
+            name = "couch",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Cozy.")
+                return nil
+            end
+        }),
+
+        # Real hotspot8.
+        picture = define_object("picture", {
+            name = "picture",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "That's castle Brunwald.")
+                return nil
+            end
+        })
+    })
+    return nil
+end

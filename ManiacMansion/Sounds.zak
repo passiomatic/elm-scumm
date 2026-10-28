@@ -157,12 +157,17 @@ const Sounds = {
 # Shared/SoundHelpers.zak): the music a room plays on entering it. AGS's
 # `PlayMusic` leaves a track that's already playing alone, as
 # `start_music_pool` does, so walking between rooms of a floor keeps it
-# going. Not ported: the volume each room sets (`SetMusicVolume`), and a
-# room's own exceptions, such as Room4's cassette player or Room16's
-# stereo playing a tape on entering.
+# going. A record or tape playing is a pool too: AGS has one music
+# channel, so its music plays on until the next room's `PlayMusic`, as a
+# pool does until the next scene's (Room4's cassette player picks its
+# scene's pool from what it plays). Not ported: the volume each room sets
+# (`SetMusicVolume`), and Room16's stereo playing a tape on entering.
 const MUSIC_POOLS = {
     ground_floor = Sounds.ground_floor_music,
     living_room = Sounds.living_room_music,
+    old_record = Sounds.old_record_music,
+    piano = Sounds.piano_music,
+    demo_tape = Sounds.demo_tape_music,
     second_floor = Sounds.second_floor_music,
     third_floor = Sounds.third_floor_music,
     dungeon = Sounds.dungeon_music,

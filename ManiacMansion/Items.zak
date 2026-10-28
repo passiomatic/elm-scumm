@@ -25,6 +25,57 @@ const Items = {
         end
     }),
 
+    # Real item 5, `old rusty key`: it falls with the living room's
+    # chandelier (Room4). Not ported: the dungeon door it opens (Room32).
+    old_rusty_key = define_inventory("old_rusty_key", {
+        name = "old rusty key",
+        icon = "old_rusty_key",
+        # Real `inventory5_a`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It looks like a key to a dungeon.")
+            return nil
+        end
+    }),
+
+    # Real item 14, `cassette tape`: blank until something's recorded on
+    # it, at the music room's recorder (Room8). `recording` is flag 23:
+    # `nil` for nothing, "old_record" (the Victrola's old record),
+    # "record" (the record whose screech shatters glass) or "piano" (Syd
+    # or Razor at the piano). It plays in the living room's cassette
+    # player (Room4). Not ported: where it's found (Room5) and recorded
+    # (Room8), and mailing it (`inventory14_b`).
+    cassette_tape = define_inventory("cassette_tape", {
+        name = "cassette tape",
+        icon = "cassette_tape",
+        recording = nil,
+        # Real `inventory14_a`.
+        verb_look_at = function(self):
+            if self.recording == "old_record":
+                Actor.say_line(Actor.current(), "It's a cassette tape with old-fashioned music recorded on it.")
+            else if self.recording == "record":
+                Actor.say_line(Actor.current(), "It's a cassette tape with a loud, screeching noise recorded on it.")
+            else if self.recording == "piano":
+                Actor.say_line(Actor.current(), "It's a cassette tape with some killer piano music recorded on it.")
+            else:
+                Actor.say_line(Actor.current(), "It's a blank cassette tape.")
+            end
+            return nil
+        end
+    }),
+
+    # Real item 26, `demo tape`: the Green Tentacle's. It plays in the
+    # living room's cassette player (Room4). Not ported: where it's found
+    # (Room16), and mailing it (`inventory26_a`).
+    demo_tape = define_inventory("demo_tape", {
+        name = "demo tape",
+        icon = "demo_tape",
+        # Real `inventory26_b`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's Green Tentacle's demo tape.", "This is great stuff!")
+            return nil
+        end
+    }),
+
     # Real item 8, `flashlight>u`. `batteries_in` is flag 185 (none, old,
     # new), as the batteries item inside; `on` is flag 198, its icon
     # sprite 93 or 94 (`SetInvItemPic(8, 93 + on)`).

@@ -9,9 +9,9 @@
 #  clock and its pendulum; the other gargoyle; the vases; the stairs.
 #
 #  Not ported:
-#    - Where the other doors lead: Room4, Room31 (the basement) and, up
-#      the stairs, Room6 aren't ported. Their doors open but go nowhere,
-#      and the stairs only walk up.
+#    - Where the basement door and the stairs lead: Room31 (the
+#      basement) and Room6 aren't ported. The basement door opens but
+#      goes nowhere, and the stairs only walk up.
 #    - Watering the vases' plants with a jar of water (items 39 and 56,
 #      which become item 38): those items aren't ported.
 #    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
@@ -137,10 +137,11 @@ let define_room3 = function():
         object2 = define_object("object2", {}),
 
         # Real hotspot3 ("door>v"), `any_click_on_door (109, 4, ...)`: the
-        # door to Room4, not ported (no `to_door` yet). Open art: object4.
+        # door to the living room (Room4). Open art: object4.
         door_2 = define_object("door_2", {
             name = "door",
             is_door = true,
+            to_door = function(): return Room4.door_1 end,
             autoclose = false,
             state_change = function(self):
                 Room3.update_objects(Room3)

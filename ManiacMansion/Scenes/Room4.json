@@ -66,12 +66,17 @@
      "frames": []
     },
     {
-     "name": "on",
+     "name": "open",
      "frames": [
       "room4_432"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -7.5,
+    "y": 44.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "radio_tube",
@@ -98,7 +103,12 @@
       "room4_433"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 7.0,
+    "y": 45.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cabinet_door_1",
@@ -125,7 +135,12 @@
       "room4_434"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 26.0,
+    "y": 21.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cassette_player",
@@ -153,12 +168,17 @@
      ]
     },
     {
-     "name": "state1",
+     "name": "playing",
      "frames": [
       "room4_437"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 2.0,
+    "y": 21.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cassette_tape_1",
@@ -185,7 +205,12 @@
       "room4_436"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 9.5,
+    "y": 22.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cassette_tape_2",
@@ -212,7 +237,12 @@
       "room4_436"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 9.5,
+    "y": 22.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "glass_chandelier",
@@ -236,12 +266,17 @@
      ]
     },
     {
-     "name": "state1",
+     "name": "broken",
      "frames": [
       "room4_459"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.0,
+    "y": 95.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "key",
@@ -264,7 +299,12 @@
       "room4_439"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 1.0,
+    "y": 96.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "broken_chandelier",
@@ -291,7 +331,12 @@
       "room4_440"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 1.0,
+    "y": 1.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "old_rusty_key",
@@ -318,7 +363,12 @@
       "room4_441"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -2.0,
+    "y": -6.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "object12",
@@ -375,7 +425,12 @@
     "width": 26,
     "height": 103
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 21.0,
+    "y": 48.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "door_2",
@@ -390,7 +445,12 @@
     "width": 41,
     "height": 110
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -21.5,
+    "y": 53.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "cabinet_door_2",
@@ -406,10 +466,11 @@
     "height": 18
    },
    "usePosition": {
-    "x": -128.0,
-    "y": 26.0
+    "x": 3.0,
+    "y": 21.0
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "useDirection": "Back"
   },
   {
    "name": "window_1",
@@ -424,7 +485,12 @@
     "width": 66,
     "height": 84
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -3.0,
+    "y": 61.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "window_2",
@@ -439,7 +505,12 @@
     "width": 66,
     "height": 84
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": -4.0,
+    "y": 61.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "couch",
@@ -454,7 +525,12 @@
     "width": 133,
     "height": 49
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -0.5,
+    "y": 31.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "picture",
@@ -469,7 +545,12 @@
     "width": 56,
     "height": 33
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -2.0,
+    "y": 81.5
+   },
+   "useDirection": "Back"
   }
  ],
  "size": {

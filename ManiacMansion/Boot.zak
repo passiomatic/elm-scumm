@@ -88,6 +88,7 @@ include("Hunting.zak")
 include("Scenes/Room1.zak")
 include("Scenes/Room2.zak")
 include("Scenes/Room3.zak")
+include("Scenes/Room4.zak")
 include("Scenes/Room25.zak")
 include("Scenes/Room26.zak")
 include("Scenes/Room27.zak")
@@ -101,6 +102,8 @@ include("Scenes/Room24.zak")
 # can do yet, and everything its wires need.
 # "Kitchen": in the kitchen (Room25), Nurse Edna at the fridge, and the
 # front door unlocked, to run away from her through the main hall.
+# "Chandelier": in the living room (Room4), with a tape of the screeching
+# record, which nothing ported can record yet.
 const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
@@ -114,6 +117,10 @@ let start_debug_scenario = function(name):
     else if name == "Kitchen":
         Flags.front_door_locked = false
         Scene.enter_from(Room25.door_2)
+    else if name == "Chandelier":
+        Items.cassette_tape.recording = "record"
+        pickup_object(Items.cassette_tape, Dave, true)
+        Scene.enter_from(Room4.door_1)
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
@@ -127,6 +134,7 @@ let main = function():
     define_room1()
     define_room2()
     define_room3()
+    define_room4()
     define_room25()
     define_room26()
     define_room27()

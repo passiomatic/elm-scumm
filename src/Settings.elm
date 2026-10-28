@@ -22,4 +22,4 @@ authored so that its full height fits: `size.y * pixelScale` is this.
 -}
 screenHeight : Float
 screenHeight =
-    720
+    800

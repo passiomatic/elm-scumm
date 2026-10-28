@@ -98,6 +98,12 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 
 **Decision: Maniac's interaction model becomes DeloresDev's, not the reverse.** The port carries over AGS's game *logic* (hotspot/object verb responses, the verb vocabulary, room-enter behavior) but not its on-screen *interface* — Maniac Mansion plays through the same floating-verb/floating-text UI Delores already does, same as it already shares the same engine, the same `Actor.define`/`Scene.define`/verb-dispatch machinery, and the same helpers (`Shared/`). No second UI gets built or maintained.
 
+### The screen: 1280×800
+
+MMD's screen is 320×200, and every room is 200 pixels tall, its bottom 56 rows black: AGS draws its verb interface over them. At DeloresDev's 1280×720 the camera window was 180 pixels tall, so the camera panned up and down by up to 20 pixels with the kid, showing the art's black top rows high on Room3's stairs.
+
+**Decision: `ManiacMansion/Settings.toml` sets the screen to 1280×800**, 320×200 at the rooms' `pixelScale` 4. Every room shows whole and never pans vertically, as in AGS, and the inventory row lands in the 56 black rows, where AGS puts its interface. In a browser window under 800 pixels tall, the page crops the canvas.
+
 ## Open
 
 ### Clickable AGS hotspots
@@ -147,12 +153,6 @@ The ways to close it:
 **For now: A, as a placeholder,** in the seven rooms with their own switches only: the 20 rooms on the power go dark only for a 12-second blackout (timers 12 and 13, after Room19's hamster cutscene) and while a kid has the breakers off. `decode_room_crm.py` gives each of the seven a "darkness" foreground layer (zOrder -1), `export/Darkness.png` cropped to the room: pure black at 70%. `Lighting.zak` ports `IsLightOn`/`AdjustLights`: a scene's `lights_on` says when a switch is on, and the layer shows while the room is unlit, on entering and after each switch; `SHOW_DARKNESS` (Boot.zak) turns it off, to compare. The flashlight still lights nothing.
 
 **Found with it: semi-transparent art leaks the page through the canvas.** The renderer (`Engine.Sprite`, `Engine.Scene`'s layers, `Engine.SceneFx`) blends with `Blend.add srcAlpha oneMinusSrcAlpha` for the alpha channel too, on a canvas created with `alpha True`: a pixel drawn at 70% leaves the canvas only 79% opaque there, and the browser mixes in the page behind it. The darkness comes out at about 40% instead of 70%, and a red page shows red through it. Delores's partly transparent art (the Diner's) leaks the same way. The fix is an engine one: blend the alpha channel separately (`one, oneMinusSrcAlpha`), or create the canvas without alpha.
-
-### The camera's vertical pan
-
-MMD's rooms are 200 pixels tall, and their bottom 56 rows are black: AGS draws its verb interface over them. The camera window here is 180 pixels tall (720 / `pixelScale` 4), so it follows the kid up and down by up to 20 pixels (`Engine.Camera.clampCenter`): high on Room3's stairs, the art's black top rows show above the room; low in a room, its black bottom rows show above the inventory. AGS never pans vertically in a 200-pixel room.
-
-The cause is the screen: `Engine.Camera`'s 1280×720 is DeloresDev's window, which Delores's scenes fill exactly (180 px at scale 4, 240 at 3), but MMD's screen is 320×200. **Proposed: a per-game screen size.** A `Game.json` in each game folder, read by `scripts/manifest.py` into `src/Manifest.elm`, with 1280×800 for Maniac (320×200 at 4×) and 1280×720 for Delores; `Camera.init` and `Main.elm`'s canvas, inventory, verb menu and hover text take it instead of the constants. Every room then shows whole, and the inventory row lands in the 56 black rows, where AGS puts its interface. An engine change; not urgent.
 
 ### Unhandled verbs (AGS's `Unhandled`)
 

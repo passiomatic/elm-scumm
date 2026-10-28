@@ -2,6 +2,9 @@
 # manifest GAME=ManiacMansion` (scripts/manifest.py, which documents each
 # one).
 
+# MMD's own screen, 320x200 at the rooms' pixelScale 4 (16:10): every
+# room shows whole, and its bottom 56 black rows, where AGS draws its
+# verb interface, hold the inventory.
 [screen]
 width = 1280
-height = 720
+height = 800

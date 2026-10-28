@@ -4,13 +4,12 @@
 #  Ported from `../Manic Mansion Deluxe Assets/export/Scripts/Room2.ags.txt`.
 #
 #  Ported: the outdoor ambience; the door mat and the key under it; the
-#  front door, locked until the key opens it; the bushes and the grating
-#  under them; the doorbell; the address sign; the mailbox and its flag,
-#  empty; and the way east back to the road (Room1).
+#  front door into Room3, locked until the key opens it; the bushes and
+#  the grating under them; the doorbell; the address sign; the mailbox
+#  and its flag, empty; and the way east back to the road (Room1).
 #
 #  Not ported:
-#    - Where the front door and the grating lead: Room3 and Room36 aren't
-#      ported, so the door opens but goes nowhere, and walking into the
+#    - Where the grating leads: Room36 isn't ported, so walking into the
 #      open grating does nothing.
 #    - The mail: the package, stamps, envelope, contract and film that
 #      arrive in the mailbox or by it, letters put in it, and the timer
@@ -135,22 +134,20 @@ let define_room2 = function():
         }),
 
         # Real hotspot4 ("front door>v"), the global script's
-        # `any_click_on_door_special (104, 4, ...)`: a door, locked at the
-        # start (`game_start` sets its flag 104 to 2). Opening it locked
-        # says so; the key unlocks it and opens it, any other item can't.
-        # Its open art is object4 (`front_door_1`), shown by its
-        # `state_change`.
-        #
-        # No `to_door` until Room3 is ported: it will be Room3's front
-        # door, whose `any_click_on_door (104, 0, ...)` shares the flag.
-        # Room3 opens it from inside, which unlocks it, so `locked` will
-        # need clearing from there.
+        # `any_click_on_door_special (104, 4, ...)`: the door into Room3's
+        # hall, whose own front door is its other side. Locked at the start
+        # (`Flags.front_door_locked`, shared with Room3's side). Opening it
+        # locked says so; the key unlocks it and opens it, any other item
+        # can't. Its open art is object4 (`front_door_1`), shown by its
+        # `state_change`. AGS leaves a door open behind whoever walks
+        # through, so it doesn't close itself as Delores's doors do.
         front_door_2 = define_object("front_door_2", {
             name = "front door",
             is_door = true,
-            locked = true,
+            to_door = function(): return Room3.front_door end,
+            autoclose = false,
             verb_open = function(self, noun2 = nil):
-                if self.locked:
+                if Flags.front_door_locked:
                     Actor.say_line(Actor.current(), "The door is locked.")
                     return nil
                 end
@@ -162,8 +159,8 @@ let define_room2 = function():
             verb_use_with = function(self, noun2):
                 if noun2 != Items.key:
                     Actor.say_line(Actor.current(), "I can't unlock the door with this.")
-                else if self.locked:
-                    self.locked = false
+                else if Flags.front_door_locked:
+                    Flags.front_door_locked = false
                     _base_door.verb_open(self)
                 end
                 return nil

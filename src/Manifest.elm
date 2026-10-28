@@ -29,6 +29,7 @@ sources =
     , ( "Scenes/Room1.zak", "ManiacMansion/Scenes/Room1.zak" )
     , ( "Scenes/Room2.zak", "ManiacMansion/Scenes/Room2.zak" )
     , ( "Scenes/Room24.zak", "ManiacMansion/Scenes/Room24.zak" )
+    , ( "Scenes/Room3.zak", "ManiacMansion/Scenes/Room3.zak" )
     , ( "Shared/ActorHelpers.zak", "Shared/ActorHelpers.zak" )
     , ( "Shared/DoorHelpers.zak", "Shared/DoorHelpers.zak" )
     , ( "Shared/Helpers.zak", "Shared/Helpers.zak" )
@@ -303,4 +304,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    244
+    245

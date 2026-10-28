@@ -48,7 +48,7 @@ How to read it:
   - amber: present, but reached through a stand-in, or not complete yet;
   - grey: not ported.
 
-  Nothing is green yet (see "Where the port stands").
+  See "Where the port stands" for what each colored step covers.
 
 ```mermaid
 flowchart TB
@@ -59,10 +59,10 @@ flowchart TB
 
     %% ---------- Start ----------
     PARTY["Pick two kids to go with Dave<br/><i>Room50</i>"]:::todo
-    FRONT["Pull the doormat, take the key,<br/>unlock the front door<br/><i>Room2 front yard</i>"]:::partial
+    FRONT["Pull the doormat, take the key,<br/>unlock the front door<br/><i>Room2 front yard</i>"]:::done
     PARTY --> FRONT
 
-    GARGOYLE["Pull the right gargoyle: the basement door opens,<br/>a second kid walks through<br/><i>Room3 main hall</i>"]:::todo
+    GARGOYLE["Pull the right gargoyle: the basement door opens,<br/>a second kid walks through<br/><i>Room3 main hall</i>"]:::partial
     SILVER["Turn on the light, take the silver key<br/><i>Room31 basement</i>"]:::todo
     FRONT --> GARGOYLE --> SILVER
 
@@ -333,13 +333,15 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 **Scenes with scripts:**
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
-- `Room2` (the front yard): the door mat and key, the locked front door, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.
+- `Room2` (the front yard): the door mat and key, the locked front door into Room3, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.
+- `Room3` (the main hall): the front door, both sides sharing its lock; the kitchen door and the door to Room4; the basement door and the loose gargoyle; the clock, the other gargoyle, the vases and the stairs.
 
 All 36 playable scenes have art and walkboxes.
 
-**On the chart:** two steps are amber, both in Room2.
-- **Getting in:** the door mat, the key and the front door play through, but the door leads nowhere until Room3 is ported.
-- **The grate:** pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.
+**On the chart:**
+- **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
+- **The gargoyle** is amber: pushing it opens the basement door and stepping away shuts it, but only one kid plays, so nobody can walk through, and Room31 isn't ported.
+- **The grate** is amber: pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.
 
 **A mismatch found writing this:** `Room24.zak`'s header and the port memory say the wires are fixed "with a flashlight once the power's on". Deluxe's source says otherwise (`Room24:57-102`): the item is the **tools** (inventory 22), and the power must be **off**. With the power on, the kid gets a shock. The flashlight only lights the room (flag 198), and without it the fix still works in the dark. So the next Room24 step needs the tools item, not the flashlight.
 

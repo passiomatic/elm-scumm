@@ -1,0 +1,246 @@
+# ----------------------------------------------------------------------------
+#
+#  Room3: the mansion's main hall. Ported from `../Manic Mansion Deluxe
+#  Assets/export/Scripts/Room3.ags.txt`.
+#
+#  Ported: the alarm ambience; the front door back out to Room2; the
+#  kitchen door and the door to Room4; the basement door, which has no
+#  handle and opens while a kid pushes the loose gargoyle; the grandfather
+#  clock and its pendulum; the other gargoyle; the vases; the stairs.
+#
+#  Not ported:
+#    - Where the other doors lead: Room25 (the kitchen), Room4, Room31
+#      (the basement) and, up the stairs, Room6 aren't ported. Their
+#      doors open but go nowhere, and the stairs only walk up.
+#    - Watering the vases' plants with a jar of water (items 39 and 56,
+#      which become item 38): those items aren't ported.
+#    - The music (`PlayMusic (6)`, `SetMusicVolume`, `SetMusicRepeat`).
+#    - The timers the first visit starts (room_d's `SetOwnTimer` 1 and
+#      29), which set off events elsewhere in the mansion.
+#    - Dave's demo tour (flag 19, room_a and room_b).
+#    - Every click here first lets go of the gargoyle (each handler
+#      starts with `region1_a ()`), even Look at, which doesn't walk here.
+#      Only walking away does.
+#
+#  As Room2, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change (room_a's
+#  `init_object` calls). The doors' open art is separate objects, which
+#  AGS makes unclickable (`SetObjectClickable (0..4, 0)`); the doors are
+#  hotspots. Every walk-to point is the script's own, a hand fix in
+#  Scenes/Room3.json, as is the pendulum's loop.
+#
+# ----------------------------------------------------------------------------
+
+let define_room3 = function():
+    let Room3 = define_scene("Room3", {
+        # Flag 126 being 1: the basement door is open.
+        basement_open = false,
+        # Flag 3: the kid holding the loose gargoyle, which keeps the
+        # basement door open.
+        gargoyle_pusher = nil,
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`. Its music isn't ported.
+            self.ambient_sound = alarm_ambience()
+            Actor.set_interactive(self.object0, false)
+            Actor.set_interactive(self.object2, false)
+            Actor.set_interactive(self.door_1, false)
+            Actor.set_interactive(self.object4, false)
+            # Whoever held the gargoyle has let go: it's the kid coming in,
+            # or a kid who's gone elsewhere. The door shuts, silently.
+            let pusher = self.gargoyle_pusher
+            if pusher != nil and (pusher == Actor.current() or not Actor.in_scene(pusher, self)):
+                self.gargoyle_pusher = nil
+                self.basement_open = false
+            end
+            self.update_objects(self)
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # room_a's `init_object` calls: each door's open art.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.front_door) == OPEN)
+            Actor.set_visible(self.object2, Actor.state(self.door_3) == OPEN)
+            Actor.set_visible(self.object4, Actor.state(self.door_2) == OPEN)
+            Actor.set_visible(self.door_1, self.basement_open)
+            return nil
+        end,
+
+        # Real region1_a, "Player walks off region": the kid holding the
+        # gargoyle steps away, and the basement door shuts.
+        let_go_of_gargoyle = function(self, actor):
+            if self.gargoyle_pusher == actor:
+                Sound.play(Sounds.door_close)
+                self.gargoyle_pusher = nil
+                self.basement_open = false
+                self.update_objects(self)
+            end
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("front door>v"), `any_click_on_door (104, 0,
+        # ...)`: Room2's front door from inside, sharing its lock
+        # (`Flags.front_door_locked`). This side says nothing when it's
+        # locked or given the wrong item (the plain door call's empty
+        # strings), and the house key unlocks it too, the plain door's key
+        # being item 1. Open art: object0.
+        front_door = define_object("front_door", {
+            name = "front door",
+            is_door = true,
+            to_door = function(): return Room2.front_door_2 end,
+            autoclose = false,
+            verb_open = function(self, noun2 = nil):
+                if Flags.front_door_locked:
+                    return nil
+                end
+                return _base_door.verb_open(self, noun2)
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            verb_use_with = function(self, noun2):
+                if noun2 == Items.key and Flags.front_door_locked:
+                    Flags.front_door_locked = false
+                    _base_door.verb_open(self)
+                end
+                return nil
+            end,
+            state_change = function(self):
+                Room3.update_objects(Room3)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspot4 ("door>v"), `any_click_on_door (105, 2, ...)`: the
+        # kitchen door, to Room25, not ported (no `to_door` yet). Open
+        # art: object2.
+        door_3 = define_object("door_3", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room3.update_objects(Room3)
+                return nil
+            end
+        }),
+        object2 = define_object("object2", {}),
+
+        # Real hotspot3 ("door>v"), `any_click_on_door (109, 4, ...)`: the
+        # door to Room4, not ported (no `to_door` yet). Open art: object4.
+        door_2 = define_object("door_2", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room3.update_objects(Room3)
+                return nil
+            end
+        }),
+        object4 = define_object("object4", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot5 ("door>v"), `any_click_on_door_special (126, 3,
+        # ...)` with no key (-2): the basement door, to Room31. It has no
+        # handle, so only the loose gargoyle opens it. Not a door yet:
+        # Room31 isn't ported, so there's nowhere to go through it. Open
+        # art: object3 (`door_1`).
+        door_4 = define_object("door_4", {
+            name = "door",
+            default_verb = "verb_open",
+            verb_open = function(self):
+                Actor.say_line(Actor.current(), "There's no handle here!")
+                return nil
+            end,
+            verb_close = function(self):
+                return self.verb_open(self)
+            end
+        }),
+        door_1 = define_object("door_1", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot2: pushed, it opens the basement door and keeps it
+        # open while the kid who pushed it stays (see `region_1`).
+        gargoyle_1 = define_object("gargoyle_1", {
+            name = "gargoyle",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Hmm. It seems loose.")
+                return nil
+            end,
+            verb_push = function(self):
+                if not Room3.basement_open:
+                    Sound.play(Sounds.door_open)
+                    Room3.basement_open = true
+                    Room3.update_objects(Room3)
+                end
+                Room3.gargoyle_pusher = Actor.current()
+                return nil
+            end
+        }),
+
+        # Real region1, the spot in front of the loose gargoyle, where its
+        # walk-to point is.
+        region_1 = define_object("region_1", {
+            trigger_leave = function(self, actor):
+                Room3.let_go_of_gargoyle(Room3, actor)
+                return nil
+            end
+        }),
+
+        # Real hotspot8.
+        gargoyle_2 = define_object("gargoyle_2", {
+            name = "gargoyle",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It is spooky-looking.")
+                return nil
+            end
+        }),
+
+        # Real hotspot7. Its pendulum (object1) swings, AGS's
+        # `AnimateObject (1, 0, 0, 1)` on view 102.
+        grandfather_clock = define_object("grandfather_clock", {
+            name = "grandfather clock",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's the correct time.")
+                return nil
+            end
+        }),
+
+        # Real hotspot6 and hotspot9 (see the header for watering them).
+        vase_1 = define_object("vase_1", {
+            name = "vase",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "The plants look unhealthy.")
+                return nil
+            end
+        }),
+        vase_2 = define_object("vase_2", {
+            name = "vase",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "The plants look unhealthy.")
+                return nil
+            end
+        }),
+
+        # Real hotspot10, `any_click_walk`: walks up to the top of the
+        # stairs, where region2 enters Room6. Walking there is all the verb
+        # does (the walk comes before it). Once Room6 is ported, they
+        # become its exit.
+        stairs = define_object("stairs", {
+            name = "stairs",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                return nil
+            end
+        })
+    })
+    return nil
+end

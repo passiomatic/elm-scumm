@@ -42,14 +42,12 @@
    "animations": [
     {
      "name": "default",
-     "frames": [
-      "room3_148"
-     ]
-    },
-    {
-     "name": "state1",
+     "loop": 1,
+     "fps": 1,
      "frames": [
       "room3_148",
+      "room3_148",
+      "room3_149",
       "room3_149"
      ]
     }
@@ -145,7 +143,12 @@
     "width": 48,
     "height": 111
    },
-   "zOrder": 210
+   "zOrder": 210,
+   "usePosition": {
+    "x": 17.0,
+    "y": 50.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "gargoyle_1",
@@ -160,7 +163,12 @@
     "width": 29,
     "height": 18
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -1.5,
+    "y": 47.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "door_2",
@@ -175,7 +183,12 @@
     "width": 26,
     "height": 114
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": -26.0,
+    "y": 53.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "door_3",
@@ -190,7 +203,12 @@
     "width": 54,
     "height": 93
    },
-   "zOrder": 208
+   "zOrder": 208,
+   "usePosition": {
+    "x": 0.0,
+    "y": 51.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "door_4",
@@ -205,7 +223,12 @@
     "width": 54,
     "height": 93
    },
-   "zOrder": 209
+   "zOrder": 209,
+   "usePosition": {
+    "x": 0.0,
+    "y": 51.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "vase_1",
@@ -220,7 +243,12 @@
     "width": 20,
     "height": 31
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -4.0,
+    "y": 22.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "grandfather_clock",
@@ -235,7 +263,12 @@
     "width": 32,
     "height": 94
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -3.0,
+    "y": 54.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "gargoyle_2",
@@ -250,7 +283,12 @@
     "width": 24,
     "height": 20
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 0.0,
+    "y": 45.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "vase_2",
@@ -265,7 +303,12 @@
     "width": 20,
     "height": 30
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": -7.0,
+    "y": 22.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "stairs",
@@ -280,7 +323,12 @@
     "width": 67,
     "height": 17
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -3.5,
+    "y": 7.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "region_1",

@@ -66,6 +66,12 @@ MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them
 
 **Decision: the event keeps the AGS number, the field gets a name.** `Sounds.hatch_open = Sound.define("sound72")`: a ported `PlaySound (n)` finds its sound by number, and the Zak reads by name. A field is named after what the scripts play it for, `sound_N` where they don't make that clear. The ids the shared helpers play are MMD's own: `door_open`/`door_close` are the global script's door defaults (2, 3), `pickup` its pick-up sound (4).
 
+### Doors (`any_click_on_door`)
+
+An AGS door is a hotspot, its open art a separate unclickable object, and its state a global flag that both rooms' door calls share: 0 closed, 1 open, 2 locked. The global script's `any_click_on_door_special` takes the key item as its 12th argument (-1 none, -2 no handle) and the state to leave after closing as its 13th; plain `any_click_on_door` passes item 1, the house key, and 0.
+
+**Decision: the hotspot is an `is_door` with the other room's door as `to_door`.** Its `state_change` shows the art object (the scene's `update_objects`). `autoclose = false`: AGS leaves a door open behind whoever walks through, where Delores's close. Arrival points are the door calls' own coordinates, hand fixes in the scene JSON. A lock both sides check is a `Flags` field (`front_door_locked`); a door with no handle is a plain object until its puzzle opens it (Room3's basement door).
+
 ### Walk-on exits (AGS regions)
 
 AGS rooms lead into each other through regions: walking onto one runs its `regionN_a`, which calls `EnterRoom (room, x, y, dir)` (Room1's west edge into Room2, Room2's east edge back). The `.crm` keeps them in its RegionMask, 23 regions over the rooms.

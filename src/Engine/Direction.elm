@@ -34,7 +34,7 @@ name direction =
 
 
 {-| The inverse of `name` -- the real, reusable bridge a Zak script needs
-to *name* a direction the same way this engine already represents
+to _name_ a direction the same way this engine already represents
 `Direction` everywhere else (`codec`'s own JSON vocabulary), rather than
 each Zak-facing native inventing its own string convention. `Nothing` for
 anything that isn't one of the four real names, matching this project's

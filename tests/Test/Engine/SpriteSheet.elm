@@ -3,9 +3,9 @@ module Test.Engine.SpriteSheet exposing (suite)
 import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Dict
+import Engine.Rect as Rect exposing (Rect)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Expect
-import Engine.Rect as Rect exposing (Rect)
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.DeloresSpriteSheetFixture as DeloresSpriteSheetFixture
@@ -141,7 +141,7 @@ bankAnimationFrameNames =
     [ "animal_figurine", "astar_blue", "astar_cross1", "astar_white", "bank_clock1", "bank_clock2", "bank_clock3", "bank_rope", "chair", "desk", "desk_chair", "door_closed", "door_open", "door_opening1", "door_opening2", "fire_1", "fire_2", "fire_3", "fire_4", "flyer_holder_full", "guest_chair", "key", "phone_receiver_off", "phone_receiver_on", "strange_device", "teller", "trash_can_off", "trash_can_on" ]
 
 
-{-| The 6 real frame names confirmed missing from the *real, complete*
+{-| The 6 real frame names confirmed missing from the _real, complete_
 `Delores/SpriteSheets/Delores.json` when this was first checked (via a script,
 not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
 Fixture` is now a trimmed slice of that file (see its own doc), so this

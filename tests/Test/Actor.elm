@@ -13,9 +13,9 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
@@ -38,7 +38,6 @@ freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.testGame
         (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
-       
 
 
 {-| A fresh world seeded with both `Engine.Natives.Game.natives` (`_create_actor`/
@@ -183,7 +182,6 @@ useOffset offset facing =
 suite : Test
 suite =
     Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite, idleSuite ]
-
 
 
 {-| The warnings `_check_verbs` gives for a table built from `fields` (a
@@ -511,7 +509,6 @@ runScriptSuite =
                             _call_verb(taylor, taylor, "verb_talk_to", nil)
                             return nil
                             """
-
                 in
                 lines state
                     |> Expect.equal [ ( 1000, "Hello!" ) ]
@@ -529,7 +526,6 @@ runScriptSuite =
                             _call_verb(hero, taylor, "verb_look_at", nil)
                             return nil
                             """
-
                 in
                 lines state
                     |> Expect.equal [ ( 1000, "Nothing happens." ) ]
@@ -888,6 +884,7 @@ runScriptSuite =
                             Actor.select(hero)
                             return Actor.current()
                             """
+
                     hero =
                         Zak.getGlobal "Delores" state
                 in
@@ -1146,7 +1143,7 @@ walkboxPathfindingSuite =
 {-| Exercises `Actor.anchor`'s default (the feet, 45px below the center)
 against a real costume size (`Delores/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
-anchor-rename plan: a walk/click target lands the actor's *feet*, not its
+anchor-rename plan: a walk/click target lands the actor's _feet_, not its
 sprite-center, and `(0,0)` (no costume) stays a no-op, matching this
 project's behavior before the anchor was ever given a real value.
 -}
@@ -1215,7 +1212,6 @@ queryStateSuite =
                             |> Actor.setPosition (vec2 100 0)
                             |> Actor.setFacingLock (Just Front)
                             |> Actor.walkTo (vec2 100 0) [] (vec2 0 0) Nothing
-
                 in
                 Expect.all
                     [ \_ -> locked.direction |> Expect.equal Left

@@ -2,8 +2,8 @@ module Test.Engine.Ui.Inventory exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
 import Dict
-import Engine.Ui.Inventory as Inventory
 import Engine.SpriteSheet exposing (SpriteSheet)
+import Engine.Ui.Inventory as Inventory
 import Expect
 import Test exposing (Test, describe, test)
 import Zak exposing (Value(..))

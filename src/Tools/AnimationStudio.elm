@@ -32,7 +32,7 @@ would look broken, not simplified; `head1` specifically is the same
 default the real engine itself uses (`Object::setHeadIndex(1)`, confirmed
 at `engines/twp/motor.cpp:555`/`object.cpp:550`), not a guess. Every
 other layer (`eyes_left`/`eyes_right`/`blink`/both hats) is an optional
-overlay or alternation, so left out of the *composited* preview — they
+overlay or alternation, so left out of the _composited_ preview — they
 still show up in the layer list below, just not stacked into one
 character. Compositing the general case (head-swapping, hats,
 lip-syncing to a `blink`/`eyes_*` layer) is real, separate work. A flat
@@ -45,16 +45,17 @@ gives for it, at the layer's own `fps`, moved by its frame's offset
 (`Animation.offsetAt`), exactly as the game draws it. With Loop off,
 playing stops once the animation is finished (`Animation.isFinished`).
 Clicking a thumbnail moves the clock to that frame of that layer.
+
 -}
 
+import AltMath.Vector2 exposing (Vec2)
 import Browser
 import Browser.Events
-import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Engine.Animation as Animation exposing (Animation, Content(..), Costume, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
-import Html exposing (Html, div, option, optgroup, select, text)
+import Html exposing (Html, div, optgroup, option, select, text)
 import Html.Attributes exposing (attribute, checked, selected, style, type_, value)
 import Html.Events exposing (onCheck, onClick, onInput, preventDefaultOn)
 import Http
@@ -73,7 +74,7 @@ defaultAnimationName =
     "stand_front"
 
 
-{-| The two layers rendered in the *composited* preview — see this
+{-| The two layers rendered in the _composited_ preview — see this
 module's own doc for why.
 -}
 bodyLayerName : String
@@ -128,7 +129,7 @@ main =
 name (e.g. `"DeloresAnimation.json"`) in `localStorage`, keyed on the
 host page's own JS -- see `animation-studio.html`, and `SceneStudio`'s
 own `saveLastSceneFileName` (this tool's port mirrors it exactly, down
-to the reasoning: only the *name* is persisted, looked up fresh under
+to the reasoning: only the _name_ is persisted, looked up fresh under
 `Costumes/` on the next startup, not an arbitrary dropped file from
 elsewhere on disk).
 -}
@@ -152,6 +153,7 @@ type alias Model =
     { costume : Load Costume
     , spriteSheet : Load SpriteSheet
     , selectedAnimationName : String
+
     {- How far into the selected animation the preview is, in
        milliseconds: its clock (see this module's own doc).
     -}
@@ -217,7 +219,7 @@ init lastAnimationFileName =
             ( model, Cmd.none )
 
 
-{-| Fetches the spritesheet a *decoded* costume names (`Costume.sheet`) --
+{-| Fetches the spritesheet a _decoded_ costume names (`Costume.sheet`) --
 the same URL shape `init` used to build for the one fixed costume it loaded,
 just triggered once a costume is actually known instead of unconditionally at
 startup.
@@ -347,9 +349,9 @@ subscriptions model =
 {-| Spacebar toggles Play/Stop, the conventional shortcut for this kind
 of control (media players etc.) -- guarded so it doesn't fire when an
 `<input>`/`<select>`/`<button>` already has keyboard focus, since space
-is *also* each of those elements' own native "activate me" key.
+is _also_ each of those elements' own native "activate me" key.
 Without the guard: pressing space to tick the Loop checkbox would
-silently *also* toggle playback, and pressing space right after
+silently _also_ toggle playback, and pressing space right after
 clicking the Play/Stop button itself (which focuses it) would
 double-toggle -- once from the browser's own native
 space-activates-the-focused-button behavior, once again from this
@@ -865,7 +867,7 @@ viewLayer imageUrl geometry moved =
 
 {-| One line of at-a-glance facts about the picked animation, right above
 the layer list: its own `fps` (only shown when the data actually sets
-one — this is about what the animation *declares*, not the default it
+one — this is about what the animation _declares_, not the default it
 plays at without one), and `longestLayerFrameCount`.
 -}
 viewAnimationInfo : Model -> Html msg
@@ -898,7 +900,7 @@ animationInfoText animation =
         |> String.join "  ·  "
 
 
-{-| How many frames the *longest* layer of an animation has — layers
+{-| How many frames the _longest_ layer of an animation has — layers
 commonly differ.
 -}
 longestLayerFrameCount : Animation -> Int
@@ -966,7 +968,7 @@ viewLayerRow sheet currentIndex layer =
 regardless of the real frame's own (varying) native size. Unlike
 `viewLayer`, this ignores `offset`/`sourceSize` entirely — a thumbnail's
 job is "what does this frame look like," not "where does it align to
-its siblings" — and scales from its own *center* (CSS's own default
+its siblings" — and scales from its own _center_ (CSS's own default
 `transform-origin`), not `viewCharacter`'s "top left", since here the
 one frame being shown is already centered by the flex row around it;
 centered scaling keeps it centered, corner-scaling wouldn't.
@@ -977,6 +979,7 @@ affordance — clicking moves the preview's clock to this frame
 (`PickedFrame`), so the next `Play` press continues from exactly there. The button's native chrome (background/border/font) is reset via
 inline styles the same way every other element here is styled, so it
 looks identical to the plain `div` this used to be.
+
 -}
 viewThumbnail : SpriteSheet -> Bool -> Msg -> String -> Html Msg
 viewThumbnail sheet isCurrent picked frameName =

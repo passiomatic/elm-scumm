@@ -18,8 +18,8 @@ these needs `Engine.Natives.Sound.natives` in its world.
 
 **Keep this in sync by hand** if one of those files changes its code
 (not its comments).
--}
 
+-}
 
 import AltMath.Vector2 exposing (vec2)
 import Dict

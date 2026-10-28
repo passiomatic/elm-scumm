@@ -5,7 +5,7 @@ module Engine.Conversation exposing
     )
 
 {-| The game's conversations (`Game.conversations`): the compiled yacks
-(`Engine.Yack`), the one running, and the `[once]` flags, with the
+(`Engine.Yack.Script`), the one running, and the `[once]` flags, with the
 runtime that plays them, DeloresDev's `startYack`/`endYack`/`yackChoice`
 (`design/Yack.md`, "The runtime"). `Engine.Natives.Yack` gives scripts
 `Yack.start` and `Yack.stop`; `Main` runs the conversation every frame
@@ -33,7 +33,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Motor as Motor
-import Engine.Yack as Yack exposing (Once(..), Statement, Yack)
+import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
 import List.Extra
 import Set exposing (Set)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
@@ -111,7 +111,7 @@ type alias Choice =
 
 {-| A `[once]` or `[showonce]` flag that's set: the yack's name, the name
 of the actor it's set for (the player's side), and where the statement
-is: its label and its position there (`Engine.Yack.Statement`), so
+is: its label and its position there (`Engine.Yack.Script.Statement`), so
 editing a yack only moves the flags of the label edited.
 -}
 type alias OnceKey =
@@ -427,7 +427,7 @@ step host dt conversation world =
 
             else
                 case Array.get conversation.next conversation.yack.statements |> Maybe.map (\statement -> ( statement, statement.command )) of
-                    Just ( statement, Yack.Say line ) ->
+                    Just ( statement, Script.Say line ) ->
                         case speak host statement line world of
                             Ok spoken ->
                                 Continue { conversation | next = conversation.next + 1, waiting = Ready } spoken
@@ -465,7 +465,7 @@ runStatement host conversation statement world =
 
         Ok ( False, checked ) ->
             case statement.command of
-                Yack.If jump ->
+                Script.If jump ->
                     Continue { conversation | next = jump.otherwise } checked
 
                 _ ->
@@ -473,7 +473,7 @@ runStatement host conversation statement world =
 
         Ok ( True, checked ) ->
             case ( statement.command, conversation.menu ) of
-                ( Yack.Choice choice, shown ) ->
+                ( Script.Choice choice, shown ) ->
                     if List.any (\other -> other.slot == choice.slot) shown then
                         -- Each slot shows its first choice.
                         Continue { conversation | next = conversation.next + 1 } checked
@@ -484,17 +484,17 @@ runStatement host conversation statement world =
                                 Continue
                                     { conversation
                                         | next = conversation.next + 1
-                                        , menu = shown ++ [ { slot = choice.slot, text = text, target = Yack.labelIndex conversation.yack choice.target, statement = conversation.next } ]
+                                        , menu = shown ++ [ { slot = choice.slot, text = text, target = Script.labelIndex conversation.yack choice.target, statement = conversation.next } ]
                                     }
                                     called
 
                             Err message ->
                                 Stop (fail host conversation message checked)
 
-                ( Yack.If _, _ ) ->
+                ( Script.If _, _ ) ->
                     runCommand host conversation statement statement.command (spendOnce host conversation statement checked)
 
-                ( Yack.Else _, _ ) ->
+                ( Script.Else _, _ ) ->
                     runCommand host conversation statement statement.command checked
 
                 ( _, _ :: _ ) ->
@@ -507,29 +507,29 @@ runStatement host conversation statement world =
 {-| Runs a statement that isn't a choice, once it has passed: with no
 menu being built, or an `if` or an `else`.
 -}
-runCommand : Host game -> Conversation -> Statement Value -> Yack.Command Value -> World game -> Step game
+runCommand : Host game -> Conversation -> Statement Value -> Script.Command Value -> World game -> Step game
 runCommand host conversation statement command world =
     let
         next =
             conversation.next + 1
     in
     case command of
-        Yack.Label _ ->
+        Script.Label _ ->
             Continue { conversation | next = next } world
 
-        Yack.Say _ ->
+        Script.Say _ ->
             Continue { conversation | waiting = Silence } world
 
-        Yack.Goto target ->
-            Continue { conversation | next = Yack.labelIndex conversation.yack target } world
+        Script.Goto target ->
+            Continue { conversation | next = Script.labelIndex conversation.yack target } world
 
-        Yack.Parrot on ->
+        Script.Parrot on ->
             Continue { conversation | next = next, parrot = on } world
 
-        Yack.Choice _ ->
+        Script.Choice _ ->
             Continue { conversation | next = next } world
 
-        Yack.Code code ->
+        Script.Code code ->
             -- It doesn't wait for earlier speech: DeloresDev starts code
             -- while a line is still playing (`design/Yack.md`, section 6).
             case Zak.startThread Engine.yackThreadsOwner code [] world of
@@ -539,10 +539,10 @@ runCommand host conversation statement command world =
                 Err error ->
                     Stop (fail host conversation (zakMessage error) world)
 
-        Yack.Pause seconds ->
+        Script.Pause seconds ->
             Stop (save host { conversation | next = next, waiting = Pause seconds } world)
 
-        Yack.WaitFor actor ->
+        Script.WaitFor actor ->
             case Zak.call actor [] world of
                 Ok ( value, called ) ->
                     case Engine.actorId called value of
@@ -555,10 +555,10 @@ runCommand host conversation statement command world =
                 Err error ->
                     Stop (fail host conversation (zakMessage error) world)
 
-        Yack.If _ ->
+        Script.If _ ->
             Continue { conversation | next = next } world
 
-        Yack.Else jump ->
+        Script.Else jump ->
             Continue { conversation | next = jump.endif } world
 
 

@@ -78,6 +78,7 @@ with `sourceSize` exactly equal to `frame`'s own width/height there too —
 the same "draw `frame` at `offset` inside `sourceSize`" recipe already
 gives the right (identity) answer, which is why `trimmed` itself doesn't
 need decoding at all.
+
 -}
 type alias FrameGeometry =
     { frame : Rect

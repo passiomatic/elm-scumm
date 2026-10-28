@@ -49,7 +49,7 @@ edge, mirroring a real, confirmed shape in `Diner.json` (`walkbox1`'s
 `(3,127)-(466,127)` edge is also `walkbox4`'s own top edge, the whole
 width of the scene). A direct line crossing between them, away from
 either box's own corner vertices, is a real regression case: naively
-blocking on *any* walkbox edge crossing (rather than checking whether
+blocking on _any_ walkbox edge crossing (rather than checking whether
 what's just past the crossing is still walkable) would treat this shared
 seam as a wall, forcing an unnecessary detour out to a distant shared
 corner instead of a direct line straight across.

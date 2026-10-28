@@ -5,8 +5,8 @@ import Engine
 import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
 import Engine.Scene as Scene
 import Expect
 import List.Zipper as Zipper

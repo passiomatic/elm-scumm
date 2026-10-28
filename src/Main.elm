@@ -12,15 +12,17 @@ import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Camera as Camera exposing (Camera)
+import Engine.Conversation as Conversation
+import Engine.Cutscene as Cutscene
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Cutscene as CutsceneNatives
+import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
-import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
 import Engine.Scene as Scene exposing (Scene)
@@ -28,8 +30,6 @@ import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Trigger as Trigger exposing (Triggers)
-import Engine.Conversation as Conversation
-import Engine.Cutscene as Cutscene
 import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
@@ -38,7 +38,7 @@ import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
-import Engine.Yack as Yack
+import Engine.Yack.Compiler as Compiler
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events as Events
@@ -367,6 +367,7 @@ scripted actors like Delores/Coroner -- see `Actor.define`,
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
 at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
 (`design/Save Games.md`).
+
 -}
 type alias LoadingModel =
     { loaded : Int
@@ -546,7 +547,7 @@ type Msg
     | LinesSkipped
 
 
-{-| Every console line goes out as *one* ordered list per call, not
+{-| Every console line goes out as _one_ ordered list per call, not
 one call per entry: `Cmd.batch` doesn't promise same-order dispatch for
 independently-mapped port calls, and in a real browser one-call-per-entry
 came back in reverse order. `game.html` subscribes and iterates the list
@@ -774,9 +775,10 @@ entering an object and only moves it after: same text, simpler state.
 
 Read-only by construction: the `World` the call returns is dropped, apart
 from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
-code still reaches the console. An error is logged on *every* mouse move, deliberately not
+code still reaches the console. An error is logged on _every_ mouse move, deliberately not
 deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
 state to live with quietly.
+
 -}
 createHoverText : Maybe Value -> Vec2 -> PlayingModel -> PlayingModel
 createHoverText hovered position model =
@@ -1404,13 +1406,13 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                             { g
                                                 | actors = allObjectActors
                                                 , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
-                                , soundTable =
-                                    case loading.soundAssets.table of
-                                        Assets.Loaded table ->
-                                            Just table
+                                                , soundTable =
+                                                    case loading.soundAssets.table of
+                                                        Assets.Loaded table ->
+                                                            Just table
 
-                                        _ ->
-                                            Nothing
+                                                        _ ->
+                                                            Nothing
                                                 , lastFrameTime = time
                                             }
                                         )
@@ -1456,7 +1458,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                     "Yacks/"
                                         ++ name
                                         ++ ".yack:\n\n"
-                                        ++ String.join "\n\n" (List.map (Yack.errorToString (Dict.get name yackTexts |> Maybe.withDefault "")) errors)
+                                        ++ String.join "\n\n" (List.map (Compiler.errorToString (Dict.get name yackTexts |> Maybe.withDefault "")) errors)
                     in
                     logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
 
@@ -1776,7 +1778,6 @@ pressed event model =
                         let
                             chosen =
                                 cancelAction closed
-
                         in
                         ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
                         , Cmd.none
@@ -1928,6 +1929,7 @@ sees where the actor is now.
 
 Only the selected actor counts, as in TWP, and only while it's in the
 current scene.
+
 -}
 updateTriggers : PlayingModel -> PlayingModel
 updateTriggers model =
@@ -2024,6 +2026,7 @@ in the per-frame pipe, after the motors and the arrival dispatch.
 Per-thread runtime errors from a bad resume (the thread itself is
 dropped by `Zak.tick`) go to the browser console, via
 `logError`/`withConsoleLogs`.
+
 -}
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
@@ -2067,15 +2070,33 @@ view model =
             playingView model_
 
         Loading loading ->
+            let
+                total =
+                    loadingTotal loading
+            in
             H.main_ []
                 [ H.div [ A.class "loading" ]
-                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt (loadingTotal loading)) ]
+                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt total)
+                    , loadingBar loading.loaded total
+                    ]
                 ]
 
         BootFailed message ->
             H.main_ []
-                [ H.div [ A.class "loading" ] [ H.text message ]
+                [ H.div [ A.class "loading loading--error" ] [ H.text message ]
                 ]
+
+
+{-| The bar under the loading text: filled to `loaded` out of `total`.
+-}
+loadingBar : Int -> Int -> Html msg
+loadingBar loaded total =
+    let
+        percent =
+            100 * toFloat loaded / toFloat (max 1 total) |> min 100
+    in
+    H.div [ A.class "loading__bar" ]
+        [ H.div [ A.class "loading__fill", A.style "width" (String.fromFloat percent ++ "%") ] [] ]
 
 
 {-| Every file the loading screen waits for: `Manifest`'s, plus the
@@ -2133,6 +2154,7 @@ source its kind uses (`Engine.isObject`, the id range):
 `Nothing` for an object with no animations (a hotspot or spot marker) or a
 character whose costume isn't loaded. See `design/Engine
 Implementation.md`'s "Costume" section.
+
 -}
 resolveCostumeAssets : PlayingModel -> SceneAssets -> Actor -> Maybe Actor.CostumeAssets
 resolveCostumeAssets model sceneAssets actor =

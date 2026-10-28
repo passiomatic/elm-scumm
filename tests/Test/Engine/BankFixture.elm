@@ -1,6 +1,5 @@
 module Test.Engine.BankFixture exposing (json)
 
-
 {-| A trimmed-down slice of the real Delores/Bank.json -- 5 real objects
 (wallClock/flyerHolder/bankRope/triggerTest/bankTellerSpot, one of each
 ObjectKind except a second Default, copied verbatim), 1 of the real 5
@@ -16,6 +15,7 @@ describe this trimmed slice instead (5 objects, 2/1/1/1 by kind, 3 objects
 with animations/5 entries total) -- see that describe block's own updated
 wording. Layers/size/scaling stay the real, complete ones (small
 enough not to bother trimming).
+
 -}
 
 

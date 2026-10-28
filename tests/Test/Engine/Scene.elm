@@ -1,19 +1,20 @@
 module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import Codec
 import Color
 import Color.Extra
-import Codec
 import Dict
 import Engine
-import Engine.Game as Game exposing (Game)
-import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives.Sound as SoundNatives
+import Engine.Game as Game exposing (Game)
+import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
@@ -23,6 +24,7 @@ import Engine.Walkbox exposing (Walkbox)
 import Expect
 import Json.Decode
 import Json.Encode
+import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
@@ -31,8 +33,6 @@ import Test.Engine.HostEffects exposing (hostEffects)
 import Time
 import WebGL
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
-import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
 
 
 {-| A scene using every key the scene files have, written exactly as the
@@ -263,7 +263,6 @@ runPrepared prepare source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
-               
 
         state1 =
             DefineHelpersFixture.loadHelpers state0 |> prepare
@@ -1376,7 +1375,6 @@ suite =
                             Zak.run source (Zak.setThreadOwner owner world)
                                 |> Result.map Tuple.second
                                 |> Result.mapError Zak.errorProblem
-
                     in
                     case
                         runWithStateResult

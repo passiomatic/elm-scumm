@@ -2,17 +2,17 @@ module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Engine
-import Engine.Game exposing (Game)
-import Test.Engine.GameState exposing (logged)
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
+import Engine.Game exposing (Game)
+import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState exposing (logged)
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
-import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
 
 
 {-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/
@@ -28,7 +28,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives))
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -66,7 +66,6 @@ suite =
             let
                 world =
                     Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
-                       
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
                                 Zak.run
@@ -88,7 +87,6 @@ suite =
                            )
                         |> Zak.takeEffects
                         |> Tuple.second
-
             in
             [ test "what the function logs before its first wait is in the world, and it waits as a thread of its owner" <|
                 \_ ->

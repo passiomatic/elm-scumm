@@ -151,8 +151,32 @@ body {
 .loading {
     align-self: center;
     justify-self: center;
-    /* color: var(--color-red-light); */
     padding: 2rem;
+    text-align: center;
+}
+
+.loading--error {
+    max-width: 40rem;
+    color: var(--color-red-light);
+    background: rgba(164, 0, 0, 0.15);
+    border: 2px solid var(--color-red-light);
+    border-radius: 0.25rem;
+}
+
+.loading__bar {
+    width: 16rem;
+    height: 0.5rem;
+    margin-top: 0.75rem;
+    background: #555;
+    border-radius: 0.25rem;
+    overflow: hidden;
+}
+
+.loading__fill {
+    height: 100%;
+    background: white;
+    border-radius: 0.25rem;
+    transition: width 0.1s linear;
 }
 
 main{

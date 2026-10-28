@@ -7,6 +7,7 @@ game's JSON files goes through (a room's ambient light, its lights).
 
 Built on `rtfeldman/elm-hex` (byte <-> hex-digit pair) and `Bitwise`
 (extracting each byte from the parsed integer).
+
 -}
 
 import Bitwise

@@ -1,13 +1,13 @@
 module Engine.Walkbox exposing
     ( Walkbox
+    , clampToWalkable
+    , closestPointOnSegment
     , codec
     , contains
     , containsAny
     , containsAnyStrictly
-    , clampToWalkable
-    , enabled
     , edges
-    , closestPointOnSegment
+    , enabled
     )
 
 {-| A scene's walkable-floor polygons -- the geometry `design/Room
@@ -28,6 +28,7 @@ ported from TWP where TWP has it (`Walkbox::contains`,
 `Polygon2d` for `containsStrictly`, but building a `Polygon2d` on every
 test was most of the cost of a walk on MainStreet, which pathfinding runs
 thousands of times.
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -75,6 +76,7 @@ The crossing test from TWP's `Walkbox::contains` (`room.cpp`), without its
 on-edge check (`isOnEdge`, which `contains` adds): `point` is inside when
 a ray from it crosses the polygon's edges an odd number of times
 (`rayCrosses`).
+
 -}
 containsStrictly : Vec2 -> Walkbox -> Bool
 containsStrictly point walkbox =
@@ -137,7 +139,7 @@ edgeEpsilon =
     2
 
 
-{-| Is `point` inside *any* of the given walkboxes. `Engine.Pathfinding`
+{-| Is `point` inside _any_ of the given walkboxes. `Engine.Pathfinding`
 passes it one region's walkboxes (the ones connected to the actor's start,
 its stand-in for `engines/twp`'s polygon union), so "walkable" means
 walkable for that actor.

@@ -1,4 +1,4 @@
-module Engine.Natives.Shared exposing (actorArg, sceneArg, gameActor, gameScene)
+module Engine.Natives.Shared exposing (actorArg, gameActor, gameScene, sceneArg)
 
 {-| What every native shares, as TWP's `squtil.h` is for its
 `actorlib.cpp`, `roomlib.cpp` and the rest (`sqactor`, `sqroom`).

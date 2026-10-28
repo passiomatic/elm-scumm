@@ -11,7 +11,7 @@ import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
-import Engine.Yack as Yack
+import Engine.Yack.Compiler as Compiler
 import Expect
 import Set
 import Test exposing (Test, describe, test)
@@ -56,14 +56,14 @@ worldWith source script =
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
                 |> run "Actor.define(\"Delores\", {})\nActor.define(\"Sandy\", {})"
     in
-    case Yack.parse "Test" source |> Result.andThen (\yack -> Yack.compile yack initial) of
+    case Compiler.parse "Test" source |> Result.andThen (\yack -> Compiler.compile yack initial) of
         Ok ( yack, compiled ) ->
             compiled
                 |> Zak.updateGame (\game -> { game | conversations = Conversation.init (Dict.singleton "Test" yack) })
                 |> run script
 
         Err yackErrors ->
-            Debug.todo (String.join "\n" (List.map (Yack.errorToString source) yackErrors))
+            Debug.todo (String.join "\n" (List.map (Compiler.errorToString source) yackErrors))
 
 
 run : String -> World Game -> World Game

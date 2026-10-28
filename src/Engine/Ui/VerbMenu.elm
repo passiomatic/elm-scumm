@@ -16,6 +16,7 @@ space, so its menu settings (`Settings.dinky:41-52`) apply as they are.
 
 The rows are HTML text, which Elm can't measure, so every row is hit-tested
 across one fixed `width` rather than its own label's width.
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -93,6 +94,7 @@ opens nothing when an object has no verbs.
 One deliberate fix: the real clamp treats the first row as the menu's
 center, so a long menu can still run off the bottom; this clamps the
 rows' own box.
+
 -}
 open : Float -> Float -> Value -> List Entry -> Vec2 -> Maybe VerbMenu
 open screenWidth screenHeight target entries clickPoint =

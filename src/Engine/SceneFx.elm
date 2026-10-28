@@ -86,6 +86,7 @@ fading to clear (the camera's shot, `Items.zak`). The docs only say it
 `Covering Fade` is a flat-color translucency ramp, not a cross-fade
 between two rendered frames, as DeloresDev's `overlayColorTo` is (TWP's
 `roomFade` cross-fades; this engine has no render pipeline for that).
+
 -}
 type SceneFx
     = Covering Cover Ramp

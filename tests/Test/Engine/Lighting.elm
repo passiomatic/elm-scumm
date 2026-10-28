@@ -10,8 +10,8 @@ import Color exposing (Color)
 import Color.Extra
 import Engine
 import Engine.Actor as Actor
-import Engine.Rect exposing (Rect)
 import Engine.Lighting as Lighting exposing (Light, Lighting)
+import Engine.Rect exposing (Rect)
 import Expect
 import Test exposing (Test, describe, test)
 import Time exposing (Posix)

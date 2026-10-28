@@ -3,45 +3,45 @@ module Engine.Actor exposing
     , CostumeAssets
     , Place
     , UsePlace(..)
-    , actorsInScene
     , absAnchor
-    , approach
     , absHotspot
     , actorZOrder
+    , actorsInScene
+    , approach
     , costumeName
     , findAt
     , get
+    , isAnimating
     , isCloseTo
     , make
     , objectActors
+    , objectAnimations
     , objectZOrder
     , placeIntoScene
     , renderScale
     , resolveAnimation
     , resolveUsePlace
     , runEnter
-    , talkColor
-    , setDirection
+    , setAnimation
     , setAnimationRemap
+    , setCostume
+    , setDirection
     , setFacingLock
     , setFastWalk
     , setHotspot
-    , setInteractive
-    , setVisible
-    , setLayerVisible
     , setIgnoresWalkboxes
-    , settleIfFinished
-    , isAnimating
-    , setCostume
-    , objectAnimations
-    , setAnimation
+    , setInteractive
+    , setLayerVisible
     , setPosition
     , setScene
     , setState
-    , stateWarning
     , setUsePlace
+    , setVisible
     , setZakBehavior
+    , settleIfFinished
     , shownDirection
+    , stateWarning
+    , talkColor
     , toEntity
     , triggersReached
     , visibleLayers
@@ -56,6 +56,7 @@ is and how it's drawn (`toEntity`), and the actors in a scene
 (`actorsInScene`). Its `Actor.*` natives are `Engine.Natives.Actor`'s.
 
 The ids it's keyed by are `Engine`'s.
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -81,6 +82,7 @@ import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
+
 
 
 -- CONSTANTS
@@ -137,6 +139,7 @@ talkingHeads =
 mouthBeatMs : Int
 mouthBeatMs =
     110
+
 
 
 -- TYPES
@@ -419,6 +422,7 @@ scene and don't enter, and an actor with no Zak table changes nothing.
 `Scene.enter_from` calls it for each character in the scene it enters,
 `Actor.place_at` for one put into the current scene from elsewhere. An
 error is logged, and the world is left as it was.
+
 -}
 runEnter : SceneId -> Actor -> World game -> World game
 runEnter sceneId actor world =
@@ -450,6 +454,7 @@ non-interactive, as in DeloresDev and TWP ("Once an object is set to
 GONE, if you want to make it visible and touchable again, you have to
 set both", `engines/twp/objlib.cpp`). One-way: another state doesn't
 make it interactive again, `Actor.set_interactive` does.
+
 -}
 setState : String -> Playback -> Actor -> Actor
 setState state playback actor =
@@ -529,6 +534,7 @@ own pre-anchor behavior).
 Going into a different scene clears `offset` and stops any slide of it,
 as TWP's `Object::setRoom` does (`stopObjectMotors`); placing it again in
 the same scene keeps both.
+
 -}
 placeIntoScene : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
 placeIntoScene sourceSize position direction sceneId actor =
@@ -549,7 +555,7 @@ the gap where Diner's 49 scene objects (hot dogs, cash register, doors,
 walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
 but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
 sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
-in the game *before* the boot scripts run, `define_scene` attaches each
+in the game _before_ the boot scripts run, `define_scene` attaches each
 `define_object` it holds to its object by id (`Scene.define`,
 `Engine.Natives.Scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
@@ -558,6 +564,7 @@ Allocates the objects' ids: `nextId` onward, in file order, returning the
 next free id so the caller can number every scene's objects in one run
 (from `Engine.firstObjectId`, as TWP's `newObjId`). Names repeat across
 scenes (`star1`, `streetLight1`, ...); ids don't.
+
 -}
 objectActors : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
 objectActors nextId scene =
@@ -597,8 +604,8 @@ objectZOrder zOrder =
 own actor default, confirmed against `engines/twp` (the real TWP/Delores
 source): no separate actor-vs-object z-order scheme exists there at all,
 one shared field (`Node::setZSort`, `scenegraph.h:97-98`), static objects
-authored from scene JSON, actors defaulting to *"a sort order of their Y
-position"* (`objectSort`'s own doc comment, `objlib.cpp:810-823`).
+authored from scene JSON, actors defaulting to _"a sort order of their Y
+position"_ (`objectSort`'s own doc comment, `objlib.cpp:810-823`).
 
 Reuses `objectZOrder`'s own formula/offset unchanged, rather than
 inventing a second one -- an actor's Y is turned into a "virtual"
@@ -625,6 +632,7 @@ be anchor-resolved (`absAnchor`'s "feet" point, not the raw sprite-center
 `actor.position`) -- the same Y source `Engine.Scene.scaleAt`'s own
 scene-driven scale curve already uses, for the same reason (a real,
 non-trivial difference for the default anchor, at the feet).
+
 -}
 actorZOrder : Float -> Float -> Int
 actorZOrder sceneHeight y =
@@ -644,11 +652,11 @@ confirmed dead reads for any actor whose resolved costume has no
 `anchor` a no-op regardless (see `anchorOffset`'s own doc), and there's
 no rig-layer walk/direction pose to select for a flat animation either.
 
-Fields that matter to the *logic* layer are mapped: `position`, `hotspot`
+Fields that matter to the _logic_ layer are mapped: `position`, `hotspot`
 (from `object.hotspot`, `Rect.zero` when absent), `interactive`
 (from `object.kind` -- see below), `usePlace` (a `Relative` one, from
 `object.usePosition`/`.useDirection`, where a click walks to), and
-`zOrder` (from `object.zOrder`, scaled through `objectZOrder` -- the one field that *is* now about
+`zOrder` (from `object.zOrder`, scaled through `objectZOrder` -- the one field that _is_ now about
 rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
 to read a zOrder off).
 
@@ -670,6 +678,7 @@ the values this function needs, no `sceneHeight` parameter required
 anymore (see this feature's own plan doc, "Normalize Y-coordinates at
 the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
 own matching update).
+
 -}
 objectActor : ActorId -> SceneId -> ObjectEntry -> Actor
 objectActor id sceneId object =
@@ -700,11 +709,11 @@ absHotspot actor =
 {-| `actor.anchor` is a normalized 0..1 ratio, not a pixel offset -- see
 `Engine.Actor`'s own field doc. Resolved against `sourceSize` (the
 costume's own pixel dimensions, uniform across every frame of a given
-costume -- confirmed against real `SpriteSheets/Delores.json`), *not*
+costume -- confirmed against real `SpriteSheets/Delores.json`), _not_
 against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered frame
 on `actor.position`, so the offset from that center to the ratio point is
 `sourceSize * anchor - sourceSize / 2` -- e.g. `defaultAnchor` on a 64x100
-costume works out to `(0, 45)`, the feet 45px *below* `position` in this
+costume works out to `(0, 45)`, the feet 45px _below_ `position` in this
 engine's Y-down scene space. Written that way round rather than as
 `sourceSize * (anchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
 and would put the feet at `44.99999999999999`. `vec2 0 0`
@@ -785,6 +794,7 @@ setFacingLock lock actor =
 shownDirection : Actor -> Direction
 shownDirection actor =
     Maybe.withDefault actor.direction actor.facingLock
+
 
 
 -- COSTUME
@@ -994,6 +1004,7 @@ Every other layer only ever depends on `hiddenLayers`.
 Pure and `SpriteSheet`/WebGL-free on purpose, unlike `toEntity`
 itself -- direct unit tests can hand this hand-built layers and an
 `Actor` without needing a real texture/sprite sheet at all.
+
 -}
 visibleLayers : Posix -> Actor -> List Layer -> List ( Int, Layer )
 visibleLayers time actor layers =
@@ -1072,6 +1083,7 @@ when the name doesn't resolve to one of its animations.
 around: the actor's anchor in the scene (`absAnchor`, its feet), not
 `actor.position`, the sprite's own center, or a scaled actor's feet
 visibly detach from the ground (see `Engine.Sprite.toEntity`).
+
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
 toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor actor =
@@ -1113,6 +1125,7 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor ac
                 |> Maybe.withDefault []
 
 
+
 -- QUERY/GET
 
 
@@ -1131,6 +1144,7 @@ follow the scene JSON's order.
 Hotspots genuinely overlap in real scenes (Diner's `hotDog1` over
 `fireballsObject`, Bank's `bankKey` over `bankKeyHolder`), so the order
 matters.
+
 -}
 findAt : Maybe ActorId -> Vec2 -> List Actor -> Maybe Actor
 findAt currentActorId point actors =
@@ -1181,6 +1195,7 @@ walk moves.
 Already at the (possibly walkbox-clamped) target, there's no walk to
 make: any walk under way stops, and the actor turns to `facing`, if any,
 right away. Otherwise it turns to `facing` once the walk ends.
+
 -}
 walkTo : Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
 walkTo sourceSize regions target facing actor =
@@ -1214,8 +1229,9 @@ walkTo sourceSize regions target facing actor =
     walker goes to its feet and keeps its own facing.
 
 One deliberate difference: TWP stops short sideways but, by the sign of
-its y offset, goes 15 px *past* the character when approaching from
+its y offset, goes 15 px _past_ the character when approaching from
 above or below. Here it stops short on both axes.
+
 -}
 approach : Vec2 -> Vec2 -> Actor -> { position : Vec2, facing : Maybe Direction }
 approach walkerFeet targetSize target =
@@ -1284,6 +1300,7 @@ Where `walk_to` takes an actor to an object, where `place_at` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
 coming through it, and what `Actor.use_position` reads
 (`Engine.Natives.Actor`).
+
 -}
 resolveUsePlace : Vec2 -> Actor -> Place
 resolveUsePlace targetSize target =

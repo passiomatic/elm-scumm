@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, silence, skipLines, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
+module Engine.Game exposing (Game, Input(..), actor, actorSize, conversationHost, cutsceneHost, init, input, isInputOff, sceneOf, silence, skipLines, updateActor)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World

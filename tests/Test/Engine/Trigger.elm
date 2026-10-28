@@ -7,6 +7,7 @@ trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`).
 
 The scene is a small stand-in for MainStreet, with the object ids
 `DefineHelpersFixture.testGame` gives it, and the player in it:
+
   - `fireHydrantTrigger` (3200): a trigger with `trigger_enter`;
   - `gasOffTrigger` (3201): a trigger with `trigger_leave`;
   - `cricketsArea1` (3202): a trigger with no code;
@@ -14,6 +15,7 @@ The scene is a small stand-in for MainStreet, with the object ids
     `trigger_enter`.
 
 Each zone is 20 x 20 px around its object's position.
+
 -}
 
 import AltMath.Vector2 exposing (Vec2, vec2)
@@ -21,20 +23,20 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Game exposing (Game)
+import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
+import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
 import Expect
+import List.Zipper as Zipper
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines)
 import Zak exposing (Problem(..), Value(..), World)
-import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
-import Engine.Natives.Sound as SoundNatives
-import Engine.Sound as Sound
-import List.Zipper as Zipper
 
 
 setupSource : String
@@ -77,7 +79,6 @@ world =
     let
         loaded =
             Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
-               
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId
     in

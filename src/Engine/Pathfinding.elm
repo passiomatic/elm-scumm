@@ -2,11 +2,11 @@ module Engine.Pathfinding exposing (Region, findPath, regions)
 
 {-| Walkbox-constrained pathfinding -- a visibility graph over a scene's
 walkboxes (`Engine.Walkbox`), searched via a small, self-contained
-weighted A* (below, `findPath`'s own private `search`/`relax`/
+weighted A\* (below, `findPath`'s own private `search`/`relax`/
 `cheapestOpen`/`reconstructPath`). Replaces `src/Pathfinding.elm` (deleted
 alongside its own never-wired fixture, `src/WalkAreas.elm`) -- that file
 only ever extracted concave vertices, had no edge/visibility logic and no
-A* call, and was never imported by anything.
+A\* call, and was never imported by anything.
 
 **An actor stays inside her own region.** `engines/twp` first merges a
 scene's walkboxes with a polygon union (Clipper, `room.cpp`), so walkboxes
@@ -32,13 +32,13 @@ every walk took about 300 ms on MainStreet's 166 points
 **The graph is `elm-community/graph`'s** (`Graph Vec2 Float`: a node per
 point, an edge per pair of points that see each other, labeled with the
 distance). It has no weighted search, only breadth- and depth-first
-traversals, so the A* below stays.
+traversals, so the A\* below stays.
 
 **Not `krisajenkins/elm-astar` (tried first, then dropped -- a real bug
 found and root-caused, not a style preference)**: that package's own
 `AStar.Generalised.astar` computes a node's accumulated path cost as
 `reconstructPath cameFrom neighbor |> Array.length |> toFloat` --
-literally a hop *count*, never actually calling the real cost function it
+literally a hop _count_, never actually calling the real cost function it
 takes as a parameter for that purpose (only used once, as the heuristic,
 in `cheapestOpen`). Fine for its own advertised use case (a uniform-cost
 grid, where hop count and real distance are proportional), silently wrong
@@ -71,11 +71,12 @@ near-zero denominator/numerator; a `0.5`-unit positional epsilon so a
 "snapped" shared vertex between two adjacent walkboxes doesn't spuriously
 block its own edge) that a generic library call wouldn't reproduce.
 Ported with the same two tolerances, same shape: both endpoints must be
-inside *some* walkbox (`Walkbox.containsAny`), the segment's own midpoint
+inside _some_ walkbox (`Walkbox.containsAny`), the segment's own midpoint
 too, and no walkbox edge may block it (crossed, and neither endpoint
 within the positional epsilon of that edge -- TWP's own comment: "a
 'snapped' endpoint is just a little over the line due to rounding
 errors").
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -115,6 +116,7 @@ TWP returns an empty path: never a straight line through a wall.
 The returned list never includes `start` itself (only the legs still left
 to walk, ending at the -- possibly clamped -- `end`) -- `[]` means "already
 there," not "walk nowhere."
+
 -}
 findPath : List Region -> Vec2 -> Vec2 -> List Vec2
 findPath sceneRegions start end =
@@ -195,6 +197,7 @@ The regions are the connected components of a graph of the walkboxes,
 with an edge both ways between two that connect (`connected`), found with
 a depth-first forest. They come in the scene's order, each starting from
 its first walkbox.
+
 -}
 regions : List Walkbox -> List Region
 regions walkboxes =
@@ -358,14 +361,14 @@ inLineOfSight walkboxes start to =
 
 {-| **Real, necessary departure from TWP's own `inLineOfSight`.** TWP tests
 crossings against a real, merged polygon (`Clipper`-unioned first), so
-*any* edge crossing genuinely means leaving the walkable region -- there
+_any_ edge crossing genuinely means leaving the walkable region -- there
 are no "internal seam" edges left once separate walkboxes are unioned
 into one shape. This module deliberately skips that union (see this
-module's own doc), which means two *separate* walkboxes that happen to
+module's own doc), which means two _separate_ walkboxes that happen to
 share a real boundary (confirmed against `Diner.json`: `walkbox1`'s own
-`(3,127)-(466,127)` edge is *also* `walkbox4`'s own top edge, the whole
+`(3,127)-(466,127)` edge is _also_ `walkbox4`'s own top edge, the whole
 width of the scene) still carry that shared edge as one of their own real
-edges each -- naively blocking on *any* crossing would treat crossing
+edges each -- naively blocking on _any_ crossing would treat crossing
 from one walkable box straight into its immediate walkable neighbor as
 if it left the walkable region entirely. Confirmed as a real, live bug
 this way: a click routed all the way through a far corner vertex instead
@@ -374,12 +377,13 @@ vertex near the direct line had its own straight shot to the target
 blocked by this exact edge.
 
 The fix: a crossing only really blocks if stepping a little further past
-it, continuing in the same direction, lands *outside every walkbox* --
+it, continuing in the same direction, lands _outside every walkbox_ --
 i.e. the crossing is a genuine boundary of the walkable union, not an
 internal seam between two walkboxes that are both walkable. `losEpsilon`
 covers the "snapped shared vertex" case exactly like TWP's own version
 (no need to walk past a crossing that's already right at `start`/`to`
 themselves).
+
 -}
 edgeBlocks : List Walkbox -> Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
 edgeBlocks walkboxes start to ( v1, v2 ) =
@@ -473,7 +477,7 @@ type alias SearchModel comparable =
     }
 
 
-{-| Textbook A*: repeatedly expand the open node with the lowest `gScore +
+{-| Textbook A\_: repeatedly expand the open node with the lowest `gScore +
 heuristic` (`cheapestOpen`), relaxing every neighbor's own `gScore`
 against the real edge cost to reach it (`relax`) -- not TWP's own, nor
 `elm-astar`'s, just the standard algorithm, since neither of those was the
@@ -481,7 +485,7 @@ part that needed porting or replacing here. `neighbors` gives each node's
 neighbors with the cost of the edge to them (the graph's distance
 labels); `heuristic` is the straight-line distance to the goal, which
 never overestimates the true shortest remaining distance through the
-graph, the one condition A*'s own optimality guarantee actually needs.
+graph, the one condition A\_'s own optimality guarantee actually needs.
 -}
 aStarFindPath : (comparable -> List ( comparable, Float )) -> (comparable -> Float) -> comparable -> comparable -> Maybe (List comparable)
 aStarFindPath neighbors heuristic start goal =

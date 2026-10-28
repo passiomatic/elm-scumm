@@ -1,28 +1,28 @@
 module Engine exposing
     ( ActorId
     , SceneId
+    , actionThreadsOwner
     , actorId
     , call
     , callGlobal
+    , cutsceneThreadsOwner
     , firstCharacterId
     , firstObjectId
     , firstSceneId
-    , idValue
-    , isCharacter
-    , isObject
-    , actionThreadsOwner
     , gameThreadsOwner
-    , cutsceneThreadsOwner
     , handler
+    , idValue
     , inputOffThreadsOwner
+    , isCharacter
     , isInputLocked
+    , isObject
+    , queryField
+    , queryGlobal
+    , sceneId
     , sceneThreadsOwner
     , startGlobalThread
     , startHandler
     , startThread
-    , queryGlobal
-    , queryField
-    , sceneId
     , yackThreadsOwner
     )
 
@@ -34,6 +34,7 @@ themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
+
 
 
 -- IDS
@@ -92,6 +93,7 @@ firstSceneId =
     1
 
 
+
 -- THREADS
 
 
@@ -101,6 +103,7 @@ script starts gets the owner of the code that starts it.
 
 The game owns `main()` and whatever lives for the whole game; it's also
 the owner of code run outside any thread, set once at `Zak.init`.
+
 -}
 gameThreadsOwner : Zak.ThreadOwner
 gameThreadsOwner =
@@ -162,6 +165,7 @@ isInputLocked =
     Zak.hasThreads inputOffThreadsOwner
 
 
+
 -- IDS IN ZAK
 
 
@@ -201,6 +205,7 @@ idValue id =
     Number (toFloat id)
 
 
+
 -- CALLING ZAK
 
 
@@ -211,6 +216,7 @@ logs stays in the world, in order, for `Main` to show.
 An error, including a wait outside a thread (a body that waits has to
 wrap itself in `Thread.start`), is logged, and the world is otherwise
 left as it was before the call: `Zak.call`'s `Err` carries no world.
+
 -}
 call : Value -> List Value -> World game -> World game
 call fnValue args world =
@@ -271,6 +277,7 @@ set changes nothing: the game has nothing to do then.
 
 The name is provisional, as are the engine's other ways of calling into
 Zak, until they get one design.
+
 -}
 startHandler : Zak.ThreadOwner -> String -> String -> List Value -> World game -> World game
 startHandler owner tableName fieldName args world =
@@ -304,6 +311,7 @@ for hover, only the logs it queued.
 Callers don't stamp live state first: queries like hover run on every
 mouse move and only read script-owned fields (`name`, `verb_*`,
 `*_desc`), so the stamping would be pure cost.
+
 -}
 queryGlobal : String -> List Value -> World game -> Result String ( Value, World game )
 queryGlobal name args world =

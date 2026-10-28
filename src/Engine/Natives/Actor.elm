@@ -85,6 +85,7 @@ The character is in the game from then on, so whatever the script does to
 it next acts on the game. Delores's `define_actor`
 (`Shared/ActorHelpers.zak`) calls it before anything else it does to the
 character.
+
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =
@@ -444,6 +445,7 @@ as DeloresDev's do.
 
 DeloresDev's optional third argument, a facing, isn't ported: no script
 passes it.
+
 -}
 setUsePosition : List Value -> World Game -> Result Problem ( Value, World Game )
 setUsePosition args world =
@@ -577,6 +579,7 @@ it visible again makes it touchable again if it was before.
 Not ported: TWP's `actorHidden` also stops the camera following the actor
 it hides; no script hides the actor the camera follows. Nor is
 `objectHidden(object)`, the getter form: no script calls it.
+
 -}
 setVisible : List Value -> World Game -> Result Problem ( Value, World Game )
 setVisible args world =
@@ -617,6 +620,7 @@ along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
 (`Shared/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
+
 -}
 setOffset : List Value -> World Game -> Result Problem ( Value, World Game )
 setOffset args world =
@@ -672,6 +676,7 @@ Left out:
 
 The shapes are TWP's (`engines/twp/easing.h`), since DeloresDev's engine
 isn't public: quartic, which `elm-community/easing-functions` has exactly.
+
 -}
 easing : String -> Maybe Easing
 easing name =
@@ -754,6 +759,7 @@ direction with an object either).
 
 A walk to where the actor already stands is still a walk: `is_walking` is
 `true` until it arrives, on the next frame (`Motor.walk`).
+
 -}
 walkTo : List Value -> World Game -> Result Problem ( Value, World Game )
 walkTo args world =
@@ -868,6 +874,7 @@ enters it (`enterIfArriving`).
 The scene is always given. DeloresDev also has `actorAt(actor, spot)`,
 taking the scene from the spot, which hides a scene change in the call; it
 isn't ported.
+
 -}
 placeAt : List Value -> World Game -> Result Problem ( Value, World Game )
 placeAt args world =
@@ -1091,6 +1098,7 @@ actor, and any trigger, armed or not, as in TWP.
 
 Unlike TWP, an actor in another scene than the trigger's, or in none, is
 never in it: positions in two scenes can't be compared.
+
 -}
 inTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
 inTrigger args world =

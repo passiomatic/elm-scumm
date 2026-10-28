@@ -136,8 +136,8 @@ import Color exposing (Color)
 import Color.Extra
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Rect as Rect exposing (Rect)
 import Engine.Lighting exposing (Light)
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
@@ -156,9 +156,11 @@ import Svg
 import Svg.Attributes as SvgAttr
 import Task
 
+
 defultHotspot : Rect
 defultHotspot =
     Rect -20 -20 40 40
+
 
 {-| No real camera yet — see this module's own doc for why this is a
 fixed `0` rather than missing entirely.
@@ -1540,7 +1542,6 @@ selectedObject model =
             Nothing
 
 
-
 freshSceneObject : Scene -> ObjectEntry
 freshSceneObject scene =
     let
@@ -1923,6 +1924,7 @@ the scene underneath), z-indexed above every layer/object (`zIndexFor`'s
 own scheme tops out at `10002`) but below the selection markers'
 `999999` -- a marker's own deliberately bright, fixed color is meant to
 stay legible against the scene's tint, not be darkened by it too.
+
 -}
 viewAmbientLightOverlay : Scene -> Html msg
 viewAmbientLightOverlay scene =
@@ -1954,6 +1956,7 @@ scene pixels like every other marker here; the clipping rect is relative
 to the light's position, like an object's hotspot to the object's. Sits
 above the ambient overlay (so it isn't tinted) and below the selected
 object's markers.
+
 -}
 viewLightsOverlay : Scene -> Html msg
 viewLightsOverlay scene =

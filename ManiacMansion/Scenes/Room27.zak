@@ -1,0 +1,253 @@
+# ----------------------------------------------------------------------------
+#
+#  Room27: the pantry. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room27.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the door back to the dining
+#  room (Room26) and the locked back door to the pool; what's on the
+#  shelves, which can go back: the tentacle chow, the canned goods, the
+#  fruit drinks and the glass jar; the bottle of developer, which spills
+#  through the grate.
+#
+#  Not ported:
+#    - Where the back door leads, and the silver key that unlocks it
+#      (item 2): Room28 and the basement (Room31) aren't ported. It stays
+#      locked.
+#    - Putting back a jar of water, developer or pool water (items 39,
+#      40, 56, the jar object's other states): those items aren't ported.
+#    - The flag the first visit sets (flag 275) for the dining room's
+#      timer (see Room26).
+#    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
+#
+#  As Room25, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change: the doors' open art
+#  (object0, object1), what's on the shelves, the spilled developer
+#  (object7). AGS makes the art unclickable; here it's props. Every
+#  walk-to point is the script's own, a hand fix in Scenes/Room27.json.
+#
+# ----------------------------------------------------------------------------
+
+let define_room27 = function():
+    let Room27 = define_scene("Room27", {
+        # Real room_a's `PlayMusic (6)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "ground_floor",
+
+        # Flag 10: the bottle of developer has spilled through the grate,
+        # into the room below the pool (Room36).
+        developer_spilled = false,
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`.
+            self.ambient_sound = alarm_ambience()
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door_1) == OPEN)
+            Actor.set_visible(self.object1, Actor.state(self.door_2) == OPEN)
+            Actor.set_visible(self.bottle_of_developer, not self.developer_spilled)
+            Actor.set_visible(self.object7, self.developer_spilled)
+            Array.each(self.shelf_items(self), function(entry):
+                Actor.set_visible(entry.object, not entry.object.taken)
+            end)
+            return nil
+        end,
+
+        # What's on the shelves: each object, and the item it is.
+        shelf_items = function(self):
+            return [
+                { object = self.tentacle_chow, item = Items.tentacle_chow },
+                { object = self.canned_goods, item = Items.canned_goods },
+                { object = self.fruit_drinks, item = Items.fruit_drinks },
+                { object = self.glass_jar, item = Items.glass_jar }
+            ]
+        end,
+
+        # Taking something off the shelves, from in front of it
+        # (`Wait (5)`, then the pickup).
+        take_from_shelves = function(self, object, item):
+            Thread.wait_for(0.125)
+            pickup_object(item)
+            object.taken = true
+            self.update_objects(self)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (107, 0, ...)`: the
+        # door to the dining room, Room26's right-hand door from this side.
+        # Open art: object0.
+        door_1 = define_object("door_1", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room26.door_2 end,
+            autoclose = false,
+            state_change = function(self):
+                Room27.update_objects(Room27)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspot2 ("door>v"), `any_click_on_door_special (108, 1,
+        # ...)`, with its `SetDoorStrings`: the back door to the pool
+        # (Room28), locked (`Flags.back_door_locked`) until the silver key
+        # opens it. Neither is ported, so nothing unlocks it, and it has no
+        # `to_door` yet. Open art: object1.
+        door_2 = define_object("door_2", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            verb_open = function(self, noun2 = nil):
+                if Flags.back_door_locked:
+                    Actor.say_line(Actor.current(), "The door is locked.")
+                    return nil
+                end
+                return _base_door.verb_open(self, noun2)
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            verb_use_with = function(self, noun2):
+                Actor.say_line(Actor.current(), "I can't unlock the door with this.")
+                return nil
+            end,
+            state_change = function(self):
+                Room27.update_objects(Room27)
+                return nil
+            end
+        }),
+        object1 = define_object("object1", {
+            initial_state = "on"
+        }),
+
+        # Real object2: picking it up knocks it over, and the developer
+        # spills through the grate below (object7).
+        bottle_of_developer = define_object("bottle_of_developer", {
+            name = "bottle of developer",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's a bottle of film developer.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Sound.play(Sounds.sound_69)
+                Room27.developer_spilled = true
+                Room27.update_objects(Room27)
+                Actor.say_line(Actor.current(), "Whoops!")
+                return nil
+            end
+        }),
+        object7 = define_object("object7", {
+            initial_state = "on"
+        }),
+
+        # Real objects 3-6, on the shelves.
+        tentacle_chow = define_object("tentacle_chow", {
+            name = "tentacle chow",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "I love the cute commercials for this.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room27.take_from_shelves(Room27, self, Items.tentacle_chow)
+                return nil
+            end
+        }),
+        canned_goods = define_object("canned_goods", {
+            name = "canned goods",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "God knows how old these are.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room27.take_from_shelves(Room27, self, Items.canned_goods)
+                return nil
+            end
+        }),
+        fruit_drinks = define_object("fruit_drinks", {
+            name = "fruit drinks",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "It comes in grape, orange, and lime flavors.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room27.take_from_shelves(Room27, self, Items.fruit_drinks)
+                return nil
+            end
+        }),
+        glass_jar = define_object("glass_jar", {
+            name = "glass jar",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "A jar is always useful.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room27.take_from_shelves(Room27, self, Items.glass_jar)
+                return nil
+            end
+        }),
+
+        # Real hotspot3: what came off them goes back (`A_USE_INV`).
+        # Anything else does nothing.
+        shelves = define_object("shelves", {
+            name = "shelves",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 != nil
+            end,
+            verb_use_with = function(self, noun2):
+                for entry in Room27.shelf_items(Room27):
+                    if entry.item == noun2:
+                        Thread.wait_for(0.125)
+                        Sound.play(Sounds.put_item)
+                        remove_inventory(noun2)
+                        entry.object.taken = false
+                        Room27.update_objects(Room27)
+                    end
+                end
+                return nil
+            end
+        }),
+
+        # Real hotspot4: welded into the floor; once the developer has
+        # spilled, broken glass.
+        grate = define_object("grate", {
+            name = "grate",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's welded into the floor.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Thread.wait_for(0.125)
+                if Room27.developer_spilled:
+                    Actor.say_line(Actor.current(), "Yech, broken glass!")
+                else:
+                    Actor.say_line(Actor.current(), "It's welded into the floor.")
+                end
+                return nil
+            end
+        })
+    })
+    return nil
+end

@@ -67,7 +67,12 @@
       "room27_400"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.0,
+    "y": 99.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "tentacle_chow",
@@ -90,7 +95,12 @@
       "room27_401"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 1.0,
+    "y": 83.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "canned_goods",
@@ -113,7 +123,12 @@
       "room27_402"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -0.5,
+    "y": 65.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "fruit_drinks",
@@ -136,7 +151,12 @@
       "room27_403"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.5,
+    "y": 34.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "glass_jar",
@@ -177,7 +197,12 @@
       "room27_958"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.0,
+    "y": 34.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "object7",
@@ -213,7 +238,12 @@
     "width": 26,
     "height": 107
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": 17.0,
+    "y": 48.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "door_2",
@@ -228,7 +258,12 @@
     "width": 62,
     "height": 93
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": 0.0,
+    "y": 51.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "shelves",
@@ -243,7 +278,12 @@
     "width": 59,
     "height": 94
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 0.5,
+    "y": 52.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "grate",
@@ -258,7 +298,12 @@
     "width": 56,
     "height": 7
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": -6.0,
+    "y": 1.5
+   },
+   "useDirection": "Back"
   }
  ],
  "size": {

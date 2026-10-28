@@ -183,5 +183,63 @@ const Items = {
             Actor.say_line(Actor.current(), "What a mess!")
             return nil
         end
+    }),
+
+    # Real items 32 and 33, from the dining room's table (Room26). Their
+    # look lines are the global script's (`inventory32_a`, `inventory33_a`).
+    old_rotten_turkey = define_inventory("old_rotten_turkey", {
+        name = "old rotten turkey",
+        icon = "old_rotten_turkey",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I wouldn't be surprised...", "...if this was leftover from Thanksgiving dinner.")
+            return nil
+        end
+    }),
+    week_old_roast = define_inventory("week_old_roast", {
+        name = "week old roast",
+        icon = "week_old_roast",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "Ewww.")
+            return nil
+        end
+    }),
+
+    # Real items 34, 35, 36 and 38, from the pantry's shelves (Room27),
+    # where they can go back. Their look lines are the global script's
+    # (`inventory34_a`, `inventory35_a`, `inventory36_a`, `inventory38_b`).
+    # Not ported: the fruit drinks for the Green Tentacle; the glass jar
+    # filled with water, developer or pool water (items 39, 40, 56), and
+    # used on a sponge (`inventory38_a`).
+    fruit_drinks = define_inventory("fruit_drinks", {
+        name = "fruit drinks",
+        icon = "fruit_drinks",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It comes in grape, orange, and lime flavors.")
+            return nil
+        end
+    }),
+    canned_goods = define_inventory("canned_goods", {
+        name = "canned goods",
+        icon = "canned_goods",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "God knows how old these are.")
+            return nil
+        end
+    }),
+    tentacle_chow = define_inventory("tentacle_chow", {
+        name = "tentacle chow",
+        icon = "tentacle_chow",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I love the cute commercials for this.")
+            return nil
+        end
+    }),
+    glass_jar = define_inventory("glass_jar", {
+        name = "glass jar",
+        icon = "glass_jar",
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "A jar is always useful.")
+            return nil
+        end
     })
 }

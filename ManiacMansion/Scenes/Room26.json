@@ -67,7 +67,12 @@
       "room26_224"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -1.5,
+    "y": 24.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "week_old_roast",
@@ -90,7 +95,12 @@
       "room26_225"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.0,
+    "y": 24.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "door_1",
@@ -105,7 +115,12 @@
     "width": 26,
     "height": 103
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": 19.0,
+    "y": 52.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "door_2",
@@ -120,7 +135,12 @@
     "width": 26,
     "height": 100
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -18.0,
+    "y": 50.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "chair_1",
@@ -135,7 +155,12 @@
     "width": 36,
     "height": 77
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -30.0,
+    "y": 25.5
+   },
+   "useDirection": "Right"
   },
   {
    "name": "candle_1",
@@ -150,7 +175,12 @@
     "width": 20,
     "height": 42
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -1.0,
+    "y": 39.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "gravy_stain",
@@ -165,7 +195,12 @@
     "width": 23,
     "height": 4
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 1.5,
+    "y": 20.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "candle_2",
@@ -180,7 +215,12 @@
     "width": 21,
     "height": 42
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": 0.5,
+    "y": 39.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "chair_2",
@@ -195,7 +235,12 @@
     "width": 36,
     "height": 78
    },
-   "zOrder": 208
+   "zOrder": 208,
+   "usePosition": {
+    "x": 35.0,
+    "y": 25.0
+   },
+   "useDirection": "Left"
   },
   {
    "name": "candle_3",
@@ -210,7 +255,12 @@
     "width": 20,
     "height": 42
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 0.0,
+    "y": 39.0
+   },
+   "useDirection": "Front"
   }
  ],
  "size": {

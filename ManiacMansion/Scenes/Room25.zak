@@ -5,12 +5,12 @@
 #
 #  Ported: the music and the alarm ambience; Nurse Edna at the open fridge until she's
 #  hunted once, and her hunt (Hunting.zak); the door back to the main hall
-#  and the door to Room26; the fridge and what's in it, which can go back
-#  in; the microwave, empty; the stove; the faucet and its running water;
-#  the chainsaw and the flashlight; the knives, the blood, the window.
+#  and the door to the dining room (Room26); the fridge and what's in it,
+#  which can go back in; the microwave, empty; the stove; the faucet and
+#  its running water; the chainsaw and the flashlight; the knives, the
+#  blood, the window.
 #
 #  Not ported:
-#    - Where the right-hand door leads: Room26 isn't ported.
 #    - What goes in the microwave (the jar of water, the sealed envelope,
 #      the hamster: objects 12-14) and filling a jar at the faucet: those
 #      items aren't ported, so the objects stay hidden.
@@ -172,10 +172,11 @@ let define_room25 = function():
         object0 = define_object("object0", {}),
 
         # Real hotspot1 ("door>v"), `any_click_on_door (106, 1, ...)`: the
-        # door to Room26, not ported (no `to_door` yet). Open art: object1.
+        # door to the dining room (Room26). Open art: object1.
         door_1 = define_object("door_1", {
             name = "door",
             is_door = true,
+            to_door = function(): return Room26.door_1 end,
             autoclose = false,
             state_change = function(self):
                 Room25.update_objects(Room25)

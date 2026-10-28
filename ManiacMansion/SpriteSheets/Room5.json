@@ -159,13 +159,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "darkness": {
+   "frame": {
+    "x": 2,
+    "y": 345,
+    "w": 640,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 640,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room5.png",
   "size": {
    "w": 1024,
-   "h": 343
+   "h": 547
   }
  }
 }

@@ -119,13 +119,33 @@
     "w": 656,
     "h": 200
    }
+  },
+  "darkness": {
+   "frame": {
+    "x": 2,
+    "y": 309,
+    "w": 656,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 656,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 656,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room31.png",
   "size": {
    "w": 660,
-   "h": 307
+   "h": 511
   }
  }
 }

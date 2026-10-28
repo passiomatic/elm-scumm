@@ -1,0 +1,47 @@
+# ----------------------------------------------------------------------------
+#
+#  Darkness: the global script's `IsLightOn` and `AdjustLights`, for the
+#  rooms lit by their own switches (design/Maniac.md, "Darkness").
+#
+#  Such a room's scene file has a "darkness" foreground layer (zOrder -1,
+#  in front of every object and character), a placeholder for the AGS
+#  flashlight plugin's darkness: pure black at 70%. Its scene says when a
+#  switch is on with `lights_on(self)`; `adjust_lights` shows the layer
+#  while the room isn't lit, on entering and after each switch.
+#
+#  Not ported: the flashlight's circle of light, and the rooms lit by the
+#  mansion's power, which go dark only while it's off (the breakers,
+#  Room31, and a blackout Room19 starts).
+#
+# ----------------------------------------------------------------------------
+
+# The darkness layer's number in a scene file.
+const DARKNESS_LAYER = -1
+
+# Real `IsLightOn`, for a scene with its own lights: the power is on, and
+# so is one of its switches. A scene without `lights_on` is always lit.
+let is_lit = function(scene):
+    if not ("lights_on" in scene):
+        return true
+    end
+    return Flags.power_on and scene.lights_on(scene)
+end
+
+# Real `AdjustLights`: the darkness shows while `scene` isn't lit, unless
+# `SHOW_DARKNESS` (Boot.zak) turns it off.
+let adjust_lights = function(scene):
+    if "lights_on" in scene:
+        Scene.set_layer_visible(scene, DARKNESS_LAYER, SHOW_DARKNESS and not is_lit(scene))
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- on entering a scene, after its `enter`: Shared/
+# SystemHelpers.zak's, which starts the music and the ambience, then
+# `AdjustLights`, which the global script runs on every room entry.
+let _start_music_and_ambience = Game.on_entered_scene
+Game.on_entered_scene = function(scene):
+    _start_music_and_ambience(scene)
+    adjust_lights(scene)
+    return nil
+end

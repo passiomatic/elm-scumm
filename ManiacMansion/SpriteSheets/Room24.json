@@ -99,13 +99,33 @@
     "w": 320,
     "h": 200
    }
+  },
+  "darkness": {
+   "frame": {
+    "x": 2,
+    "y": 279,
+    "w": 320,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room24.png",
   "size": {
    "w": 512,
-   "h": 277
+   "h": 481
   }
  }
 }

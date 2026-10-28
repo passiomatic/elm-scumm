@@ -79,13 +79,33 @@
     "w": 480,
     "h": 200
    }
+  },
+  "darkness": {
+   "frame": {
+    "x": 2,
+    "y": 290,
+    "w": 480,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room10.png",
   "size": {
    "w": 512,
-   "h": 288
+   "h": 492
   }
  }
 }

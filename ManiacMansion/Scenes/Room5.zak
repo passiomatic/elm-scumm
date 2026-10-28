@@ -9,10 +9,7 @@
 #  the staircase.
 #
 #  Not ported:
-#    - The library going dark or lit with its lamps (the global script's
-#      `AdjustLights`): no toggleable scene lighting yet, as in Room24.
-#      What reads the light (`is_lit`) still does: the sign, and fixing
-#      the phone.
+#    - The flashlight lighting the dark library (Lighting.zak).
 #    - Bernard or Jeff fixing the phone with the tools, and dialing out
 #      on the fixed phone (`KeyPad`, Edna's and Bimon's numbers, the
 #      calls' cutscenes, and region1 hanging up when the kid walks away):
@@ -21,6 +18,9 @@
 #      aren't ported.
 #    - Dave's demo tour with Sandy (flag 19, room_a and room_c).
 #    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
+#
+#  Its lamps light it (`lights_on`, Lighting.zak): until one is on, its
+#  darkness layer shows, and the sign can't be read.
 #
 #  As Room2, `update_objects` shows and hides the objects from the
 #  scene's fields on entering and after each change: the door's open art
@@ -57,11 +57,10 @@ let define_room5 = function():
             return nil
         end,
 
-        # The global script's `IsLightOn`: one of the lamps (the room's
-        # "lightsource" and "lightsource2" properties) is on, and so is
-        # the power.
-        is_lit = function(self):
-            return (self.lamp_1.on or self.lamp_2.on) and Flags.power_on
+        # Its lights (`is_lit`, Lighting.zak): the room's "lightsource"
+        # and "lightsource2" properties, the two lamps.
+        lights_on = function(self):
+            return self.lamp_1.on or self.lamp_2.on
         end,
 
         # The global script's `any_click_on_light_switch`, as Room24's
@@ -75,6 +74,7 @@ let define_room5 = function():
                 Actor.say_line(Actor.current(), "The power is off.")
             end
             lamp.on = not lamp.on
+            adjust_lights(self)
             return nil
         end,
 
@@ -224,7 +224,7 @@ let define_room5 = function():
         sign = define_object("sign", {
             name = "sign",
             verb_look_at = function(self):
-                if Room5.is_lit(Room5):
+                if is_lit(Room5):
                     Actor.say_line(Actor.current(), "'Staircase out of order.'")
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to read.")

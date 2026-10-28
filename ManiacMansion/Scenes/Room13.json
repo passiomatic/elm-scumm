@@ -6,7 +6,15 @@
  "sheet": "Room13",
  "pixelScale": 4,
  "ambientLight": "#ffffffff",
- "layers": [],
+ "layers": [
+  {
+   "names": [
+    "darkness"
+   ],
+   "parallax": 1,
+   "zOrder": -1
+  }
+ ],
  "objects": [
   {
    "name": "object0",

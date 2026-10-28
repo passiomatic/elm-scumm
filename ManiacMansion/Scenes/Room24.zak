@@ -16,10 +16,7 @@
 #
 #  Not ported, and why:
 #    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
-#    - The room going dark or lit (the global script's `AdjustLights`,
-#      after the light switch or when the batteries die) -- no
-#      toggleable scene lighting yet, the same gap `Alleyway.zak`'s own
-#      `flicker_light` already documents.
+#    - The flashlight lighting the dark room (Lighting.zak).
 #
 #  `Flags` (this file's own `power_on`/`wires_fixed`, defined in
 #  `ManiacMansion/Boot.zak`) is a NEW, proposed mechanism, not an agreed
@@ -89,6 +86,11 @@ let define_room24 = function():
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             return nil
+        end,
+        # Its light (`is_lit`, Lighting.zak): the switch. Until it's on,
+        # with the power, the room's darkness layer shows.
+        lights_on = function(self):
+            return self.light.on
         end,
         exit = function(self):
             return nil
@@ -177,26 +179,27 @@ let define_room24 = function():
 
         # Real hotspot2 ("light>u"), the global script's
         # `any_click_on_light_switch`: it flips this room's light (a flag
-        # AGS names in the hotspot's "lightsource" property; `light_on`
+        # AGS names in the hotspot's "lightsource" property, 193; `on`
         # here, starting off like any unset AGS flag), complaining when
         # the power's off -- and, like the real one, flips it anyway, so
         # the light comes on with the power. Not the mansion's power: a
-        # timer turns that off (`Flags.power_on`). The room's light itself
-        # isn't shown (see header). It clicks, then waits AGS's `Wait (10)`:
+        # timer turns that off (`Flags.power_on`). The room darkens or
+        # lights up (`adjust_lights`). It clicks, then waits AGS's `Wait (10)`:
         # ten cycles at its default 40 a second. Its use position is the
         # call's own (113,133), facing front, a hand fix in
         # Scenes/Room24.json like the hatch's.
         light = define_object("light", {
             name = "light switch",
             default_verb = "verb_use",
-            light_on = false,
+            on = false,
             verb_use = function(self):
                 Sound.play(Sounds.light_switch)
                 Thread.wait_for(0.25)
-                if not self.light_on and not Flags.power_on:
+                if not self.on and not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
                 end
-                self.light_on = not self.light_on
+                self.on = not self.on
+                adjust_lights(Room24)
                 return nil
             end
         }),

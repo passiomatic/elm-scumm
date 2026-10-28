@@ -123,6 +123,31 @@ MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The sam
 
 **Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `MUSIC_POOLS` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. A record or tape playing is a pool too (`old_record`, `piano`, `demo_tape`): AGS has one music channel, so a tape's music plays on until the next room's `PlayMusic`, as a pool does until the next scene's; Room4 picks its `music_pool` from what its cassette player plays. Cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
 
+### Darkness (AGS's `AdjustLights`)
+
+MMD's rooms go dark. Each room's "lightsource" and "lightsource2" properties (custom properties, in each script's legend) name its light:
+- none (`-1`): always lit, as outdoors;
+- the mansion's power (flag 199): lit while the power is on, as in most of the house;
+- its own switches' flags: lit while the power is on and a switch is on, as the library's lamps (195, 196), the second-floor hall's (190, 191), Room10 (192), the darkroom (182), the attic (183), Room24 (193) and the basement (197). These start off, so those rooms start dark.
+
+The global script's `IsLightOn` reads that, and `AdjustLights`, run on every room entry and after every switch, sets the AGS flashlight plugin from it:
+- lit: no darkness;
+- unlit: the whole room, characters included, goes almost black (`GetFlashlightMinLightLevel () + 10`);
+- unlit, with the kid carrying a lit flashlight (flags 185 and 198): a circle of light follows the mouse, bright to 20 pixels, fading out to 50.
+
+The scripts read the light in only three places: the library's sign, fixing the library's phone, and reading in the basement. Everything else stays clickable in the dark. The darkness matters most when the power goes off (the breakers, Room31, or a timer): the whole mansion goes dark, and the wires (Room24) are fixed by flashlight.
+
+The engine can't draw it. Its lighting (`Engine.Lighting`, `design/Lighting.md`) tints only characters, one color each, sampled at their feet; backgrounds and objects are never lit, by design. Nothing on screen can draw a darkness with a hole in it: the only screen-wide overlay is `SceneFx`'s fades and flashes, a flat color. The ported scenes keep the light state, and the scripts that read it work, but a room never looks dark, and the flashlight changes nothing on screen.
+
+The ways to close it:
+- **A. Dark art per room**, no engine change: a near-black foreground layer per room, shown while the room is unlit, as Delores's Bathroom swaps its layers. No flashlight beam.
+- **B. A darkness overlay in the engine**: a screen-wide darkness with a soft circular hole, centered on the mouse or an actor, driven by Zak natives. MMD's look, beam included; a new engine feature, shared with Delores.
+- **C. Nothing**: the state only.
+
+**For now: A, as a placeholder,** in the seven rooms with their own switches only: the 20 rooms on the power go dark only for a 12-second blackout (timers 12 and 13, after Room19's hamster cutscene) and while a kid has the breakers off. `decode_room_crm.py` gives each of the seven a "darkness" foreground layer (zOrder -1), `export/Darkness.png` cropped to the room: pure black at 70%. `Lighting.zak` ports `IsLightOn`/`AdjustLights`: a scene's `lights_on` says when a switch is on, and the layer shows while the room is unlit, on entering and after each switch; `SHOW_DARKNESS` (Boot.zak) turns it off, to compare. The flashlight still lights nothing.
+
+**Found with it: semi-transparent art leaks the page through the canvas.** The renderer (`Engine.Sprite`, `Engine.Scene`'s layers, `Engine.SceneFx`) blends with `Blend.add srcAlpha oneMinusSrcAlpha` for the alpha channel too, on a canvas created with `alpha True`: a pixel drawn at 70% leaves the canvas only 79% opaque there, and the browser mixes in the page behind it. The darkness comes out at about 40% instead of 70%, and a red page shows red through it. Delores's partly transparent art (the Diner's) leaks the same way. The fix is an engine one: blend the alpha channel separately (`one, oneMinusSrcAlpha`), or create the canvas without alpha.
+
 ### Unhandled verbs (AGS's `Unhandled`)
 
 A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled_event`), which answers by verb and by kid: Look at is "Fascinating." for some kids, "Neat." or "Bitchin'." for others; Push "I can't move it."/"It won't budge."/"Take that."; Pick up "I can't."/"I don't think I can pick that up."; and so on (global script, source lines 3450-3500). The port has none of these: as in Delores, the verb pop-up offers only the verbs an object defines (`_verbs_for`), so the kid is never asked to push a window. Offering all ten verbs with these answers would be Maniac game data (default verb responses, by kid), not an engine change, and needs the kid roster to pick the line.

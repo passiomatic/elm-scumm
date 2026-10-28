@@ -85,6 +85,11 @@ end
 include("Actors.zak")
 include("Hunting.zak")
 
+# Whether a room lit by its own switches goes dark while they're off
+# (Lighting.zak): `false` keeps every room lit, to compare.
+const SHOW_DARKNESS = true
+include("Lighting.zak")
+
 include("Scenes/Room1.zak")
 include("Scenes/Room2.zak")
 include("Scenes/Room3.zak")

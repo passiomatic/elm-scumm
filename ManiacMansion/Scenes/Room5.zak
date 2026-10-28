@@ -1,0 +1,267 @@
+# ----------------------------------------------------------------------------
+#
+#  Room5: the library. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room5.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the door back to the living
+#  room (Room4); the two lamps; the phone, broken; the loose panel and
+#  the cassette tape behind it; Chuck the plant, the sign, the chair and
+#  the staircase.
+#
+#  Not ported:
+#    - The library going dark or lit with its lamps (the global script's
+#      `AdjustLights`): no toggleable scene lighting yet, as in Room24.
+#      What reads the light (`is_lit`) still does: the sign, and fixing
+#      the phone.
+#    - Bernard or Jeff fixing the phone with the tools, and dialing out
+#      on the fixed phone (`KeyPad`, Edna's and Bimon's numbers, the
+#      calls' cutscenes, and region1 hanging up when the kid walks away):
+#      every kid gets the other kids' line.
+#    - Watering Chuck with a jar of water (items 39 and 56): those items
+#      aren't ported.
+#    - Dave's demo tour with Sandy (flag 19, room_a and room_c).
+#    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
+#
+#  As Room2, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change: the door's open art
+#  (object0), the cassette tape behind the open panel. AGS makes the art
+#  unclickable; here it's props. Every walk-to point is the script's own,
+#  a hand fix in Scenes/Room5.json, as are the phone's and the panel's
+#  state names.
+#
+# ----------------------------------------------------------------------------
+
+let define_room5 = function():
+    let Room5 = define_scene("Room5", {
+        # Real room_a's `PlayMusic (13)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak): the living room's,
+        # which carries on between the two.
+        music_pool = "living_room",
+
+        # Flag 27 being 0: the cassette tape is out of the wall.
+        tape_taken = false,
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`.
+            self.ambient_sound = alarm_ambience()
+            # Real room_d's `DisableRegion (1)`: it's only on after a call.
+            Scene.disable_trigger(self.region_1)
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door) == OPEN)
+            Actor.set_visible(self.cassette_tape, Actor.state(self.loose_panel) == OPEN and not self.tape_taken)
+            return nil
+        end,
+
+        # The global script's `IsLightOn`: one of the lamps (the room's
+        # "lightsource" and "lightsource2" properties) is on, and so is
+        # the power.
+        is_lit = function(self):
+            return (self.lamp_1.on or self.lamp_2.on) and Flags.power_on
+        end,
+
+        # The global script's `any_click_on_light_switch`, as Room24's
+        # light switch: it clicks, then the lamp turns on or off,
+        # complaining when the power's off -- and, like the real one,
+        # flips it anyway, so it comes on with the power.
+        switch_lamp = function(self, lamp):
+            Sound.play(Sounds.light_switch)
+            Thread.wait_for(0.25)
+            if not lamp.on and not Flags.power_on:
+                Actor.say_line(Actor.current(), "The power is off.")
+            end
+            lamp.on = not lamp.on
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (110, 0, ...)`: the
+        # door to the living room, Room4's right-hand door from this side.
+        # Open art: object0.
+        door = define_object("door", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room4.door_2 end,
+            autoclose = false,
+            state_change = function(self):
+                Room5.update_objects(Room5)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspots 4 and 5 ("lamp>u"). `on` is flags 195 and 196,
+        # each lamp's "lightsource" property in room5.crm.
+        lamp_1 = define_object("lamp_1", {
+            name = "lamp",
+            default_verb = "verb_use",
+            on = false,
+            verb_use = function(self):
+                Room5.switch_lamp(Room5, self)
+                return nil
+            end
+        }),
+        lamp_2 = define_object("lamp_2", {
+            name = "lamp",
+            default_verb = "verb_use",
+            on = false,
+            verb_use = function(self):
+                Room5.switch_lamp(Room5, self)
+                return nil
+            end
+        }),
+
+        # Real object1 ("phone>u"): broken until it's fixed (flag 25),
+        # which only Bernard or Jeff can do (see header). Picking it up,
+        # the kid listens, then hangs up.
+        phone = define_object("phone", {
+            name = "phone",
+            default_verb = "verb_use",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It's covered in dust.")
+                return nil
+            end,
+            verb_use = function(self):
+                Thread.with_input_off(function():
+                    let kid = Actor.current()
+                    Thread.wait_for(0.25)
+                    Actor.set_state(Room5.phone, "off_hook")
+                    Sound.play(Sounds.pickup)
+                    Thread.wait_for(0.375)
+                    Actor.say_line(kid, "It seems to be broken.")
+                    Thread.wait_while_talking(kid)
+                    Thread.wait_for(0.125)
+                    Sound.play(Sounds.phone_hang_up)
+                    Actor.set_state(Room5.phone, "default")
+                end)
+                return nil
+            end,
+            # Real `UsedInvItem (22)`: the tools.
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.tools
+            end,
+            verb_use_with = function(self, noun2):
+                Actor.say_line(Actor.current(), "I don't know anything about electronics!")
+                return nil
+            end
+        }),
+
+        # Real object2: it opens (open, pull or pick up) on the cassette
+        # tape, and closes (close or push).
+        loose_panel = define_object("loose_panel", {
+            name = "loose panel",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "It appears to be loose.")
+                return nil
+            end,
+            verb_open = function(self):
+                if Actor.state(self) == OPEN:
+                    Actor.say_line(Actor.current(), "It's already opened.")
+                    return nil
+                end
+                Thread.wait_for(0.125)
+                Sound.play(Sounds.hatch_open)
+                Actor.set_state(self, OPEN)
+                Room5.update_objects(Room5)
+                return nil
+            end,
+            verb_pull = function(self):
+                self.verb_open(self)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                self.verb_open(self)
+                return nil
+            end,
+            verb_close = function(self):
+                if Actor.state(self) != OPEN:
+                    Actor.say_line(Actor.current(), "It's already closed.")
+                    return nil
+                end
+                Sound.play(Sounds.hatch_open)
+                Actor.set_state(self, "default")
+                Room5.update_objects(Room5)
+                return nil
+            end,
+            verb_push = function(self):
+                self.verb_close(self)
+                return nil
+            end
+        }),
+
+        # Real object3, `any_click_walk_look_pick (.., 3, 14, 27, 4)`:
+        # behind the open panel.
+        cassette_tape = define_object("cassette_tape", {
+            name = "cassette tape",
+            initial_state = "on",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Items.cassette_tape)
+                Room5.tape_taken = true
+                Room5.update_objects(Room5)
+                return nil
+            end
+        }),
+
+        # Real hotspot3. Not ported: the jar of water (see header).
+        chuck_the_plant = define_object("chuck_the_plant", {
+            name = "Chuck the plant",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "This looks like the beginning of a beautiful friendship.")
+                return nil
+            end
+        }),
+
+        # Real hotspot2: readable with the light on.
+        sign = define_object("sign", {
+            name = "sign",
+            verb_look_at = function(self):
+                if Room5.is_lit(Room5):
+                    Actor.say_line(Actor.current(), "'Staircase out of order.'")
+                else:
+                    Actor.say_line(Actor.current(), "It's too dark to read.")
+                end
+                return nil
+            end
+        }),
+
+        # Real hotspot6.
+        chair = define_object("chair", {
+            name = "chair",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Cozy.")
+                return nil
+            end
+        }),
+
+        # Real hotspot7. Flag 251, which would keep the tools quiet, is
+        # never set.
+        staircase = define_object("staircase", {
+            name = "staircase",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Looks dangerous.")
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.tools
+            end,
+            verb_use_with = function(self, noun2):
+                Actor.say_line(Actor.current(), "I can't fix the stairs with that.")
+                return nil
+            end
+        }),
+
+        # Real region1: walking away from the phone hangs it up, once a
+        # call is under way. Not ported (see header), so it stays off.
+        region_1 = define_object("region_1", {})
+    })
+    return nil
+end

@@ -89,7 +89,7 @@ flowchart TB
     UPSTAIRS --> HUNK
 
     %% ---------- Old rusty key ----------
-    LAMP["Turn on the lamp, open the loose panel,<br/>take the blank cassette tape<br/><i>Room5 library</i>"]:::todo
+    LAMP["Turn on the lamp, open the loose panel,<br/>take the blank cassette tape<br/><i>Room5 library</i>"]:::done
     VASE["Tape in the recorder, record on the Victrola,<br/>both on: the vase shatters, the tape keeps the sound<br/><i>Room8 music room</i>"]:::todo
     CHANDELIER["Play that tape in the cabinet's player:<br/>the chandelier shatters<br/><i>Room4 living room</i>"]:::partial
     RUSTY(["old rusty key:<br/>opens the dungeon door"]):::todo
@@ -337,6 +337,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 - `Room3` (the main hall): the front door, both sides sharing its lock; the kitchen door and the door to Room4; the basement door and the loose gargoyle; the clock, the other gargoyle, the vases and the stairs.
 - `Room25` (the kitchen): Nurse Edna and her hunt; the doors; the fridge and its five things, which can go back; the microwave, empty; the stove, the faucet, the chainsaw, the flashlight, the knives, the blood and the window.
 - `Room4` (the living room): the doors to the main hall and the library; the old radio and its tube; the cabinet and its cassette player, which plays either tape; the chandelier, which the screeching tape shatters, dropping the old rusty key; the windows, the couch, the picture.
+- `Room5` (the library): the door to the living room; the two lamps; the phone, broken; the loose panel and the cassette tape behind it; Chuck the plant, the sign, the chair and the staircase.
 - `Room26` (the dining room): the doors to the kitchen and the pantry; the turkey and the roast on the table; the candles, the gravy stain and the chairs.
 - `Room27` (the pantry): the door back to the dining room and the locked back door to the pool; the tentacle chow, the canned goods, the fruit drinks and the glass jar, which can go back on the shelves; the bottle of developer, which spills through the grate.
 
@@ -345,7 +346,8 @@ All 36 playable scenes have art and walkboxes.
 **On the chart:**
 - **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
 - **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
-- **The chandelier** is amber: a tape of the screeching record shatters it and drops the old rusty key, but nothing ported gives the kid that tape yet (the blank tape is in Room5, the recorder in Room8). The "Chandelier" debug scenario starts with one.
+- **The chandelier** is amber: a tape of the screeching record shatters it and drops the old rusty key, but nothing ported records it yet: the blank tape is in the library, the recorder in the music room (Room8). The "Chandelier" debug scenario starts with one.
+- **The library** is green: a lamp lights it enough to read the sign, and the blank cassette tape is behind the loose panel. The room doesn't actually go dark or light up: there's no toggleable lighting yet.
 - **The pantry** is green: through the dining room, the kid takes the fruit drinks and the glass jar. The back door to the pool stays locked until the silver key and Room28 are ported.
 - **The gargoyle** is amber: pushing it opens the basement door and stepping away shuts it, but only one kid plays, so nobody can walk through, and Room31 isn't ported.
 - **The grate** is amber: pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.

@@ -47,12 +47,17 @@
      ]
     },
     {
-     "name": "state2",
+     "name": "off_hook",
      "frames": [
       "room5_453"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 2.0,
+    "y": 25.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "loose_panel",
@@ -76,12 +81,17 @@
      ]
     },
     {
-     "name": "state2",
+     "name": "open",
      "frames": [
       "room5_455"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 1.0,
+    "y": 28.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cassette_tape",
@@ -108,7 +118,12 @@
       "room5_456"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -7.5,
+    "y": 18.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "object4",
@@ -144,7 +159,12 @@
     "width": 41,
     "height": 103
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": 23.5,
+    "y": 47.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "sign",
@@ -159,7 +179,12 @@
     "width": 14,
     "height": 7
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 0.0,
+    "y": 34.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "chuck_the_plant",
@@ -175,10 +200,11 @@
     "height": 16
    },
    "usePosition": {
-    "x": -181.5,
-    "y": -3.0
+    "x": -0.5,
+    "y": 70.0
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "useDirection": "Back"
   },
   {
    "name": "lamp_1",
@@ -194,10 +220,11 @@
     "height": 77
    },
    "usePosition": {
-    "x": -109.0,
-    "y": -82.5
+    "x": 19.0,
+    "y": 36.5
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "useDirection": "Left"
   },
   {
    "name": "lamp_2",
@@ -213,10 +240,11 @@
     "height": 64
    },
    "usePosition": {
-    "x": -573.0,
-    "y": -76.0
+    "x": -31.0,
+    "y": 43.0
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "useDirection": "Right"
   },
   {
    "name": "chair",
@@ -231,7 +259,12 @@
     "width": 82,
     "height": 59
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": -50.0,
+    "y": 28.5
+   },
+   "useDirection": "Right"
   },
   {
    "name": "staircase",
@@ -246,7 +279,12 @@
     "width": 158,
     "height": 121
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -38.0,
+    "y": 55.5
+   },
+   "useDirection": "Right"
   },
   {
    "name": "region_1",

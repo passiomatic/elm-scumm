@@ -11,7 +11,6 @@
 #  windows, the couch and the picture.
 #
 #  Not ported:
-#    - Where the right-hand door leads: Room5 isn't ported.
 #    - Bernard, the only kid who can take the radio tube (item 37) and
 #      put it back: every kid gets the other kids' lines.
 #    - `StopMusic` before the screeching tape: there's no stopping the
@@ -162,11 +161,11 @@ let define_room4 = function():
         object0 = define_object("object0", {}),
 
         # Real hotspot2 ("door>v"), `any_click_on_door (110, 1, ...)`: the
-        # door to the library (Room5), not ported (no `to_door` yet). Open
-        # art: object1.
+        # door to the library (Room5). Open art: object1.
         door_2 = define_object("door_2", {
             name = "door",
             is_door = true,
+            to_door = function(): return Room5.door end,
             autoclose = false,
             state_change = function(self):
                 Room4.update_objects(Room4)

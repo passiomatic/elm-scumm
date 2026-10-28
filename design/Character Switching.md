@@ -42,7 +42,17 @@ The feature has three parts:
   - `entities` draws them as WebGL entities, plus the rectangle around the current character.
 - **Unlike TWP, the row is always open**, as asked: every head shows, without hovering.
 - **The row is dimmed and a click does nothing** while switching is off or input is off (`Game.input`): during cutscenes, yacks, `Thread.with_input_off`, and while the switch itself runs.
-- **The head image:** each character names an animation of their costume, for example `head`, and the row draws its first frame. The engine doesn't hard-code a name: in Delores `head1` is a costume layer (frames such as `rstand_head1`), not something the row could draw on its own. Where Maniac's head art comes from is open (see the end).
+- **The head image:** each character names an animation of their costume, for example `head`, and the row draws its first frame. The engine doesn't hard-code a name: in Delores `head1` is a costume layer (frames such as `rstand_head1`), not something the row could draw on its own.
+
+### Maniac's head art
+
+Maniac's costumes have one `body` layer and no head, but MMD's kid-select screen has all of it. That's Room50, the title screen with START, where the player picks two kids (`Scripts/Room50.ags.txt` in the assets repo):
+
+- **The seven heads** are drawn into Room50's background, not separate sprites. Left to right: Dave, Syd, Michael, Wendy, Bernard, Razor and Jeff. They're 40 px apart, objects 0–6 sit on their centers (x = 39.5 + 40·i, y = 121), and each is about 22×27 px.
+- **The rectangle around a picked kid** is a sprite too: frame `room50_966`, a 32×32 white frame. Objects 0–6 show it over each head. `OtherPlayer` turns a kid's frame on when they're picked and off when they're dropped. That's the same look as the switcher's rectangle around the current character.
+- **Frames `room50_967`–`973`** are the same seven heads pulling faces (eyes shut, tongue out). Objects 7–13 show them over the heads at random, from the room's timer. They aren't for the switcher.
+
+So the assets tool can cut each plain head out of Room50's background into that kid's sheet, with a `head` animation in their costume, and take the rectangle from `room50_966`. Room50 itself is also where picking two kids out of six will be ported (see Known limits).
 
 ### 3. Click to switch
 
@@ -85,7 +95,7 @@ These follow from what the engine does today. Each one is a bug if left out.
 ## Known limits
 
 - **Characters in another scene freeze.** `Main.elm` updates the motors only of the actors in the scene on screen (`actorIds` in the frame update). A kid left mid-walk stops there, and a script waiting on them with `Thread.wait_while_walking` waits until the player goes back. That's fine for switching itself. It will matter when actors move between scenes on their own, such as Edna or Ed chasing a kid. That isn't part of this work.
-- **Picking two kids out of six** at the mansion gate isn't part of this work either. Until it's ported, Maniac's boot puts Dave and two fixed kids on the list. Their costumes exist already.
+- **Picking two kids out of six** on Room50's title screen isn't part of this work either. Until it's ported, Maniac's boot puts Dave and two fixed kids on the list. Their costumes exist already.
 - **What carries over already:** the inventory, which is per character (`Inventory.view(actor)`), and kid-only state such as `trained`, a field on each kid.
 
 ## Phases
@@ -93,14 +103,11 @@ These follow from what the engine does today. Each one is a bug if left out.
 1. **Merge `rework` into `maniac`.** `maniac` doesn't have `leaveScene`/`enterScene`, `Scene.show`, holding transitions or `Game.isAway`.
 2. **The engine:** the list and its natives, `Actor.select` changing scene, what a switch resets, `Game.on_actor_picked`, SaveGame, tests and guide pages.
 3. **The row:** `Engine.Ui.ActorSwitcher`, hit-testing and the click.
-4. **Maniac:** the other two kids, their head art, and the handler with the blinds.
+4. **Maniac:** the other two kids, their heads cut from Room50, and the handler with the blinds.
 
 ## Open choices
 
-- **Maniac's head art.** Maniac's costumes have one `body` layer and no head. The choices are:
-  - adding a head frame to each kid's sheet with the assets tool (`build_character_sheet.py`), and a `head` animation to their costume. This is the "bend the data to the engine" way;
-  - cutting the top off `stand_front` in Elm, which is a hack;
-  - MMD's own kid portraits, if it has any. Not checked.
+- **Who draws the rectangle.** The engine can draw a plain outline itself, or the game can name a frame for it, such as MMD's `room50_966`. Delores never shows the row, so only Maniac's look matters for now.
 - **Where the row goes.** The inventory row is at the bottom and the hover text follows the cursor. TWP uses the bottom-right corner, and the top-right corner is free in both games.
 - **`Actor.select` or a new native** for the switch that changes the scene. Changing `Actor.select` is TWP's way and keeps one function. A new one keeps `Actor.select` as it is today.
 - **The switching-off native:** its name, and whether it lives on `Game` or `Actor`.

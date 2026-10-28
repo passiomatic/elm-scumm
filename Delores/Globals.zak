@@ -5,8 +5,7 @@
 #  declared once, so scenes, actors and yacks share them.
 #
 #  Not ported yet: the rest of `Globals.dinky`, which arrives with the
-#  code that reads it. That includes `GLOBAL(heard_about_count)`, which
-#  only Morena's yack reads.
+#  code that reads it.
 #
 # ----------------------------------------------------------------------------
 
@@ -59,12 +58,22 @@ let told_coroner_time = 0
 # come across.
 let heard_about_subjects = []
 
+# Real `GLOBAL(heard_about_count)` (`Globals.dinky:34`): how many times a
+# clue was announced (`heard_about`), forced repeats included. Morena
+# notices something odd from 2 on.
+let heard_about_count = 0
+
+# Real `YACK(see_loop)` (`Morena.yack`): how far Morena's "Do you see?"
+# has gone, 1 to 7.
+let see_loop = 0
+
 # Real `heardAbout(subject, state, force)` (`Globals.dinky:10-19`): the
 # first time Delores comes across a clue, the screen flashes and the clue
 # music plays. `force` flashes it again every time: the flashbacks do.
 # Every real call passes `state = YES`, so it's dropped.
 let heard_about = function(subject, force = false):
     if force or not subject in heard_about_subjects:
+        heard_about_count = heard_about_count + 1
         Scene.flash("#ffffff80", 0.5)
         Sound.play(Sounds.learn_clue)
     end

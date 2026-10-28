@@ -32,12 +32,24 @@ A game usually wraps this in a helper of its own, as Delores's `define_scene` do
 
 Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, then the game's `Game.on_exited_scene(scene)` runs, if the game set one, and every thread the scene owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts, then the game's `Game.on_entered_scene(scene)`, if the game set one (see [Game](Game.md)). `exit` and `Game.on_exited_scene` can't wait: it stops at its first wait, without an error (a known issue). An error in any of them is logged, and the scene change goes on.
 
-An error if no actor has been selected yet, or if `door` is in no scene. The game has to enter its first scene this way before the boot script first waits or returns.
+An error if no actor has been selected yet, or if `door` is in no scene. The game has to enter its first scene this way, or with `Scene.show`, before the boot script first waits or returns.
 
 The thread that calls `enter_from` keeps running; if it's one of the scene's own threads, it stops at its next wait. On the line after the call, `Scene.current()` is the new scene, and `Scene.start_thread` starts threads the new scene owns.
 
 ```
 Scene.enter_from(Lobby.kitchenDoor)
+```
+
+## Scene.show(scene)
+
+Puts `scene` on screen without moving anyone, for a scene nobody walks into, such as title cards. It's the same scene change as `Scene.enter_from`, `exit` and `enter` hooks included, but nobody arrives: `enter` gets `nil` for its door, and the camera sits at the scene's center, following nobody. The player's actor stays in her own scene, out of sight, and the player's input is off (see `Game.is_input_off`) until she's in the scene on screen again, usually through `Scene.enter_from`. A screen `Scene.transition` covered stays covered across it.
+
+An error if `scene` isn't a scene the game has.
+
+```
+Scene.transition("fade_out", 0)
+Scene.show(TitleCards)
+Scene.transition("fade_in", 1)
 ```
 
 ## Scene.current()
@@ -73,12 +85,14 @@ end
 
 ## Scene.transition(effect, time)
 
-Plays a whole-screen effect over `time` seconds:
+Covers or reveals the whole screen over `time` seconds:
 
 - `"fade_out"` covers the screen with black, and `"fade_in"` reveals it again;
-- `"blinds_down"` closes a set of blinds over the screen, and `"blinds_up"` opens them again.
+- `"blinds_down"` closes a set of black blinds over the screen, and `"blinds_up"` opens them again.
 
-Entering a scene is an instant cut: pair the effects with `Scene.enter_from` for a transition, waiting out each one.
+The screen stays covered until a `"fade_in"` or `"blinds_up"`, through scene changes too. A time of 0 covers or reveals it at once. A reveal starts from however much is covered, so a `"fade_in"` on a clear screen does nothing, and either way works: a fade reveals what blinds covered. Starting an effect replaces the one under way, from where it had got to. A negative time is an error.
+
+Entering a scene is an instant cut: pair the effects with `Scene.enter_from` for a transition. The script waits out each effect itself.
 
 ```
 Scene.transition("fade_out", 0.5)
@@ -87,9 +101,18 @@ Scene.enter_from(Street.lobbyDoor)
 Scene.transition("fade_in", 0.5)
 ```
 
+To start a scene on a black screen, cover it at once and fade in later:
+
+```
+Scene.transition("fade_out", 0)
+Scene.enter_from(Street.lobbyDoor)
+Thread.wait_for(1)
+Scene.transition("fade_in", 2)
+```
+
 ## Scene.flash(color, time)
 
-Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0.
+Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0. It replaces a cover still on screen (see `Scene.transition`), so flash only a screen that isn't covered.
 
 ```
 Scene.flash("#ffffff", 0.25)   # a camera flash
@@ -201,8 +224,21 @@ Scene.define("Lobby", {
 
 ## Scene.disable_trigger(trigger)
 
-Turns `trigger` off: it stops reacting to actors walking in and out of it until the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
+Turns `trigger` off: it stops reacting to actors walking in and out of it until it's turned on again, or the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
 
 ```
 Scene.disable_trigger(Lobby.doormat)
 ```
+
+## Scene.enable_trigger(trigger)
+
+Turns `trigger` back on, counting the player's actor as outside it: if she's standing in it, its `trigger_enter` runs on the next frame. A trigger that's already on is left as it is. Only the triggers of the scene the player is in react, so turning on one of another scene does nothing.
+
+```
+Scene.disable_trigger(Library.ladderLeft)
+Scene.enable_trigger(Library.ladderRight)
+```
+
+## Scene.set_trigger_enabled(trigger, enabled)
+
+`Scene.enable_trigger` or `Scene.disable_trigger`, picked by `enabled`.

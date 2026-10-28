@@ -2,7 +2,7 @@ module Engine.Natives.Scene exposing (natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
-in the game, the scene change (`enter_from`) included.
+in the game, the scene changes (`enter_from`, `show`) included.
 
 A scene argument must be a scene the game has (`Shared.gameScene`).
 
@@ -13,7 +13,7 @@ import Dict
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
-import Engine.Camera as Camera
+import Engine.Camera as Camera exposing (Camera)
 import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
@@ -31,10 +31,13 @@ natives =
       , Zak.nativeTable
             [ ( "define", Zak.nativeFunction define )
             , ( "enter_from", Zak.nativeFunction enterFrom )
+            , ( "show", Zak.nativeFunction show )
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
-            , ( "disable_trigger", Zak.nativeFunction disableTrigger )
+            , ( "set_trigger_enabled", Zak.nativeFunction setTriggerEnabled )
+            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True setTriggerEnabled) )
+            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False setTriggerEnabled) )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
             , ( "set_light_enabled", Zak.nativeFunction (setLightEnabled "Scene.set_light_enabled") )
             , ( "enable_light", Zak.nativeFunction (withValue 2 True (setLightEnabled "Scene.enable_light")) )
@@ -258,7 +261,8 @@ initialState world value scenes actor =
 through `door` into the door's scene, at its use position, facing away
 from it. One argument only, not DeloresDev's broader
 `enterRoom(room|object[,door])`: a door gives both the scene and where
-the actor arrives, and this engine has no other way in.
+the actor arrives. `Scene.show(scene)` is the other half of `enterRoom`,
+a scene with nobody arriving.
 
 It all happens before the script's next line, as in TWP's `enterRoom`
 (`engines/twp/twp.cpp:1584`), in its order:
@@ -335,9 +339,7 @@ changeScene : ActorId -> Actor -> Int -> World Game -> World Game
 changeScene actorId door sceneId world =
     let
         exited =
-            world
-                |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
-                |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+            leaveScene world
 
         game =
             Zak.game exited
@@ -351,36 +353,79 @@ changeScene actorId door sceneId world =
         place actor =
             Actor.placeIntoScene (Game.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
     in
+    exited
+        |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
+        |> enterScene sceneId (Camera.at arrival.position >> Camera.follow actorId)
+
+
+{-| The first half of a scene change: every sound not started as global
+stops, then the current scene's `exit` runs (`Scene.runExit`).
+-}
+leaveScene : World Game -> World Game
+leaveScene world =
+    world
+        |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
+        |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+
+
+{-| The second half: the scene `sceneId` becomes the current one, with
+the camera `Camera.init` gives it, then `aim`ed, and its triggers armed,
+then its `enter` runs (`Scene.runEnter`), then each of its characters
+enters (`Actor.runEnter`).
+-}
+enterScene : SceneId -> (Camera -> Camera) -> World Game -> World Game
+enterScene sceneId aim world =
+    let
+        game =
+            Zak.game world
+    in
     case Scene.find sceneId game.scenes of
         Just scenes ->
             let
                 scene =
                     Zipper.current scenes
 
-                actors =
-                    Dict.update actorId (Maybe.map place) game.actors
-
                 entering =
                     Zak.updateGame
                         (\g ->
                             { g
                                 | scenes = scenes
-                                , actors = actors
-                                , camera =
-                                    Camera.init scene
-                                        |> Camera.at arrival.position
-                                        |> Camera.follow actorId
-                                , triggers = Trigger.arm exited scene actors
+                                , camera = aim (Camera.init scene)
+                                , triggers = Trigger.arm world scene g.actors
                             }
                         )
-                        exited
+                        world
             in
             List.foldl (Actor.runEnter sceneId)
                 (Scene.runEnter scene entering)
-                (Actor.actorsInScene (Just sceneId) actors)
+                (Actor.actorsInScene (Just sceneId) game.actors)
 
         Nothing ->
-            exited
+            world
+
+
+{-| `Scene.show(scene)`, DeloresDev's `enterRoom(room)` with no door:
+`scene` becomes the one on screen, and nobody moves. The selected actor
+stays in her own scene, so she isn't drawn, and the player's input is off
+until she's in the one on screen again (`Game.input`), as `enter_from`
+brings her. For a scene nobody walks into, such as the opening's title
+cards.
+
+It's `enter_from`'s scene change without the actor: the old scene's
+`exit`, then the new one's `enter` and its characters' (see
+`enter_from`), the camera parked at its center, following nobody. A cover
+`Scene.transition` left holds across it. Not a scene the game has is an
+error.
+-}
+show : List Value -> World Game -> Result Problem ( Value, World Game )
+show args world =
+    case args of
+        [ sceneValue ] ->
+            Shared.gameScene world sceneValue
+                |> Result.map (\scene -> ( Nil, world |> leaveScene |> enterScene scene.id identity ))
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the
@@ -425,9 +470,11 @@ startThread args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Scene.transition(name, time)`: starts a whole-screen effect,
-`"blinds_up"`/`"blinds_down"`/`"fade_in"`/`"fade_out"`
-(`Engine.SceneFx.fromName`), lasting `time` seconds. Fire-and-continue:
+{-| `Scene.transition(name, time)`: covers the screen (`"fade_out"`,
+`"blinds_down"`) or reveals it (`"fade_in"`, `"blinds_up"`) over `time`
+seconds, at once for 0 (`Engine.SceneFx.transition`). A cover holds until
+something reveals the screen, as DeloresDev's `overlayColor` does; a
+negative time is an error. Fire-and-continue:
 it doesn't hold back a scene change or anything else after it; a script
 waits out the effect itself, with `Thread.wait_for(time)`, as DeloresDev
 scripts follow `overlayColorTo(...)` with `breaktime(...)` and TWP's
@@ -438,9 +485,13 @@ transition : List Value -> World Game -> Result Problem ( Value, World Game )
 transition args world =
     case args of
         [ String name, Number time ] ->
-            case SceneFx.fromName name time of
+            case SceneFx.transition name time (Zak.game world).fx of
                 Just fx ->
-                    Ok ( Nil, startFx fx world )
+                    if time < 0 then
+                        Err (Problem "Scene.transition: the time can't be negative")
+
+                    else
+                        Ok ( Nil, startFx fx world )
 
                 Nothing ->
                     Err (Problem ("Scene.transition: unknown effect name " ++ name))
@@ -485,28 +536,47 @@ flash args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Scene.disable_trigger(trigger)`, DeloresDev's `enableTrigger(trigger,
-NO)`: stops `trigger` reporting until the scene is entered again
-(`Engine.Trigger.disable`). `_on_trigger` uses it for a `once` trigger.
-A trigger of a scene the player isn't in isn't armed, so it changes
-nothing.
+{-| `Scene.set_trigger_enabled(trigger, enabled)`, and
+`Scene.enable_trigger(trigger)` and `Scene.disable_trigger(trigger)` with
+`enabled` fixed: DeloresDev's `enableTrigger(trigger, state)`, with
+`state` a boolean.
 
-There's no `enable_trigger` yet: whether turning a trigger back on resets
-it to "outside" is still undecided (`design/Triggers.md`, "Decisions"),
-and no ported scene needs it.
+Disabling stops `trigger` reporting until it's enabled or the scene is
+entered again (`Engine.Trigger.disable`); `_on_trigger` uses it for a
+`once` trigger. Enabling arms it again with the actor outside, so one
+standing in it enters it on the next frame (`Engine.Trigger.enable`).
+The BookStore's ladders switch theirs as they move. Both act on the
+scene the player is in: a trigger of another scene isn't armed, and
+entering it arms its triggers afresh.
 -}
-disableTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
-disableTrigger args world =
+setTriggerEnabled : List Value -> World Game -> Result Problem ( Value, World Game )
+setTriggerEnabled args world =
     case args of
-        [ triggerValue ] ->
+        [ triggerValue, Bool enabled ] ->
             Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
-                        ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
+                        ( Nil
+                        , Zak.updateGame
+                            (\game ->
+                                { game
+                                    | triggers =
+                                        if enabled then
+                                            Trigger.enable world (Zipper.current game.scenes) trigger game.triggers
+
+                                        else
+                                            Trigger.disable trigger.id game.triggers
+                                }
+                            )
+                            world
+                        )
                     )
 
+        [ _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
         _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Scene.set_ambient_light(scene, color)`: DeloresDev's

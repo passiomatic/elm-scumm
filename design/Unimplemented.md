@@ -4,6 +4,7 @@ What we know is missing or wrong:
 
 - **Issues** are known bugs: something the engine does wrong today.
 - **Unimplemented** is the to-do list: features of DeloresDev (or TWP) the engine doesn't have yet, highest priority first. Each one's priority says why: **high** when ported content can't be finished without it, **medium** when it shows in play, **low** when it barely does.
+- **Won't do** are parts of DeloresDev left out on purpose.
 
 Each entry says what DeloresDev (and TWP, when it differs) does, what our engine does instead, and what fixing or implementing it would take.
 
@@ -111,6 +112,21 @@ DeloresDev's own code has a slip: when all 10 tries land on an object, `createSp
 
 Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
 
+### Settings (`getSetting`, `setuserpref`)
+
+**Priority: medium.** The first opening can be skipped, the volumes are lost on reload, and the debug starts are edited by hand in `Boot.zak`.
+
+**What it is.** DeloresDev reads its settings at boot (`Settings.dinky`), from user preferences that outlive the game, and writes some back with `setuserpref`:
+- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverPop`, `smallFont`, `language` and fullscreen, and the volumes from the options screen.
+- **For testing (`DEBUG(...)`):** `skipIntro` (start in the Nickel, with the camera, skipping the opening and the start screen), `scenario`, `startRoom` and `startPos` (Ctrl-J saves where Delores stands), `force_story`, `unlimited_photos`, `retake_photos`, and more.
+
+**What we do.**
+- Nothing is stored between sessions. The options dialog (`Engine.Ui.Options`) changes the volumes for this session only.
+- The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
+- The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
+
+**What it takes.** A settings store in `localStorage`, through the port pair `design/Save Games.md` plans, read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes there too. The debug settings could be set from the browser console, or a debug panel.
+
 ### Lighting an object (`objectUseLighting`)
 
 **Priority: low.** One chair, in two scenes, misses the fire's glow.
@@ -144,6 +160,18 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 **What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalk`), with no native.
 
 **What it takes.** A native over it, say `Actor.set_fast_walk(actor, fast)`, and the two calls in the Coroner's walk-out.
+
+### Camera zoom (`cameraZoomFromTo`)
+
+**Priority: low.** The opening cuts to AStreet at its usual size, where DeloresDev pulls back from Delores.
+
+**What it is.** DeloresDev's `cameraZoomFromTo(time, from, to)` zooms the camera from one scale to another over `time` seconds.
+
+**Where Delores uses it.** Once: the opening's first line in AStreet, `cameraZoomFromTo(20.0, 1.0, 1.5)` (`Natalie.yack:15-16`). Morena's yack has four more, all commented out.
+
+**What we do.** `Natalie.yack`'s `start_assignment` leaves it out: AStreet shows at once.
+
+**What it takes.** A zoom on the camera (`Engine.Camera`), drawn at the scene's `pixelScale` times the zoom, with the click hit-testing (`Main.toScenePoint`) scaled to match, and a native over it, say `Camera.zoom(from, to, time)`.
 
 ### Camera bounds (`room_bounds`)
 
@@ -186,3 +214,11 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `actor_eyes_look` also taking an actor or object to look toward, by the same 10 px rule.
 - `Game.on_yack_started` calling it for the second actor, in the current scene, as `_startYack` does.
 - Dave's `beginYack`/`endYack`, which turn his eyes front, if his eyes ever end up elsewhere when a conversation starts or ends.
+
+## Won't do
+
+### The start screen (`StartScreen`)
+
+**What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.
+
+**Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `Delores/`.

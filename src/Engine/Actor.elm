@@ -17,10 +17,12 @@ module Engine.Actor exposing
     , objectZOrder
     , placeIntoScene
     , renderScale
+    , resolveAnimation
     , resolveUsePlace
     , runEnter
     , talkColor
     , setDirection
+    , setAnimationRemap
     , setFacingLock
     , setFastWalk
     , setHotspot
@@ -267,6 +269,16 @@ type alias Actor =
        `Engine.Actor.shownDirection`.
     -}
     , facingLock : Maybe Direction
+
+    {- Animation names the actor shows other animations for, DeloresDev's
+       `actorRemapAnimation` (`Actor.remap_animations`): on the BookStore's
+       ladders, `"walk"` shows `"climb_walk"`. Applied when the name is
+       looked up (`resolveAnimation`), before the facing suffix, so
+       `animation` keeps the name asked for, and an emptied remap shows
+       the usual animations from the next frame on, mid-walk included.
+       One level only: a remapped name isn't remapped again.
+    -}
+    , animationRemap : Dict String String
 
     {- Whether the scene's lights and ambient color light this actor
        (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
@@ -562,8 +574,12 @@ objectActors nextId scene =
 module -- unlike its own `layerZOrder`, which `entitiesWithZOrder` still
 needs). Objects negate their own `zOrder` (lower `zOrder` = closer to
 camera, same direction as `Engine.Scene.layerZOrder`), offset by a
-constant (`1000 - zOrder`) safely above every real object's own `zOrder`
-and safely below the foreground layers' huge offset -- see
+constant (`5000 - zOrder`) safely above every real object's own `zOrder`
+and safely below the foreground layers' huge offset (`10000 - zOrder`):
+any `zOrder` from -4999 to 4999 keys between the background and the
+foreground. The BookStore's top-shelf objects go up to `1555` (its upper
+ladder `1552`, the Fortran book `1555`); an offset of 1000 drew them
+behind the background. See
 `Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
 (`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
 Applied once, at promotion time, by `objectActor` below (onto its own
@@ -574,7 +590,7 @@ doc).
 -}
 objectZOrder : Int -> Int
 objectZOrder zOrder =
-    1000 - zOrder
+    5000 - zOrder
 
 
 {-| A costumed actor's own dynamic draw-order key -- the real engine's
@@ -594,13 +610,13 @@ use. Two boundary properties fall out for free, for any scene: an actor
 at the very back (`y = 0`) keys under every object whose own authored
 `zOrder` is less than that scene's height (real data never approaches
 this -- `Diner`'s own real range is `44-168`, well under its `180`
-height); an actor at the very front (`y = sceneHeight`) keys at `1000`,
+height); an actor at the very front (`y = sceneHeight`) keys at `5000`,
 at or above every real (positive-`zOrder`) object, with no such bound.
 Verified against `Delores/Diner.json`'s own real numbers (`sceneHeight =
-180`): `kitchen`'s `zOrder = 74` (key `926`) -- an actor at `y = 104`
-(Dave's own authored spot) keys `924`, under it (occluded, correct
+180`): `kitchen`'s `zOrder = 74` (key `4926`) -- an actor at `y = 104`
+(Dave's own authored spot) keys `4924`, under it (occluded, correct
 against the real game's own reference rendering); an actor at `y = 150`
-keys `970`, over it (drawn in front, correct).
+keys `4970`, over it (drawn in front, correct).
 
 Called once per frame per costumed actor, not cached -- see `Main.elm`'s
 `playingUpdate`, `AnimationFrame` branch, the same place `actor.position`
@@ -729,10 +745,29 @@ make id name =
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
     , facingLock = Nothing
+    , animationRemap = Dict.empty
     , useLighting = Engine.isCharacter id
     , offset = Vector2.zero
     , fastWalk = False
     }
+
+
+{-| Replaces the actor's animation remap (`Actor.remap_animations`); an
+empty one clears it. See the `animationRemap` field of `Engine.Actor`.
+-}
+setAnimationRemap : Dict String String -> Actor -> Actor
+setAnimationRemap remap actor =
+    { actor | animationRemap = remap }
+
+
+{-| The animation the actor shows for `name`, from `animations` (its
+costume's, or its scene object's): `name` through its remap
+(`animationRemap`), then the facing it's shown with
+(`Animation.resolve`).
+-}
+resolveAnimation : Actor -> String -> List Animation -> Maybe Animation
+resolveAnimation actor name =
+    Animation.resolve (shownDirection actor) (Dict.get name actor.animationRemap |> Maybe.withDefault name)
 
 
 {-| Locks the direction the actor is shown facing (`Just`), or unlocks it
@@ -796,11 +831,15 @@ defaultCostumeName world actor =
             )
 
 
-{-| Sets `actor.currentCostume` (`Actor.set_costume`).
+{-| Sets `actor.currentCostume` (`Actor.set_costume`), and the actor
+stands, as TWP's `Object::setCostume` ends with `stand()`
+(`engines/twp/object.cpp`): the animation it was playing belongs to the
+old costume, and the new one may not have it, which would draw nothing.
 -}
 setCostume : String -> Actor -> Actor
 setCostume name actor =
     { actor | currentCostume = Just name }
+        |> setAnimation "stand" Animation.looping
 
 
 {-| Sets `actor.zOrder` -- `objectActor`'s own use (from an object's
@@ -859,7 +898,7 @@ settleIfFinished time animations actor =
         Just current ->
             let
                 finished =
-                    case Animation.resolve (shownDirection actor) current.name animations of
+                    case resolveAnimation actor current.name animations of
                         Just animation ->
                             Animation.isFinished time current.playback animation
 
@@ -907,7 +946,7 @@ triggersReached before now previous animations actor =
                         Settled ->
                             now
             in
-            case Animation.resolve (shownDirection actor) current.name animations of
+            case resolveAnimation actor current.name animations of
                 Just animation ->
                     Animation.triggersReached from now current.playback animation
 
@@ -1015,7 +1054,8 @@ renderScale scale actor =
 {-| An actor's own entities for this frame, one path for every actor:
 
   - `actor.animation` is looked up in `costumeAssets.animations` for the
-    direction the actor is shown facing (`Engine.Animation.resolve`);
+    direction the actor is shown facing, through its remap
+    (`resolveAnimation`);
   - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
     `actor.hiddenLayers`, the talking head) is a sprite of its current frame
     (`Engine.Animation.frameAt`), at `actor.zOrder + index`, moved by the
@@ -1068,7 +1108,7 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor ac
                                 sprite (actor.zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
                             )
             in
-            Animation.resolve direction current.name costumeAssets.animations
+            resolveAnimation actor current.name costumeAssets.animations
                 |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
                 |> Maybe.withDefault []
 

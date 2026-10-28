@@ -46,11 +46,8 @@
 #      guard against or interact with at all yet. VERB(lookat)/an on-off
 #      VERB(use) toggle are ported, via `Actor.set_state`/`Actor.state`
 #      (the real object gets the same toggle from `on_off_verbs`, not
-#      ported as a flag). VERB_OK(dance)/VERB(dance) are now
-#      ported too -- the guard for real (`Actor.state(self) == "on"`, fully
-#      self-contained), the verb itself as a minimal stand-in (the real
-#      one starts a whole cutscene this engine can't run yet) -- see the
-#      radio object's own comments, below.
+#      ported as a flag). VERB_OK(dance)/VERB(dance) are ported too:
+#      dancing is `delores_dance`, a cutscene.
 #    - `daveCooking` and `animateFireball` are ported (`dave_cooking`,
 #      `animate_fireball`), the latter without its "valve cranked" branch
 #      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
@@ -172,6 +169,45 @@ let Diner = define_scene("Diner", {
         return nil
     end,
 
+    # DeloresDev's `deloresDance`, a cutscene, which the radios here and
+    # in the SheriffsOffice start: Delores walks to the current scene's
+    # `dance_spot` and dances one of three moves in her dancing costume.
+    # The body ends by skipping itself, so `on_skip` always runs: the
+    # airpunch, then her own costume back, skipped or not. `_dancing` is
+    # DeloresDev's `_dancingTID`: turning the SheriffsOffice radio off
+    # stops the dance.
+    #
+    # Divergence, deliberate: `on_skip` puts the dancing costume on before
+    # the airpunch. DeloresDev's doesn't, so a skip during the walk plays
+    # `airpunch` in her own costume, which doesn't have it.
+    delores_dance = function():
+        Delores._dancing = true
+        Cutscene.run(function():
+            Actor.walk_to(Delores, Scene.current().dance_spot)
+            Thread.wait_while_walking(Delores)
+            Actor.set_costume(Delores, "DeloresDancingAnimation")
+            let moves = [
+                ["swirl_left", "moonwalk_loop", "moonwalk"],
+                ["cabbage_start", "cabbage_loop", "cabbage_loop", "cabbage_loop", "cabbage_loop"],
+                ["egyptian", "egyptian"]
+            ]
+            for animation in Random.pick(moves):
+                Actor.play_animation(Delores, animation)
+                Thread.wait_while_animating(Delores)
+            end
+            Actor.play_animation(Delores, "swirl_left_short")
+            Cutscene.skip()
+        end, function():
+            Thread.wait_while_animating(Delores)
+            Actor.set_costume(Delores, "DeloresDancingAnimation")
+            Actor.play_animation(Delores, "airpunch")
+            Thread.wait_while_animating(Delores)
+            Actor.set_costume(Delores, Delores.default_costume)
+            Table.remove(Delores, "_dancing")
+        end)
+        return nil
+    end,
+
     # ------------------------------------------------------------------
     # Objects -- see this file's own header for exactly what's ported and
     # why. Nested here, as direct sibling fields of the scene's own table,
@@ -258,34 +294,15 @@ let Diner = define_scene("Diner", {
             return nil
         end,
 
-        # Real `VERB_OK(dance) {return state == "on" }` (Diner.dinky:292),
-        # ported as-is -- fully self-contained (only reads this object's own
-        # `state`), unlike `empty`'s VERB_OK (needs Items.glass, still
-        # out of scope -- see this file's own header). Not consumed by
-        # anything yet: `_call_verb` doesn't check `can_*` today, and
-        # neither does real `_callVerb`'s own no-noun2 path -- see
-        # `design/Engine Implementation.md`'s "Verbs" section, "VERB_OK: two
-        # deferred consumers, one settled naming/porting decision", for the
-        # two real consumers (a verb-availability menu, two-noun ownership
-        # arbitration) this field is waiting on. Present as real, working,
-        # inert data -- exactly matching the real game's own field, which
-        # sits unused the same way until those exist.
+        # Real `VERB_OK(dance) {return state == "on" }` (Diner.dinky:292):
+        # dancing only while the radio plays.
         can_dance = function(self, noun2):
             return Actor.state(self) == ON
         end,
 
-        # Real `VERB(dance) { startthread(deloresDance) }` starts a whole
-        # cutscene (Diner.dinky:136-169): a random one-of-three dance move,
-        # walking to `currentRoom.dance_spot`, a dedicated
-        # "DeloresDancingAnimation" costume, built on `cutscene()`/
-        # `breakwhilewalking`/`breakwhileanimating` -- none of which exist
-        # here yet (the same deferred wait-on-a-game-condition mechanism
-        # `design/MainStreet.zak`'s own flicker loops already flag, plus no
-        # dancing costume asset). Minimal stand-in only, matching this
-        # file's own header precedent ("prove the mechanism, not a
-        # recreation") -- not a real port of the cutscene.
+        # Real `VERB(dance) { startthread(deloresDance) }`.
         verb_dance = function(self):
-            Actor.say_line(Delores, "Oh, I love this song!")
+            Diner.delores_dance()
             return nil
         end
     }),
@@ -322,9 +339,5 @@ Actor.set_use_position(Dave, Diner.daveTalkSpot)
 Actor.place_at(Sandy, Diner, Diner.sandyCashRegisterSpot)
 Actor.set_use_position(Sandy, Diner.spotPlayerSandyTalk)
 
-# The Coroner was placed here once, only to have a second costumed actor
-# to test with; his scene is CoronersOffice, not ported yet. Kept out of
-# the Diner on purpose.
-# Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
     return nil
 end

@@ -25,6 +25,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 import Test.Engine.GameState exposing (lines, spoken, walkTarget)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Thread as ThreadNatives
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -206,6 +207,49 @@ suite =
                 \_ ->
                     runWithState "return Actor.shut_up(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            ]
+        , describe "Game.skipLines (the `.` key)" <|
+            [ test "each actor talking in the current scene moves on one line; one elsewhere doesn't" <|
+                \_ ->
+                    runWithState
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        let rob = define_actor("Rob", {})
+                        let sam = define_actor("Sam", {})
+                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        Actor.place_at(rob, { _id = 5 }, { x = 20, y = 10 })
+                        Actor.place_at(sam, { _id = 3 }, { x = 10, y = 10 })
+                        Actor.say_line(taylor, "A")
+                        Actor.say_line(rob, "B", "C")
+                        Actor.say_line(sam, "D", "E")
+                        return nil
+                        """
+                        |> Result.map (Tuple.second >> Zak.updateGame Game.skipLines >> lines >> List.sort)
+                        |> Expect.equal (Ok [ ( 1001, "C" ), ( 1002, "D" ) ])
+            , test "Thread.wait_while_talking lets its thread go on once the last line is skipped" <|
+                \_ ->
+                    runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ ThreadNatives.natives)
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        let log = { value = "waiting" }
+                        Thread.start(function():
+                            Actor.say_line(taylor, "A", "B")
+                            Thread.wait_while_talking(taylor)
+                            log.value = "done"
+                        end)
+                        return log
+                        """
+                        |> Result.map
+                            (\( log, world ) ->
+                                let
+                                    after skips =
+                                        List.foldl (\_ w -> Zak.updateGame Game.skipLines w |> Zak.tick 0 |> Tuple.second) world (List.range 1 skips)
+                                            |> Zak.getField "value" log
+                                in
+                                ( after 1, after 2 )
+                            )
+                        |> Expect.equal (Ok ( Just (String "waiting"), Just (String "done") ))
             ]
         , describe "Actor.walk_to(actor, target)" <|
             [ test "walks to the position at once" <|
@@ -643,6 +687,11 @@ suite =
                     taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
                         |> Result.map (Maybe.andThen .currentCostume)
                         |> Expect.equal (Ok (Just "DeloresDancingAnimation"))
+            , test "the actor stands in it: an animation it was playing stops, as TWP's setCostume does" <|
+                \_ ->
+                    taylorAfter "Actor.play_animation(taylor, \"airpunch\")\nActor.set_costume(taylor, \"DeloresDancingAnimation\")"
+                        |> Result.map (Maybe.andThen .animation >> Maybe.map .name)
+                        |> Expect.equal (Ok (Just "stand"))
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"
@@ -700,6 +749,72 @@ suite =
                     , runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.unlock_facing(taylor, \"Front\")"
                     )
                         |> Expect.equal ( Err (WrongArgCount { expected = 2, got = 1 }), Err (WrongArgCount { expected = 1, got = 2 }) )
+            ]
+        , describe "Actor.remap_animations(actor, remaps) -- DeloresDev's actorRemapAnimation" <|
+            [ test "sets the actor's remap at once" <|
+                \_ ->
+                    taylorAfter "Actor.remap_animations(taylor, { stand = \"climb_stand\", walk = \"climb_walk\" })"
+                        |> Result.map (Maybe.map (.animationRemap >> Dict.toList))
+                        |> Expect.equal (Ok (Just [ ( "stand", "climb_stand" ), ( "walk", "climb_walk" ) ]))
+            , test "a new table replaces the old one, and {} clears it" <|
+                \_ ->
+                    ( taylorAfter "Actor.remap_animations(taylor, { stand = \"a\", walk = \"b\" })\nActor.remap_animations(taylor, { walk = \"c\" })"
+                    , taylorAfter "Actor.remap_animations(taylor, { stand = \"a\" })\nActor.remap_animations(taylor, {})"
+                    )
+                        |> Tuple.mapBoth (Result.map (Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.map (.animationRemap >> Dict.toList)))
+                        |> Expect.equal ( Ok (Just [ ( "walk", "c" ) ]), Ok (Just []) )
+            , test "a name that isn't a string, or remaps that aren't a table, are TypeErrors" <|
+                \_ ->
+                    [ runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor, { walk = 1 })"
+                    , runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor, \"walk\")"
+                    ]
+                        |> List.map
+                            (\result ->
+                                case result of
+                                    Err (TypeError { expected }) ->
+                                        expected
+
+                                    _ ->
+                                        "no TypeError"
+                            )
+                        |> Expect.equal [ "an animation name", "a table of animation names" ]
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.remap_animations(taylor)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Actor.resolveAnimation: the remap, then the facing suffix" <|
+            let
+                flat name =
+                    Animation name Nothing Nothing True (Frames []) Nothing []
+
+                animations =
+                    [ flat "climb_walk_back", flat "walk_back", flat "stand_back", flat "climb_stand_back" ]
+
+                onLadder =
+                    Actor.make 1000 "Hero"
+                        |> Actor.setFacingLock (Just Back)
+                        |> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ), ( "climb_walk", "walk" ) ])
+
+                resolve actor name =
+                    Actor.resolveAnimation actor name animations |> Maybe.map .name
+            in
+            [ test "a remapped name shows its remap, with the facing suffix after" <|
+                \_ ->
+                    resolve onLadder "walk"
+                        |> Expect.equal (Just "climb_walk_back")
+            , test "a name the remap doesn't have is left alone" <|
+                \_ ->
+                    resolve onLadder "stand"
+                        |> Expect.equal (Just "stand_back")
+            , test "one level only: a remapped name isn't remapped again" <|
+                \_ ->
+                    resolve onLadder "climb_walk"
+                        |> Expect.equal (Just "walk_back")
+            , test "an empty remap shows the usual animation" <|
+                \_ ->
+                    resolve (Actor.setAnimationRemap Dict.empty onLadder) "walk"
+                        |> Expect.equal (Just "walk_back")
             ]
         , describe "Actor.face(actor, direction) -- folds actorTurnTo/actorFace into one instant facing change (design/Actor Functions.md)" <|
             [ test "turns the actor at once" <|
@@ -1390,6 +1505,13 @@ suite =
                         |> List.map Actor.objectZOrder
                         |> List.all (\objectKey -> key >= objectKey)
                         |> Expect.equal True
+            , test "the BookStore's top-shelf objects (zOrder up to 1555) key in front of the background and behind the foreground layers" <|
+                \_ ->
+                    [ Actor.objectZOrder 1555, Actor.objectZOrder -24 ]
+                        -- The background keys 0, the nearest foreground layer 10001
+                        -- (`Engine.Scene.layerZOrder`).
+                        |> List.map (\key -> key > 0 && key < 10001)
+                        |> Expect.equal [ True, True ]
             , test "Diner's own real numbers: an actor at Dave's authored spot (y = 104) draws behind kitchen (zOrder 74)" <|
                 \_ ->
                     Actor.actorZOrder 180 104 |> Expect.lessThan (Actor.objectZOrder 74)

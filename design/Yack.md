@@ -7,7 +7,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 
 Sections 1–5 are the research: they separate what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior. Sections 6–11 are what we built: the questions answered, our `.yack` format, the runtime, the Delores yacks, the decisions, and what's still waiting.
 
-Status: built. Every yack the ported scenes reach plays (section 9). Morena's waits for the BookStore scene, and Natalie's opening and turn-in for cutscenes and saving between sessions (section 11).
+Status: built. Every yack the ported scenes reach plays (section 9). Natalie's turn-in waits for saving between sessions (section 11).
 
 # Summary
 
@@ -504,8 +504,8 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 
 ## Shared pieces
 
-* **`Delores/Globals.zak`:** `Globals.dinky`'s globals and the yacks' `YACK(x)`, each declared once: `hired_lenore_state`, `letter_mailed`, `dont_call_d`, `received_stamps`, `natalie_seen_work`, `knows_about_invicted` (DeloresDev's spelling), `heard_about_job`, `a_reno_counter`, `a_who_counter`, `asked_for_coroner_time`, `told_coroner_time`.
-* **Clues:** `heard_about(subject, force = false)` flashes the screen half white and plays `learn_clue` the first time Delores comes across a subject, or every time with `force` (the flashbacks); the scenes call it. `has_heard_about(subject)` is for the yacks' conditions. `heard_about_count` comes with Morena, its only reader.
+* **`Delores/Globals.zak`:** `Globals.dinky`'s globals and the yacks' `YACK(x)`, each declared once: `hired_lenore_state`, `letter_mailed`, `dont_call_d`, `received_stamps`, `natalie_seen_work`, `knows_about_invicted` (DeloresDev's spelling), `heard_about_job`, `a_reno_counter`, `a_who_counter`, `asked_for_coroner_time`, `told_coroner_time`, `heard_about_count`, `see_loop`.
+* **Clues:** `heard_about(subject, force = false)` flashes the screen half white and plays `learn_clue` the first time Delores comes across a subject, or every time with `force` (the flashbacks); the scenes call it. `has_heard_about(subject)` is for the yacks' conditions. `heard_about_count` counts every announcement, forced ones included, as DeloresDev's does; Morena's "noticed anything odd?" is its only reader.
 * **`Game.on_yack_started`** (`YackHelpers.zak`): the two face each other when both are in the current scene, except one with `no_yack_face`, `true` or a function of the actor (Natalie's: while she types), read as DeloresDev's `getValue` does. Chuckie, Leonard, Lenore and the Coroner have it; Dave's cooking locks his facing. The actors' and the scene's `beginYack` aren't ported: only Dave has one, which moves his eyes (`actorEyesLook`, not ported).
 * **`Game.on_yack_ended`:** each actor's own `end_yack(self)`, if it has one: the Sheriff and the Coroner turn front. The SheriffsOffice's own `startYack`/`endYack` aren't ported: DeloresDev never calls `startYack` (it calls `beginYack`), and `endYack` restarts the fussing, which returns at once since it's still running, except with the Sheriff in jail, where it starts a second pleading thread.
 * **`Actor.remove(actor)`** is DeloresDev's `actorAt(actor, Void, ...)`: the actor leaves every scene until `Actor.place_at` puts it back. Willie after his goodnight, the Sheriff when the Coroner finds him gone. AStreet puts Lenore's family straight in the Bank, which its `enter` seats them in anyway.
@@ -521,11 +521,11 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 | Dave | his talk-to | his empty `main` dropped | |
 | Sandy | the Diner's `enter` on the first visit (`start_first_time`), her talk-to (`returning`) | her sink dip is `{ x = 0, y = 10 }` (DeloresDev's y points up) | |
 | Leonard | his talk-to | his ramble restarts through `QuickiePal.start_ramble` (a scene thread) | |
-| Natalie | her talk-to (`returning`), giving her a photo (`see_work`) | `401k` is `retirement`; `last`'s ternary is an `if`/`else`; `assignment_done` only exits | `start_assignment`, `games`, `excited` (the opening); the turn-in, `nope`, `ok_quit`, `end_game` |
+| Natalie | the opening (`start_assignment`), her talk-to (`returning`), giving her a photo (`see_work`) | `401k` is `retirement`; `last`'s ternary is an `if`/`else`; `assignment_done` only exits; `start_assignment` has no camera zoom | the turn-in, `nope`, `ok_quit`, `end_game` |
 | Lenore | her talk-to, showing her the bank sign's photo (`show_photo`) | the opening is an `intro` label entered by `-> intro [once]`; the dead `yackChoices() == 0` "Nice weather." and its `weather`, the commented choice and the repeated photo choice dropped; the teller's `chuckie` is `bankteller_chuckie` | her `takefrom` of the nickel |
 | Sheriff | his talk-to | the dead `talked_to_lenore` line dropped | |
 | Coroner | his talk-to | the `// TESTING` re-set dropped | `actorFastWalk` |
-| Morena | | | the whole yack: no BookStore scene yet |
+| Morena | her talk-to (`start`) | DeloresDev's `== start ===` and `== abandoned_circus ===` are proper labels; the commented-out camera zooms stay out | |
 
 # 10. Decisions
 
@@ -535,11 +535,11 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-23:** `no_yack_face` is a field, not a facing lock, after Leonard, the Coroner and Natalie showed a lock doesn't fit an actor that walks. A code block's threads stop with the conversation; Leonard's ramble restarts through `Scene.start_thread`. The Coroner's fast walk, Natalie's opening and turn-in, and Morena are deferred; Lenore's dead code is dropped.
 * **2026-10-26:** `Actor.remove` for DeloresDev's `Void`. The SheriffsOffice's yack hooks aren't ported. `invicted` keeps DeloresDev's spelling.
 * **2026-10-26:** the runtime and its state in `Engine.Conversation`, generic over `World game` through a `Host`; the earlier types-only `Engine.Conversation`, with the runner in `Engine.Natives.Yack`, was the wrong partition.
+* **2026-10-27:** Natalie's opening (`start_assignment`, `games`, `excited`), started by `Boot.zak`'s `start_opening` inside its cutscene. It changes scene partway, through the AStreet door's `verb_use`: the conversation's threads and the cutscene's survive the change, as only the scene's own stop. Its camera zoom isn't ported (`design/Unimplemented.md`).
+* **2026-10-27:** Morena's yack, with the BookStore. Its `[showonce]` see-loop choices drop out once the menu has shown them, so picking anything else ends the loop, as in DeloresDev.
 
 # 11. What's still waiting
 
-* **Morena's yack**, with the BookStore scene, which needs `enableTrigger`, objects made at runtime and a cutscene for the poem. It also reads `heard_about_count` and her `see_loop`.
-* **Natalie's opening** (`start_assignment`): cutscenes, camera natives (`cameraFollow`, `cameraZoomFromTo`) and the StartScreen. It changes scene mid-conversation, which hasn't been tried. Until then the game starts as DeloresDev's opening does when it's skipped (`StartScreen.dinky:32-47`, `Boot.zak`'s `start_in_nickel`): in the Nickel, in front of Natalie's desk, without the camera, and Natalie sends Delores off to find it.
 * **Natalie's turn-in** (`assignment_done` onward): the completed stories kept between sessions, quitting (`ok_quit`) and the ending.
 * **Saving the once flags,** with save games.
 * **The Coroner's fast walk** (`design/Unimplemented.md`).

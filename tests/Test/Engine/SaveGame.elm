@@ -99,6 +99,7 @@ played =
                             >> Actor.setPosition (vec2 140 52)
                             >> Actor.setDirection Left
                             >> Actor.setFacingLock (Just Back)
+                            >> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ) ])
                             >> Actor.setCostume "DeloresWet"
                             >> Actor.setLayerVisible "blink" False
                             >> Motor.setOffset (vec2 3 -2)

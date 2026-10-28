@@ -114,6 +114,8 @@ include("Scenes/Bathroom.zak")
 include("Scenes/Nickel.zak")
 include("Scenes/SheriffsOffice.zak")
 include("Scenes/Bank.zak")
+include("Scenes/BookStore.zak")
+include("Scenes/TitleCards.zak")
 
 # Required (see this file's own header) -- `Engine.Boot.run`
 # calls this once every `include(...)` above has finished, matching real
@@ -150,9 +152,9 @@ include("Scenes/Bank.zak")
 # puzzle without playing up to it; `nil` plays the game normally.
 #
 # Ported: "Photograph Ransome Poster", "Rotate Valve", "Bathroom Power
-# On", "Nickel w/Camera" and "Lenore in bank". The others need what isn't
-# ported yet: "Opening" (the intro), "Blow up mansion" (activating the
-# strange device, a cutscene).
+# On", "Nickel w/Camera" and "Lenore in bank". "Opening" is what `nil`
+# does: with no start screen, the game starts with the opening. "Blow up
+# mansion" needs activating the strange device, a cutscene not ported yet.
 #
 # `start_debug_scenario` returns the door to start at, or `nil` to start
 # in the Nickel, as the real game does after a scenario.
@@ -198,13 +200,11 @@ let start_debug_scenario = function(name):
     return nil
 end
 
-# Real `doOpening`'s override (`StartScreen.dinky:32-47`), which is how
-# the game starts once the opening is skipped: Delores in the Nickel, in
-# front of Natalie's desk, facing front. The opening itself (AStreet,
-# Natalie's `start_assignment`) needs cutscenes: not ported, so the game
-# always starts here. `with_lines` is real `!DEBUG(skip_intro)`: Natalie
-# sends Delores off, and she has to find the camera first, in the file
-# cabinet.
+# Real `doOpening`'s override (`StartScreen.dinky:32-47`), where the
+# game is once the opening is skipped, and after a debug scenario: Delores
+# in the Nickel, in front of Natalie's desk, facing front. `with_lines` is
+# real `!DEBUG(skip_intro)`: Natalie sends Delores off, and she has to
+# find the camera first, in the file cabinet.
 let start_in_nickel = function(with_lines):
     Scene.enter_from(Nickel.door)
     Actor.place_at(Delores, Nickel, Nickel.natalieTalkSpot)
@@ -216,6 +216,43 @@ let start_in_nickel = function(with_lines):
             Actor.say_line(Delores, "I better find that camera, take a look at the list, and get cracking.")
         end)
     end
+    return nil
+end
+
+# Real `doOpening` (`StartScreen.dinky:8-49`): the title cards, then
+# Delores in AStreet, walking into the Nickel to get her assignment from
+# Natalie (`Natalie.yack`'s `start_assignment`), as a cutscene. ESC skips
+# it into the Nickel (`start_in_nickel`), until she's walked in.
+#
+# Not ported (`design/Unimplemented.md`, "Settings"): the first opening
+# can't be skipped in the real game, until `seen_opening` is set at its
+# end. With no settings kept between sessions, it always can, as a seen
+# one. Nor its first fade to black over 2s, from the start screen: there
+# isn't one, and the boot has to show a scene before `main()` first waits.
+# AStreet's own `music_pool` starts the town music, as real
+# `startMusicPool("town")` does.
+let start_opening = function():
+    Cutscene.run(function():
+        Scene.transition("fade_out", 0)
+        TitleCards.show_titles()
+        # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
+        # `cameraFollow`: entering a scene goes through a door here.
+        Scene.enter_from(AStreet.nickelDoor)
+        Actor.place_at(Delores, AStreet, AStreet.startSpot)
+        Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
+        Thread.wait_while_yacking()
+        pickup_object(Items.assignment, Delores)
+    end, function():
+        Scene.transition("fade_in", 0)
+        # Real `objectState(Nickel.door, "closed")`: both sides here, as
+        # the yack may have opened them.
+        for door in [Nickel.door, AStreet.nickelDoor]:
+            Actor.set_state(door, CLOSED, true)
+            door.default_verb = "verb_open"
+        end
+        pickup_object(Items.assignment, Delores)
+        start_in_nickel(true)
+    end)
     return nil
 end
 
@@ -239,15 +276,15 @@ let main = function():
     defineNickel()
     defineSheriffsOffice()
     defineBank()
-    # Real `doOpening`'s override: Delores already has her assignment.
-    # Silent, as the override picks it up.
-    pickup_object(Items.assignment, Delores, true)
+    defineBookStore()
+    defineTitleCards()
     if DEBUG_SCENARIO == nil:
-        start_in_nickel(true)
+        start_opening()
         return nil
     end
-    # A debug scenario, as real `DEBUG(skip_intro)`: the camera too, and
-    # no lines.
+    # A debug scenario, as real `DEBUG(skip_intro)`: the assignment and the
+    # camera, and no lines.
+    pickup_object(Items.assignment, Delores, true)
     pickup_object(Items.camera, Delores, true)
     let start_door = start_debug_scenario(DEBUG_SCENARIO)
     if start_door == nil:

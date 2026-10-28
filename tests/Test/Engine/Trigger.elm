@@ -1,7 +1,8 @@
 module Test.Engine.Trigger exposing (suite)
 
 {-| Triggers (`design/Triggers.md`): arming and crossing detection
-(`Engine.Trigger`), the `Scene.disable_trigger` native, and running a
+(`Engine.Trigger`), the `Scene.disable_trigger`/`Scene.enable_trigger`
+natives, and running a
 trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`).
 
 The scene is a small stand-in for MainStreet, with the object ids
@@ -88,13 +89,13 @@ world =
             Debug.todo ("setup failed: " ++ Debug.toString problem)
 
 
-{-| `world` with the player in the Diner and nothing armed, MainStreet in
-the game as it's loaded, its trigger objects included.
+{-| `world` with MainStreet in the game as it's loaded, its trigger
+objects included, which enabling a trigger looks up.
 -}
-inDiner : World Game
-inDiner =
+withSceneData : World Game
+withSceneData =
     let
-        loaded scene =
+        withObjects scene =
             if scene.id == mainStreetId then
                 { mainStreet | zakBehavior = scene.zakBehavior }
 
@@ -102,8 +103,17 @@ inDiner =
                 scene
     in
     world
+        |> Zak.updateGame (\g -> { g | scenes = Zipper.map withObjects g.scenes })
+        |> DefineHelpersFixture.inScene mainStreetId
+
+
+{-| `withSceneData` with the player in the Diner and nothing armed.
+-}
+inDiner : World Game
+inDiner =
+    withSceneData
         |> DefineHelpersFixture.inScene 3
-        |> Zak.updateGame (\g -> { g | triggers = Trigger.none, scenes = Zipper.map loaded g.scenes })
+        |> Zak.updateGame (\g -> { g | triggers = Trigger.none })
 
 
 {-| Runs `source` in `world`.
@@ -114,12 +124,15 @@ run source =
         |> Result.mapError Zak.errorProblem
 
 
-{-| The triggers still armed in the game after `source` (those an actor
-walking into each zone in turn enters), and who says what in it.
+{-| The triggers still armed in the game after `source` runs in
+`withSceneData`
+(those an actor walking into each zone in turn enters), and who says what
+in it.
 -}
 afterRun : String -> Result Problem ( List ActorId, List ( Int, String ) )
 afterRun source =
-    run source
+    Zak.run source withSceneData
+        |> Result.mapError Zak.errorProblem
         |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, lines state ))
 
 
@@ -212,6 +225,18 @@ armed =
     Trigger.arm world mainStreet actors
 
 
+{-| `Trigger.enable` on the object with this id.
+-}
+enable : ActorId -> Triggers -> Triggers
+enable id triggers =
+    case Dict.get id actors of
+        Just trigger ->
+            Trigger.enable world mainStreet trigger triggers
+
+        Nothing ->
+            Debug.todo ("no actor " ++ String.fromInt id)
+
+
 suite : Test
 suite =
     describe "Triggers"
@@ -246,6 +271,46 @@ suite =
                 \_ ->
                     walk [ vec2 100 100 ] Trigger.none
                         |> Expect.equal [ [] ]
+            ]
+        , describe "Trigger.enable"
+            [ test "arms a disabled trigger again, with the actor outside: one standing in it enters it" <|
+                \_ ->
+                    walk [ vec2 100 100 ] (armed |> Trigger.disable 3200 |> enable 3200)
+                        |> Expect.equal [ [ Entered 3200 ] ]
+            , test "an armed trigger keeps its state: enabling it again doesn't enter it twice" <|
+                \_ ->
+                    let
+                        ( _, inside ) =
+                            Trigger.update (vec2 100 100) actors armed
+                    in
+                    walk [ vec2 100 100, vec2 0 0 ] (enable 3200 inside)
+                        |> Expect.equal [ [], [ Left 3200 ] ]
+            , test "one arm leaves out stays out: a trigger with no code, an ordinary object" <|
+                \_ ->
+                    walk [ vec2 300 100, vec2 400 100 ] (armed |> enable 3202 |> enable 3203)
+                        |> Expect.equal [ [], [] ]
+            ]
+        , describe "Scene.enable_trigger(trigger) / Scene.set_trigger_enabled(trigger, enabled)"
+            [ test "enable_trigger arms a disabled trigger again" <|
+                \_ ->
+                    afterRun "Scene.disable_trigger(MainStreet.gasOffTrigger)\nScene.enable_trigger(MainStreet.gasOffTrigger)"
+                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
+            , test "set_trigger_enabled switches it both ways" <|
+                \_ ->
+                    ( afterRun "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, false)"
+                    , afterRun "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, false)\nScene.set_trigger_enabled(MainStreet.gasOffTrigger, true)"
+                    )
+                        |> Expect.equal ( Ok ( [ 3200 ], [] ), Ok ( [ 3200, 3201 ], [] ) )
+            , test "a trigger of another scene isn't armed" <|
+                \_ ->
+                    Zak.run "Scene.enable_trigger(MainStreet.gasOffTrigger)" inDiner
+                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
+                        |> Expect.equal (Ok [])
+            , test "enabled has to be a boolean" <|
+                \_ ->
+                    run "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, 1)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (TypeError { expected = "a boolean", got = Number 1 }))
             ]
         , describe "Scene.disable_trigger(trigger)"
             [ test "disables it in the game at once" <|

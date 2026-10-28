@@ -20,7 +20,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 | **Newspaper** | 640×360 | yes | A headline. | the Nickel's headlines (`Nickel.dinky:114`, `genericNewspaper`) |
 | **Ending** | 320×180 | yes | The credits, after the ending cutscene. | Natalie's final turn-in (`Natalie.yack:176`, `startEnding`) |
 | TitleCards | 640×360 | **no** | The opening cards. | the opening (`StartScreen.dinky:21`) |
-| StartScreen | 1280×720 | **no** | The reference card and "click to continue". | boot (`Boot.dinky:197`) |
+| StartScreen | 1280×720 | **no** | The reference card and "click to continue". Won't do (`design/Unimplemented.md`). | boot (`Boot.dinky:197`) |
 
 ### Note (`Note.dinky:169-181`)
 
@@ -62,6 +62,8 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 
 ### TitleCards and StartScreen
 
+TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_titles`, on `Scene.show` and holding fades. The opening (`Boot.zak`'s `start_opening`) plays it. StartScreen won't be ported: the game starts with the opening (`design/Unimplemented.md`, "Won't do").
+
 - **No text drawing:** the words are in the art.
   - TitleCards' `date`, `title`, `line` and `text` objects switch between `show` and `hide` states, between fades to and from black (`showTitles`, `TitleCards.dinky:13-41`).
   - StartScreen's `refcard` is shown, and `clickToContinue` blinks every second (`showRefCard`, `StartScreen.dinky:59-76`). A click or Esc starts the opening.
@@ -82,18 +84,18 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 - **The exit button** (`createExitButton`, `Helpers.dinky:19-45`): the `exit_cu` sprite at the top left, scaled ×3, which wiggles and changes color on hover and runs the given code on click.
 
 **What we have.**
-- `Scene.enter_from(door)` is the only way into a scene, and it places the selected actor at the door.
+- `Scene.enter_from(door)` places the selected actor at the door. Since 2026-10-27, `Scene.show(scene)` shows a scene without moving anyone: the camera parks at its center, and input is off while the selected actor is elsewhere.
 - Scenes already carry their own `pixelScale` (`Main.sceneScalingFor`), so a 640×360 scene at scale 2 and a 1280×720 one at scale 1 should fill the 1280×720 screen. That needs checking live, hit-testing included.
 
 **What it would take.**
-- **A native to show a scene without moving anyone**, say `Scene.show(scene)`, and a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
+- **A native to show a scene without moving anyone**: done, `Scene.show(scene)`. Still to do: a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
 - **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
 - **The exit button and the back key.**
   - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
   - The back key: Esc, and maybe a right-click.
-- **For TitleCards and StartScreen:** full-screen fades (we have `Scene.transition` and `Scene.flash`; `overlayColorTo` may fit as a variant), and scene-level click and key handlers.
+- **Full-screen fades** are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
-This part is independent of text. Once it's done, TitleCards and StartScreen can be ported.
+This part is independent of text. TitleCards is ported.
 
 ## Problem 2: drawing the text
 
@@ -165,7 +167,7 @@ So the credits need one text object, not 403 images.
 
 ## Proposal
 
-1. **Problem 1 first:** showing a scene without the actor, the `closeup` flag, and the exit button and back key. It's a small native set, independent of text, and it unblocks TitleCards and StartScreen. Those also need fades and the start screen's click.
+1. **Problem 1 first:** showing a scene without the actor, the `closeup` flag, and the exit button and back key. It's a small native set, independent of text. The part TitleCards needed, showing a scene, and the fades are done.
 2. **Text: interface 2, rendered with A (HTML) first.**
    - It's enough for Note, Book and Newspaper, where nothing draws over the text, and it matches how we already draw text.
    - Its two losses go in `design/Unimplemented.md`: smooth SpecialElite, and no sorting with the scene.

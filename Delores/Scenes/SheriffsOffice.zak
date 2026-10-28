@@ -21,8 +21,8 @@
 #
 #  Not ported, and why:
 #    - the radio's `verb_empty` (pouring the glass on it shocks Delores,
-#      through the screwdriver's `verb_jab_with`, a cutscene) and
-#      `verb_dance` (`Diner.deloresDance`, a cutscene): no cutscenes yet.
+#      through the screwdriver's `verb_jab_with`, a cutscene): the
+#      screwdriver's shock isn't ported.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #
 #  Divergences, deliberate:
@@ -624,11 +624,21 @@ let defineSheriffsOffice = function():
                 return nil
             end,
 
-            # Real `stateChange`, called by the verbs above: KSCUM
-            # (`play_radio`), the art, and the Sheriff minding it at once.
-            # The real one also ends Delores's dance (`cutsceneDoOverride`),
-            # which isn't ported.
+            # Real `VERB_OK(dance)`/`VERB(dance)`: dancing to KSCUM, as to
+            # the Diner's radio (`Diner.delores_dance`).
+            can_dance = function(self, noun2 = nil): return Actor.state(self) == ON end,
+            verb_dance = function(self):
+                Diner.delores_dance()
+                return nil
+            end,
+
+            # Real `stateChange`, called by the verbs above: the end of
+            # Delores's dance, if she's dancing to it, KSCUM (`play_radio`),
+            # the art, and the Sheriff minding it at once.
             state_change = function(self):
+                if "_dancing" in Delores:
+                    Cutscene.skip()
+                end
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
                 else:

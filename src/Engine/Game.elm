@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize, conversationHost, isInputOff)
+module Engine.Game exposing (Game, init, actor, updateActor, silence, skipLines, sceneOf, actorSize, conversationHost, cutsceneHost, Input(..), input, isInputOff)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -18,6 +18,8 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
+import Engine.Cutscene as Cutscene exposing (Cutscene)
+import Engine.Motor as Motor
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
@@ -44,7 +46,8 @@ started, the start time of an animation played now. `costumeSizes` are
 the costumes' sizes in pixels, by name (`actorSize`), known once every
 costume has loaded, before the game starts. `conversations` are the
 game's yacks, compiled at boot, the conversation running, if any, and the
-flags they've set (`Engine.Conversation`).
+flags they've set (`Engine.Conversation`). `cutscene` is the cutscene
+running, if any (`Engine.Cutscene`).
 
 -}
 type alias Game =
@@ -60,12 +63,14 @@ type alias Game =
     , lastFrameTime : Posix
     , costumeSizes : Dict String Vec2
     , conversations : Conversations
+    , cutscene : Maybe Cutscene
     }
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
 with these costume sizes: nothing selected, no trigger armed, no effect,
-no sound and no sound table, the time at 0, no conversation.
+no sound and no sound table, the time at 0, no conversation, no
+cutscene.
 -}
 init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
 init scenes camera costumeSizes =
@@ -81,6 +86,7 @@ init scenes camera costumeSizes =
     , lastFrameTime = Time.millisToPosix 0
     , costumeSizes = costumeSizes
     , conversations = Conversation.init Dict.empty
+    , cutscene = Nothing
     }
 
 
@@ -95,6 +101,54 @@ conversationHost =
     , actors = .actors
     , updateActor = updateActor
     , sceneId = \game -> (Zipper.current game.scenes).id
+    }
+
+
+{-| How the game's cutscene reaches it (`Engine.Cutscene.Host`): it
+lives in `cutscene`, and skipping it ends the conversation that's
+running, if one is (`Conversation.stop`), and silences everyone
+(`silence`).
+-}
+cutsceneHost : Cutscene.Host Game
+cutsceneHost =
+    { get = .cutscene
+    , set = \cutscene game -> { game | cutscene = cutscene }
+    , isYacking = .conversations >> Conversation.isRunning
+    , stopYack = Conversation.stop conversationHost
+    , silence = silence
+    }
+
+
+{-| Everyone stops talking, queued lines included (`Motor.silence`):
+`Actor.shut_up()`, and skipping a cutscene.
+-}
+silence : Game -> Game
+silence game =
+    { game | actors = Dict.map (\_ -> Motor.silence) game.actors }
+
+
+{-| The player's skip of the lines on screen (the `.` key): each actor in
+the current scene moves on to its next queued line, or stops talking
+(`Motor.skipLine`). Only the current scene's, as TWP's skip text only
+reaches its room's: a line elsewhere isn't on screen.
+-}
+skipLines : Game -> Game
+skipLines game =
+    let
+        sceneId =
+            Just (Zipper.current game.scenes).id
+    in
+    { game
+        | actors =
+            Dict.map
+                (\_ a ->
+                    if a.sceneId == sceneId then
+                        Motor.skipLine a
+
+                    else
+                        a
+                )
+                game.actors
     }
 
 
@@ -135,14 +189,79 @@ actorSize world subject =
         |> Maybe.withDefault (vec2 0 0)
 
 
-{-| Whether the player's input is off: while a `Thread.with_input_off`
-block runs (`Engine.isInputLocked`), and during a conversation
-(`Yack.start`), whose menu takes its own clicks
-(`Engine.Ui.ChoiceMenu`), as DeloresDev's `_startYack` pushes its own
-key handler and hides the inventory. `Main` ignores the player's clicks
-on the scene and the inventory then, and scripts ask it with
-`Game.is_input_off()`.
+{-| What the player's input does right now:
+
+  - `InputOn`: the player plays, clicking the scene and the inventory;
+  - `Yacking`: a conversation runs (`Yack.start`). Its menu takes its own
+    clicks (`Engine.Ui.ChoiceMenu`), and the inventory is hidden, as
+    DeloresDev's `_startYack` pushes its own key handler and hides it;
+  - `Cutscene`: a cutscene runs (`Cutscene.run`). Clicks do nothing, and
+    the inventory is hidden, as TWP hides its HUD (`twp.cpp:558-562`);
+    ESC skips it;
+  - `InputOff`: a `Thread.with_input_off` block runs
+    (`Engine.isInputLocked`), or the selected actor isn't in the scene on
+    screen (`Scene.show`), where a click would walk her through a scene
+    the player can't see. Clicks do nothing, and the inventory stays.
+
+-}
+type Input
+    = InputOn
+    | Yacking
+    | Cutscene Cutscene
+    | InputOff
+
+
+{-| What the player's input does right now (`Input`), worked out from what
+is running, never stored, so it can't be left stale when a thread fails or
+is stopped. When more than one runs, a conversation wins, since its choices
+take the clicks: one inside a cutscene (DeloresDev's opening) or a
+`Thread.with_input_off` block is `Yacking`. Then a cutscene, which a
+`Thread.with_input_off` block inside it doesn't change, as TWP's
+`inputOff` does nothing during a cutscene (`syslib.cpp:600-623`).
+-}
+input : World Game -> Input
+input world =
+    let
+        game =
+            Zak.game world
+    in
+    case ( Conversation.isRunning game.conversations, game.cutscene ) of
+        ( True, _ ) ->
+            Yacking
+
+        ( False, Just cutscene ) ->
+            Cutscene cutscene
+
+        ( False, Nothing ) ->
+            if Engine.isInputLocked world || isAway game then
+                InputOff
+
+            else
+                InputOn
+
+
+{-| Whether the selected actor is in a scene other than the one on screen
+(`Scene.show`). Nobody selected isn't.
+-}
+isAway : Game -> Bool
+isAway game =
+    case game.currentActorId |> Maybe.andThen (\id -> actor id game) of
+        Just selected ->
+            selected.sceneId /= Just (Zipper.current game.scenes).id
+
+        Nothing ->
+            False
+
+
+{-| Whether the player's input is off (`input`), anything but `InputOn`.
+`Main` ignores the player's clicks on the scene and the inventory then,
+and scripts ask it with `Game.is_input_off()`.
 -}
 isInputOff : World Game -> Bool
 isInputOff world =
-    Engine.isInputLocked world || Conversation.isRunning (Zak.game world).conversations
+    case input world of
+        InputOn ->
+            False
+
+        _ ->
+            True

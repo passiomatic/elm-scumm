@@ -1,9 +1,10 @@
 module Engine.SceneFx exposing
     ( SceneFx
+    , coverAmount
     , entitiesWithZOrder
     , flash
-    , fromName
     , none
+    , transition
     , update
     )
 
@@ -21,13 +22,19 @@ itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` and
-`Scene.flash(color, time)` (`Engine.Natives.Scene`) -- nothing
-here fires automatically any more (`Scene.enter_from` used to start a
-blinds-up effect on every scene change
-unconditionally; real DeloresDev/`engines/twp` both confirm ordinary
-scene travel has no automatic transition at all, it's the calling
-script's own choice, paired with an explicit `Thread.wait_for` to wait
-out the effect's own duration).
+`Scene.flash(color, time)` (`Engine.Natives.Scene`): nothing here fires
+by itself, as in DeloresDev and TWP, where ordinary scene travel has no
+transition of its own. A script waits out an effect with
+`Thread.wait_for`.
+
+A cover holds: `"fade_out"` and `"blinds_down"` leave the screen covered,
+through scene changes too, until `"fade_in"` or `"blinds_up"` reveals it,
+as DeloresDev's `overlayColor` stays until it's changed (`doOpening`
+fades to black, then enters TitleCards with the screen still black).
+DeloresDev's overlay is only ever black or clear, so `"fade_out"` and
+`"fade_in"` are its `overlayColorTo(COLOR_BLACK/COLOR_NONE, time)`, and a
+time of 0 its `overlayColor`. A flash shares the one slot: it starts and
+ends by itself, and DeloresDev never flashes a covered screen.
 
 Deliberately its own small shader pair, not a reuse of the textured ones
 in `Engine.Scene`/`Engine.Sprite`: an effect here is a flat color, no
@@ -46,59 +53,43 @@ import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 
 
-backgroundColor : Color
-backgroundColor =
-    Color.rgb (26 / 255) (39 / 255) (59 / 255)
-
-
 blindCount =
     8
 
 
-{-| `direction`/`duration`/`timeout` shared by every timed variant below
--- `direction` picks which end of the animation a variant lerps from/to
-(sign convention: positive = covering the screen, negative = revealing
-it, as `fromName` sets it). `duration` is
-the caller-supplied total length (`Scene.transition`'s own `time`
-argument, no longer a fixed constant) -- kept alongside the
-ticking-down `timeout` so the animation's own progress fraction
-(`(duration - timeout) / duration`) stays computable at any point,
-which a bare remaining-`timeout` alone can't give you once duration
-isn't a shared constant every caller already knows. Not exposed -- an
-internal representation detail, same as `Blinds`/`Overlay`/`None`
-themselves; every caller only ever touches `SceneFx` through `fromName`
-and `none`.
+{-| How a cover covers the screen in black, DeloresDev's `COLOR_BLACK`:
+fading, or blinds closing over it (our own, not DeloresDev's).
 -}
-type alias Timing =
-    { direction : Int
+type Cover
+    = Fade
+    | Blinds
+
+
+{-| An amount moving from `from` to `to` over `duration` seconds,
+`elapsed` of them gone: how much of the screen a cover covers (0 clear,
+1 covered), or how strong a flash still is.
+-}
+type alias Ramp =
+    { from : Float
+    , to : Float
     , duration : Float
-    , timeout : Float
+    , elapsed : Float
     }
 
 
-{-| `Blinds` wipes the screen in `blindCount` rows. `Overlay` is a
-flat-color translucency ramp -- **not** a cross-fade between two rendered
-frames (real `engines/twp`'s own `roomFade` does that; this engine has
-no texture-ping-pong render pipeline to support it, and real DeloresDev
-itself doesn't do that either -- its own `overlayColorTo`/`overlayColor`
-is this exact same flat-color alpha ramp). Both are hardcoded to
-`backgroundColor` for now -- `Scene.transition` doesn't expose an
-arbitrary color yet; a future `Scene.overlay_color(startColor, endColor,
-time)` could reuse `Overlay`/`overlayMesh` directly with a real color
-parameter instead.
+{-| `Covering` is a cover on its way to `to`, or holding there once it's
+covered; a cover that has revealed the screen is `None`. `Flash` is
+DeloresDev's `overlayFlashColor(color, time)`: `color` at its own alpha,
+fading to clear (the camera's shot, `Items.zak`). The docs only say it
+"flashes an overlay color for time seconds"; the fade is our choice.
 
-`Flash` is DeloresDev's `overlayFlashColor(color, time)`: `color` at its
-own alpha, fading linearly to clear over `time` (the camera's shot,
-`Items.zak`). The docs only say it "flashes an overlay color for
-time seconds"; the fade is our choice. It shares the one `fx` slot, so
-it replaces a running transition, unlike DeloresDev's, which is separate
-from its overlay color.
-
+`Covering Fade` is a flat-color translucency ramp, not a cross-fade
+between two rendered frames, as DeloresDev's `overlayColorTo` is (TWP's
+`roomFade` cross-fades; this engine has no render pipeline for that).
 -}
 type SceneFx
-    = Blinds Timing
-    | Overlay Timing
-    | Flash Color Timing
+    = Covering Cover Ramp
+    | Flash Color Ramp
     | None
 
 
@@ -107,67 +98,108 @@ none =
     None
 
 
-{-| `"blinds_up"`/`"blinds_down"`/`"fade_in"`/`"fade_out"` -> the matching
-effect, `time` threaded straight through as its own `duration`: the
-`_up`/`_in` ones reveal the screen (`direction` -1), the `_down`/`_out`
-ones cover it (`direction` 1). `Nothing` for anything else -- the single
-place effect-name knowledge lives, which `Scene.transition`
-(`Engine.Natives.Scene`) starts the effect from.
+{-| The effect `Scene.transition(name, time)` starts over `current`:
+`"fade_out"`/`"blinds_down"` cover the screen, `"fade_in"`/`"blinds_up"`
+reveal it, from however much `current` covers, over `time` seconds, at
+once for 0. Revealing a clear screen stops a cover just started, and
+otherwise leaves `current` as it is, a flash included. `Nothing` for any
+other name: the one place effect names live.
 -}
-fromName : String -> Float -> Maybe SceneFx
-fromName name time =
+transition : String -> Float -> SceneFx -> Maybe SceneFx
+transition name time current =
+    let
+        from =
+            coverAmount current
+
+        toward cover target =
+            if from == 0 && target == 0 then
+                case current of
+                    Covering _ _ ->
+                        None
+
+                    _ ->
+                        current
+
+            else
+                advance 0 cover { from = from, to = target, duration = max 0 time, elapsed = 0 }
+    in
     case name of
-        "blinds_up" ->
-            Just (Blinds (Timing -1 time time))
-
         "blinds_down" ->
-            Just (Blinds (Timing 1 time time))
+            Just (toward Blinds 1)
 
-        "fade_in" ->
-            Just (Overlay (Timing -1 time time))
+        "blinds_up" ->
+            Just (toward Blinds 0)
 
         "fade_out" ->
-            Just (Overlay (Timing 1 time time))
+            Just (toward Fade 1)
+
+        "fade_in" ->
+            Just (toward Fade 0)
 
         _ ->
             Nothing
 
 
-{-| `Scene.flash`'s effect: `color` fading to clear over `time`. Its
-`direction` is -1, so `overlayAlphaAt` ramps it 1 -> 0, as `"fade_in"`.
+{-| `Scene.flash`'s effect: `color` fading to clear over `time`.
 -}
 flash : Color -> Float -> SceneFx
 flash color time =
-    Flash color (Timing -1 time time)
+    Flash color { from = 1, to = 0, duration = time, elapsed = 0 }
 
 
-{-| `Nothing` once `timing.timeout` runs out -- the caller (`update`,
-below) falls back to `None` at that point. No `runLock`/locking here any
-more -- `Scene.transition` is fire-and-continue like every other native
-(see this module's own top doc); a script waits out this duration
-itself, explicitly, via `Thread.wait_for`, the same real idiom both
-reference engines use.
+{-| How much of the screen a cover covers right now: 0 when nothing does.
+A flash isn't a cover.
 -}
-tickTiming : Float -> Timing -> Maybe Timing
-tickTiming dt timing =
-    if timing.timeout > 0 then
-        Just { timing | timeout = timing.timeout - dt }
+coverAmount : SceneFx -> Float
+coverAmount fx =
+    case fx of
+        Covering _ ramp ->
+            rampAmount ramp
+
+        Flash _ _ ->
+            0
+
+        None ->
+            0
+
+
+rampAmount : Ramp -> Float
+rampAmount ramp =
+    if ramp.elapsed >= ramp.duration then
+        ramp.to
 
     else
-        Nothing
+        lerp ramp.from ramp.to (ramp.elapsed / ramp.duration)
+
+
+{-| A cover `dt` seconds on: once there, it holds when covering, and is
+gone when revealing.
+-}
+advance : Float -> Cover -> Ramp -> SceneFx
+advance dt cover ramp =
+    let
+        next =
+            { ramp | elapsed = min ramp.duration (ramp.elapsed + dt) }
+    in
+    if next.elapsed >= next.duration && next.to == 0 then
+        None
+
+    else
+        Covering cover next
 
 
 update : Float -> { a | fx : SceneFx } -> { a | fx : SceneFx }
 update dt model =
     case model.fx of
-        Blinds timing ->
-            { model | fx = tickTiming dt timing |> Maybe.map Blinds |> Maybe.withDefault None }
+        Covering cover ramp ->
+            { model | fx = advance dt cover ramp }
 
-        Overlay timing ->
-            { model | fx = tickTiming dt timing |> Maybe.map Overlay |> Maybe.withDefault None }
+        Flash color ramp ->
+            if ramp.elapsed + dt >= ramp.duration then
+                { model | fx = None }
 
-        Flash color timing ->
-            { model | fx = tickTiming dt timing |> Maybe.map (Flash color) |> Maybe.withDefault None }
+            else
+                { model | fx = Flash color { ramp | elapsed = ramp.elapsed + dt } }
 
         None ->
             model
@@ -227,8 +259,8 @@ void main () {
 {-| `avh4/elm-color`'s `Color.toRgba` already returns 0..1 floats -- the
 exact range a `Math.Vector4.vec4` uniform needs, no separate conversion
 table. `alpha` is supplied separately, not read off `color` itself --
-`Overlay`'s own ramped alpha overrides whatever `color`'s own fixed
-alpha is, `Blinds`' fully-opaque case just passes `1`.
+a fade's ramped alpha overrides whatever `color`'s own fixed alpha is,
+the blinds' fully-opaque case just passes `1`.
 -}
 toGLColor : Color -> Float -> V4.Vec4
 toGLColor color alpha =
@@ -241,27 +273,18 @@ toGLColor color alpha =
 
 {-| One quad (two triangles) per blind row, batched into a single mesh --
 same batching idiom `Engine.Scene.tilesMesh` already uses for a layer's
-tiles. Same per-row math the old, pre-`Timing` version had (`maxBlindHeight` = an even `blindCount`-way split of the screen,
-`blindHeight` lerped by how far into `timing.duration` this frame is,
-`timing.direction` flips which end it lerps from/to). Still rebuilt fresh
-every frame (unlike `Engine.Scene`'s own layer meshes, now built once) --
-only ever runs during a transition, so it hasn't been worth fixing yet.
+tiles: `blindCount` even rows, each drawn `amount` of its full height
+(0 open, 1 closed). Rebuilt every frame while a cover is on screen, which
+hasn't been worth fixing yet.
 -}
-blindsMesh : Float -> Float -> Timing -> Mesh Vertex
-blindsMesh width height timing =
+blindsMesh : Float -> Float -> Float -> Mesh Vertex
+blindsMesh width height amount =
     let
-        fraction =
-            (timing.duration - timing.timeout) / timing.duration
-
         maxBlindHeight =
             height / toFloat blindCount
 
         blindHeight =
-            if timing.direction > 0 then
-                lerp 0 maxBlindHeight fraction
-
-            else
-                lerp maxBlindHeight 0 fraction
+            maxBlindHeight * amount
 
         rowTriangles index =
             let
@@ -290,10 +313,8 @@ blindsMesh width height timing =
         |> WebGL.triangles
 
 
-{-| A single full-viewport quad -- unlike `blindsMesh`, `Overlay` never
-splits the screen into rows: its own animation is a translucency ramp
-(`overlayAlphaAt`, below), not a wipe, so the covered _area_ never
-changes, only its opacity.
+{-| A single full-viewport quad, for a fade and a flash: unlike the
+blinds, they change only the opacity, never the covered area.
 -}
 overlayMesh : Float -> Float -> Mesh Vertex
 overlayMesh width height =
@@ -311,23 +332,6 @@ overlayMesh width height =
             Vertex (V2.vec2 width height)
     in
     WebGL.triangles [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]
-
-
-{-| `timing.direction > 0` (`"fade_out"`) ramps 0 -> 1 (becoming covered);
-`< 0` (`"fade_in"`) ramps 1 -> 0 (becoming visible) -- same sign convention
-`blindsMesh`'s own `direction` already uses.
--}
-overlayAlphaAt : Timing -> Float
-overlayAlphaAt timing =
-    let
-        fraction =
-            (timing.duration - timing.timeout) / timing.duration
-    in
-    if timing.direction > 0 then
-        lerp 0 1 fraction
-
-    else
-        lerp 1 0 fraction
 
 
 {-| A sentinel comfortably above every real `Engine.Scene.layerZOrder`/
@@ -348,42 +352,30 @@ nothing further needed to make this screen-fixed).
 -}
 entitiesWithZOrder : Mat4 -> Float -> Float -> SceneFx -> List ( Int, Entity )
 entitiesWithZOrder projection width height fx =
+    let
+        entity mesh color alpha =
+            [ ( fxZOrder
+              , WebGL.entityWith
+                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+                    vertexShader
+                    fragmentShader
+                    mesh
+                    { projection = projection, color = toGLColor color alpha }
+              )
+            ]
+    in
     case fx of
         None ->
             []
 
-        Blinds timing ->
-            [ ( fxZOrder
-              , WebGL.entityWith
-                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
-                    vertexShader
-                    fragmentShader
-                    (blindsMesh width height timing)
-                    { projection = projection, color = toGLColor backgroundColor 1 }
-              )
-            ]
+        Covering Blinds ramp ->
+            entity (blindsMesh width height (rampAmount ramp)) Color.black 1
 
-        Overlay timing ->
-            [ ( fxZOrder
-              , WebGL.entityWith
-                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
-                    vertexShader
-                    fragmentShader
-                    (overlayMesh width height)
-                    { projection = projection, color = toGLColor backgroundColor (overlayAlphaAt timing) }
-              )
-            ]
+        Covering Fade ramp ->
+            entity (overlayMesh width height) Color.black (rampAmount ramp)
 
-        Flash color timing ->
-            [ ( fxZOrder
-              , WebGL.entityWith
-                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
-                    vertexShader
-                    fragmentShader
-                    (overlayMesh width height)
-                    { projection = projection, color = toGLColor color ((Color.toRgba color).alpha * overlayAlphaAt timing) }
-              )
-            ]
+        Flash color ramp ->
+            entity (overlayMesh width height) color ((Color.toRgba color).alpha * rampAmount ramp)
 
 
 {-| Linearly interpolates from `start` to `end` by `fraction` (0..1).

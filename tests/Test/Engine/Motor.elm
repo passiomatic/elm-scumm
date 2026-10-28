@@ -252,6 +252,29 @@ motorsSuite =
                 in
                 List.map talkingText [ actor0, actor1, actor2 ]
                     |> Expect.equal [ Just "New", Just "New", Nothing ]
+        , test "skipLine moves on to the next queued line, at its full time, then ends the talking" <|
+            \_ ->
+                let
+                    actor0 =
+                        -- Most of "One"'s time has run out: "Two" still gets all of its own.
+                        Actor.make 1000 "Hero" |> Motor.say Color.white "One" [ "Two" ] |> Motor.update 2 |> Tuple.second
+
+                    actor1 =
+                        Motor.skipLine actor0
+
+                    ( _, actor2 ) =
+                        Motor.update 2 actor1
+                in
+                List.map talkingText [ actor0, actor1, actor2, Motor.skipLine actor2 ]
+                    |> Expect.equal [ Just "One", Just "Two", Just "Two", Nothing ]
+        , test "skipLine on an actor that isn't talking leaves it as it is" <|
+            \_ ->
+                let
+                    hero =
+                        Actor.make 1000 "Hero"
+                in
+                Motor.skipLine hero
+                    |> Expect.equal hero
         , test "walking and talking are tracked independently, and can be active at the same time" <|
             \_ ->
                 let

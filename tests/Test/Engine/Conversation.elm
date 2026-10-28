@@ -3,9 +3,11 @@ module Test.Engine.Conversation exposing (suite)
 import Dict
 import Engine
 import Engine.Conversation as Conversation
+import Engine.Cutscene as Cutscene
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
@@ -47,7 +49,7 @@ worldWith : String -> String -> World Game
 worldWith source script =
     let
         natives =
-            GameNatives.natives ++ ActorNatives.natives ++ ThreadNatives.natives ++ YackNatives.natives [ "Test" ]
+            GameNatives.natives ++ ActorNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives [ "Test" ]
 
         initial =
             Zak.init DefineHelpersFixture.testGame natives
@@ -191,6 +193,48 @@ atMenu =
     started |> frame |> silence |> frame
 
 
+{-| Willie's yack at its menu, started inside a cutscene, as DeloresDev's
+opening starts Natalie's, with an `on_skip` that sets `log.value`.
+-}
+atMenuInCutscene : World Game
+atMenuInCutscene =
+    worldWith willie
+        """
+        let log = { value = "" }
+        let opening = function():
+            Cutscene.run(function():
+                Yack.start(Delores, Sandy, Yacks.Test)
+                Thread.wait_while_yacking()
+            end, function():
+                log.value = "skipped"
+            end)
+            return nil
+        end
+        """
+        |> Engine.startGlobalThread Engine.gameThreadsOwner "opening" []
+        |> frame
+        |> silence
+        |> frame
+
+
+{-| The input (`Game.input`), by name.
+-}
+inputName : World Game -> String
+inputName world =
+    case Game.input world of
+        Game.InputOn ->
+            "on"
+
+        Game.Yacking ->
+            "yacking"
+
+        Game.Cutscene _ ->
+            "cutscene"
+
+        Game.InputOff ->
+            "off"
+
+
 suite : Test
 suite =
     describe "Engine.Conversation"
@@ -305,6 +349,39 @@ suite =
                     in
                     ( inputOff atMenu, inputOff (run "Yack.stop()" atMenu) )
                         |> Expect.equal ( Just (Bool True), Just (Bool False) )
+            , test "the input is Yacking while it runs, and back on once it has ended" <|
+                \_ ->
+                    ( inputName atMenu, inputName (run "Yack.stop()" atMenu) )
+                        |> Expect.equal ( "yacking", "on" )
+            , test "inside a cutscene, the input is Yacking, and Cutscene once it has ended" <|
+                \_ ->
+                    ( inputName atMenuInCutscene, inputName (run "Yack.stop()" atMenuInCutscene) )
+                        |> Expect.equal ( "yacking", "cutscene" )
+            , test "skipping the cutscene it's in ends it, and runs the cutscene's on_skip" <|
+                \_ ->
+                    let
+                        skipped =
+                            Cutscene.skip Game.cutsceneHost atMenuInCutscene
+                    in
+                    ( ( isRunning atMenuInCutscene, menu atMenuInCutscene /= [] ), ( isRunning skipped, logged skipped ) )
+                        |> Expect.equal ( ( True, True ), ( False, "skipped" ) )
+            , test "a cutscene can't start during it" <|
+                \_ ->
+                    atMenu
+                        |> run "let opening = function():\n    Cutscene.run(function(): return nil end)\n    return nil\nend"
+                        |> Engine.startGlobalThread Engine.gameThreadsOwner "opening" []
+                        |> (\world -> ( Cutscene.isRunning (Zak.game world).cutscene, List.length (errors world) ))
+                        |> Expect.equal ( False, 1 )
+            , test "one started inside a Thread.with_input_off block is Yacking, and the block's InputOff shows again once it has ended" <|
+                \_ ->
+                    let
+                        blocked =
+                            atMenu
+                                |> run "let hold = function(): Thread.wait_for(10) end"
+                                |> Engine.startGlobalThread Engine.inputOffThreadsOwner "hold" []
+                    in
+                    ( inputName blocked, inputName (run "Yack.stop()" blocked) )
+                        |> Expect.equal ( "yacking", "off" )
             , test "a loop with nothing to wait on ends it, with an error" <|
                 \_ ->
                     worldWith "=== start ===\n-> start\n" "Yack.start(Delores, Sandy, Yacks.Test)"

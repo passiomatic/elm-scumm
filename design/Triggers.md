@@ -125,7 +125,7 @@ Counted over `Scripts/` in DeloresDev:
 - **`Main`:**
   - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
   - the `updateTriggers` frame step runs after `applyChanges` and runs each crossing (`Trigger.runCrossing`).
-- **`Scene.disable_trigger(trigger)`** (`src/Engine/Natives/Scene.elm`) disables it in the game at once. There's no `enable_trigger` until re-enabling is decided.
+- **`Scene.disable_trigger(trigger)`**, **`Scene.enable_trigger(trigger)`** and **`Scene.set_trigger_enabled(trigger, enabled)`** (`src/Engine/Natives/Scene.elm`) switch it in the game at once (`Trigger.disable`, `Trigger.enable`).
 - **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
@@ -206,4 +206,4 @@ Not part of the first implementation. When it comes, it's built on the same cont
 - **Arming is automatic** (2026-10-07), because DeloresDev's content relies on `_enterObject` arming its triggers. There's no `add_trigger` native.
 - **Scaling triggers are deferred** (2026-10-07). They aren't part of the first implementation; the "Scaling triggers" section above stays as the plan for later.
 
-- **Re-enabling is deferred** (2026-10-07): whether a future `Scene.enable_trigger(trigger)` resets the trigger to "not inside" (proposed) or keeps TWP's behavior. No ported room re-enables a trigger (only BookStore's ladders do), so it's decided when one is ported. Until then, only disabling matters, which `once` needs.
+- **Re-enabling resets to "not inside"** (2026-10-27, deferred since 2026-10-07): `Scene.enable_trigger(trigger)` arms it as entering a scene does, so an actor standing in it enters it on the next frame. TWP's `enableTrigger` keeps `_triggerActive` instead, but ours is forgotten by `disable`. The BookStore's ladders, the only ones to re-enable, never do it with Delores inside, so both behave the same there. Enabling an armed trigger leaves its state alone.

@@ -1,0 +1,68 @@
+# ----------------------------------------------------------------------------
+#
+#  TitleCards: the black screen the opening shows its title cards on,
+#  "1988 Delores", then "Part Ten". Nobody walks into it: the opening shows
+#  it (`Scene.show`). Ported from DeloresDev's
+#  `Scripts/Rooms/TitleCards.dinky`.
+#
+#  Ported: `showTitles`, with its hum and stab, as `show_titles`.
+#
+#  Not ported, and why:
+#    - the other languages' titles (`part10_de`, `part10_it`, `part10_cz`
+#      in the sprite sheet): the game has no language setting, and the
+#      scene only uses `part10_en`.
+#
+#  Its objects, `date`, `title`, `line` and `text`, have no script: the
+#  table each gets from `define_scene` is enough to change its state.
+#  None has a `default` animation, so each starts hidden.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `TitleCards` as a
+# global itself.
+let defineTitleCards = function():
+    let TitleCards = define_scene("TitleCards", {
+        enter = function(self, from_door):
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # Real `showTitles`: shows the scene and plays the cards, in 19
+        # seconds. The screen is uncovered when it returns, on the
+        # empty black scene. Real `showTitles` plays them in a thread the
+        # scene owns and gives it back for the opening to wait on; called
+        # by the opening's cutscene instead, they stop with it when it's
+        # skipped.
+        show_titles = function():
+            Scene.show(TitleCards)
+            let hum = Sound.play(Sounds.title_hum)
+            Thread.wait_for(2)
+            Scene.transition("fade_out", 0)
+            Actor.set_state(TitleCards.date, "show")
+            Scene.transition("fade_in", 2)
+            Thread.wait_for(4)
+            Scene.transition("fade_out", 2)
+            Thread.wait_for(4)
+            Actor.set_state(TitleCards.date, "hide")
+
+            Actor.set_state(TitleCards.title, "show")
+            Actor.set_state(TitleCards.line, "show")
+            Actor.set_state(TitleCards.text, "show")
+            Scene.transition("fade_in", 0)
+            Sound.play(Sounds.title_stab)
+            Sound.stop(hum)
+            Thread.wait_for(5)
+            Scene.transition("fade_out", 2)
+            Thread.wait_for(4)
+            Actor.set_state(TitleCards.title, "hide")
+            Actor.set_state(TitleCards.line, "hide")
+            Actor.set_state(TitleCards.text, "hide")
+            Scene.transition("fade_in", 0)
+            return nil
+        end
+    })
+    return nil
+end

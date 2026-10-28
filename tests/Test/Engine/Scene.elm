@@ -1441,6 +1441,109 @@ suite =
                     runWithStateResult "return Scene.enter_from()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
+        , describe "Scene.show(scene) -- the scene change with nobody moving" <|
+            [ test "the scene is current, the camera parked at its center following nobody, and the selected actor stays where she was" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {})
+                        let bank = define_scene("Bank", {})
+                        let hero = define_actor("Delores", {})
+                        Actor.place_at(hero, diner, { x = 10, y = 20 })
+                        Actor.select(hero)
+                        Scene.show(bank)
+                        return nil
+                        """
+                        |> Result.map
+                            (\( _, state ) ->
+                                let
+                                    game =
+                                        Zak.game state
+
+                                    bank =
+                                        Zipper.current game.scenes
+                                in
+                                ( bank.id
+                                , game.camera == Camera.init bank
+                                , Game.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position ))
+                                )
+                            )
+                        |> Expect.equal (Ok ( 2, True, Just ( Just 3, vec2 10 20 ) ))
+            , test "the old scene's exit runs, then the new one's enter, with no door, then its characters enter" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {
+                            exit = function(self):
+                                Debug.log("exit")
+                                return nil
+                            end
+                        })
+                        let bank = define_scene("Bank", {
+                            enter = function(self, from_door):
+                                Debug.log(String.format("enter %s %s", [String.from(Scene.current() == self), String.from(from_door)]))
+                                return nil
+                            end
+                        })
+                        let willie = define_actor("Willie", {})
+                        Actor.place_at(willie, bank, { x = 10, y = 10 })
+                        Scene.show(bank)
+                        return "_blink_thread" in willie
+                        """
+                        |> Result.map (\( blinking, state ) -> ( blinking, logged LogPrint state ))
+                        |> Expect.equal (Ok ( Bool True, [ "exit", "enter true nil" ] ))
+            , test "input is off while the selected actor is in another scene, and back on once she enters the one on screen" <|
+                \_ ->
+                    let
+                        inputAfter source =
+                            runPrepared (DefineHelpersFixture.inScene 3)
+                                ("""
+                                let diner = define_scene("Diner", {})
+                                let bank = define_scene("Bank", {})
+                                let hero = define_actor("Delores", {})
+                                Actor.place_at(hero, diner, { x = 10, y = 20 })
+                                Actor.select(hero)
+                                Scene.show(bank)
+                                """
+                                    ++ source
+                                    ++ "\nreturn nil"
+                                )
+                                |> Result.map (\( _, state ) -> Game.input state == Game.InputOn)
+                    in
+                    ( inputAfter "", inputAfter "Scene.enter_from(bank.radio)", inputAfter "Scene.show(diner)" )
+                        |> Expect.equal ( Ok False, Ok True, Ok True )
+            , test "a cover holds across it" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        Scene.transition("fade_out", 0)
+                        Scene.show({ _id = 2 })
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> ( (Zipper.current (Zak.game state).scenes).id, SceneFx.coverAmount (Zak.game state).fx ))
+                        |> Expect.equal (Ok ( 2, 1 ))
+            , test "leaves the void scene, as Boot.zak's main() has to" <|
+                \_ ->
+                    runPrepared (Zak.updateGame (\g -> { g | scenes = Zipper.fromCons Scene.void (Zipper.toList g.scenes) })) "Scene.show({ _id = 1 })\nreturn nil"
+                        |> Result.map (\( _, state ) -> Scene.isVoid (Zipper.current (Zak.game state).scenes))
+                        |> Expect.equal (Ok False)
+            , test "a scene the game doesn't have is an error" <|
+                \_ ->
+                    runWithStateResult "return Scene.show({ _id = 99 })"
+                        |> Expect.equal (Err (Problem "the game has no scene with id 99"))
+            , test "a value that isn't a scene is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "return Scene.show(\"Bank\")" of
+                        Err (TypeError _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.show()"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
+            ]
         , describe "Scene.start_thread(fn) -- a thread owned by the current scene, whoever starts it" <|
             let
                 -- `Diner` as the current scene (id 3), Delores selected,
@@ -1517,18 +1620,36 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , describe "Scene.transition(name, time) -- starts a whole-screen scene effect in the game; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
-            [ test "starts each real effect name, the last one playing" <|
+            [ test "covers the screen in the game" <|
+                \_ ->
+                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nreturn nil"
+                        |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                        |> Expect.equal (Ok 1)
+            , test "reveals from where the screen is: a fade_in after an instant fade_out starts fully covered" <|
+                \_ ->
+                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nScene.transition(\"fade_in\", 1.0)\nreturn nil"
+                        |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                        |> Expect.equal (Ok 1)
+            , test "the screen stays covered through a scene change" <|
                 \_ ->
                     runWithStateResult
                         """
-                        Scene.transition("blinds_down", 0.4)
-                        Scene.transition("blinds_up", 0.4)
-                        Scene.transition("fade_out", 1.0)
-                        Scene.transition("fade_in", 1.0)
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        Scene.transition("fade_out", 0)
+                        Scene.enter_from({ _id = 3100 })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Just (Zak.game state).fx)
-                        |> Expect.equal (Ok (SceneFx.fromName "fade_in" 1.0))
+                        |> Result.map (\( _, state ) -> ( (Zipper.current (Zak.game state).scenes).id, SceneFx.coverAmount (Zak.game state).fx ))
+                        |> Expect.equal (Ok ( 2, 1 ))
+            , test "a negative time is a Problem" <|
+                \_ ->
+                    case runWithStateResult "return Scene.transition(\"fade_out\", -1)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
             , test "an unknown effect name is a Problem, not a crash" <|
                 \_ ->
                     case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of

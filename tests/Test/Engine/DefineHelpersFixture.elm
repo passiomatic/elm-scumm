@@ -1102,7 +1102,7 @@ idleHelpersSource =
                 if _can_idle(actor, time):
                     actor_eyes_look(actor, Random.pick([FRONT, RIGHT, LEFT]))
                     Thread.wait_for(Random.number(time * 0.75, time * 1.25))
-                    if _can_idle(actor, time) and not Actor.is_walking(actor):
+                    if _can_idle(actor, time) and not Actor.is_walking(actor) and not ("on_ladder" in actor):
                         if Actor.facing(actor) == FRONT:
                             Actor.play_animation(actor, Random.pick(actor.idle_animations))
                         end

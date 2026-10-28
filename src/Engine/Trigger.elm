@@ -1,4 +1,4 @@
-module Engine.Trigger exposing (Crossing(..), Triggers, arm, disable, none, runCrossing, update)
+module Engine.Trigger exposing (Crossing(..), Triggers, arm, disable, enable, none, runCrossing, update)
 
 {-| A scene's triggers: invisible zones (`kind: Trigger` objects) that run
 script code when the selected actor walks in or out of them. See
@@ -66,6 +66,18 @@ arrives standing in one enters it on the first `update`.
 -}
 arm : World game -> Scene -> Dict ActorId Actor -> Triggers
 arm world scene actors =
+    Actor.actorsInScene (Just scene.id) actors
+        |> List.filter (isArmable world scene)
+        |> List.map (\actor -> ( actor.id, False ))
+        |> Dict.fromList
+        |> Triggers
+
+
+{-| Whether `arm` arms `actor` in `scene`: a `Trigger` object of the
+scene whose Zak table has a `trigger_enter` or `trigger_leave`.
+-}
+isArmable : World game -> Scene -> Actor -> Bool
+isArmable world scene actor =
     let
         triggerNames =
             scene.objects
@@ -75,24 +87,38 @@ arm world scene actors =
 
         hasCallback table =
             List.any (\field -> Zak.getField field table world /= Nothing) [ enterMethod, leaveMethod ]
-
-        isArmed actor =
-            Set.member actor.name triggerNames
-                && (actor.zakBehavior |> Maybe.map hasCallback |> Maybe.withDefault False)
     in
-    Actor.actorsInScene (Just scene.id) actors
-        |> List.filter isArmed
-        |> List.map (\actor -> ( actor.id, False ))
-        |> Dict.fromList
-        |> Triggers
+    actor.sceneId == Just scene.id
+        && Set.member actor.name triggerNames
+        && (actor.zakBehavior |> Maybe.map hasCallback |> Maybe.withDefault False)
 
 
-{-| Stops a trigger reporting anything, until the scene is entered again
-(`Scene.disable_trigger(trigger)`).
+{-| Stops a trigger reporting anything, until it's enabled or the scene is
+entered again (`Scene.disable_trigger(trigger)`). It forgets whether the
+actor was inside, and runs no leave.
 -}
 disable : ActorId -> Triggers -> Triggers
 disable id (Triggers armed) =
     Triggers (Dict.remove id armed)
+
+
+{-| Arms `trigger` again after `disable` (`Scene.enable_trigger(trigger)`),
+with the actor outside it, as `arm` does on entry: an actor standing in it
+enters it on the next `update`. TWP's `enableTrigger` keeps the trigger's
+old inside state instead; ours is gone with `disable`
+(`design/Triggers.md`, "Decisions").
+
+A trigger already armed keeps its state, so enabling it twice enters it
+once. One `arm` wouldn't arm, of another scene or with no callback, isn't
+armed now either.
+-}
+enable : World game -> Scene -> Actor -> Triggers -> Triggers
+enable world scene trigger (Triggers armed) =
+    if Dict.member trigger.id armed || not (isArmable world scene trigger) then
+        Triggers armed
+
+    else
+        Triggers (Dict.insert trigger.id False armed)
 
 
 {-| Tests the selected actor's `feet` (`Actor.absAnchor`) against every

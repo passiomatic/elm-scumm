@@ -71,12 +71,13 @@ type alias Character =
 
 {-| An actor's fields that scripts change. `usePlace` only when it's
 `Fixed`: a `Relative` one comes from the scene's file, so an edit to the
-file still shows after a load.
+file still shows after a load. `animationRemap` only when it isn't empty.
 -}
 type alias ActorState =
     { position : Vec2
     , direction : Direction
     , facingLock : Maybe Direction
+    , animationRemap : Maybe (Dict String String)
     , visible : Bool
     , interactive : Bool
     , hotspot : Rect
@@ -154,6 +155,12 @@ actorState actor =
     { position = actor.position
     , direction = actor.direction
     , facingLock = actor.facingLock
+    , animationRemap =
+        if Dict.isEmpty actor.animationRemap then
+            Nothing
+
+        else
+            Just actor.animationRemap
     , visible = actor.visible
     , interactive = actor.interactive
     , hotspot = actor.hotspot
@@ -369,6 +376,7 @@ applyActorState saved actor =
         | position = saved.position
         , direction = saved.direction
         , facingLock = saved.facingLock
+        , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
         , visible = saved.visible
         , interactive = saved.interactive
         , hotspot = saved.hotspot
@@ -469,6 +477,7 @@ actorStateCodec =
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.optionalField "facingLock" .facingLock Direction.codec
+        |> Codec.optionalField "animationRemap" .animationRemap (Codec.dict Codec.string)
         |> Codec.field "visible" .visible Codec.bool
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "hotspot" .hotspot Rect.codec

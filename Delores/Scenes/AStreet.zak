@@ -8,8 +8,6 @@
 #  Not ported, and why:
 #    - `objectUseLighting` and the stars' `twinkleStar`: kept as
 #      commented lines where they belong.
-#    - The bookstore doesn't exist yet, so its door opens and closes but
-#      doesn't lead anywhere (no `to_door`).
 #
 #  The other objects in `AStreet.json` (`aStreetBarDoor`, the bulletin
 #  board, the spots, `triggerGrass`, `pergolaTrigger`, ...) have no script
@@ -309,12 +307,13 @@ let defineAStreet = function():
             end
         }),
 
-        # to_door = @BookStore.outsideDoor -- not ported: the bookstore isn't a scene yet
         bookStoreDoor = define_object("bookStoreDoor", {
             name = "bookstore door",
             photo_name = "the bookstore door",
             is_door = true,
-            verb_use_desc = "Enter Occult Bookstore"
+            verb_use_text = "Enter",
+            verb_use_desc = "Enter Occult Bookstore",
+            to_door = function(): return BookStore.outsideDoor end
         }),
 
         bookStoreTrigger = define_object("bookStoreTrigger", {

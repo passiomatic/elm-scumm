@@ -76,6 +76,110 @@ const Items = {
         end
     }),
 
+    # Real item 17, `wax fruit`, from the studio (Room7). Not ported:
+    # giving it to the Green Tentacle (Room12).
+    wax_fruit = define_inventory("wax_fruit", {
+        name = "wax fruit",
+        icon = "wax_fruit",
+        # Real `inventory17_a`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a bowl of wax fruit.")
+            return nil
+        end
+    }),
+
+    # Real item 15, `paint remover`, from the studio (Room7). `open` is
+    # flag 249, its icon sprite 100 or 733 (`SetInvItemPic(15, ...)`).
+    paint_remover = define_inventory("paint_remover", {
+        name = "paint remover",
+        open = false,
+
+        icon = function(self):
+            if self.open:
+                return "paint_remover_open"
+            end
+            return "paint_remover"
+        end,
+
+        # Real `inventory15_c`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a large can of paint remover.")
+            return nil
+        end,
+
+        # Real `inventory15_a`, `A_OPEN` and `A_CLOSE`.
+        verb_open = function(self):
+            if self.open:
+                Actor.say_line(Actor.current(), "It's already opened.")
+                return nil
+            end
+            Sound.play(Sounds.sound_67)
+            self.open = true
+            return nil
+        end,
+        verb_close = function(self):
+            if not self.open:
+                Actor.say_line(Actor.current(), "It's already closed.")
+                return nil
+            end
+            # The radio tube's sound, the same click.
+            Sound.play(Sounds.tube_insert)
+            self.open = false
+            return nil
+        end,
+
+        # Real `inventory15_b`: the brush used on it dips in.
+        can_use_with = function(self, noun2 = nil):
+            return noun2 == Items.paint_brush
+        end,
+        verb_use_with = function(self, noun2):
+            Items.paint_brush.dip_in(Items.paint_brush, self)
+            return nil
+        end
+    }),
+
+    # Real item 16, `paint brush`, from the studio (Room7). `dipped` is
+    # flag 47: it's wet with paint remover, until it strips paint off
+    # (Room7's painting and sketch, Room22's paint blotch). Its icon is
+    # sprite 101 or 128 (`SetInvItemPic(16, ...)`).
+    paint_brush = define_inventory("paint_brush", {
+        name = "paint brush",
+        dipped = false,
+
+        icon = function(self):
+            if self.dipped:
+                return "paint_brush_dipped"
+            end
+            return "paint_brush"
+        end,
+
+        # Real `inventory16_b`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's an old paint brush.")
+            return nil
+        end,
+
+        # Real `inventory16_a`: the paint remover used on it.
+        can_use_with = function(self, noun2 = nil):
+            return noun2 == Items.paint_remover
+        end,
+        verb_use_with = function(self, noun2):
+            self.dip_in(self, noun2)
+            return nil
+        end,
+
+        # Into the paint remover, while it's open.
+        dip_in = function(self, remover):
+            if not remover.open:
+                Actor.say_line(Actor.current(), "It's closed.")
+                return nil
+            end
+            Sound.play(Sounds.sound_68)
+            self.dipped = true
+            return nil
+        end
+    }),
+
     # Real item 8, `flashlight>u`. `batteries_in` is flag 185 (none, old,
     # new), as the batteries item inside; `on` is flag 198, its icon
     # sprite 93 or 94 (`SetInvItemPic(8, 93 + on)`).

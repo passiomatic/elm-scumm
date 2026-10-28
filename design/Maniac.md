@@ -150,7 +150,9 @@ The ways to close it:
 
 ### The camera's vertical pan
 
-MMD's rooms are 200 pixels tall, and their bottom 56 rows are black: AGS draws its verb interface over them. The camera window here is 180 pixels tall (720 / `pixelScale` 4), so it follows the kid up and down by up to 20 pixels (`Engine.Camera.clampCenter`): high on Room3's stairs, the art's black top rows show above the room; low in a room, its black bottom rows show above the inventory. AGS never pans vertically in a 200-pixel room. A fix would be per-room data (a room height or camera bounds that leave the black rows out) or an engine setting to hold the camera's height; not decided.
+MMD's rooms are 200 pixels tall, and their bottom 56 rows are black: AGS draws its verb interface over them. The camera window here is 180 pixels tall (720 / `pixelScale` 4), so it follows the kid up and down by up to 20 pixels (`Engine.Camera.clampCenter`): high on Room3's stairs, the art's black top rows show above the room; low in a room, its black bottom rows show above the inventory. AGS never pans vertically in a 200-pixel room.
+
+The cause is the screen: `Engine.Camera`'s 1280×720 is DeloresDev's window, which Delores's scenes fill exactly (180 px at scale 4, 240 at 3), but MMD's screen is 320×200. **Proposed: a per-game screen size.** A `Game.json` in each game folder, read by `scripts/manifest.py` into `src/Manifest.elm`, with 1280×800 for Maniac (320×200 at 4×) and 1280×720 for Delores; `Camera.init` and `Main.elm`'s canvas, inventory, verb menu and hover text take it instead of the constants. Every room then shows whole, and the inventory row lands in the 56 black rows, where AGS puts its interface. An engine change; not urgent.
 
 ### Unhandled verbs (AGS's `Unhandled`)
 

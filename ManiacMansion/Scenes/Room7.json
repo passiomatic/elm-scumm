@@ -46,7 +46,12 @@
       "room7_429"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -1.0,
+    "y": 19.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "paint_brush",
@@ -69,7 +74,12 @@
       "room7_430"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -2.0,
+    "y": -6.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "paint_remover",
@@ -92,7 +102,12 @@
       "room7_431"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 1.5,
+    "y": 0.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "object4",
@@ -149,7 +164,12 @@
     "width": 54,
     "height": 85
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": 1.0,
+    "y": 46.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "unfinished_painting",
@@ -165,10 +185,11 @@
     "height": 53
    },
    "usePosition": {
-    "x": -156.0,
-    "y": -81.5
+    "x": -1.0,
+    "y": 59.5
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "useDirection": "Back"
   },
   {
    "name": "easel",
@@ -183,7 +204,12 @@
     "width": 70,
     "height": 104
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": -1.0,
+    "y": 58.0
+   },
+   "useDirection": "Left"
   },
   {
    "name": "crate",
@@ -198,7 +224,12 @@
     "width": 60,
     "height": 34
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 5.0,
+    "y": 22.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "sketch",
@@ -213,7 +244,12 @@
     "width": 23,
     "height": 59
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -20.5,
+    "y": 59.5
+   },
+   "useDirection": "Right"
   },
   {
    "name": "dried_purple_slime",
@@ -228,7 +264,12 @@
     "width": 97,
     "height": 9
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": -14.5,
+    "y": 7.5
+   },
+   "useDirection": "Back"
   }
  ],
  "size": {

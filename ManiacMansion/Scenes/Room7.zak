@@ -1,0 +1,203 @@
+# ----------------------------------------------------------------------------
+#
+#  Room7: the studio. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room7.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the door back to the
+#  second-floor hall (Room6); the bowl of wax fruit, the paint brush and
+#  the paint remover; the unfinished painting and the sketch, which the
+#  brush dipped in paint remover strips bare; the
+#  easel, the crate and the dried purple slime.
+#
+#  Not ported:
+#    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
+#
+#  As Room2, `update_objects` shows and hides the objects from the
+#  scene's fields on entering and after each change: the door's open art
+#  (object0), what's still in the room, the bare canvas and paper the
+#  brush leaves (object4, object5). AGS makes the art unclickable; here it's props.
+#  Every walk-to point is the script's own, a hand fix in
+#  Scenes/Room7.json.
+#
+# ----------------------------------------------------------------------------
+
+let define_room7 = function():
+    let Room7 = define_scene("Room7", {
+        # Real room_a's `PlayMusic (6)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's.
+        music_pool = "ground_floor",
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`.
+            self.ambient_sound = alarm_ambience()
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door) == OPEN)
+            Actor.set_visible(self.bowl_of_wax_fruit, not self.bowl_of_wax_fruit.taken)
+            Actor.set_visible(self.paint_brush, not self.paint_brush.taken)
+            Actor.set_visible(self.paint_remover, not self.paint_remover.taken)
+            Actor.set_visible(self.object4, self.unfinished_painting.stripped)
+            Actor.set_visible(self.object5, self.sketch.stripped)
+            return nil
+        end,
+
+        # Picking something up, from in front of it (`Wait (5)`, then the
+        # pickup).
+        take = function(self, object, item):
+            Thread.wait_for(0.125)
+            pickup_object(item)
+            object.taken = true
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The dipped brush on the painting or the sketch (`A_USE_INV` with
+        # item 16 and flag 47): it strips the paint off, and is dry again.
+        # A dry brush does nothing.
+        strip = function(self, object):
+            if not Items.paint_brush.dipped:
+                return nil
+            end
+            Thread.wait_for(0.125)
+            Sound.play(Sounds.paint_remover)
+            Thread.wait_for(0.375)
+            Items.paint_brush.dipped = false
+            object.stripped = true
+            self.update_objects(self)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (111, 0, ...)`: the
+        # door to the second-floor hall, Room6's left-hand door from this
+        # side. Open art: object0.
+        door = define_object("door", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room6.door_1 end,
+            autoclose = false,
+            state_change = function(self):
+                Room7.update_objects(Room7)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real objects 1-3.
+        bowl_of_wax_fruit = define_object("bowl_of_wax_fruit", {
+            name = "bowl of wax fruit",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "It's a bowl of wax fruit.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room7.take(Room7, self, Items.wax_fruit)
+                return nil
+            end
+        }),
+        paint_brush = define_object("paint_brush", {
+            name = "paint brush",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "It's an old paint brush.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room7.take(Room7, self, Items.paint_brush)
+                return nil
+            end
+        }),
+        paint_remover = define_object("paint_remover", {
+            name = "paint remover",
+            taken = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "It's a large can of paint remover.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room7.take(Room7, self, Items.paint_remover)
+                return nil
+            end
+        }),
+
+        # Real hotspot2: no look line of its own (AGS's standard
+        # response). Stripped, it shows the bare canvas, object4.
+        unfinished_painting = define_object("unfinished_painting", {
+            name = "unfinished painting",
+            stripped = false,
+            verb_walk_to = function(self):
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.paint_brush
+            end,
+            verb_use_with = function(self, noun2):
+                Room7.strip(Room7, self)
+                return nil
+            end
+        }),
+        object4 = define_object("object4", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot5. Stripped, it shows the bare paper, object5.
+        sketch = define_object("sketch", {
+            name = "sketch",
+            stripped = false,
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "It sure is spooky.")
+                return nil
+            end,
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.paint_brush
+            end,
+            verb_use_with = function(self, noun2):
+                Room7.strip(Room7, self)
+                return nil
+            end
+        }),
+        object5 = define_object("object5", {
+            initial_state = "on"
+        }),
+
+        # Real hotspots 3 and 4: they only walk there.
+        easel = define_object("easel", {
+            name = "easel",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        crate = define_object("crate", {
+            name = "crate",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+
+        # Real hotspot7.
+        dried_purple_slime = define_object("dried_purple_slime", {
+            name = "dried purple slime",
+            verb_look_at = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "I'M not going to touch that slime!")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                self.verb_look_at(self)
+                return nil
+            end
+        })
+    })
+    return nil
+end

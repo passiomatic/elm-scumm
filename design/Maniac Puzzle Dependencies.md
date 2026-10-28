@@ -69,7 +69,7 @@ flowchart TB
     %% ---------- Ground floor pickups ----------
     KITCHEN["Dodge Nurse Edna, take the flashlight;<br/>open the fridge, take the Pepsi<br/><i>Room25 kitchen</i>"]:::done
     PANTRY["Take the fruit drinks and the glass jar<br/><i>Room27 pantry</i>"]:::done
-    STUDIO["Take the wax fruit and the paint remover<br/><i>Room7 studio</i>"]:::todo
+    STUDIO["Take the wax fruit and the paint remover<br/><i>Room7 studio</i>"]:::done
     FRONT --> KITCHEN
     FRONT --> PANTRY
     FRONT --> STUDIO
@@ -128,7 +128,7 @@ flowchart TB
     GTROOM --> GARAGE
 
     %% ---------- Power and the wires ----------
-    BLOTCH["Paint remover on the paint blotch:<br/>a door to the wires room<br/><i>Room22 plant room</i>"]:::todo
+    BLOTCH["Paint brush dipped in paint remover on the paint blotch:<br/>a door to the wires room<br/><i>Room22 plant room</i>"]:::todo
     BREAKERS["A kid opens the fuse box and turns the breakers off;<br/>the Purple Tentacle comes to check; back on before a meltdown<br/><i>Room31</i>"]:::todo
     WIRES["Fix the wires with the tools while the power is off,<br/>by flashlight: the arcade gets power<br/><i>Room24</i>"]:::todo
     UPSTAIRS --> BLOTCH
@@ -332,6 +332,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 
 **Scenes with scripts:**
 - `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio, the music room and Room9 (none ported yet); the two wall lamps that light it; the paintings of Fred and Edna.
+- `Room7` (the studio): the door to the second-floor hall; the wax fruit, the paint brush and the paint remover, which the brush dips into; the unfinished painting and the sketch, which the dipped brush strips bare; the easel, the crate and the slime.
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
 - `Room2` (the front yard): the door mat and key, the locked front door into Room3, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.
@@ -349,6 +350,7 @@ All 36 playable scenes have art and walkboxes.
 - **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
 - **The chandelier** is amber: a tape of the screeching record shatters it and drops the old rusty key, but nothing ported records it yet: the blank tape is in the library, the recorder in the music room (Room8). The "Chandelier" debug scenario starts with one.
 - **The library** is green: a lamp lights it enough to read the sign, and the blank cassette tape is behind the loose panel. The room doesn't actually go dark or light up: there's no toggleable lighting yet.
+- **The studio** is green: up the stairs and through the second-floor hall, the kid takes the wax fruit and the paint remover, and the paint brush to use it with. With the pantry's fruit drinks, that's all the Green Tentacle wants; he's in Room12, not ported.
 - **The pantry** is green: through the dining room, the kid takes the fruit drinks and the glass jar. The back door to the pool stays locked until the silver key and Room28 are ported.
 - **The gargoyle** is amber: pushing it opens the basement door and stepping away shuts it, but only one kid plays, so nobody can walk through, and Room31 isn't ported.
 - **The grate** is amber: pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.

@@ -50,7 +50,8 @@ properly lexically scoped and couldn't do this alone.
 
 import Dict exposing (Dict)
 import Engine
-import Engine.Yack as Yack exposing (Yack)
+import Engine.Yack.Compiler as Compiler
+import Engine.Yack.Script exposing (Yack)
 import Zak exposing (Value, World)
 
 
@@ -75,7 +76,7 @@ not the interpreter's. `YackErrors` are a `.yack` file's mistakes
 type BootError
     = ScriptError Zak.Error
     | BootFileNotFound
-    | YackErrors String (List Yack.Error)
+    | YackErrors String (List Compiler.Error)
 
 
 {-| The one native this module contributes to the world `Zak.init`
@@ -99,7 +100,7 @@ natives sourceTexts =
 
 
 {-| Reads and compiles every `.yack` file in `yackTexts`, by name
-(`Manifest.yacks`), into `world` (`Engine.Yack`). Run before `run`, so
+(`Manifest.yacks`), into `world` (`Engine.Yack.Compiler`). Run before `run`, so
 `main()` could already start a conversation. The first yack with
 mistakes fails the boot, with all of them.
 -}
@@ -109,8 +110,8 @@ compileYacks yackTexts world =
         (\name source result ->
             Result.andThen
                 (\( yacks, compiling ) ->
-                    Yack.parse name source
-                        |> Result.andThen (\yack -> Yack.compile yack compiling)
+                    Compiler.parse name source
+                        |> Result.andThen (\yack -> Compiler.compile yack compiling)
                         |> Result.map (\( yack, compiled ) -> ( Dict.insert name yack yacks, compiled ))
                         |> Result.mapError (YackErrors name)
                 )

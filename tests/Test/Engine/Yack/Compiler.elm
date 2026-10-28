@@ -1,8 +1,9 @@
-module Test.Engine.Yack exposing (suite)
+module Test.Engine.Yack.Compiler exposing (suite)
 
 import Array
 import Dict
-import Engine.Yack as Yack exposing (Command(..), Once(..), Yack)
+import Engine.Yack.Compiler as Compiler
+import Engine.Yack.Script as Script exposing (Command(..), Once(..), Yack)
 import Expect
 import Test exposing (Test, describe, test)
 import Zak
@@ -81,19 +82,19 @@ waitfor Coroner
 """
 
 
-parsed : String -> Result (List Yack.Error) (Yack String)
+parsed : String -> Result (List Compiler.Error) (Yack String)
 parsed =
-    Yack.parse "Test"
+    Compiler.parse "Test"
 
 
-commands : String -> Result (List Yack.Error) (List (Command String))
+commands : String -> Result (List Compiler.Error) (List (Command String))
 commands source =
     parsed source |> Result.map (.statements >> Array.toList >> List.map .command)
 
 
 {-| The conditions of each statement that has any.
 -}
-conditionsOf : String -> Result (List Yack.Error) (List ( Maybe Once, List String ))
+conditionsOf : String -> Result (List Compiler.Error) (List ( Maybe Once, List String ))
 conditionsOf source =
     parsed source
         |> Result.map
@@ -119,13 +120,13 @@ errorsOf source =
 compiled : String -> Result String ( Yack Zak.Value, Zak.World () )
 compiled source =
     parsed source
-        |> Result.andThen (\yack -> Yack.compile yack (Zak.init () []))
-        |> Result.mapError (List.map (Yack.errorToString source) >> String.join "\n")
+        |> Result.andThen (\yack -> Compiler.compile yack (Zak.init () []))
+        |> Result.mapError (List.map (Compiler.errorToString source) >> String.join "\n")
 
 
 {-| The statement at `at`, and the world it was compiled into.
 -}
-statementAt : Int -> String -> Result String ( Yack.Statement Zak.Value, Zak.World () )
+statementAt : Int -> String -> Result String ( Script.Statement Zak.Value, Zak.World () )
 statementAt at source =
     compiled source
         |> Result.andThen
@@ -148,7 +149,7 @@ callPiece world function =
 
 suite : Test
 suite =
-    describe "Engine.Yack"
+    describe "Engine.Yack.Compiler"
         [ describe "parse"
             [ test "Willie's statements, in file order" <|
                 \_ ->
@@ -388,7 +389,7 @@ suite =
                         |> Expect.equal [ ( 4, "Expected `}`." ) ]
             , test "errorToString shows the line" <|
                 \_ ->
-                    Yack.errorToString "=== start ===\n  -> nowhere\n" { line = 2, message = "There's no label named `nowhere`." }
+                    Compiler.errorToString "=== start ===\n  -> nowhere\n" { line = 2, message = "There's no label named `nowhere`." }
                         |> Expect.equal "Yack error at line 2:\n\n    -> nowhere\n\nThere's no label named `nowhere`."
             ]
         , describe "compile"
@@ -431,7 +432,7 @@ suite =
             , test "`-> exit` is one past the last statement" <|
                 \_ ->
                     parsed willie
-                        |> Result.map (\yack -> ( Yack.labelIndex yack "exit", Yack.labelIndex yack "late" ))
+                        |> Result.map (\yack -> ( Script.labelIndex yack "exit", Script.labelIndex yack "late" ))
                         |> Expect.equal (Ok ( 12, 5 ))
             , test "a Zak syntax error has the `.yack` line" <|
                 \_ ->

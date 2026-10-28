@@ -83,7 +83,7 @@ def bucket_for(path):
     if parts == ("Sounds", "Sounds.json"):
         return "soundTable", stem
 
-    # Read by Engine.Yack, not Zak, so they're not sources: a Zak
+    # Read by Engine.Yack.Compiler, not Zak, so they're not sources: a Zak
     # `include` of one would fail.
     if len(parts) == 2 and parts[0] == "Yacks" and suffix == ".yack":
         return "yacks", stem

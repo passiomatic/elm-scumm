@@ -38,7 +38,7 @@ import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
-import Engine.Yack as Yack
+import Engine.Yack.Compiler as Compiler
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events as Events
@@ -1456,7 +1456,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                     "Yacks/"
                                         ++ name
                                         ++ ".yack:\n\n"
-                                        ++ String.join "\n\n" (List.map (Yack.errorToString (Dict.get name yackTexts |> Maybe.withDefault "")) errors)
+                                        ++ String.join "\n\n" (List.map (Compiler.errorToString (Dict.get name yackTexts |> Maybe.withDefault "")) errors)
                     in
                     logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
 

@@ -129,9 +129,8 @@ let main = function():
         return nil
     end
     # The game starts in Room1, where its intro (not ported) places Dave:
-    # (203,136), facing right. The engine enters a scene only through an
-    # object, so through the region, then Dave moves.
-    Scene.enter_from(Room1.region_1)
+    # (203,136), facing right.
+    Scene.show(Room1)
     Actor.place_at(Dave, Room1, { x = 203, y = 136 })
     Actor.face(Dave, RIGHT)
     return nil

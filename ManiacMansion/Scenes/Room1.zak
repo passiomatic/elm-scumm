@@ -9,7 +9,7 @@
 #  Not ported:
 #    - The intro (room_a/room_b, while flag 1 is INTRO): Dave and the two
 #      kids the player picked arrive, talk, and the cutscene ends. It
-#      needs the kid roster and cutscenes.
+#      needs the kid roster.
 #
 # ----------------------------------------------------------------------------
 

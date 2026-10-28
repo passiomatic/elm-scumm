@@ -15,10 +15,11 @@
 #  scene ends it; `Game.on_exited_scene` then takes the hunter out of the
 #  scene, her own room not being ported (Edna's is Room17).
 #
-#  Caught (`HunterSucceeded`), with input off: both stop and face front,
-#  the hunter says her `catch_line`, and 40 cycles later the kid goes to
-#  the dungeon (`ToDungeon`, Room32), and the hunter back to her room
-#  (here, out of the scene). Room32 isn't ported, so for now the
+#  Caught (`HunterSucceeded`), a cutscene (its `BeginCutscene`, AGS's
+#  skippable `StartCutscene (5)`): both stop and face front, the hunter
+#  says her `catch_line`, and 40 cycles later the kid goes to the dungeon
+#  (`ToDungeon`, Room32), and the hunter back to her room (here, out of
+#  the scene). Skipping it, as in AGS, still ends there. Room32 isn't ported, so for now the
 #  kid is put back in the main hall, by the front door. Not ported: Weird
 #  Ed's and the Purple Tentacle's catches, which start a countdown
 #  (`StartCountdown`) instead of the dungeon.
@@ -69,15 +70,19 @@ let stop_hunting = function():
 end
 
 # Real `HunterSucceeded`, for a hunter whose catch ends in the dungeon.
+# The body ends by skipping itself, so the dungeon (`on_skip`) comes the
+# same way whether or not the player skipped.
 let _hunter_succeeded = function(hunter, kid):
     Hunting.hunter = nil
-    Thread.with_input_off(function():
+    Cutscene.run(function():
         Actor.stop_walking(kid)
         Actor.stop_walking(hunter)
         Actor.face(kid, FRONT)
         Actor.face(hunter, FRONT)
         Actor.say_line(hunter, hunter.catch_line)
         Thread.wait_for(HUNT_CAUGHT_PAUSE)
+        Cutscene.skip()
+    end, function():
         Actor.remove(hunter)
         to_dungeon(kid)
     end)

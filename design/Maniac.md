@@ -135,7 +135,7 @@ The engine plays two interface sounds itself, by Delores's event names (`event:/
 
 Deferred, not converted with the sound effects:
 
-- **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room. Neither has an engine counterpart: a sound can't start at an offset, and the game has no per-sound volume. `StopMusic` (Room1, 2, 28-30 on entering) needs `stop_music`, not ported from DeloresDev yet. The tracks' own loudness varies a lot (about -14 to -28 LUFS) and is kept as rendered.
+- **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room. Neither has an engine counterpart: a sound can't start at an offset, and the game has no per-sound volume. `StopMusic` (Room1, 2, 28-30 on entering) has no counterpart either: Delores's music pools only ever switch tracks, never go silent, so walking out of the main hall keeps its music playing in the front yard. Left for the sound model's rework, after the scenes are ported, rather than porting DeloresDev's `stopMusic` as it is. The tracks' own loudness varies a lot (about -14 to -28 LUFS) and is kept as rendered.
 - **Footsteps and other frame sounds.** AGS plays a sound on an animation frame: `sound97` on every kid's walk, five more on other views. Playing them needs frame triggers in the extracted costumes.
 - **Ambient volume and position.** `PlayAmbientSound (channel, sound, volume, x, y)` places a loop in the room at a volume; the loops play from nowhere at full volume.
 

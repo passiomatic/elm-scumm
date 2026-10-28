@@ -1,4 +1,4 @@
-module Engine.Ui.HoverText exposing (HoverText, Placement, placement, view)
+module Engine.Ui.HoverText exposing (HoverText, view)
 
 {-| The text that follows the mouse over an object, an actor or an
 inventory item ("Talk to Sandy"), DeloresDev's hover text
@@ -7,12 +7,13 @@ inventory item ("Talk to Sandy"), DeloresDev's hover text
 
 The text itself is Zak's (`_create_hover_name`); this is only where it
 goes: centered on the mouse, a little above it, and shifted horizontally
-to stay on screen (`placement`). In screen pixels, like
-`Engine.Ui.VerbMenu`.
+to stay on screen (`Engine.Ui.Placement.centeredOn`). In screen pixels,
+like `Engine.Ui.VerbMenu`.
 
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 exposing (Vec2, vec2)
+import Engine.Ui.Placement as Placement
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Keyed
@@ -46,52 +47,8 @@ margin =
     4
 
 
-{-| The text's box (`placement`), in screen pixels. It has no height: the
-text is centered on its top.
--}
-type alias Placement =
-    { left : Float
-    , top : Float
-    , width : Float
-    , fromRight : Bool
-    }
-
-
-{-| The box the text goes in, for the mouse position, on a screen
-`screenWidth` wide.
-
-DeloresDev measures the text and shifts its center so it stays on screen
-(`positionHoverText`, `SystemHelpers.dinky:874-886`). This needs no
-measuring, as `Engine.Ui.SayLine.placement`: the box is centered on the
-mouse, as wide as the nearer side edge lets it be. `.hover-text`'s CSS
-centers the text in it, or, when it doesn't fit, starts it from the box's
-edge instead, the nearer side edge (`fromRight`). Vertically DeloresDev
-doesn't shift the text, so neither does this.
-
--}
-placement : Float -> Vec2 -> Placement
-placement screenWidth position =
-    let
-        x =
-            clamp margin (screenWidth - margin) position.x
-
-        roomLeft =
-            x - margin
-
-        roomRight =
-            screenWidth - margin - x
-
-        halfWidth =
-            min roomLeft roomRight
-    in
-    { left = x - halfWidth
-    , top = position.y - offset
-    , width = 2 * halfWidth
-    , fromRight = roomRight < roomLeft
-    }
-
-
-{-| The text, on a screen `screenWidth` wide.
+{-| The text, on `screen`. `.hover-text`'s CSS centers the text on the top
+of its box (`Placement.centeredOn`).
 
 Keyed by `target`, so a newly hovered object gets a new element, and
 `.hover-text__text`'s CSS animation (DeloresDev's `imageQuickPop`) plays
@@ -99,11 +56,11 @@ again, as DeloresDev pops the text each time it's created. Moving over the
 same object keeps the element, so it doesn't.
 
 -}
-view : Float -> HoverText -> Html msg
-view screenWidth { text, position, target } =
+view : { width : Float, height : Float } -> HoverText -> Html msg
+view screen { text, position, target } =
     let
         box =
-            placement screenWidth position
+            Placement.centeredOn screen margin (vec2 position.x (position.y - offset))
     in
     Html.Keyed.node "div"
         [ A.style "display" "contents" ]

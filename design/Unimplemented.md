@@ -22,16 +22,6 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** When a turn leaves the current animation with nothing to show in the new direction, the actor keeps showing what it showed before, as TWP does. Either the turn (`Actor.face`, and every other place that changes the shown direction) checks the costume and keeps the old direction for the animation, or the actor remembers the direction its animation was last resolved in and draws with that one when the new direction has none. Tests for a turn to a direction the animation has, and to one it lacks. Sandy's yack stays as DeloresDev wrote it.
 
-### Say lines run off the screen
-
-**What it is.** TWP keeps a talking actor's line inside the screen (`Talking::say`, `motor.cpp`). DeloresDev's `_startSayline` never has the problem: it puts every line near the top of the screen, centered.
-
-**Where Delores hits it.** An actor near the edge of the view with a long line. Natalie, at her typewriter on the Nickel's left edge: "We've got a deadline, so no dilly-dallying." loses its first words past the left edge.
-
-**What we do.** `Engine.Ui.SayLine` centers the line above the actor's hotspot, as TWP does, and `.say-line` (`Misc/app.css`) shifts it left by half its width, with nothing keeping it on screen. Its doc comment notes it as not ported yet.
-
-**What it takes.** The line's width, which only the browser knows: the line is HTML text. Either CSS keeps it inside the view (for example, a wrapper as wide as the view, with the line placed inside it and clamped at both edges), or Elm learns the width (a measurement through a port, or the font's metrics) and clamps the position itself, as TWP does.
-
 ### A yack code block that fails after waiting
 
 **What it is.** A code block in a `.yack` file runs as a thread, and the conversation waits for it to end (`design/Yack.md`, section 8, "Running").

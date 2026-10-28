@@ -77,24 +77,10 @@ let alarm_ambience = function():
     return nil
 end
 
-# A minimal stand-in for AGS's real multi-protagonist roster (any of 7
-# kids can be `GetPlayerCharacter()`) -- that whole system (choosing 2 of
-# 6 at the mansion gate, swapping control, per-kid dialogue) isn't
-# designed yet, well beyond this pilot's own scope. `Dave` is MM's own
-# box-art/default protagonist, standing in for "whichever kid" wherever a
-# ported scene says `Actor.current()` (AGS's own `GetPlayerCharacter()`),
-# so there's a real, costumed actor to test a scene with at all.
-let define_dave = function():
-    let Dave = define_actor("Dave", {
-        name = "Dave",
-        default_costume = "Dave",
-        # Whether the kid has worked out on Room20's Hunk-O-Matic, strong
-        # enough for Room2's grating: AGS keeps one flag per kid
-        # (`IsTrained`), so it's the kid's own field.
-        trained = false
-    })
-    return nil
-end
+# The characters (`define_all_actors`) and the hunt some of them start
+# (`start_hunting`).
+include("Actors.zak")
+include("Hunting.zak")
 
 include("Scenes/Room1.zak")
 include("Scenes/Room2.zak")
@@ -107,6 +93,8 @@ include("Scenes/Room24.zak")
 #
 # "Fix the wires": in Room24, with the power off, which nothing ported
 # can do yet, and everything its wires need.
+# "Edna hunts": Nurse Edna chasing the kid in the main hall (Room3), its
+# front door unlocked to run away through.
 const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
@@ -117,6 +105,11 @@ let start_debug_scenario = function(name):
         pickup_object(Items.batteries, Dave, true)
         pickup_object(Items.old_batteries, Dave, true)
         Scene.enter_from(Room24.hatch)
+    else if name == "Edna hunts":
+        Flags.front_door_locked = false
+        Scene.enter_from(Room3.front_door)
+        Actor.place_at(Edna, Room3, { x = 520, y = 133 })
+        start_hunting(Edna)
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
@@ -125,7 +118,7 @@ end
 
 let main = function():
     print("ManiacMansion/Boot.zak: main() running...")
-    define_dave()
+    define_all_actors()
     Actor.select(Dave)
     define_room1()
     define_room2()

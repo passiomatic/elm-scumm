@@ -1,0 +1,101 @@
+# ----------------------------------------------------------------------------
+#
+#  Hunting: a character chasing the kid through the room, the global
+#  script's `StartHunting`, `DoHunting`, `IsHunting`, `StopHunting` and
+#  `HunterSucceeded`. Nurse Edna hunts in the kitchen (Room25); Weird Ed
+#  and the Purple Tentacle hunt elsewhere, once they're ported.
+#
+#  `DoHunting` runs every game cycle while someone hunts: the hunter
+#  catches the kid within `dx² + dy² <= 500`, and every 10 cycles walks
+#  again toward where the kid is now (`MoveCharacter`), so the kid can run.
+#  The player keeps control. `IsHunting` stops the hunt once the kid is in
+#  another room, and the hunter goes back to her own room.
+#
+#  Here the hunt is a thread of the scene it starts in, so leaving the
+#  scene ends it; `Game.on_exited_scene` then takes the hunter out of the
+#  scene, her own room not being ported (Edna's is Room17).
+#
+#  Caught (`HunterSucceeded`), with input off: both stop and face front,
+#  the hunter says her `catch_line`, and 40 cycles later the kid goes to
+#  the dungeon (`ToDungeon`, Room32), and the hunter back to her room
+#  (here, out of the scene). Room32 isn't ported, so for now the
+#  kid is put back in the main hall, by the front door. Not ported: Weird
+#  Ed's and the Purple Tentacle's catches, which start a countdown
+#  (`StartCountdown`) instead of the dungeon.
+#
+# ----------------------------------------------------------------------------
+
+# `DoHunting`'s catch distance, squared.
+const HUNT_REACH_SQUARED = 500
+# Its 10 cycles between walks, at AGS's 40 a second.
+const HUNT_INTERVAL = 0.25
+# `HunterSucceeded`'s `Wait (40)` before the dungeon.
+const HUNT_CAUGHT_PAUSE = 1.0
+
+# The character hunting, or `nil`.
+let Hunting = { hunter = nil }
+
+# Real `StartHunting (hunter)`, in the current scene.
+let start_hunting = function(hunter):
+    Hunting.hunter = hunter
+    Scene.start_thread(function():
+        while Hunting.hunter == hunter:
+            let kid = Actor.current()
+            let at = Actor.position(hunter)
+            let target = Actor.position(kid)
+            let dx = at.x - target.x
+            let dy = at.y - target.y
+            if dx * dx + dy * dy <= HUNT_REACH_SQUARED:
+                _hunter_succeeded(hunter, kid)
+                return nil
+            end
+            Actor.walk_to(hunter, target)
+            Thread.wait_for(HUNT_INTERVAL)
+        end
+        return nil
+    end)
+    return nil
+end
+
+# Real `StopHunting`, plus sending the hunter back to her room, which
+# isn't ported: she leaves the scene.
+let stop_hunting = function():
+    let hunter = Hunting.hunter
+    if hunter != nil:
+        Hunting.hunter = nil
+        Actor.remove(hunter)
+    end
+    return nil
+end
+
+# Real `HunterSucceeded`, for a hunter whose catch ends in the dungeon.
+let _hunter_succeeded = function(hunter, kid):
+    Hunting.hunter = nil
+    Thread.with_input_off(function():
+        Actor.stop_walking(kid)
+        Actor.stop_walking(hunter)
+        Actor.face(kid, FRONT)
+        Actor.face(hunter, FRONT)
+        Actor.say_line(hunter, hunter.catch_line)
+        Thread.wait_for(HUNT_CAUGHT_PAUSE)
+        Actor.remove(hunter)
+        to_dungeon(kid)
+    end)
+    return nil
+end
+
+# Real `ToDungeon (kid)`: the dungeon (Room32) isn't ported, so the kid
+# goes back to the main hall, by the front door.
+let to_dungeon = function(kid):
+    Debug.log_warning("to_dungeon: the dungeon (Room32) isn't ported, back to the main hall instead")
+    Scene.enter_from(Room3.front_door)
+    return nil
+end
+
+# ENGINE-CALLED -- when a scene is left. Shared/SystemHelpers.zak sets no
+# `Game.on_exited_scene` (Delores has nothing to do on every exit), so
+# Maniac's is this one: a hunt ends with its scene.
+Game.on_exited_scene = function(scene):
+    stop_hunting()
+    return nil
+end

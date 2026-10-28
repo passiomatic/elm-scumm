@@ -24,7 +24,9 @@ baseFolder =
 
 sources : List ( String, String )
 sources =
-    [ ( "Boot.zak", "ManiacMansion/Boot.zak" )
+    [ ( "Actors.zak", "ManiacMansion/Actors.zak" )
+    , ( "Boot.zak", "ManiacMansion/Boot.zak" )
+    , ( "Hunting.zak", "ManiacMansion/Hunting.zak" )
     , ( "Items.zak", "ManiacMansion/Items.zak" )
     , ( "Scenes/Room1.zak", "ManiacMansion/Scenes/Room1.zak" )
     , ( "Scenes/Room2.zak", "ManiacMansion/Scenes/Room2.zak" )
@@ -304,4 +306,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    245
+    247

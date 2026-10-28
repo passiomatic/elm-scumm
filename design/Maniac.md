@@ -86,6 +86,12 @@ The engine enters a scene only through an object, so where the other room's `Ent
 
 A trigger isn't used to change scene: `Scene.enter_from` doesn't end the walk that crossed it, so the player would arrive still walking toward the point clicked in the old scene.
 
+### Characters, and hunting
+
+Characters are defined in `ManiacMansion/Actors.zak` (`define_all_actors`), as Delores's, from AGS's character records (`parse_ac2game.py`): name, costume, and talk color. AGS colors below 32 in a hi-color game are its standard palette, the 16 EGA colors first (Dave's 9 is `#5555ffff`, Edna's 7 `#aaaaaaff`).
+
+The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`ManiacMansion/Hunting.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).

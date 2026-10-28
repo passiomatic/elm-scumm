@@ -1,0 +1,46 @@
+# ----------------------------------------------------------------------------
+#
+#  Every character ported so far, as `Delores/Actors.zak`:
+#  `define_all_actors()`, called from `Boot.zak`'s `main()`. Defining a
+#  character doesn't place it in a scene; the scenes do that.
+#
+#  From each AGS character (the Assets repo's `parse_ac2game.py`): the
+#  name, the costume extracted from its views, and the talk color. AGS
+#  numbers below 32 in a hi-color game are its standard palette, the 16
+#  EGA colors first: 7 is light grey, 9 light blue. Edna walks at AGS
+#  speed 3, as Dave does, so neither sets a speed of its own.
+#
+# ----------------------------------------------------------------------------
+
+let define_all_actors = function():
+    # A minimal stand-in for AGS's real multi-protagonist roster (any of 7
+    # kids can be `GetPlayerCharacter()`) -- that whole system (choosing 2
+    # of 6 at the mansion gate, swapping control, per-kid dialogue) isn't
+    # designed yet. `Dave` is MM's own box-art/default protagonist,
+    # standing in for "whichever kid" wherever a ported scene says
+    # `Actor.current()` (AGS's own `GetPlayerCharacter()`). Real
+    # character 0, talk color 9.
+    define_actor("Dave", {
+        name = "Dave",
+        talk_color = "#5555ffff",
+        default_costume = "Dave",
+        # Whether the kid has worked out on Room20's Hunk-O-Matic, strong
+        # enough for Room2's grating: AGS keeps one flag per kid
+        # (`IsTrained`), so it's the kid's own field.
+        trained = false
+    })
+
+    # Real character 9, talk color 7. She starts in her room (Room17, not
+    # ported), so in no scene; the kitchen (Room25) places her at the
+    # fridge until she's hunted once. She has no handlers of her own in
+    # the global script: every verb on her gets the standard response.
+    define_actor("Edna", {
+        name = "Nurse Edna",
+        talk_color = "#aaaaaaff",
+        default_costume = "NurseEdna",
+        # Real `HunterSucceeded`'s line for her, before the dungeon
+        # (Hunting.zak).
+        catch_line = "I got you!"
+    })
+    return nil
+end

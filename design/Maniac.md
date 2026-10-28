@@ -148,6 +148,10 @@ The ways to close it:
 
 **Found with it: semi-transparent art leaks the page through the canvas.** The renderer (`Engine.Sprite`, `Engine.Scene`'s layers, `Engine.SceneFx`) blends with `Blend.add srcAlpha oneMinusSrcAlpha` for the alpha channel too, on a canvas created with `alpha True`: a pixel drawn at 70% leaves the canvas only 79% opaque there, and the browser mixes in the page behind it. The darkness comes out at about 40% instead of 70%, and a red page shows red through it. Delores's partly transparent art (the Diner's) leaks the same way. The fix is an engine one: blend the alpha channel separately (`one, oneMinusSrcAlpha`), or create the canvas without alpha.
 
+### The camera's vertical pan
+
+MMD's rooms are 200 pixels tall, and their bottom 56 rows are black: AGS draws its verb interface over them. The camera window here is 180 pixels tall (720 / `pixelScale` 4), so it follows the kid up and down by up to 20 pixels (`Engine.Camera.clampCenter`): high on Room3's stairs, the art's black top rows show above the room; low in a room, its black bottom rows show above the inventory. AGS never pans vertically in a 200-pixel room. A fix would be per-room data (a room height or camera bounds that leave the black rows out) or an engine setting to hold the camera's height; not decided.
+
 ### Unhandled verbs (AGS's `Unhandled`)
 
 A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled_event`), which answers by verb and by kid: Look at is "Fascinating." for some kids, "Neat." or "Bitchin'." for others; Push "I can't move it."/"It won't budge."/"Take that."; Pick up "I can't."/"I don't think I can pick that up."; and so on (global script, source lines 3450-3500). The port has none of these: as in Delores, the verb pop-up offers only the verbs an object defines (`_verbs_for`), so the kid is never asked to push a window. Offering all ten verbs with these answers would be Maniac game data (default verb responses, by kid), not an engine change, and needs the kid roster to pick the line.

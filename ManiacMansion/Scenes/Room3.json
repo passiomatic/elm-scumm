@@ -325,8 +325,8 @@
    },
    "zOrder": 205,
    "usePosition": {
-    "x": -3.5,
-    "y": 7.5
+    "x": -2.5,
+    "y": 16.5
    },
    "useDirection": "Back"
   },

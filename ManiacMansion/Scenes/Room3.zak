@@ -6,12 +6,12 @@
 #  Ported: the music and the alarm ambience; the front door back out to Room2; the
 #  kitchen door to Room25 and the door to Room4; the basement door, which has no
 #  handle and opens while a kid pushes the loose gargoyle; the grandfather
-#  clock and its pendulum; the other gargoyle; the vases; the stairs.
+#  clock and its pendulum; the other gargoyle; the vases; the stairs up
+#  to Room6.
 #
 #  Not ported:
-#    - Where the basement door and the stairs lead: Room31 (the
-#      basement) and Room6 aren't ported. The basement door opens but
-#      goes nowhere, and the stairs only walk up.
+#    - Where the basement door leads: Room31 (the basement) isn't
+#      ported. The door opens but goes nowhere.
 #    - Watering the vases' plants with a jar of water (items 39 and 56,
 #      which become item 38): those items aren't ported.
 #    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
@@ -236,14 +236,16 @@ let define_room3 = function():
             end
         }),
 
-        # Real hotspot10, `any_click_walk`: walks up to the top of the
-        # stairs, where region2 enters Room6. Walking there is all the verb
-        # does (the walk comes before it). Once Room6 is ported, they
-        # become its exit.
+        # Real hotspot10, `any_click_walk`, and region2 at the top of the
+        # stairs, which enters Room6 (`EnterRoom (6, 320, 133, DIR_UP)`):
+        # one street exit, as Room1's, to Room6's stairs. Its use position
+        # (341,41) is where Room6's stairs put the kid coming down, a hand
+        # fix in Scenes/Room3.json.
         stairs = define_object("stairs", {
             name = "stairs",
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
+                exit_scene_from_door(self, Room6.stairs)
                 return nil
             end
         })

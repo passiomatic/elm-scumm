@@ -71,7 +71,12 @@
     "width": 26,
     "height": 103
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 21.0,
+    "y": 48.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "door_2",
@@ -86,7 +91,12 @@
     "width": 26,
     "height": 110
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -26.0,
+    "y": 45.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "door_3",
@@ -101,7 +111,12 @@
     "width": 70,
     "height": 90
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": 0.0,
+    "y": 50.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "painting_of_fred",
@@ -116,7 +131,12 @@
     "width": 60,
     "height": 48
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -2.0,
+    "y": 70.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "painting_of_edna",
@@ -131,7 +151,12 @@
     "width": 61,
     "height": 48
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": -2.5,
+    "y": 70.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "wall_lamp_1",
@@ -143,10 +168,15 @@
    "hotspot": {
     "x": -103.5,
     "y": -72.0,
-    "width": 207,
-    "height": 144
+    "width": 39,
+    "height": 28
    },
-   "zOrder": 208
+   "zOrder": 208,
+   "usePosition": {
+    "x": -84.5,
+    "y": 25.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "wall_lamp_2",
@@ -161,7 +191,12 @@
     "width": 39,
     "height": 28
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -0.5,
+    "y": 83.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "stairs",
@@ -176,7 +211,12 @@
     "width": 62,
     "height": 11
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": -7.0,
+    "y": -5.5
+   },
+   "useDirection": "Front"
   },
   {
    "name": "region_1",

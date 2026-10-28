@@ -331,6 +331,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 ## Where the port stands
 
 **Scenes with scripts:**
+- `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio, the music room and Room9 (none ported yet); the two wall lamps that light it; the paintings of Fred and Edna.
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
 - `Room2` (the front yard): the door mat and key, the locked front door into Room3, the bushes and grating, the doorbell, the address sign, the empty mailbox and its flag, and the way back to Room1.

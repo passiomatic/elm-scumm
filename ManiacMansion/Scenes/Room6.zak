@@ -1,0 +1,166 @@
+# ----------------------------------------------------------------------------
+#
+#  Room6: the second-floor hall. Ported from `../Manic Mansion Deluxe
+#  Assets/export/Scripts/Room6.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the stairs down to the main
+#  hall (Room3); the doors to the studio (Room7) and the music room
+#  (Room8), and the door in the middle; the two wall lamps, which light
+#  the hall; the paintings of Fred and Edna.
+#
+#  Not ported:
+#    - Where the doors lead: Room7, Room8 and Room9 aren't ported. The
+#      side doors open but go nowhere; the middle one, which AGS walks
+#      through to Room9 (`NewRoomEx (9, 144, 127)`, crossfading), only
+#      walks there.
+#    - The flashlight lighting the dark hall (Lighting.zak).
+#    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
+#
+#  Its wall lamps light it (`lights_on`, Lighting.zak): until one is on,
+#  its darkness layer shows.
+#
+#  As Room2, `update_objects` shows and hides the doors' open art
+#  (object0, object1) from their state, on entering and after each change
+#  (room_a's `init_object` calls); AGS makes it unclickable, here it's
+#  props. Every walk-to point is the script's own, a hand fix in
+#  Scenes/Room6.json, as is the left lamp's click box: its mask has stray
+#  pixels by the stairs, which stretched its box over half the floor.
+#
+# ----------------------------------------------------------------------------
+
+let define_room6 = function():
+    let Room6 = define_scene("Room6", {
+        # Real room_a's `PlayMusic (6)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's,
+        # which carries on up the stairs.
+        music_pool = "ground_floor",
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`.
+            self.ambient_sound = alarm_ambience()
+            self.update_objects(self)
+            return nil
+        end,
+
+        # Room_a's `init_object` calls.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door_1) == OPEN)
+            Actor.set_visible(self.object1, Actor.state(self.door_2) == OPEN)
+            return nil
+        end,
+
+        # Its lights (`is_lit`, Lighting.zak): the room's "lightsource"
+        # and "lightsource2" properties, the two wall lamps.
+        lights_on = function(self):
+            return self.wall_lamp_1.on or self.wall_lamp_2.on
+        end,
+
+        # The global script's `any_click_on_light_switch`, as the
+        # library's lamps (Room5).
+        switch_lamp = function(self, lamp):
+            Sound.play(Sounds.light_switch)
+            Thread.wait_for(0.25)
+            if not lamp.on and not Flags.power_on:
+                Actor.say_line(Actor.current(), "The power is off.")
+            end
+            lamp.on = not lamp.on
+            adjust_lights(self)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot8, `any_click_walk`, and region1 at the foot of the
+        # stairs, which goes down to the main hall (`NewRoomEx (3, 341,
+        # 41)`): one street exit, as Room3's own stairs up. Its use
+        # position (320,133) is where Room3's stairs put the kid coming up,
+        # a hand fix in Scenes/Room6.json.
+        stairs = define_object("stairs", {
+            name = "stairs",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, Room3.stairs)
+                return nil
+            end
+        }),
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (111, 0, ...)`: the
+        # door to the studio (Room7), not ported (no `to_door` yet). Open
+        # art: object0.
+        door_1 = define_object("door_1", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room6.update_objects(Room6)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot2 ("door>v"), `any_click_on_door (112, 1, ...)`: the
+        # door to the music room (Room8), not ported (no `to_door` yet).
+        # Open art: object1.
+        door_2 = define_object("door_2", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room6.update_objects(Room6)
+                return nil
+            end
+        }),
+        object1 = define_object("object1", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot3 ("door"): AGS walks through it to Room9 (see
+        # header); here it only walks there.
+        door_3 = define_object("door_3", {
+            name = "door",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+
+        # Real hotspots 6 and 7 ("wall lamp>u"). `on` is flags 190 and
+        # 191, each lamp's "lightsource" property in room6.crm.
+        wall_lamp_1 = define_object("wall_lamp_1", {
+            name = "wall lamp",
+            default_verb = "verb_use",
+            on = false,
+            verb_use = function(self):
+                Room6.switch_lamp(Room6, self)
+                return nil
+            end
+        }),
+        wall_lamp_2 = define_object("wall_lamp_2", {
+            name = "wall lamp",
+            default_verb = "verb_use",
+            on = false,
+            verb_use = function(self):
+                Room6.switch_lamp(Room6, self)
+                return nil
+            end
+        }),
+
+        # Real hotspots 4 and 5: they only walk there.
+        painting_of_fred = define_object("painting_of_fred", {
+            name = "painting of Fred",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        painting_of_edna = define_object("painting_of_edna", {
+            name = "painting of Edna",
+            verb_walk_to = function(self):
+                return nil
+            end
+        })
+    })
+    return nil
+end

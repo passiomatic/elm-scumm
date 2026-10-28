@@ -5,6 +5,7 @@ module Engine.Actor exposing
     , UsePlace(..)
     , absAnchor
     , absHotspot
+    , actionThreadsOwner
     , actorZOrder
     , actorsInScene
     , approach
@@ -412,10 +413,20 @@ setZakBehavior value actor =
     { actor | zakBehavior = Just value }
 
 
+{-| An actor's current action: the sentence it's carrying out (a click on
+an object, then the verb once it arrives), and what that starts. A new
+sentence, or a walk, replaces it, stopping the old one; a scene change
+doesn't, so a door's verb survives the change it causes.
+-}
+actionThreadsOwner : ActorId -> Zak.ThreadOwner
+actionThreadsOwner id =
+    "action:" ++ String.fromInt id
+
+
 {-| A character entering the scene `sceneId`, the current one: calls the
 game's `Game.on_actor_entered(self)`, if it set one (DeloresDev's
 `_enterActor`, TWP's `actorEnter`); Delores's starts the actor blinking.
-It runs as a thread the scene owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
+It runs as a thread the scene owns (`Scene.sceneThreadsOwner`), so what it starts stops when the scene
 is left, and starts again on the next entry. Objects belong to their
 scene and don't enter, and an actor with no Zak table changes nothing.
 
@@ -429,7 +440,7 @@ runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
             if Engine.isCharacter actor.id then
-                Engine.startHandler (Engine.sceneThreadsOwner sceneId) "Game" "on_actor_entered" [ selfValue ] world
+                Engine.startHandler (Scene.sceneThreadsOwner sceneId) "Game" "on_actor_entered" [ selfValue ] world
 
             else
                 world

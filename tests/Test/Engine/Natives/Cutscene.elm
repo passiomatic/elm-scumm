@@ -1,6 +1,7 @@
 module Test.Engine.Natives.Cutscene exposing (suite)
 
 import Engine
+import Engine.Actor as Actor
 import Engine.Cutscene as Cutscene
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
@@ -37,7 +38,7 @@ suite =
                         started =
                             Engine.startGlobalThread callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
                     in
-                    ( Zak.hasThreads Engine.cutsceneThreadsOwner started, Zak.threadCount started )
+                    ( Zak.hasThreads Cutscene.cutsceneThreadsOwner started, Zak.threadCount started )
                         |> Expect.equal ( True, 2 )
             , test "a body that never waits ends the cutscene on the next frame" <|
                 \_ ->
@@ -322,7 +323,7 @@ verb does.
 -}
 callerOwner : String
 callerOwner =
-    Engine.actionThreadsOwner 1000
+    Actor.actionThreadsOwner 1000
 
 
 {-| A world with the engine's natives and the helpers `Delores/` defines,

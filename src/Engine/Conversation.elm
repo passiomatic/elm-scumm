@@ -2,6 +2,7 @@ module Engine.Conversation exposing
     ( Conversations, Choice, OnceKey, Host
     , init, isRunning, menu, onceFlags
     , start, stop, update, choose
+    , yackThreadsOwner
     )
 
 {-| The game's conversations (`Game.conversations`): the compiled yacks
@@ -15,7 +16,7 @@ A conversation runs statement after statement, every frame, until one
 has to wait (`Waiting`). It works on any `World game`: what it needs from
 the game comes through a `Host` (`Game.conversationHost`).
 
-A code block runs as a thread of `Engine.yackThreadsOwner`, which the
+A code block runs as a thread of `yackThreadsOwner`, which the
 conversation waits for. One that fails after its first wait is dropped
 by `Zak.tick`, whose error has the `.yack` line but not the file (a
 thread error carries no file), and the conversation carries on as if it
@@ -25,6 +26,7 @@ failed.
 @docs Conversations, Choice, OnceKey, Host
 @docs init, isRunning, menu, onceFlags
 @docs start, stop, update, choose
+@docs yackThreadsOwner
 
 -}
 
@@ -33,6 +35,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Motor as Motor
+import Engine.Scene as Scene
 import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
 import List.Extra
 import Set exposing (Set)
@@ -200,12 +203,20 @@ onceFlags (Conversations conversations) =
 -- STARTING AND STOPPING
 
 
+{-| A conversation (`Yack.start`): its `Game.on_yack_started` handler and
+what that starts. Ending the conversation stops them.
+-}
+yackThreadsOwner : Zak.ThreadOwner
+yackThreadsOwner =
+    "yack"
+
+
 {-| Starts the yack named `yack` between `actor`, the player's side, and
 `other`, from `label`. It doesn't wait: the caller waits with
 `Thread.wait_while_yacking()`.
 
 The game's `Game.on_yack_started(actor, other)` runs first, as a thread
-of `Engine.yackThreadsOwner`, and the conversation waits for it, so the
+of `yackThreadsOwner`, and the conversation waits for it, so the
 actors are done turning to each other before the first line. An error
 before its first wait is `start`'s. Starting a conversation while one is
 running is an error, as a cutscene inside a cutscene would be.
@@ -258,7 +269,7 @@ startedHandler : List Value -> World game -> Result Problem ( Waiting, World gam
 startedHandler args world =
     case Engine.handler "Game" "on_yack_started" world of
         Just handler ->
-            Zak.startThread Engine.yackThreadsOwner handler args world
+            Zak.startThread yackThreadsOwner handler args world
                 |> Result.map (Tuple.mapFirst ThreadEnd)
                 |> Result.mapError Zak.errorProblem
 
@@ -283,8 +294,8 @@ stop host world =
         Just conversation ->
             world
                 |> Zak.updateGame (host.set (Conversations { conversations | running = Nothing }))
-                |> Zak.stopThreads Engine.yackThreadsOwner
-                |> Engine.startHandler (Engine.sceneThreadsOwner (host.sceneId game))
+                |> Zak.stopThreads yackThreadsOwner
+                |> Engine.startHandler (Scene.sceneThreadsOwner (host.sceneId game))
                     "Game"
                     "on_yack_ended"
                     (actorTables host game [ conversation.actor, conversation.other ])
@@ -532,7 +543,7 @@ runCommand host conversation statement command world =
         Script.Code code ->
             -- It doesn't wait for earlier speech: DeloresDev starts code
             -- while a line is still playing (`design/Yack.md`, section 6).
-            case Zak.startThread Engine.yackThreadsOwner code [] world of
+            case Zak.startThread yackThreadsOwner code [] world of
                 Ok ( thread, started ) ->
                     Continue { conversation | next = next, waiting = ThreadEnd thread } started
 

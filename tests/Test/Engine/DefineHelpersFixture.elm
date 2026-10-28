@@ -25,6 +25,7 @@ import AltMath.Vector2 exposing (vec2)
 import Dict
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor
+import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Game as Game exposing (Game)
 import Engine.Scene as Scene exposing (Scene)
@@ -110,7 +111,7 @@ loadHelpers : World game -> World game
 loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
-        (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
+        (Ok (Zak.setThreadOwner Boot.gameThreadsOwner world))
         [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbsSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->

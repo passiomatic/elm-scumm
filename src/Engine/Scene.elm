@@ -18,6 +18,7 @@ module Engine.Scene exposing
     , runEnter
     , runExit
     , scaleAt
+    , sceneThreadsOwner
     , setAmbientLight
     , setLayerVisible
     , setZakBehavior
@@ -566,13 +567,22 @@ setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
+{-| A scene owns its `enter` and what that starts (Dave's cooking, the
+Alleyway neon), and the trigger callbacks run while it's current. Leaving
+the scene stops them (`Scene.enter_from`, `Scene.runExit`).
+-}
+sceneThreadsOwner : SceneId -> Zak.ThreadOwner
+sceneThreadsOwner id =
+    "scene:" ++ String.fromInt id
+
+
 {-| Enters this scene, as TWP's `enterRoom` (`engines/twp/twp.cpp:1651-1665`):
 runs the scene's own `enter(self, from_door)`, if it has one, then tells the
 game, with `Game.on_entered_scene(self)` if the game set one (TWP's
 `enteredRoom`). In Delores it starts the scene's music and
 ambience. `from_door` is always `nil` for now.
 
-Both run as threads the scene owns (`Engine.sceneThreadsOwner`), so they
+Both run as threads the scene owns (`sceneThreadsOwner`), so they
 can wait, and what they start (Dave's cooking, the Alleyway neon) is the
 scene's and stops when the scene is left. A scene with no Zak table
 changes nothing.
@@ -588,7 +598,7 @@ runEnter scene world =
         Just selfValue ->
             world
                 |> runHook "enter" [ selfValue, Nil ] scene
-                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
+                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
 
         Nothing ->
             world
@@ -615,11 +625,11 @@ runExit scene world =
         Just selfValue ->
             world
                 |> runHook "exit" [ selfValue ] scene
-                |> Engine.startHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
-                |> Zak.stopThreads (Engine.sceneThreadsOwner scene.id)
+                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
+                |> Zak.stopThreads (sceneThreadsOwner scene.id)
 
         Nothing ->
-            Zak.stopThreads (Engine.sceneThreadsOwner scene.id) world
+            Zak.stopThreads (sceneThreadsOwner scene.id) world
 
 
 {-| Starts the scene's own hook named `fieldName`, if its table has one,
@@ -629,7 +639,7 @@ runHook : String -> List Value -> Scene -> World game -> World game
 runHook fieldName args scene world =
     case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
         Just fnValue ->
-            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue args world
+            Engine.startThread (sceneThreadsOwner scene.id) fnValue args world
 
         Nothing ->
             world

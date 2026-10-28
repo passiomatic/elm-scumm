@@ -11,7 +11,7 @@ Points marked *(inferred)* are readings of the code, not something stated in it.
 
 ## Settled
 
-- **Saving is refused while input is off** (`Engine.isInputLocked`, a `Thread.with_input_off` block) **and during a cutscene.** This matches TWP's `_allowSaveGame && !_cutscene` (`twp.cpp:1374`). It also means a save never has to describe a half-run blocking script.
+- **Saving is refused while input is off** (`Engine.Game.hasInputOffThreads`, a `Thread.with_input_off` block) **and during a cutscene.** This matches TWP's `_allowSaveGame && !_cutscene` (`twp.cpp:1374`). It also means a save never has to describe a half-run blocking script.
 - **Saving is refused while a yack is running.** Like a thread, a running yack holds a position in a dialog and maybe a waiting code block, and neither is saved (see "Yacks").
 - **`src/SaveGame.elm` moves to `Engine.SaveGame`.** Everything outdated is dropped (see "What the old `SaveGame.elm` gets wrong").
 - **Storage is `localStorage`, reached through a port pair.** `game.html` handles it, next to the existing `logToConsole` and `audioPort` ports.
@@ -172,7 +172,7 @@ A save must keep what the yacks remember (`design/Yack.md`). A yack has three ki
 
 ### Saving, step by step
 
-1. **Refuse** while `Engine.isInputLocked`, during a cutscene, while a yack is running, or in `Scene.void`. Log why to the console.
+1. **Refuse** while `Engine.Game.hasInputOffThreads`, during a cutscene, while a yack is running, or in `Scene.void`. Log why to the console.
 2. **Encode** the engine data and the Zak data into one JSON value.
 3. **Store it** through the port. `game.html` writes it to `localStorage`, under the game's key.
 

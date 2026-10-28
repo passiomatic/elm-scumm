@@ -268,14 +268,14 @@ callHandler owner tableName fieldName args model =
     { model | world = Engine.startHandler owner tableName fieldName args model.world }
 
 
-{-| The selected actor's action (`Engine.actionThreadsOwner`): what a click
+{-| The selected actor's action (`Actor.actionThreadsOwner`): what a click
 starts. The game's before anyone is selected.
 -}
 selectedAction : PlayingModel -> Zak.ThreadOwner
 selectedAction model =
     (game model).currentActorId
-        |> Maybe.map Engine.actionThreadsOwner
-        |> Maybe.withDefault Engine.gameThreadsOwner
+        |> Maybe.map Actor.actionThreadsOwner
+        |> Maybe.withDefault Boot.gameThreadsOwner
 
 
 {-| Stops the selected actor's current action: a new sentence, or a walk,
@@ -286,7 +286,7 @@ cancelAction : PlayingModel -> PlayingModel
 cancelAction model =
     case (game model).currentActorId of
         Just actorId ->
-            { model | world = Zak.stopThreads (Engine.actionThreadsOwner actorId) model.world }
+            { model | world = Zak.stopThreads (Actor.actionThreadsOwner actorId) model.world }
 
         Nothing ->
             model
@@ -480,7 +480,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
-                |> Zak.setThreadOwner Engine.gameThreadsOwner
+                |> Zak.setThreadOwner Boot.gameThreadsOwner
     in
     { hoverText = Nothing
     , inventory = []
@@ -1581,7 +1581,7 @@ playingUpdate msg model =
                             -- as real `_actorArrived`. Delores's decides
                             -- whether a verb deferred by `exec_sentence`
                             -- (`self._exec`) is waiting.
-                            callHandler (Engine.actionThreadsOwner a.id) "Game" "on_actor_arrived" [ targetValue ] accumWithActor
+                            callHandler (Actor.actionThreadsOwner a.id) "Game" "on_actor_arrived" [ targetValue ] accumWithActor
 
                         _ ->
                             accumWithActor
@@ -1983,7 +1983,7 @@ fireAnimationTriggers before now previousActors model =
                 ( Just assets, Just actorValue ) ->
                     Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
                         |> List.foldl
-                            (\name -> callHandler (Engine.sceneThreadsOwner scene.id) "Game" "on_animation_triggered" [ actorValue, String name ])
+                            (\name -> callHandler (Scene.sceneThreadsOwner scene.id) "Game" "on_animation_triggered" [ actorValue, String name ])
                             accum
 
                 _ ->

@@ -1,6 +1,7 @@
 module Engine.Cutscene exposing
     ( Cutscene, Host
     , start, skip, skipByPlayer, setSkippable, settle, isRunning
+    , cutsceneThreadsOwner
     )
 
 {-| The game's cutscene (`Game.cutscene`), DeloresDev's `cutscene(body,
@@ -11,7 +12,7 @@ skip with ESC when it has an `on_skip` (`design/Cutscene.md`).
 (`skipByPlayer`) and ends the cutscene once its thread has (`settle`),
 every frame.
 
-Its body runs as a thread of `Engine.cutsceneThreadsOwner`. The cutscene
+Its body runs as a thread of `cutsceneThreadsOwner`. The cutscene
 lasts as long as that one thread, as TWP's does (`thread.cpp:210-297`):
 when it ends, the threads it started are stopped. Skipping stops them all
 and runs `on_skip` under the same owner, and the cutscene then lasts as
@@ -20,10 +21,10 @@ game comes through a `Host` (`Game.cutsceneHost`).
 
 @docs Cutscene, Host
 @docs start, skip, skipByPlayer, setSkippable, settle, isRunning
+@docs cutsceneThreadsOwner
 
 -}
 
-import Engine
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -69,7 +70,16 @@ isRunning cutscene =
             False
 
 
-{-| Starts a cutscene: `body` as a thread of `Engine.cutsceneThreadsOwner`,
+{-| A cutscene (`Cutscene.run`): its body, or its `on_skip` once
+skipped, and what that starts. They stop when the cutscene ends or is
+skipped.
+-}
+cutsceneThreadsOwner : Zak.ThreadOwner
+cutsceneThreadsOwner =
+    "cutscene"
+
+
+{-| Starts a cutscene: `body` as a thread of `cutsceneThreadsOwner`,
 skipped with `onSkip`, if given. It doesn't wait: `Cutscene.run`'s caller
 waits while it `isRunning`.
 
@@ -123,7 +133,7 @@ skip host world =
                                     else
                                         identity
                                    )
-                                |> Zak.stopThreads Engine.cutsceneThreadsOwner
+                                |> Zak.stopThreads cutsceneThreadsOwner
                                 |> Zak.updateGame host.silence
                     in
                     case startUnder host fn Nothing stopped of
@@ -198,7 +208,7 @@ startUnder host fn onSkip world =
     in
     world
         |> Zak.updateGame (host.set (Just (Cutscene { thread = Nil, onSkip = onSkip, skippable = True })))
-        |> Zak.startThread Engine.cutsceneThreadsOwner fn []
+        |> Zak.startThread cutsceneThreadsOwner fn []
         |> Result.map (\( thread, started ) -> fillThread thread started)
 
 
@@ -217,7 +227,7 @@ settle host world =
 
             else
                 world
-                    |> Zak.stopThreads Engine.cutsceneThreadsOwner
+                    |> Zak.stopThreads cutsceneThreadsOwner
                     |> Zak.updateGame (host.set Nothing)
 
         Nothing ->

@@ -364,7 +364,7 @@ suite =
                         started =
                             cross (Left 3201)
                     in
-                    ( ( lines started, Zak.hasThreads (Engine.sceneThreadsOwner mainStreetId) started )
+                    ( ( lines started, Zak.hasThreads (Scene.sceneThreadsOwner mainStreetId) started )
                     , Zak.tick 1 started |> Tuple.second |> lines
                     )
                         |> Expect.equal ( ( [], True ), [ ( 1000, "Gas off." ) ] )

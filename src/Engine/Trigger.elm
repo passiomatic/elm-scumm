@@ -178,7 +178,7 @@ runCrossing sceneId actors actor crossing world =
         ( Just triggerValue, Just actorValue ) ->
             case Zak.getField methodName triggerValue world of
                 Just fnValue ->
-                    Engine.startThread (Engine.sceneThreadsOwner sceneId) fnValue [ triggerValue, actorValue ] world
+                    Engine.startThread (Scene.sceneThreadsOwner sceneId) fnValue [ triggerValue, actorValue ] world
 
                 Nothing ->
                     world

@@ -12,7 +12,7 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Door behavior | `Shared/DoorHelpers.zak`: `_base_door`, `_to_door`, `exit_scene_from_door`; `define_object` (`is_door`) in `Shared/SystemHelpers.zak` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
 | Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_scene_from_door`) |
-| Room threads | Leaving a room stops the threads the scene owns (`Engine.sceneThreadsOwner`, from `Scene.enter_from` and `Scene.runExit`), as TWP does; the door's verb belongs to the actor's action and carries on |
+| Room threads | Leaving a room stops the threads the scene owns (`Engine.Scene.sceneThreadsOwner`, from `Scene.enter_from` and `Scene.runExit`), as TWP does; the door's verb belongs to the actor's action and carries on |
 | Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
 | State constants | `OPEN`, `CLOSED`, `GONE` in `Shared/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
 | Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it. The camera snaps onto her, then follows (`Camera.at` + `Camera.follow`, as TWP's `follow` on a room change) (`Main.elm`, `SceneEnterFrom`) |

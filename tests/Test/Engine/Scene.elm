@@ -969,7 +969,7 @@ suite =
                             Zak.takeEffects world |> Tuple.first |> List.filter ((==) (Zak.Log LogPrint "Later.")) |> List.length
                     in
                     ( ( List.member (Log LogPrint "Later.") changes, Zak.threadCount entered )
-                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, loggedLater (Tuple.second (Zak.tick 1 entered)) )
+                    , ( Zak.hasThreads (Scene.sceneThreadsOwner 3) entered, loggedLater (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
             , test "entering starts the scene's music and ambience, global; entering another with the same music leaves it, and one with no ambience stops it" <|
@@ -1393,9 +1393,9 @@ suite =
                             |> Result.andThen
                                 (\( ran, world ) ->
                                     DefineHelpersFixture.inScene 3 world
-                                        |> runAs (Engine.sceneThreadsOwner 3) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
-                                        |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
-                                        |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Scene.enter_from(door)")
+                                        |> runAs (Scene.sceneThreadsOwner 3) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
+                                        |> Result.andThen (runAs (EngineActor.actionThreadsOwner 1000) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
+                                        |> Result.andThen (runAs (EngineActor.actionThreadsOwner 1000) "Scene.enter_from(door)")
                                         |> Result.map (Tuple.pair ran)
                                 )
                     of
@@ -1564,7 +1564,7 @@ suite =
 
                 -- `source` run from a verb: as the actor's action.
                 runAsAction source world =
-                    Zak.run source (Zak.setThreadOwner (Engine.actionThreadsOwner 1000) world)
+                    Zak.run source (Zak.setThreadOwner (EngineActor.actionThreadsOwner 1000) world)
                         |> Result.map Tuple.second
                         |> Result.mapError Zak.errorProblem
 
@@ -1591,7 +1591,7 @@ suite =
                 \_ ->
                     setup
                         |> Result.andThen (\( ran, world ) -> runAsAction startFromVerb world |> Result.map (Tuple.pair ran))
-                        |> Result.map (\( ran, world ) -> ( ran, Zak.stopThreads (Engine.actionThreadsOwner 1000) world ))
+                        |> Result.map (\( ran, world ) -> ( ran, Zak.stopThreads (EngineActor.actionThreadsOwner 1000) world ))
                         |> Result.map (ranAfter 10)
                         |> Expect.equal (Ok (Just (Bool True)))
             , test "leaving the scene stops it" <|
@@ -1605,7 +1605,7 @@ suite =
                 \_ ->
                     setup
                         |> Result.andThen (\( ran, world ) -> runAsAction ("Scene.enter_from(door)\n" ++ startFromVerb) world |> Result.map (Tuple.pair ran))
-                        |> Result.map (\( ran, world ) -> ( ran, ( Zak.hasThreads (Engine.sceneThreadsOwner 2) world, Scene.runExit (Scene.make "Bank" |> (\bank -> { bank | id = 2 })) world ) ))
+                        |> Result.map (\( ran, world ) -> ( ran, ( Zak.hasThreads (Scene.sceneThreadsOwner 2) world, Scene.runExit (Scene.make "Bank" |> (\bank -> { bank | id = 2 })) world ) ))
                         |> Result.map (\( ran, ( owned, world ) ) -> ( owned, ranAfter 10 ( ran, world ) ))
                         |> Expect.equal (Ok ( True, Just (Bool False) ))
             , test "fails before the first scene is entered" <|

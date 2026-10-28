@@ -447,7 +447,7 @@ current args world =
 
 
 {-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the scene
-the player is in (`Engine.sceneThreadsOwner`), and gives back its id, as
+the player is in (`Scene.sceneThreadsOwner`), and gives back its id, as
 `Thread.start` does. DeloresDev's `startthread`: its threads are the
 room's, whoever starts them ("the thread will be killed when leaving the
 current room", `debug_functions.html`). So leaving the scene stops it,
@@ -466,7 +466,7 @@ startThread args world =
             currentScene "Scene.start_thread" world
                 |> Result.andThen
                     (\scene ->
-                        Zak.startThread (Engine.sceneThreadsOwner scene.id) fn [] world
+                        Zak.startThread (Scene.sceneThreadsOwner scene.id) fn [] world
                             |> Result.mapError Zak.errorProblem
                     )
 

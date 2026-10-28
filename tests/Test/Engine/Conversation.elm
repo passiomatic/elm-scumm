@@ -2,6 +2,7 @@ module Test.Engine.Conversation exposing (suite)
 
 import Dict
 import Engine
+import Engine.Boot as Boot
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
 import Engine.Game as Game exposing (Game)
@@ -53,7 +54,7 @@ worldWith source script =
 
         initial =
             Zak.init DefineHelpersFixture.testGame natives
-                |> Zak.setThreadOwner Engine.gameThreadsOwner
+                |> Zak.setThreadOwner Boot.gameThreadsOwner
                 |> run "Actor.define(\"Delores\", {})\nActor.define(\"Sandy\", {})"
     in
     case Compiler.parse "Test" source |> Result.andThen (\yack -> Compiler.compile yack initial) of
@@ -211,7 +212,7 @@ atMenuInCutscene =
             return nil
         end
         """
-        |> Engine.startGlobalThread Engine.gameThreadsOwner "opening" []
+        |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
         |> frame
         |> silence
         |> frame
@@ -369,7 +370,7 @@ suite =
                 \_ ->
                     atMenu
                         |> run "let opening = function():\n    Cutscene.run(function(): return nil end)\n    return nil\nend"
-                        |> Engine.startGlobalThread Engine.gameThreadsOwner "opening" []
+                        |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
                         |> (\world -> ( Cutscene.isRunning (Zak.game world).cutscene, List.length (errors world) ))
                         |> Expect.equal ( False, 1 )
             , test "one started inside a Thread.with_input_off block is Yacking, and the block's InputOff shows again once it has ended" <|
@@ -378,7 +379,7 @@ suite =
                         blocked =
                             atMenu
                                 |> run "let hold = function(): Thread.wait_for(10) end"
-                                |> Engine.startGlobalThread Engine.inputOffThreadsOwner "hold" []
+                                |> Engine.startGlobalThread Game.inputOffThreadsOwner "hold" []
                     in
                     ( inputName blocked, inputName (run "Yack.stop()" blocked) )
                         |> Expect.equal ( "yacking", "off" )
@@ -510,7 +511,7 @@ suite =
                             worldWith "=== start ===\n{ Thread.wait_for(10) }\n" "Yack.start(Delores, Sandy, Yacks.Test)"
                                 |> frame
                     in
-                    ( Zak.hasThreads Engine.yackThreadsOwner waiting, waiting |> run "Yack.stop()" |> Zak.hasThreads Engine.yackThreadsOwner )
+                    ( Zak.hasThreads Conversation.yackThreadsOwner waiting, waiting |> run "Yack.stop()" |> Zak.hasThreads Conversation.yackThreadsOwner )
                         |> Expect.equal ( True, False )
             ]
         , describe "pause and waitfor"
@@ -614,7 +615,7 @@ suite =
                                 end
                                 Yack.start(Delores, Sandy, Yacks.Test)
                                 """
-                                |> Engine.startGlobalThread Engine.gameThreadsOwner "waiter" []
+                                |> Engine.startGlobalThread Boot.gameThreadsOwner "waiter" []
                     in
                     ( waiting |> Zak.tick 0 |> Tuple.second |> logged
                     , waiting |> run "Yack.stop()" |> Zak.tick 0 |> Tuple.second |> logged

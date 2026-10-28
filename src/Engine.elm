@@ -1,34 +1,27 @@
 module Engine exposing
     ( ActorId
     , SceneId
-    , actionThreadsOwner
     , actorId
     , call
     , callGlobal
-    , cutsceneThreadsOwner
     , firstCharacterId
     , firstObjectId
     , firstSceneId
-    , gameThreadsOwner
     , handler
     , idValue
-    , inputOffThreadsOwner
     , isCharacter
-    , isInputLocked
     , isObject
     , queryField
     , queryGlobal
     , sceneId
-    , sceneThreadsOwner
     , startGlobalThread
     , startHandler
     , startThread
-    , yackThreadsOwner
     )
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
-(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the thread
-owners, and calling into Zak (`call`, `callGlobal`, `queryGlobal`). Every
+(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), and calling
+into Zak (`call`, `callGlobal`, `queryGlobal`). Every
 engine module can import it: it imports none of them. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
@@ -91,78 +84,6 @@ the game is in before a script enters a real one.
 firstSceneId : SceneId
 firstSceneId =
     1
-
-
-
--- THREADS
-
-
-{-| Who a script thread belongs to (`Zak.ThreadOwner`), so it stops with
-its owner (`design/Cutscene.md`, "every thread has an owner"). A thread a
-script starts gets the owner of the code that starts it.
-
-The game owns `main()` and whatever lives for the whole game; it's also
-the owner of code run outside any thread, set once at `Zak.init`.
-
--}
-gameThreadsOwner : Zak.ThreadOwner
-gameThreadsOwner =
-    "game"
-
-
-{-| A scene owns its `enter` and what that starts (Dave's cooking, the
-Alleyway neon), and the trigger callbacks run while it's current. Leaving
-the scene stops them (`Scene.enter_from`, `Scene.runExit`).
--}
-sceneThreadsOwner : SceneId -> Zak.ThreadOwner
-sceneThreadsOwner id =
-    "scene:" ++ String.fromInt id
-
-
-{-| An actor's current action: the sentence it's carrying out (a click on
-an object, then the verb once it arrives), and what that starts. A new
-sentence, or a walk, replaces it, stopping the old one; a scene change
-doesn't, so a door's verb survives the change it causes.
--}
-actionThreadsOwner : ActorId -> Zak.ThreadOwner
-actionThreadsOwner id =
-    "action:" ++ String.fromInt id
-
-
-{-| A `Thread.with_input_off(body)` block: its body and what that starts. The
-player's input is off while it has threads (`isInputLocked`).
--}
-inputOffThreadsOwner : Zak.ThreadOwner
-inputOffThreadsOwner =
-    "input_off"
-
-
-{-| A cutscene (`Cutscene.run`): its body, or its `on_skip` once
-skipped, and what that starts. They stop when the cutscene ends or is
-skipped (`Engine.Cutscene`).
--}
-cutsceneThreadsOwner : Zak.ThreadOwner
-cutsceneThreadsOwner =
-    "cutscene"
-
-
-{-| A conversation (`Yack.start`): its `Game.on_yack_started` handler and
-what that starts. Ending the conversation stops them.
--}
-yackThreadsOwner : Zak.ThreadOwner
-yackThreadsOwner =
-    "yack"
-
-
-{-| Whether the player's input is off: a `Thread.with_input_off` block is
-running.
-Derived from its threads, not a stack the scripts push and pop, so it
-comes back on when the block ends, even when its body fails (Zak drops a
-failed thread).
--}
-isInputLocked : World game -> Bool
-isInputLocked =
-    Zak.hasThreads inputOffThreadsOwner
 
 
 

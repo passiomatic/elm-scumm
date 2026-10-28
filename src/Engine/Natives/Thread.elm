@@ -6,7 +6,6 @@ waits is the thread, not the actor or the conversation, so they're
 `Thread.*`.
 -}
 
-import Engine
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Conversation as Conversation
 import Engine.Game as Game exposing (Game)
@@ -81,8 +80,8 @@ waitWhileYacking args world =
 interrupt (the Alleyway valve). It can't be skipped. The caller waits for
 `body` to end, so it has to be a thread, as every script entry point is.
 
-`body` runs as a thread of `Engine.inputOffThreadsOwner`, and input is off
-while that owner has threads (`Engine.isInputLocked`): the threads `body`
+`body` runs as a thread of `Game.inputOffThreadsOwner`, and input is off
+while that owner has threads (`Game.isInputLocked`): the threads `body`
 starts keep it off too. The caller waits for `body`'s own thread, as
 `breakwhilerunning(startthread(code))` does, rather than for the owner to
 have no threads: a nested block would otherwise wait for the outer one,
@@ -95,7 +94,7 @@ withInputOff : List Value -> World Game -> Result Problem ( World Game -> Bool, 
 withInputOff args world =
     case args of
         [ body ] ->
-            Zak.startThread Engine.inputOffThreadsOwner body [] world
+            Zak.startThread Game.inputOffThreadsOwner body [] world
                 |> Result.map (\( id, started ) -> ( Zak.isThreadRunning id, started ))
                 |> Result.mapError Zak.errorProblem
 

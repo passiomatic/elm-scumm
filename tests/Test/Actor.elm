@@ -8,6 +8,7 @@ import Ease
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
+import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
@@ -355,7 +356,7 @@ drop extra item target =
         world =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                |> Engine.startHandler Engine.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
+                |> Engine.startHandler Boot.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
     in
     ( logged LogError world, world, ctx )
 
@@ -1946,7 +1947,7 @@ idleSuite =
                 idleAfter 3
                     ""
                     (\hold world ->
-                        case Zak.startThread Engine.inputOffThreadsOwner hold [] world of
+                        case Zak.startThread Game.inputOffThreadsOwner hold [] world of
                             Ok ( _, held ) ->
                                 held
 

@@ -246,16 +246,17 @@ One phase at a time, with a review after each.
 - **Owners, from the host:** `Zak.startThread owner fn args`, `Zak.stopThreads owner` (stops that owner's threads, by the same rule), `Zak.hasThreads owner`, and `Zak.setThreadOwner owner` for code running outside any thread.
 - **The scheduler** (`Zak.tick`) resumes waiting threads in id order, at most once per tick.
 
-**Only a thread can wait,** but every entry point is one now. The engine runs each as a thread with an owner (`Engine.startThread`/`startGlobalThread`):
+**Only a thread can wait,** but every entry point is one now. The engine runs each as a thread with an owner (`Engine.startThread`/`startGlobalThread`). Each owner is named in the `Engine` module that starts and stops its threads:
 
 | Entry point | Owner |
 |---|---|
-| `main()` (`Engine.Boot.callMain`) | `gameThreadsOwner` (`"game"`) |
-| a scene's `enter`, the game's `Game.on_entered_scene` and `Game.on_actor_entered` (`Scene.runEnter`, `Actor.runEnter`) | `sceneThreadsOwner id` (`"scene:4"`) |
-| `_on_object_clicked`, `_on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `actionThreadsOwner id` (`"action:1000"`) |
+| `main()` (`Engine.Boot.callMain`) | `Boot.gameThreadsOwner` (`"game"`) |
+| a scene's `enter`, the game's `Game.on_entered_scene` and `Game.on_actor_entered` (`Scene.runEnter`, `Actor.runEnter`) | `Scene.sceneThreadsOwner id` (`"scene:4"`) |
+| `_on_object_clicked`, `_on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `Actor.actionThreadsOwner id` (`"action:1000"`) |
 | a trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`) | the current scene |
-| the body of `Thread.with_input_off(body)` | `inputOffThreadsOwner` (`"input_off"`) |
-| the body of `Cutscene.run(body, on_skip)`, then `on_skip` once skipped | `cutsceneThreadsOwner` (`"cutscene"`) |
+| the body of `Thread.with_input_off(body)` | `Game.inputOffThreadsOwner` (`"input_off"`) |
+| the body of `Cutscene.run(body, on_skip)`, then `on_skip` once skipped | `Cutscene.cutsceneThreadsOwner` (`"cutscene"`) |
+| a conversation's `Game.on_yack_started` and its `{ }` code blocks (`Engine.Conversation`) | `Conversation.yackThreadsOwner` (`"yack"`) |
 
 `exit` stays a plain call, run under its scene's owner. Code run outside any thread (the top level of the `.zak` files) is the game's (`Zak.setThreadOwner` at `Zak.init`).
 

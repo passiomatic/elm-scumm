@@ -708,7 +708,7 @@ suite =
                     in
                     case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
-                            ( result.logs, Zak.hasThreads Engine.gameThreadsOwner result.state )
+                            ( result.logs, Zak.hasThreads Boot.gameThreadsOwner result.state )
                                 |> Expect.equal ( [ "before" ], True )
 
                         Err error ->

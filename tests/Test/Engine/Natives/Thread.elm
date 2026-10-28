@@ -1,6 +1,7 @@
 module Test.Engine.Natives.Thread exposing (suite)
 
 import Engine
+import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
@@ -42,7 +43,7 @@ suite =
                     started =
                         Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
                 in
-                ( Zak.hasThreads Engine.inputOffThreadsOwner started, Zak.threadCount started )
+                ( Zak.hasThreads Game.inputOffThreadsOwner started, Zak.threadCount started )
                     |> Expect.equal ( True, 2 )
         , test "a body that never waits never turns input off, and the caller carries on" <|
             \_ ->
@@ -120,7 +121,7 @@ verb does.
 -}
 callerOwner : String
 callerOwner =
-    Engine.actionThreadsOwner 1000
+    Actor.actionThreadsOwner 1000
 
 
 {-| `worldWithDefineHelpers` (so `Thread.with_input_off` too), with a
@@ -165,7 +166,7 @@ inputOffSteps dts callerBody =
             Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld callerBody)
 
         step world =
-            ( Engine.isInputLocked world
+            ( Game.isInputLocked world
             , case Zak.getGlobal "log" world |> Maybe.andThen (\log -> Zak.getField "value" log world) of
                 Just (String value) ->
                     value

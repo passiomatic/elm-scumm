@@ -141,13 +141,13 @@ callback `_on_animation_trigger`.
       - On a top-level `Animation`, `flags` gets copied onto the actor as
         `_animFlags` when that animation starts playing (`object.cpp:182`),
         exposed to Squirrel scripts via a native `actorAnimationFlags`
-        (`actorlib.cpp:44-50`) — an opaque int a *game script* queries.
+        (`actorlib.cpp:44-50`) — an opaque int a _game script_ queries.
         The engine itself never interprets a specific bit's meaning;
         that's defined by game-specific scripts not present in this repo.
       - On a `Layer` (our `head1`-`head6`, always `1`) — **no evidence
         the engine ever reads it.** The real layer-visibility mechanism is
         `Object::setHeadIndex` (`object.cpp:523-529`), driven purely by
-        *name* (`"head" + index`), shown/hidden via `showLayer`; it's
+        _name_ (`"head" + index`), shown/hidden via `showLayer`; it's
         called from `Talking::onUpdate` (`motor.cpp`) during speech — a
         viseme/lip-sync system (elapsed dialogue audio → a mouth-shape
         letter A-H/X → `letterToIndex` maps it to 1-6 → `setHeadIndex`
@@ -156,6 +156,7 @@ callback `_on_animation_trigger`.
         `letterToIndex` produces) — so `head1`-`head6` really are lip-sync
         mouth shapes, but their `flags: 1` looks like inert authoring
         metadata as far as the engine's own logic goes.
+
 -}
 
 import AltMath.Vector2 exposing (Vec2, vec2)
@@ -269,7 +270,15 @@ rawAnimationCodec =
     Codec.object
         (\layer loop name fps flags frames triggers layerList -> RawAnimation layer (Maybe.withDefault False loop) name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] triggers) (Maybe.withDefault [] layerList))
         |> Codec.optionalField "layer" .layer Codec.int
-        |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
+        |> Codec.optionalField "loop"
+            (\a ->
+                if a.loop then
+                    Just True
+
+                else
+                    Nothing
+            )
+            loopCodec
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
@@ -328,7 +337,15 @@ False` in `animationCodec` above is what an absent field decodes to.
 -}
 loopCodec : Codec Bool
 loopCodec =
-    Codec.map ((==) 1) (\loop -> if loop then 1 else 0) Codec.int
+    Codec.map ((==) 1)
+        (\loop ->
+            if loop then
+                1
+
+            else
+                0
+        )
+        Codec.int
 
 
 layerCodec : Codec Layer
@@ -407,6 +424,7 @@ or on the `initial_state` its definition gives (`Engine.Boot`). One with
 neither shows nothing: there's no falling back to its first animation, so
 art a game never asks for (Thimbleweed Park's leftovers in DeloresDev's
 scene files) stays off screen.
+
 -}
 resting : String -> List Animation -> Maybe Current
 resting name animations =

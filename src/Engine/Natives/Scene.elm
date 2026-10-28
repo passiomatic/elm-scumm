@@ -105,6 +105,7 @@ before any script runs; this gives it its script side:
 A scene the game has no file for, or an object table its scene has no
 object for, is only warned about, as is an `initial_state` its art has no
 animation for.
+
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =
@@ -290,6 +291,7 @@ The thread that called it carries on: a door's verb belongs to the actor's
 action, not the scene (TWP has to spare the calling thread for that). If
 it's one of the old scene's own threads, it carries on to its next wait
 and ends there, as a running thread does when it's stopped.
+
 -}
 enterFrom : List Value -> World Game -> Result Problem ( Value, World Game )
 enterFrom args world =
@@ -416,6 +418,7 @@ It's `enter_from`'s scene change without the actor: the old scene's
 `enter_from`), the camera parked at its center, following nobody. A cover
 `Scene.transition` left holds across it. Not a scene the game has is an
 error.
+
 -}
 show : List Value -> World Game -> Result Problem ( Value, World Game )
 show args world =
@@ -454,6 +457,7 @@ and the player's next click doesn't, even when a verb started it:
 
 Right after a `Scene.enter_from`, it's the scene just entered: the door
 autoclose (`exit_scene_from_door`) is the new scene's.
+
 -}
 startThread : List Value -> World Game -> Result Problem ( Value, World Game )
 startThread args world =
@@ -548,6 +552,7 @@ standing in it enters it on the next frame (`Engine.Trigger.enable`).
 The BookStore's ladders switch theirs as they move. Both act on the
 scene the player is in: a trigger of another scene isn't armed, and
 entering it arms its triggers afresh.
+
 -}
 setTriggerEnabled : List Value -> World Game -> Result Problem ( Value, World Game )
 setTriggerEnabled args world =
@@ -588,6 +593,7 @@ string, like an actor's `talk_color`.
 its own while Delores is outside, when the door is opened from the
 QuickiePalOutside side. DeloresDev's form without a room (the current one)
 isn't offered; a script names its scene.
+
 -}
 setAmbientLight : List Value -> World Game -> Result Problem ( Value, World Game )
 setAmbientLight args world =
@@ -620,6 +626,7 @@ the light `id` from the scene's file on or off (`Scene.enableLight`).
 The scene is named, as in `Scene.set_ambient_light`; DeloresDev's form
 always acts on the current scene. An `id` the scene has no light for
 changes nothing.
+
 -}
 setLightEnabled : String -> List Value -> World Game -> Result Problem ( Value, World Game )
 setLightEnabled native args world =
@@ -657,6 +664,7 @@ engines: the Bathroom swaps its foreground art with its lighting,
 
 A number the scene has no layer for is most likely a typo: a console
 warning (`Scene.layerWarning`).
+
 -}
 setLayerVisible : String -> List Value -> World Game -> Result Problem ( Value, World Game )
 setLayerVisible native args world =
@@ -700,6 +708,7 @@ walkbox while the jail door is shut,
 DeloresDev's returns how many walkboxes changed, which no script reads;
 this returns nil. A name the scene has no walkbox for is a console
 warning, as a layer number is (`Scene.walkboxWarning`).
+
 -}
 enableWalkbox : String -> List Value -> World Game -> Result Problem ( Value, World Game )
 enableWalkbox native args world =

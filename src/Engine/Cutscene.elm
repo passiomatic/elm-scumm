@@ -36,6 +36,7 @@ running.
 The cutscene is stored before its thread starts, with `thread` at `Nil`
 until the thread reaches its first wait, so the code before that already
 sees it running, and a skip there isn't undone (`startUnder`).
+
 -}
 type Cutscene
     = Cutscene { thread : Value, onSkip : Maybe Value, skippable : Bool }

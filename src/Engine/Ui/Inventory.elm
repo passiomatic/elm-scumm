@@ -3,7 +3,7 @@ module Engine.Ui.Inventory exposing (Entry, Slot, entities, hitTest, layout)
 {-| The on-screen inventory row: where each icon goes (`layout`), which
 one is under the mouse (`hitTest`), and how to draw them (`entities`).
 
-What's *in* the inventory isn't decided here -- that lives in Zak
+What's _in_ the inventory isn't decided here -- that lives in Zak
 (`Shared/InventoryHelpers.zak`); `Main.elm` asks for it every frame
 (`Inventory.view`) and hands the answer to `layout` as `Entry`s. Items
 are plain Zak tables, not engine actors, matching DeloresDev.
@@ -13,6 +13,7 @@ pixels, the same space `Mouse.Event.offsetPos` reports), not scene units:
 the row is fixed to the screen, not the scene. The physical canvas is 720
 px tall in every scene (180 × 4, 240 × 3), the same as DeloresDev's own
 1280 × 720 UI space, so its 3× icon scale gives the same size here.
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -76,11 +77,12 @@ of the previous (so the first item picked up is the rightmost), `spacing.x`
 apart, wrapping upward by `spacing.y` into a new row when the next icon
 wouldn't fit on screen.
 
-One deliberate fix: the real wrap check runs *after* placing an item and
-uses *that* item's width to guess whether the next one fits; this checks
+One deliberate fix: the real wrap check runs _after_ placing an item and
+uses _that_ item's width to guess whether the next one fits; this checks
 the next icon's own width before placing it. An icon the sheet doesn't
 have is skipped (the real `createInventoryImage` returns null, and the
 loop `continue`s).
+
 -}
 layout : Float -> Float -> SpriteSheet -> List Entry -> List Slot
 layout screenWidth screenHeight sheet entries =
@@ -141,7 +143,7 @@ hitTest point slots =
 {-| One sprite per slot, via the same `Sprite.toEntity` actors use, in a
 screen-pixel `projection` (camera fixed at the origin -- the row doesn't
 scroll with the scene) and scaled 3× around each icon's own center. Lit
-plain white: the scene's ambient light is for things *in* the scene, not
+plain white: the scene's ambient light is for things _in_ the scene, not
 the UI.
 -}
 entities : Mat4 -> Texture -> List Slot -> List Entity

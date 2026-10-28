@@ -6,24 +6,24 @@ module Engine.Scene exposing
     , Scene
     , codec
     , enableLight
+    , enableWalkbox
     , entitiesWithZOrder
     , find
     , isVoid
     , layerMeshes
+    , layerWarning
     , make
     , parseScaling
+    , rebuildWalkRegions
     , runEnter
     , runExit
     , scaleAt
     , setAmbientLight
     , setLayerVisible
-    , layerWarning
-    , shownLayerMeshes
-    , rebuildWalkRegions
-    , enableWalkbox
-    , walkboxWarning
     , setZakBehavior
+    , shownLayerMeshes
     , void
+    , walkboxWarning
     )
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
@@ -158,10 +158,10 @@ import Engine.Rect as Rect exposing (Rect)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
 import Json.Decode as Decode
-import Set exposing (Set)
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
+import Set exposing (Set)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
@@ -223,7 +223,7 @@ type alias Scene =
 
 
 {-| `background`/`name` are lists, not a single frame name, because a
-background or layer can genuinely be *several* frame names tiled
+background or layer can genuinely be _several_ frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
 speculative: `Delores/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
@@ -283,6 +283,7 @@ own `LayerEntry.zOrder`), each present only for the kinds that have them
 **`animations` reuses `Engine.Animation.Animation` directly, rather than
 a smaller, bespoke type** — see this module's own doc for why that's a
 real fit (not a stretch).
+
 -}
 type alias ObjectEntry =
     { name : String
@@ -439,6 +440,7 @@ that don't have them.
 A lambda constructor instead of `ObjectEntry` directly, because
 `Codec.optionalField`'s `Maybe (List Animation)` is unwrapped to
 `animations`' always-a-list type (`Maybe.withDefault []`).
+
 -}
 objectEntryCodec : Codec ObjectEntry
 objectEntryCodec =
@@ -490,6 +492,7 @@ objectKindCodec =
         ]
 
 
+
 -- SCENE LIFECYCLE
 
 
@@ -502,6 +505,7 @@ It's empty: no layers, objects, walkboxes, lights or Zak table. So
 drawing, clicking or ticking it does nothing, and leaving it runs no
 `exit` (`runExit` finds no table). Its id, 0, is below `Engine.firstSceneId`,
 so no loaded scene and no actor is ever in it.
+
 -}
 void : Scene
 void =
@@ -576,6 +580,7 @@ changes nothing.
 What it queues stays queued, in order with the caller's own effects:
 `Scene.enter_from` calls this from inside a script. An error is logged,
 and the world is left as that step found it.
+
 -}
 runEnter : Scene -> World game -> World game
 runEnter scene world =
@@ -602,6 +607,7 @@ questions").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.
+
 -}
 runExit : Scene -> World game -> World game
 runExit scene world =
@@ -632,6 +638,7 @@ runHook fieldName args scene world =
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
 find id scenes =
     Zipper.findFirst (\scene -> scene.id == id) scenes
+
 
 
 -- WHAT SCRIPTS CHANGE
@@ -780,6 +787,7 @@ curve, which `scaleAt` reads as a flat 1.0.
 
 The `y`s are already top-down: `scripts/convert_wimpy.py` flips them once,
 at conversion time, as it does every other position in the scene data.
+
 -}
 parseScaling : List String -> Scale
 parseScaling entries =
@@ -851,7 +859,6 @@ allSceneLayers scene =
         |> List.sortBy .zOrder
 
 
-
 {-| Layers land in `-2..2` (real data never goes further); foreground
 layers (`zOrder < 0`) get a huge offset (`10000 - zOrder`) so they always
 win against every object; everything else is `-zOrder`. See
@@ -919,7 +926,7 @@ property. Concretely, and why the tag can't just be list order or raw
 `zOrder`: Diner's `sky` (zOrder 2) and `hills` (zOrder 1) both sit
 alongside `background` (zOrder 0) in `scene.layers`/`background`, but
 `layerZOrder` maps those to -2/-1/0 respectively, so `sky` (furthest
-back) must draw *first* and `background` *last* -- the reverse of
+back) must draw _first_ and `background` _last_ -- the reverse of
 sorting by raw `zOrder` ascending, which would draw `background` first
 and `sky` last, painting the sky gradient over the whole scene. Confirmed
 live: that exact bug was what made the floor render as a smeared
@@ -931,6 +938,7 @@ is a uniform, so the meshes stay the exact same JS objects frame after
 frame, which is what `elm-explorations/webgl`'s own buffer cache keys on
 (a `WeakMap` by mesh identity, `Elm/Kernel/WebGL.js`): a mesh rebuilt in
 `view` misses it every frame and re-uploads its vertices to the GPU.
+
 -}
 entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> List LayerMesh -> List ( Int, Entity )
 entitiesWithZOrder projection camera atlas meshes =
@@ -1002,7 +1010,7 @@ tilesMesh atlas sheet names =
 
 
 {-| One vertex of a layer mesh: `position` is plain scene-space pixels (top-left origin,
-X right, Y down), *before* camera/parallax is applied -- that happens in
+X right, Y down), _before_ camera/parallax is applied -- that happens in
 `vertexShader`, driven by `Uniforms.cameraOffset`/`.parallax`, so the
 same static mesh works for every frame regardless of where the camera
 currently is. `uv` is normalized (0..1) texture-atlas coordinates,
@@ -1014,6 +1022,7 @@ codebase's own `AltMath.Vector2.Vec2` -- WebGL meshes/uniforms require
 the former. `toGL` is the one place these two math packages meet,
 matching this project's "engine-wide math type stays as-is, convert only
 at the WebGL boundary" decision.
+
 -}
 type alias Vertex =
     { position : V2.Vec2
@@ -1096,7 +1105,7 @@ layerEntity projection camera parallax atlas mesh =
 
 {-| Builds both triangles of one frame's quad, in scene-space pixels, with
 UV coordinates pointing at that frame's own packed rect in the atlas.
-`origin` is the quad's own top-left corner *before* the frame's own
+`origin` is the quad's own top-left corner _before_ the frame's own
 `offset` (its trim position within its `sourceSize` canvas) -- its
 caller (`Engine.Scene.tilesMesh`) passes a tile's running X position; a
 frame is drawn at `offset` inside whatever local origin was passed.
@@ -1105,7 +1114,7 @@ UV math: an atlas pixel `(px, py)` (top-left origin, Y-down, exactly
 what `frame.x`/`.y` already are) becomes `(px / atlasWidth, 1 - py /
 atlasHeight)` -- the `1 -` is not a bug, it's `Engine.Assets.fetchTexture`'s
 own `flipY = True` talking: the loaded texture's row 0 (`v = 0`) is the
-*bottom* of the original image, so a pixel measured from the *top* needs
+_bottom_ of the original image, so a pixel measured from the _top_ needs
 its V coordinate inverted to land on the right texel.
 
 Triangle winding isn't controlled for (no backface culling is enabled
@@ -1113,6 +1122,7 @@ anywhere this is used), so it doesn't matter which diagonal splits the
 quad or which order each triangle's three corners come in.
 
 No mirroring here: tiles never flip.
+
 -}
 quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
 quad atlasWidth atlasHeight originX originY geometry =
@@ -1170,4 +1180,3 @@ type stays as-is, convert only at the WebGL boundary" decision.
 toGL : Vec2 -> V2.Vec2
 toGL v =
     V2.vec2 v.x v.y
-

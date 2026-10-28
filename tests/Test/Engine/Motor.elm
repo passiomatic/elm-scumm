@@ -232,7 +232,6 @@ motorsSuite =
 
                     ( _, actor2 ) =
                         Motor.update 2.5 actor1
-
                 in
                 Motor.sayLine actor2
                     |> Expect.equal (Just { text = "Two", color = red })
@@ -414,4 +413,3 @@ slideSuite =
                 ( Motor.isWalking actor, actor.offset )
                     |> Expect.equal ( True, vec2 0 -10 )
         ]
-

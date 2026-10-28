@@ -9,8 +9,11 @@ import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Pl
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
-import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.Thread as ThreadNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
@@ -19,13 +22,10 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Time
-import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
-import Zak exposing (Error, Problem(..), Value(..), World)
 import Test.Engine.GameState exposing (lines, spoken, walkTarget)
-import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
-import Engine.Natives.Thread as ThreadNatives
+import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
+import Time
+import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -112,14 +112,12 @@ runWithNatives natives source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame natives
-               
                 |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundTable = Just sounds })
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
     in
     Zak.run source state1 |> Result.mapError Zak.errorProblem
-
 
 
 {-| The sounds the door and inventory tests hear.

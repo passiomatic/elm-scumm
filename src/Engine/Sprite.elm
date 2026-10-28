@@ -10,8 +10,9 @@ draws those itself.
 Every sprite is the same `unitQuad` mesh, placed and cropped entirely by
 uniforms (`SpriteUniforms`). The mesh never changes, so
 `elm-explorations/webgl` uploads it to the GPU once: its buffer cache is
-keyed by mesh *identity* (a `WeakMap`, `Elm/Kernel/WebGL.js`), and a mesh
+keyed by mesh _identity_ (a `WeakMap`, `Elm/Kernel/WebGL.js`), and a mesh
 built fresh per frame misses that cache every time and re-uploads.
+
 -}
 
 import AltMath.Vector2 exposing (Vec2)
@@ -111,6 +112,7 @@ asymmetrically trimmed frame on the wrong side of the box, off by a
 different amount each frame -- a walk cycle's body visibly shakes facing
 left (DeloresDev has no `_left` art, only a runtime mirror of `_right`:
 see `Engine.Animation.suffix`).
+
 -}
 spriteRects : Float -> Float -> Vec2 -> Bool -> FrameGeometry -> { destRect : Vec4, uvRect : Vec4 }
 spriteRects atlasWidth atlasHeight center flip geometry =
@@ -158,6 +160,7 @@ Scaling around `center` instead drags the feet up by
 actor from the floor/doorway she's standing on -- confirmed live.
 A scene object is always drawn at `scale = 1.0` (`Engine.Actor.renderScale`),
 where `pivot` makes no difference. The transform itself runs in `spriteVertexShader`.
+
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
 toEntity projection camera ambientColor atlas center pivot scale flip geometry =

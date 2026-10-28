@@ -218,6 +218,7 @@ the next `update` like any other, playing `"stand"`, turning to `facing`
 and reporting the arrival, as TWP's `Object::walk` always starts a
 `WalkTo` motor (`engines/twp/object.cpp:818`). Unlike TWP, it doesn't play
 `"walk"` for that frame, nor turn.
+
 -}
 walk : List Vec2 -> Maybe Direction -> Walker a -> Walker a
 walk route facing actor =

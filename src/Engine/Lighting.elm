@@ -76,18 +76,23 @@ never read from the scene file at all:
 
   - `id`: contiguous `0..n-1` per scene -- the handle DeloresDev's own
     `roomLightEnable(id, YES/NO)` addresses.
+
   - `position`: the light's center, top-down scene pixels (flipped from
     `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
     Floor-up is **inferred**, not documented: MainStreet's three evenly
     spaced street-lamp lights only land on the sidewalk read that way.
+
   - `color`: rgb only -- the source alpha is always 0 (61/61), unused.
+
   - `innerRadius`/`outerRadius`: radial falloff, inner always `<` outer;
     `innerRadius` can be `0` (3 real lights). The exact curve between the
     two is unknown.
+
   - `flicker`: `color2`/`rate` in the source, present only on the two
     trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven flicker
     (`colorAt`). Neon-style flicker is something else entirely: script
     loops toggling `roomLightEnable`.
+
   - `clipping`: a rect relative to `position`, same top-down-additive
     shape as `ObjectEntry.hotspot` (every real one contains the origin);
     `Nothing` where the source has its `((0,0),(0,0))` "no clipping"

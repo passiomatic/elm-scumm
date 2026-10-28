@@ -1,6 +1,5 @@
 module Test.Engine.DeloresSpriteSheetFixture exposing (json)
 
-
 {-| A trimmed-down slice of the real `Delores/SpriteSheets/Delores.json` — just a
 few real entries (`bstand_head1`/`rstand_head1`/`fstand_body1`, each
 copied verbatim, `trimmed: true` and all), not the full 414-frame file —
@@ -16,6 +15,7 @@ still reproduces the same gaps this trimmed fixture was built to
 reproduce (everything except `bstand_head1` absent on purpose, matching
 the real, previously-confirmed gaps in the actual asset) -- see that
 test's own updated wording.
+
 -}
 
 

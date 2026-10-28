@@ -12,6 +12,7 @@ the triggers the actor has just walked into or out of (TWP's
 `updateTriggers`), and `runCrossing` runs the trigger's own
 `trigger_enter` or `trigger_leave`, as TWP's `callTrigger` runs its
 enter or leave closure.
+
 -}
 
 import AltMath.Vector2 exposing (Vec2)
@@ -63,6 +64,7 @@ MainStreet's scaling zones, stay unarmed.
 
 Every one starts outside, as TWP's `addTrigger` does: an actor who
 arrives standing in one enters it on the first `update`.
+
 -}
 arm : World game -> Scene -> Dict ActorId Actor -> Triggers
 arm world scene actors =
@@ -88,7 +90,8 @@ isArmable world scene actor =
         hasCallback table =
             List.any (\field -> Zak.getField field table world /= Nothing) [ enterMethod, leaveMethod ]
     in
-    actor.sceneId == Just scene.id
+    actor.sceneId
+        == Just scene.id
         && Set.member actor.name triggerNames
         && (actor.zakBehavior |> Maybe.map hasCallback |> Maybe.withDefault False)
 
@@ -111,6 +114,7 @@ old inside state instead; ours is gone with `disable`
 A trigger already armed keeps its state, so enabling it twice enters it
 once. One `arm` wouldn't arm, of another scene or with no callback, isn't
 armed now either.
+
 -}
 enable : World game -> Scene -> Actor -> Triggers -> Triggers
 enable world scene trigger (Triggers armed) =
@@ -181,4 +185,3 @@ runCrossing sceneId actors actor crossing world =
 
         _ ->
             world
-

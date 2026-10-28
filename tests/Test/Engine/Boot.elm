@@ -7,8 +7,10 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Game exposing (Game)
-import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
 import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
@@ -19,8 +21,6 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines)
 import Zak exposing (Error, Problem(..), Value(..), World)
-import Engine.Natives.Actor as ActorNatives
-import Engine.Natives.Scene as SceneNatives
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
@@ -58,14 +58,14 @@ Keyed by relative-to-`Delores/` path, matching `Manifest.sources`' own
 convention -- `"Boot.zak"` is the one `Boot.run` actually runs;
 it `include`s `"Scenes/Diner.zak"` itself (proving both the same
 cross-file "later file sees an earlier file's globals" property the
-old, external `sourceUrls` list used to guarantee externally, *and*
+old, external `sourceUrls` list used to guarantee externally, _and_
 that a subfolder file's own include call names its real path, matching
 `Delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
 the now-required `main`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
 themselves (`_create_actor`, `_register_global`) -- matching the real
-`Boot.zak`/`Diner.zak`, every actor/scene here is defined from *inside* a
+`Boot.zak`/`Diner.zak`, every actor/scene here is defined from _inside_ a
 function called from `main`, not via a bare top-level `let`. That's not
 just style: a bare top-level `let Sheriff = define_actor(...)` would have
 `let`'s own binding and `_create_actor`'s land in the very same frame (the
@@ -73,6 +73,7 @@ global one), so the second one to run collides with the first
 (`AlreadyDefined "Sheriff"`) -- nesting inside a function sidesteps that
 entirely, since the function's own `let` lands in its own call frame, not
 the global one.
+
 -}
 testSources : Dict String String
 testSources =
@@ -151,7 +152,7 @@ scene's own other fields).
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources))
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives testSources)
     in
     bootInto testSources actors dinerScenes state
 
@@ -542,7 +543,7 @@ suite =
                         Dict.fromList
                             (defineHelperFiles
                                 ++ [ ( "Boot.zak"
-                              , """
+                                     , """
                                 include("Shared/Helpers.zak")
                                 include("Shared/ActorHelpers.zak")
                                 include("Verbs.zak")
@@ -572,9 +573,9 @@ suite =
                                     return nil
                                 end
                                 """
-                              )
+                                     )
                                    , ( "Extra.zak"
-                              , """
+                                     , """
                                 let placeCoroner = function():
                                     Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
@@ -585,7 +586,7 @@ suite =
                             )
 
                     state =
-                        (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
+                        Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
 
                     scenes =
                         dinerScenes
@@ -644,7 +645,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
 
                         scenes =
                             dinerScenes
@@ -659,7 +660,7 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives Dict.empty))
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives Dict.empty)
 
                         scenes =
                             dinerScenes
@@ -677,7 +678,7 @@ suite =
                                 """
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
 
                         scenes =
                             dinerScenes
@@ -740,7 +741,7 @@ suite =
                                 )
 
                         state =
-                            (Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources))
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
 
                         scenes =
                             dinerScenes

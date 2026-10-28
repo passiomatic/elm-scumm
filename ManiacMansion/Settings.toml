@@ -1,0 +1,7 @@
+# Maniac Mansion's settings, compiled into src/Settings.elm by `make
+# manifest GAME=ManiacMansion` (scripts/manifest.py, which documents each
+# one).
+
+[screen]
+width = 1280
+height = 720

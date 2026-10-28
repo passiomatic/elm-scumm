@@ -156,6 +156,7 @@ import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
+import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
 import Json.Decode as Decode
@@ -164,7 +165,6 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
 import Set exposing (Set)
 import WebGL exposing (Entity, Mesh, Shader)
-import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Value(..), World)
 
@@ -1078,7 +1078,7 @@ void main () {
 
 
 {-| Plain textured-quad sampling, untinted. Standard alpha blending
-(`layerEntity`'s `Blend.add` setting) makes a trimmed frame's transparent
+(`layerEntity`'s `Sprite.alphaBlend` setting) makes a trimmed frame's transparent
 padding actually transparent instead of opaque black/white.
 -}
 fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
@@ -1102,7 +1102,7 @@ layer's parallax as uniforms.
 layerEntity : Mat4 -> Vec2 -> Vec2 -> Texture -> Mesh Vertex -> Entity
 layerEntity projection camera parallax atlas mesh =
     WebGL.entityWith
-        [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+        [ Sprite.alphaBlend ]
         vertexShader
         fragmentShader
         mesh

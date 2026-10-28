@@ -1,4 +1,4 @@
-module Engine.Sprite exposing (spriteRects, toEntity)
+module Engine.Sprite exposing (alphaBlend, spriteRects, toEntity)
 
 {-| A sprite: one frame of a sprite sheet, drawn on screen
 (`toEntity`). The shared building block for everything drawn one frame
@@ -23,8 +23,30 @@ import Math.Vector2 as V2
 import Math.Vector3 as V3 exposing (Vec3)
 import Math.Vector4 as V4 exposing (Vec4)
 import WebGL exposing (Entity, Mesh, Shader)
+import WebGL.Settings exposing (Setting)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture exposing (Texture)
+
+
+{-| How everything on the scene blends with what's behind it: colors by
+the source's alpha (standard "over" blending), and the canvas's own
+alpha by `one, oneMinusSrcAlpha`, so the canvas stays opaque wherever
+something opaque is behind. Blending alpha like the colors left it
+partly transparent under any semi-transparent pixel (a pixel at 70%
+left it 79% opaque), and the browser mixed in the page behind the
+canvas: a darkness layer came out at 40%, and a red page showed
+through. Where nothing is drawn, the canvas stays clear, as before.
+-}
+alphaBlend : Setting
+alphaBlend =
+    Blend.custom
+        { r = 0
+        , g = 0
+        , b = 0
+        , a = 0
+        , color = Blend.customAdd Blend.srcAlpha Blend.oneMinusSrcAlpha
+        , alpha = Blend.customAdd Blend.one Blend.oneMinusSrcAlpha
+        }
 
 
 {-| One corner of the unit quad, `(0,0)` top-left to `(1,1)` bottom-right.
@@ -172,7 +194,7 @@ toEntity projection camera ambientColor atlas center pivot scale flip geometry =
             spriteRects atlasWidth atlasHeight center flip geometry
     in
     WebGL.entityWith
-        [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+        [ alphaBlend ]
         spriteVertexShader
         fragmentShader
         unitQuad

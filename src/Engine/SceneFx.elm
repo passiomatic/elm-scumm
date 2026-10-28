@@ -46,11 +46,11 @@ scene the way `Engine.Scene`'s own entities correctly do.
 -}
 
 import Color exposing (Color)
+import Engine.Sprite as Sprite
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector2 as V2
 import Math.Vector4 as V4
 import WebGL exposing (Entity, Mesh, Shader)
-import WebGL.Settings.Blend as Blend
 
 
 blindCount =
@@ -357,7 +357,7 @@ entitiesWithZOrder projection width height fx =
         entity mesh color alpha =
             [ ( fxZOrder
               , WebGL.entityWith
-                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+                    [ Sprite.alphaBlend ]
                     vertexShader
                     fragmentShader
                     mesh

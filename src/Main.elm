@@ -1865,7 +1865,7 @@ walkHero point model =
                 model
 
             else
-                updateGame (Game.updateActor hero.id (Actor.walkTo size (Game.sceneOf (game model) hero).walkRegions point Nothing)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.sceneOf (game model) hero).walkRegions point Nothing)) model
 
         Nothing ->
             model

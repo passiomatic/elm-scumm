@@ -818,7 +818,7 @@ up, then turning to `ending`, if any.
 -}
 walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
 walk walker destination ending world =
-    update walker (Actor.walkTo (Game.actorSize world walker) (Game.sceneOf (Zak.game world) walker).walkRegions destination ending) world
+    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Game.actorSize world walker) (Game.sceneOf (Zak.game world) walker).walkRegions destination ending) world
 
 
 {-| `Actor.walk_forward(actor, distance)`, DeloresDev's

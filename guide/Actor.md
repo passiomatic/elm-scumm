@@ -11,7 +11,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 - The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`.
 - What tells them apart: where their art comes from (a costume, or the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
 - Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
-- What the engine reads from an actor's table: `talk_color`, `default_costume`, the verbs.
+- What the engine reads from an actor's table: `talk_color`, `walk_speed`, `default_costume`, the verbs.
 - The kinds of scene object: clickable objects, props, trigger zones and spots (see [Scene](Scene.md#triggers) for triggers).
 
 ## Costumes
@@ -109,6 +109,7 @@ Adds a new character to the game, with `table` as its own, and gives `table` bac
 ```
 Actor.define("Cook", {
     talk_color = "#c69c6dff",
+    walk_speed = 60,
     default_costume = "CookAnimation"
 })
 Actor.place_at(Cook, Kitchen, Kitchen.stove)
@@ -173,7 +174,7 @@ Starts `actor` walking to `target`, along the scene's walkboxes:
 - an object or a spot: the actor walks to its use position and faces its use direction (see `Actor.use_position`).
 - another actor: the actor stops a little short of it (30 pixels to the side, or 15 above or below), facing it.
 
-`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives; a walk to where the actor already stands arrives on the next frame.
+`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. The actor walks at its table's `walk_speed`, in scene pixels per second, or at 86 without one; the speed is read when the walk starts. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives; a walk to where the actor already stands arrives on the next frame.
 
 ```
 Actor.walk_to(Cook, Kitchen.stove)

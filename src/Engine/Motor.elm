@@ -3,6 +3,7 @@ module Engine.Motor exposing
     , Moving
     , Slider
     , Walker
+    , defaultWalkSpeed
     , isTalking
     , isWalking
     , lineDuration
@@ -27,12 +28,13 @@ The functions take the actor fields they need as an extensible record
 (`Walker`, `Slider`, `Moving`, or just `{ a | motors : Motors }`), so they work on
 an `Engine.Actor.Actor` without this module importing it. What needs more
 of the actor stays there: where a walk goes (`Engine.Actor.walkTo`, from
-the costume's anchor and the scene's walkboxes, then `walk`), and a
-line's color (`Engine.Actor.talkColor`, from its Zak table, then `say`).
+the costume's anchor and the scene's walkboxes, then `walk`), its speed
+(`Engine.Actor.walkSpeed`) and a line's color (`Engine.Actor.talkColor`),
+both from its Zak table, then `walk` and `say`.
 
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Ease exposing (Easing)
@@ -44,17 +46,18 @@ import Engine.Direction exposing (Direction)
 -- CONSTANTS
 
 
-{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
-inside the engine, so it was measured from screen recordings of the real
-game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
-walking straight down the Diner floor, about 61 px in 0.98 s. The same
-speed in every direction, and no sign of it changing with the actor's
-scale. Raised to 86 px/s by hand afterwards, as the measured speed felt
-too slow here.
+{-| How fast an actor walks without a `walk_speed` of its own
+(`Engine.Actor.walkSpeed`), in scene pixels per second, the same in every
+direction. DeloresDev keeps its speed inside the engine, so it was
+measured from screen recordings of the real game: 62.5 px/s walking
+sideways along MainStreet (both ways), and 62 px/s walking straight down
+the Diner floor, about 61 px in 0.98 s. No sign of it changing with the
+actor's scale. Raised to 86 px/s by hand afterwards, as the measured
+speed felt too slow here.
 -}
-walkSpeed : Vec2
-walkSpeed =
-    vec2 86 86
+defaultWalkSpeed : Float
+defaultWalkSpeed =
+    86
 
 
 {-| How much faster an actor walks while fast walking (`fastWalk`),
@@ -62,8 +65,8 @@ DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
 too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
 the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
 sideways part, but in DeloresDev walking down the Diner floor is faster
-too, so here it applies on both axes, like `walkSpeed` itself. The walk
-animation keeps its pace, as in both games.
+too, so here it applies in every direction, like the walk's own speed.
+The walk animation keeps its pace, as in both games.
 -}
 fastWalkFactor : Float
 fastWalkFactor =
@@ -107,6 +110,11 @@ type alias Walking =
        direction) -- TWP's `WalkTo._facing`.
     -}
     , facing : Maybe Direction
+
+    {- Scene pixels per second, the actor's own speed when the walk
+       started (`Engine.Actor.walkSpeed`).
+    -}
+    , speed : Float
     }
 
 
@@ -208,9 +216,9 @@ update dt actor =
 
 
 {-| Starts walking `route`, a list of points for the actor's `position`,
-in order, replacing any walk under way. The actor turns toward the first
-leg and plays `"walk"`; at the end it plays `"stand"` and turns to
-`facing`, if given (`updateWalking`).
+in order, at `speed` scene pixels per second, replacing any walk under
+way. The actor turns toward the first leg and plays `"walk"`; at the end
+it plays `"stand"` and turns to `facing`, if given (`updateWalking`).
 
 Points it already stands on (closer than `arrivalDistance`) are dropped.
 A walk to where it already is is still a walk, with no steps: it ends on
@@ -220,16 +228,16 @@ and reporting the arrival, as TWP's `Object::walk` always starts a
 `"walk"` for that frame, nor turn.
 
 -}
-walk : List Vec2 -> Maybe Direction -> Walker a -> Walker a
-walk route facing actor =
+walk : Float -> List Vec2 -> Maybe Direction -> Walker a -> Walker a
+walk speed route facing actor =
     case dropReached actor.position route of
         [] ->
-            setWalking (Just { target = actor.position, remaining = [], facing = facing }) actor
+            setWalking (Just { target = actor.position, remaining = [], facing = facing, speed = speed }) actor
 
         firstLeg :: remaining ->
             { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
                 |> Animation.set "walk" Animation.looping
-                |> setWalking (Just { target = firstLeg, remaining = remaining, facing = facing })
+                |> setWalking (Just { target = firstLeg, remaining = remaining, facing = facing, speed = speed })
 
 
 {-| Ends a walk under way where the actor is, back to `"stand"` and
@@ -265,8 +273,8 @@ walkRoute actor =
 
 
 {-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
-motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`
-(`fastWalkFactor` times that while fast walking), but never past it -- a
+motor.cpp`): the actor moves toward the leg's `target` at the walk's
+`speed` (`fastWalkFactor` times that while fast walking), but never past it -- a
 step that would reach it lands exactly on it instead. On the target, the
 next waypoint in `remaining` starts a new leg (the actor turning toward
 it, as `walk` does for the first one); with none left the walk ends,
@@ -287,13 +295,13 @@ updateWalking dt actor =
 
                 speed =
                     if actor.fastWalk then
-                        Vector2.scale fastWalkFactor walkSpeed
+                        fastWalkFactor * data.speed
 
                     else
-                        walkSpeed
+                        data.speed
 
                 step =
-                    Vector2.length (Vector2.scale dt (Vector2.mul speed (Vector2.normalize toTarget)))
+                    dt * speed
             in
             if distance <= step || distance < arrivalDistance then
                 let

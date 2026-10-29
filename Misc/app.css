@@ -71,37 +71,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
 .text-sliver-dark { color: var(--color-silver-dark); }
 .text-gray-dark { color: var(--color-gray-dark); }
 
-/* Background Colors */
-/* .bg-yellow { background-color: var(--color-yellow); }
-.bg-orange { background-color: var(--color-orange); }
-.bg-brown { background-color: var(--color-brown); }
-.bg-green { background-color: var(--color-green); }
-.bg-blue { background-color: var(--color-blue); }
-.bg-violet { background-color: var(--color-violet); }
-.bg-red { background-color: var(--color-red); }
-.bg-sliver { background-color: var(--color-silver); }
-.bg-gray { background-color: var(--color-gray); }
-
-.bg-yellow-light { background-color: var(--color-yellow-light); }
-.bg-orange-light { background-color: var(--color-orange-light); }
-.bg-brown-light { background-color: var(--color-brown-light); }
-.bg-green-light { background-color: var(--color-green-light); }
-.bg-blue-light { background-color: var(--color-blue-light); }
-.bg-violet-light { background-color: var(--color-violet-light); }
-.bg-red-light { background-color: var(--color-red-light); }
-.bg-sliver-light { background-color: var(--color-silver-light); }
-.bg-gray-light { background-color: var(--color-gray-light); }
-
-.bg-yellow-dark { background-color: var(--color-yellow-dark); }
-.bg-orange-dark { background-color: var(--color-orange-dark); }
-.bg-brown-dark { background-color: var(--color-brown-dark); }
-.bg-green-dark { background-color: var(--color-green-dark); }
-.bg-blue-dark { background-color: var(--color-blue-dark); }
-.bg-violet-dark { background-color: var(--color-violet-dark); }
-.bg-red-dark { background-color: var(--color-red-dark); }
-.bg-sliver-dark { background-color: var(--color-silver-dark); }
-.bg-gray-dark { background-color: var(--color-gray-dark); } */
-
 /* Helpers */
 
 .text-bold {
@@ -148,6 +117,8 @@ body {
     background: #222;
 }
 
+/* Loading */
+
 .loading {
     align-self: center;
     justify-self: center;
@@ -179,14 +150,14 @@ body {
     transition: width 0.1s linear;
 }
 
-main{
+/* Scene */
+
+main {
     display: flex;
     align-items: center;
     justify-content: center;
     height: 100%;
 }
-
-/* Scene */
 
 .scene {
     position: relative;
@@ -267,7 +238,7 @@ main{
 }
 
 .verb-menu__row--hovered {
-    color: yellow;
+    color: var(--color-yellow-light);
 }
 
 /* A conversation's choices (`Engine.Ui.ChoiceMenu`): at the bottom left
@@ -289,7 +260,7 @@ main{
 }
 
 .choice-menu__row:hover {
-    color: yellow;
+    color: var(--color-yellow-light);
 }
 
 /* The options dialog (`Engine.Ui.Options`), a modal: one row per slider,
@@ -370,13 +341,13 @@ main{
     margin: auto auto 0;
     text-shadow: 3px 0 0px black, -3px 0 0px black, 0 3px 0px black, 0 -3px 0px black;
     font-family: NokiaSmallBold, sans-serif;
-    font-size: 2.5rem;
+    font-size: 2.75rem;
     line-height: 0.75;
     text-align: center;
 }
 
-.swatch {
+/* .swatch {
     width: 1rem;
     height: 1rem;
     border: 1px solid var(--color-gray-dark);
-}
+} */

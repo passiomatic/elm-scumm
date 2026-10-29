@@ -169,6 +169,25 @@ Evidence for how an engine without FMOD covers the same ground. The ScummVM port
 - **Formats:** `.ogg` and `.wav`, read fully into memory and decoded as a stream (`audio.cpp:37-72`).
 - **Save games hold no audio state** (`savegame.cpp`). Music after a load comes back through room `enter` scripts.
 
+### Music
+
+How TWP's own scripts play music, from its unpacked game data (`ggpack1/` in the sibling `Thimbleweed Park Game Data/Extracted` checkout; its files stay out of this repo). The engine's part is only the natives above; the rest is script, in `MusicHelpers.nut` (the bare line numbers below).
+
+- **Files.** Every track is a plain `.ogg` (44.1 kHz stereo Vorbis), named in `DefineSounds.nut`: `musicTownA <- defineSound("DINER_A.ogg")` to `musicTownF` (`DefineSounds.nut:979-984`), `musicStartScreen`, `musicCredits`, and so on. There's no FMOD and no sound bank.
+- **A pool is a playlist**: an array of short tracks, such as `townMusicPool <- [ musicTownA, … musicTownF ]` (`:26`). There are 13, for the town, the circus, the mansion, the hotel and so on (the sewer reuses the town's), plus one for act 4.
+- **Rooms start a pool** from their `enter` function, through one function per pool: `MainStreet.enter` calls `musicTown()` (`MainStreet.nut:58`), which is `startMusic(0, townMusicPool)` (`:47-49`). In act 4, all of these but the elevator's play the act 4 pool instead.
+- **`startMusic`** (`:129-191`):
+  - does nothing if the same pool is already playing, so the music carries over between rooms that share it;
+  - picks a random track from the pool and plays it **once** (`playMusic`, not `loopMusic`);
+  - fades the old pool's track out and the new one in over `MUSIC_FADE_TIME`, 0.5 s (`:21`);
+  - with the `preloadMusic` setting on, picks the next track at once and preloads it, trying three times not to pick the one now playing (`:155-171`).
+- **A watcher thread keeps it going** (`_startWatchMusic`, `:109-126`): it waits for the track to end (`breakwhilesound`, `:114`), then calls `startMusic` again for the next random track of the same pool, with no fade.
+- `stopMusic(fade_time)` (`:237-250`) stops the watcher and the track.
+
+**DeloresDev does the same thing inside FMOD.** Its `music/town` event is a "loop playlist" (see [FMOD events are baked at build time](#fmod-events-are-baked-at-build-time)), and TWP's six town tracks last 12.8, 14.4, 16.0, 16.0, 22.4 and 28.8 s, the lengths of `music/town`'s variations, which run from 12.8 s up to its 28.8 s region. They're very likely the same six pieces, so the FMOD event wraps what TWP's scripts do by hand.
+
+**What it means for this engine.** We bake each pool into one shuffled file that loops ([decided 2026-10-14](#fmod-events-are-baked-at-build-time)), because the FMOD event hid the playlist. TWP's model needs no baking: one file per track, and a Zak thread that waits for the track to end and picks the next. The engine would only need to play a sound once and wait for it to end. `Sound.play` and `Sound.is_playing` exist, but there's no native that waits for a sound, like TWP's `breakwhilesound`. Maniac Mansion's music is already plain files in this shape. A candidate model for [simplifying the sound model](#open-questions), not a decision.
+
 ### Port bugs (don't copy)
 
 - `playSoundVolume` ignores its volume (`soundlib.cpp:176-183`).
@@ -596,6 +615,6 @@ Checks:
 
 ## Open questions
 
-- **Simplify the sound model once every scene is ported** (decided 2026-10-16). Sounds, groups, mix volume, runtime volume and music pools have grown into more concepts than the game seems to need. Rather than add more now, wait until all the scenes are ported, so the whole picture of what the game really uses is known, then simplify. Known gap meanwhile: scripts can't change a sound's volume (`Engine.Sound.setVolume`/`setGroupVolume` exist but no native exposes them), so `play_room_music` (the Bathroom) stops the pool's music and restarts it instead of muting it, and the radios' music muting (`playRadio`'s `soundVolume("music", 0.0)`) isn't ported.
+- **Simplify the sound model once every scene is ported** (decided 2026-10-16). Sounds, groups, mix volume, runtime volume and music pools have grown into more concepts than the game seems to need. Rather than add more now, wait until all the scenes are ported, so the whole picture of what the game really uses is known, then simplify. For music pools, TWP's scripts are one model to start from ([TWP's music](#music)). Known gap meanwhile: scripts can't change a sound's volume (`Engine.Sound.setVolume`/`setGroupVolume` exist but no native exposes them), so `play_room_music` (the Bathroom) stops the pool's music and restarts it instead of muting it, and the radios' music muting (`playRadio`'s `soundVolume("music", 0.0)`) isn't ported.
 
 Otherwise none. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)), and so was `_sounds_playing`'s growth, until [it was fixed](#_sounds_playing-holds-only-live-sounds-done).

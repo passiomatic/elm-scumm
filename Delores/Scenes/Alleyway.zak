@@ -5,8 +5,6 @@
 #  every line is the real game's own text.
 #
 #  Not ported, and why:
-#    - verbs that need the screwdriver: thimbleconPoster's `scrape` and
-#      the valve's `loosen`/`tighten`.
 #    - MainStreet's `enter` reads `Alleyway.thimbleconPoster.state` to show
 #      its own ransome poster: MainStreet content, not ported yet.
 #
@@ -185,6 +183,22 @@ let defineAlleyway = function():
                     self.stuck = false
                 end
                 return nil
+            end,
+            # Real `VERB_OK(scrape)`/`VERB(scrape)`: the screwdriver gets
+            # the poster off without the water.
+            can_scrape = function(self, noun2 = nil):
+                return noun2 == Items.screwdriver
+            end,
+            verb_scrape = function(self, noun2):
+                if noun2 == Items.screwdriver:
+                    Actor.set_state(self, "off")
+                    Actor.hide(self)
+                    pickup_object(Items.thimbleconPoster)
+                    Actor.say_line(Delores, "That worked! And without damaging either poster.", "Hi Ransome!")
+                    Actor.set_interactive(Alleyway.coveredRansomePoster, false)
+                    Alleyway.RansomePoster.name = "Ransome the Clown poster"
+                end
+                return nil
             end
         }),
 
@@ -224,6 +238,51 @@ let defineAlleyway = function():
                         Actor.say_line(Delores, "It's stuck. I can't move it.")
                     else:
                         Actor.say_line(Delores, "It's stuck again.")
+                    end
+                    return nil
+                end)
+                return nil
+            end,
+            # Real `VERB_OK(loosen)`/`VERB(loosen)`: cranked, the gas sends
+            # the Diner's fireballs wild (`Diner.animate_fireball`) until
+            # Delores leaves MainStreet's `gasOffTrigger`.
+            can_loosen = function(self, noun2 = nil):
+                return self.position == "normal" and noun2 == Items.screwdriver
+            end,
+            verb_loosen = function(self, noun2):
+                self.position = "cranked"
+                self.delores_tightened = false
+                Thread.with_input_off(function():
+                    let actor = Actor.current()
+                    # Reaches for as long as the scrape sound plays.
+                    let sid = Sound.play(Sounds.rusty_metal_scrape)
+                    while Sound.is_playing(sid):
+                        actor_quick_reach(actor, REACH_LOW)
+                        Thread.wait_for(Random.number(0.5, 0.75))
+                    end
+                    if not self.moved:
+                        Actor.face(actor, FRONT)
+                        Thread.wait_for(0.25)
+                        Actor.walk_forward(actor, 8)
+                        Actor.say_line(actor, "That's probably really dangerous.", "I've been designing adventure games too long.")
+                        self.moved = true
+                    end
+                    return nil
+                end)
+                return nil
+            end,
+            can_tighten = function(self, noun2 = nil):
+                return self.position == "cranked" and noun2 == Items.screwdriver
+            end,
+            verb_tighten = function(self, noun2):
+                self.position = "normal"
+                self.delores_tightened = true
+                Thread.with_input_off(function():
+                    let actor = Actor.current()
+                    let sid = Sound.play(Sounds.rusty_metal_scrape)
+                    while Sound.is_playing(sid):
+                        actor_quick_reach(actor, REACH_LOW)
+                        Thread.wait_for(Random.number(0.5, 0.75))
                     end
                     return nil
                 end)

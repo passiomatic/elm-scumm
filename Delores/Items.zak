@@ -563,9 +563,8 @@ const Items = {
         end
     }),
 
-    # Real `screwdriver` (`Inventory.dinky:444-489`). Found in the
-    # Bathroom, which isn't a scene yet: for now only the "Rotate Valve"
-    # debug scenario gives it (`Boot.zak`).
+    # Real `screwdriver` (`Inventory.dinky:444-489`), found in the
+    # Bathroom.
     #
     # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
     # the Diner and SheriffsOffice radios and the Bathroom's light switch;

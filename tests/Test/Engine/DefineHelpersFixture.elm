@@ -131,8 +131,6 @@ actorHelpersSource =
     let _base_actor = {
         _is_actor = true,
         talk_color = "#ffffff",
-        enter = function(self): return nil end,
-        exit = function(self): return nil end,
         hide_default_layers = function(self):
             Actor.hide_layer(self, "foil_hat")
             Actor.hide_layer(self, "pirate_hat")

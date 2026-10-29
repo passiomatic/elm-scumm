@@ -12,6 +12,11 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ## Issues
 
+## At Nickel News
+
+* Natalie typewriter never animates while she's typing like DeloresDev.
+* Walkboxes seems wrong, starting with Delores on the door click on the floor just after the pile of newspapers make her to cut thru them.
+
 ### Turning an actor mid-animation
 
 **What it is.** In TWP, turning an actor (`Object::setFacing`, `object.cpp:481-489`) plays its current animation again in the new direction: `play` tries the name as it is, then with the direction's suffix (`_front`, `_back`, `_right`, used flipped for left). If neither exists, nothing new is played, so the actor keeps showing the animation it had (`object.cpp:157-187`). A turn between left and right doesn't even replay: it only flips.

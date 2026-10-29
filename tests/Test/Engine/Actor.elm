@@ -195,6 +195,16 @@ suite =
                     talkColorOf "return { }"
                         |> Expect.equal (Ok Color.white)
             ]
+        , describe "walkSpeed (TWP's actorWalkSpeed)" <|
+            [ test "the actor table's walk_speed" <|
+                \_ ->
+                    walkSpeedOf "return define_actor(\"Taylor\", { walk_speed = 57 })"
+                        |> Expect.equal (Ok 57)
+            , test "Motor.defaultWalkSpeed without one" <|
+                \_ ->
+                    walkSpeedOf "return { }"
+                        |> Expect.equal (Ok Motor.defaultWalkSpeed)
+            ]
         , describe "Actor.shut_up()" <|
             [ test "every actor stops talking, queued lines too" <|
                 \_ ->
@@ -1273,7 +1283,7 @@ suite =
                 \_ ->
                     let
                         walking =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
+                            Actor.make 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Motor.update 1.0 |> Tuple.second |> Motor.update 1.0
@@ -1283,7 +1293,7 @@ suite =
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
                     Actor.make 1000 "Taylor"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
+                        |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
                         |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
@@ -1911,6 +1921,14 @@ talkColorOf : String -> Result Problem Color.Color
 talkColorOf source =
     runWithState source
         |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))
+
+
+{-| `Actor.walkSpeed` for an actor whose table the script returns.
+-}
+walkSpeedOf : String -> Result Problem Float
+walkSpeedOf source =
+    runWithState source
+        |> Result.map (\( table, state ) -> Actor.walkSpeed state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))
 
 
 {-| The `lock_facing`/`unlock_facing` effects a script queues, after `let

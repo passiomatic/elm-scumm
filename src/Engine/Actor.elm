@@ -46,6 +46,7 @@ module Engine.Actor exposing
     , toEntity
     , triggersReached
     , visibleLayers
+    , walkSpeed
     , walkTo
     )
 
@@ -527,6 +528,22 @@ talkColor state actor =
 
         _ ->
             Color.white
+
+
+{-| How fast an actor walks, in scene pixels per second: its table's
+`walk_speed`, or `Motor.defaultWalkSpeed` without one. Read when a walk
+starts (`walkTo`'s callers), as `talkColor` is when a line starts; TWP
+sets it with `actorWalkSpeed(actor, x, y)`, DeloresDev keeps one speed
+for every actor.
+-}
+walkSpeed : World game -> Actor -> Float
+walkSpeed state actor =
+    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "walk_speed" table state) of
+        Just (Number speed) ->
+            speed
+
+        _ ->
+            Motor.defaultWalkSpeed
 
 
 {-| Turns fast walking on or off (see the `fastWalk` field). Turned on,
@@ -1196,8 +1213,9 @@ empty for a scene with no walkboxes authored yet --
 degenerates to today's exact pre-pathfinding behavior, a real regression
 risk this rule avoids.
 
-The route then goes to `Engine.Motor.walk`, which plays `"walk"` and,
-at the end, `"stand"`. `sourceSize` is the actor's own rendered costume
+The route then goes to `Engine.Motor.walk`, at `speed` scene pixels per
+second (`walkSpeed`), which plays `"walk"` and, at the end, `"stand"`.
+`sourceSize` is the actor's own rendered costume
 size (pixels), see `anchorOffset`'s own doc -- needed both for the anchor
 point pathfinding itself is queried with, and to convert each returned
 anchor-space waypoint back into `actor.position`-space, which is what a
@@ -1208,8 +1226,8 @@ make: any walk under way stops, and the actor turns to `facing`, if any,
 right away. Otherwise it turns to `facing` once the walk ends.
 
 -}
-walkTo : Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
-walkTo sourceSize regions target facing actor =
+walkTo : Float -> Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
+walkTo speed sourceSize regions target facing actor =
     let
         usableRegions =
             if actor.ignoresWalkboxes then
@@ -1224,7 +1242,7 @@ walkTo sourceSize regions target facing actor =
         toPosition anchorPoint =
             Vector2.sub anchorPoint (anchorOffset sourceSize actor)
     in
-    Motor.walk (List.map toPosition anchorPath) facing actor
+    Motor.walk speed (List.map toPosition anchorPath) facing actor
 
 
 {-| Where an actor whose feet are at `walkerFeet` walks to reach `target`

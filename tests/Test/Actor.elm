@@ -908,7 +908,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) (Just Back)
+                        Actor.make 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
                         Motor.update 1.0 walking
@@ -922,7 +922,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 0 0) (Just Left)
+                        Actor.make 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
 
                     ( arrived, after ) =
                         Motor.update 0.016 walking
@@ -1090,7 +1090,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Motor.walkRoute actor0
                     |> List.length
@@ -1101,7 +1101,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
 
                     finalActor =
                         walkUntilStopped 2000 actor0
@@ -1117,7 +1117,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
                 Motor.walkRoute actor0
                     |> List.length
@@ -1129,7 +1129,7 @@ walkboxPathfindingSuite =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.setIgnoresWalkboxes True
-                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Motor.walkRoute actor0
                     |> Expect.equal [ vec2 90 90 ]
@@ -1160,7 +1160,7 @@ anchorSuite =
             \_ ->
                 let
                     actor =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 64 100) [] (vec2 100 200) Nothing
+                        Actor.make 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
                 in
                 Motor.walkRoute actor
                     |> List.head
@@ -1212,7 +1212,7 @@ queryStateSuite =
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 100 0)
                             |> Actor.setFacingLock (Just Front)
-                            |> Actor.walkTo (vec2 100 0) [] (vec2 0 0) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 100 0) [] (vec2 0 0) Nothing
                 in
                 Expect.all
                     [ \_ -> locked.direction |> Expect.equal Left
@@ -1230,7 +1230,7 @@ queryStateSuite =
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Motor.say Color.white "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
@@ -1363,7 +1363,7 @@ queryStateSuite =
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setDirection Back
 
@@ -1405,7 +1405,7 @@ queryStateSuite =
                     coronerActor =
                         Actor.make 1000 "Coroner"
                             |> Actor.setZakBehavior coronerValue
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
                     actors =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
@@ -1654,7 +1654,7 @@ actorWaitsSuite =
                     walkingHero =
                         Actor.make 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
@@ -1706,7 +1706,7 @@ actorWaitsSuite =
                     walkingHero =
                         Actor.make 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))

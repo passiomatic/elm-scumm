@@ -270,6 +270,40 @@
    "zOrder": 203
   },
   {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 176.0,
+    "y": 100.0
+   },
+   "zOrder": 58,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 176.0,
+    "y": 100.0
+   },
+   "zOrder": 41,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
    "name": "region_1",
    "kind": "Trigger",
    "position": {

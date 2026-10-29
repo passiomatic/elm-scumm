@@ -79,13 +79,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 524,
+    "w": 640,
+    "h": 58
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 86,
+    "w": 640,
+    "h": 58
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room6.png",
   "size": {
    "w": 644,
-   "h": 522
+   "h": 584
   }
  }
 }

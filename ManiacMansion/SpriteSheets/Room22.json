@@ -159,13 +159,33 @@
     "w": 384,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 410,
+    "w": 96,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 233,
+    "y": 0,
+    "w": 96,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 384,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room22.png",
   "size": {
    "w": 1024,
-   "h": 408
+   "h": 428
   }
  }
 }

@@ -139,13 +139,53 @@
     "w": 656,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 513,
+    "w": 219,
+    "h": 107
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 112,
+    "y": 16,
+    "w": 219,
+    "h": 107
+   },
+   "sourceSize": {
+    "w": 656,
+    "h": 200
+   }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 223,
+    "y": 513,
+    "w": 70,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 551,
+    "y": 0,
+    "w": 70,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 656,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room31.png",
   "size": {
    "w": 660,
-   "h": 511
+   "h": 622
   }
  }
 }

@@ -39,13 +39,53 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 2,
+    "y": 245,
+    "w": 134,
+    "h": 49
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 101,
+    "y": 104,
+    "w": 134,
+    "h": 49
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  },
+  "walk_behind_5": {
+   "frame": {
+    "x": 138,
+    "y": 245,
+    "w": 86,
+    "h": 56
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 234,
+    "y": 96,
+    "w": 86,
+    "h": 56
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room52.png",
   "size": {
    "w": 512,
-   "h": 243
+   "h": 303
   }
  }
 }

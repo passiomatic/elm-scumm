@@ -559,13 +559,33 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 380,
+    "w": 36,
+    "h": 26
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 19,
+    "y": 110,
+    "w": 36,
+    "h": 26
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room21.png",
   "size": {
    "w": 1024,
-   "h": 378
+   "h": 408
   }
  }
 }

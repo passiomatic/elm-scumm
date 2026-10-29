@@ -39,13 +39,33 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 230,
+    "w": 36,
+    "h": 34
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 183,
+    "y": 53,
+    "w": 36,
+    "h": 34
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room48.png",
   "size": {
    "w": 512,
-   "h": 228
+   "h": 266
   }
  }
 }

@@ -219,13 +219,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_3": {
+   "frame": {
+    "x": 2,
+    "y": 259,
+    "w": 430,
+    "h": 112
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 105,
+    "y": 32,
+    "w": 430,
+    "h": 112
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room16.png",
   "size": {
    "w": 1024,
-   "h": 257
+   "h": 373
   }
  }
 }

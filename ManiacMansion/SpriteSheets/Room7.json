@@ -139,13 +139,53 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 290,
+    "w": 42,
+    "h": 25
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 16,
+    "y": 119,
+    "w": 42,
+    "h": 25
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 46,
+    "y": 290,
+    "w": 70,
+    "h": 104
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 121,
+    "y": 32,
+    "w": 70,
+    "h": 104
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room7.png",
   "size": {
    "w": 512,
-   "h": 288
+   "h": 396
   }
  }
 }

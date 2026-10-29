@@ -139,13 +139,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 322,
+    "w": 178,
+    "h": 128
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 201,
+    "y": 16,
+    "w": 178,
+    "h": 128
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room34.png",
   "size": {
    "w": 644,
-   "h": 320
+   "h": 452
   }
  }
 }

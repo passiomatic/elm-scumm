@@ -99,13 +99,33 @@
     "w": 960,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 313,
+    "w": 767,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 97,
+    "y": 66,
+    "w": 767,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 960,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room26.png",
   "size": {
    "w": 964,
-   "h": 311
+   "h": 393
   }
  }
 }

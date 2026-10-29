@@ -99,13 +99,33 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 272,
+    "w": 137,
+    "h": 118
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 114,
+    "y": 19,
+    "w": 137,
+    "h": 118
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room23.png",
   "size": {
    "w": 512,
-   "h": 270
+   "h": 392
   }
  }
 }

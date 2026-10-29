@@ -331,6 +331,40 @@
    "useDirection": "Back"
   },
   {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 320.0,
+    "y": 100.0
+   },
+   "zOrder": 107,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 320.0,
+    "y": 100.0
+   },
+   "zOrder": 50,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
    "name": "region_1",
    "kind": "Trigger",
    "position": {

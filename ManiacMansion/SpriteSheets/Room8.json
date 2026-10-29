@@ -179,13 +179,33 @@
     "w": 464,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 327,
+    "w": 328,
+    "h": 59
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 63,
+    "y": 85,
+    "w": 328,
+    "h": 59
+   },
+   "sourceSize": {
+    "w": 464,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room8.png",
   "size": {
    "w": 1024,
-   "h": 325
+   "h": 388
   }
  }
 }

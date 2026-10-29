@@ -28,6 +28,40 @@
      ]
     }
    ]
+  },
+  {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 160.0,
+    "y": 100.0
+   },
+   "zOrder": 48,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_5",
+   "kind": "Prop",
+   "position": {
+    "x": 160.0,
+    "y": 100.0
+   },
+   "zOrder": 50,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_5"
+     ]
+    }
+   ]
   }
  ],
  "size": {

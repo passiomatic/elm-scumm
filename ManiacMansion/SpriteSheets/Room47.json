@@ -79,13 +79,73 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 280,
+    "w": 66,
+    "h": 96
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 114,
+    "y": 62,
+    "w": 66,
+    "h": 96
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 70,
+    "y": 280,
+    "w": 14,
+    "h": 20
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 57,
+    "y": 134,
+    "w": 14,
+    "h": 20
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  },
+  "walk_behind_3": {
+   "frame": {
+    "x": 86,
+    "y": 280,
+    "w": 14,
+    "h": 14
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 57,
+    "y": 120,
+    "w": 14,
+    "h": 14
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room47.png",
   "size": {
    "w": 1024,
-   "h": 278
+   "h": 378
   }
  }
 }

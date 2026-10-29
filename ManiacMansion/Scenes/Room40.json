@@ -116,6 +116,23 @@
      ]
     }
    ]
+  },
+  {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 320.0,
+    "y": 100.0
+   },
+   "zOrder": 93,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
   }
  ],
  "size": {

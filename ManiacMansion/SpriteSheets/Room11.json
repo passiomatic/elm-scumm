@@ -299,13 +299,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 2,
+    "y": 326,
+    "w": 104,
+    "h": 18
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 58,
+    "y": 118,
+    "w": 104,
+    "h": 18
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room11.png",
   "size": {
    "w": 1024,
-   "h": 324
+   "h": 346
   }
  }
 }

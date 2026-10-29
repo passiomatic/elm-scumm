@@ -19,13 +19,33 @@
     "w": 320,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 206,
+    "w": 107,
+    "h": 77
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 66,
+    "w": 107,
+    "h": 77
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room1.png",
   "size": {
    "w": 512,
-   "h": 204
+   "h": 285
   }
  }
 }

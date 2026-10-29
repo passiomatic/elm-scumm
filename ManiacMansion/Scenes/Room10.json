@@ -245,6 +245,40 @@
     "height": 13
    },
    "zOrder": 201
+  },
+  {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 240.0,
+    "y": 100.0
+   },
+   "zOrder": 57,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_3",
+   "kind": "Prop",
+   "position": {
+    "x": 240.0,
+    "y": 100.0
+   },
+   "zOrder": 61,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_3"
+     ]
+    }
+   ]
   }
  ],
  "size": {

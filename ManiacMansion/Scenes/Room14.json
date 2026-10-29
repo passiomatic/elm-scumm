@@ -212,6 +212,23 @@
    "zOrder": 202
   },
   {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 320.0,
+    "y": 100.0
+   },
+   "zOrder": 55,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
    "name": "region_1",
    "kind": "Trigger",
    "position": {

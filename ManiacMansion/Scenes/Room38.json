@@ -7,7 +7,25 @@
  "pixelScale": 4,
  "ambientLight": "#ffffffff",
  "layers": [],
- "objects": [],
+ "objects": [
+  {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 280.0,
+    "y": 100.0
+   },
+   "zOrder": 32,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
+  }
+ ],
  "size": {
   "x": 560,
   "y": 200

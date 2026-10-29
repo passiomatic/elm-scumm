@@ -261,6 +261,23 @@
     "y": 39.0
    },
    "useDirection": "Front"
+  },
+  {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 480.0,
+    "y": 100.0
+   },
+   "zOrder": 59,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
   }
  ],
  "size": {

@@ -96,6 +96,14 @@ Each AGS character has a walk speed, and here each actor has a `walk_speed`, in 
 
 A character's state from the global script's flags is its own field, as a thing's is: the Green Tentacle's hunger and thirst (flags 89 and 90) are `GreenTentacle.appetite`, `.foods_eaten` and `.at_home`. His handlers (`character12_a`/`_b`) are his verbs, and where the kid stands to talk to him or give him something is a `Spot` in the scene JSON (`Room12.green_tentacle_spot`), copied with `Actor.set_use_position`.
 
+### Walk-behinds: foreground props cut from the background
+
+AGS draws parts of a room's background in front of characters through walk-behind areas: a mask over the background, each area with a baseline, and a character (or object) whose baseline is above an area's, further back in the room, is drawn behind its pixels. 38 of the 53 rooms have them: Room1's fence, Room12's pillars, Room8's piano. The decoder used to read the mask and the baselines and drop them, so nothing in a background ever covered a character.
+
+**Decision: each walk-behind area is a `Prop`, no engine change.** `decode_room_crm.py` cuts the background's pixels under each area into a frame the size of the room (trimmed to the area's box) and adds a `Prop` named `walk_behind_N` with the zOrder of an object whose baseline is the area's (`scene height − baseline`). The engine already sorts objects and characters by that rule, so a walk-behind covers exactly the characters AGS's would. An area whose baseline is below 1 hides nothing and is skipped. Scenes don't need to name them.
+
+What AGS changes at runtime isn't ported, and none of it is in a ported room: `SetWalkBehindBase` (Room47), and objects or characters ignoring walk-behinds (Room21, Room34). Room2's two objects raised to baseline 150 already sort in front of its walk-behinds.
+
 ### Verb UI: adapt Maniac to this engine, not the other way around
 
 Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus a sentence line built from templates in the string pool (`"Walk to %s"`, `"Look at %s"`, …), the same family of interface TWP itself uses. This engine instead follows DeloresDev's own, different model: no on-screen verb list, a floating verb near the cursor and floating sentence text, already fully built (`design/Verb System.md`).

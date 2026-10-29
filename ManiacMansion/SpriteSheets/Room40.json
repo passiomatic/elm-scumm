@@ -339,13 +339,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 466,
+    "w": 112,
+    "h": 77
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 458,
+    "y": 33,
+    "w": 112,
+    "h": 77
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room40.png",
   "size": {
    "w": 1024,
-   "h": 464
+   "h": 545
   }
  }
 }

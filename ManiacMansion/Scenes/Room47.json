@@ -32,6 +32,57 @@
      ]
     }
    ]
+  },
+  {
+   "name": "walk_behind_1",
+   "kind": "Prop",
+   "position": {
+    "x": 160.0,
+    "y": 100.0
+   },
+   "zOrder": 44,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_1"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_2",
+   "kind": "Prop",
+   "position": {
+    "x": 160.0,
+    "y": 100.0
+   },
+   "zOrder": 48,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_behind_3",
+   "kind": "Prop",
+   "position": {
+    "x": 160.0,
+    "y": 100.0
+   },
+   "zOrder": 193,
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "walk_behind_3"
+     ]
+    }
+   ]
   }
  ],
  "size": {

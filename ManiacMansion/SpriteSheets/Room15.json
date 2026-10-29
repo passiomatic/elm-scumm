@@ -79,13 +79,33 @@
     "w": 368,
     "h": 200
    }
+  },
+  "walk_behind_1": {
+   "frame": {
+    "x": 2,
+    "y": 300,
+    "w": 63,
+    "h": 16
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 63,
+    "h": 16
+   },
+   "sourceSize": {
+    "w": 368,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room15.png",
   "size": {
    "w": 512,
-   "h": 298
+   "h": 318
   }
  }
 }

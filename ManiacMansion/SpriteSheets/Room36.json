@@ -79,13 +79,33 @@
     "w": 960,
     "h": 200
    }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 2,
+    "y": 240,
+    "w": 844,
+    "h": 88
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 43,
+    "y": 40,
+    "w": 844,
+    "h": 88
+   },
+   "sourceSize": {
+    "w": 960,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room36.png",
   "size": {
    "w": 964,
-   "h": 238
+   "h": 330
   }
  }
 }

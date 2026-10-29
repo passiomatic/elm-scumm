@@ -59,13 +59,33 @@
     "w": 640,
     "h": 200
    }
+  },
+  "walk_behind_2": {
+   "frame": {
+    "x": 2,
+    "y": 315,
+    "w": 276,
+    "h": 94
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 189,
+    "y": 57,
+    "w": 276,
+    "h": 94
+   },
+   "sourceSize": {
+    "w": 640,
+    "h": 200
+   }
   }
  },
  "meta": {
   "image": "Room14.png",
   "size": {
    "w": 644,
-   "h": 313
+   "h": 411
   }
  }
 }

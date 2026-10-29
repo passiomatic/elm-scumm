@@ -63,6 +63,19 @@ let define_all_actors = function():
         foods_eaten = 0,
         # Flag 89 being 3: he's gone to his room.
         at_home = false,
+        # MMD's own default on him, as on everything: Walk to.
+        default_verb = "verb_walk_to",
+
+        # Walk to on him: he has no handler, so MMD's click walks the kid
+        # to the clicked point (`ProcessClick` in walk mode), into him and,
+        # in Room12, across region3, which sends the kid back. Here the kid
+        # has walked to his use position first (Room12's talk spot, beside
+        # him), and walks on to him from there.
+        verb_walk_to = function(self):
+            let kid = Actor.current()
+            Actor.walk_to(kid, point(Actor.position(self).x, Actor.position(kid).y))
+            return nil
+        end,
 
         # Real `character12_b`, from beside him (Room12's
         # `green_tentacle_spot`). Full, he says nothing in the hall.

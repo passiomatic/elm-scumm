@@ -24,9 +24,9 @@ baseFolder =
 
 sources : List ( String, String )
 sources =
-    [ ( "Actors.zak", "ManiacMansion/Actors.zak" )
+    [ ( "ActorHelpers.zak", "ManiacMansion/ActorHelpers.zak" )
+    , ( "Actors.zak", "ManiacMansion/Actors.zak" )
     , ( "Boot.zak", "ManiacMansion/Boot.zak" )
-    , ( "Hunting.zak", "ManiacMansion/Hunting.zak" )
     , ( "Items.zak", "ManiacMansion/Items.zak" )
     , ( "Lighting.zak", "ManiacMansion/Lighting.zak" )
     , ( "Scenes/Room1.zak", "ManiacMansion/Scenes/Room1.zak" )

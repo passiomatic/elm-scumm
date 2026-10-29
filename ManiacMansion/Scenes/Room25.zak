@@ -4,7 +4,7 @@
 #  export/Scripts/Room25.ags.txt`.
 #
 #  Ported: the music and the alarm ambience; Nurse Edna at the open fridge until she's
-#  hunted once, and her hunt (Hunting.zak); the door back to the main hall
+#  hunted once, and her hunt (ActorHelpers.zak); the door back to the main hall
 #  and the door to the dining room (Room26); the fridge and what's in it,
 #  which can go back in; the microwave, empty; the stove; the faucet and
 #  its running water; the chainsaw and the flashlight; the knives, the
@@ -193,6 +193,7 @@ let define_room25 = function():
             name = "refrigerator",
             default_verb = "verb_open",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "There's red stuff oozing out of it.")
                 return nil
             end,
@@ -236,12 +237,14 @@ let define_room25 = function():
             initial_state = "on"
         }),
 
-        # Real objects 7-11, in the fridge.
+        # Real objects 7-11, in the fridge. Looking at one walks to the
+        # fridge's middle, AGS's (490,136); picking one up, to its own spot.
         cheese = define_object("cheese", {
             name = "cheese",
             initial_state = "on",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "It's quite moldy.")
                 return nil
             end,
@@ -255,6 +258,7 @@ let define_room25 = function():
             initial_state = "on",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "I doubt these would last long.")
                 return nil
             end,
@@ -268,6 +272,7 @@ let define_room25 = function():
             initial_state = "on",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "It's very dirty.")
                 return nil
             end,
@@ -281,6 +286,7 @@ let define_room25 = function():
             initial_state = "on",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "'12 fluid ounces (354 ml)'")
                 return nil
             end,
@@ -294,6 +300,7 @@ let define_room25 = function():
             initial_state = "on",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "What a mess!")
                 return nil
             end,
@@ -309,6 +316,7 @@ let define_room25 = function():
             name = "microwave oven",
             default_verb = "verb_open",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "These things are powerful.")
                 return nil
             end,
@@ -354,6 +362,7 @@ let define_room25 = function():
         stove = define_object("stove", {
             name = "stove",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "I don't think it's been used for awhile.")
                 return nil
             end,
@@ -416,6 +425,7 @@ let define_room25 = function():
             name = "chainsaw",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Heh, heh, heh.")
                 return nil
             end,
@@ -432,6 +442,7 @@ let define_room25 = function():
             name = "flashlight",
             taken = false,
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It needs batteries.")
                 return nil
             end,
@@ -447,6 +458,7 @@ let define_room25 = function():
         very_dull_knives = define_object("very_dull_knives", {
             name = "very dull knives",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "They're very dull.")
                 return nil
             end,
@@ -460,6 +472,7 @@ let define_room25 = function():
         blood = define_object("blood", {
             name = "blood",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Yuck!")
                 return nil
             end

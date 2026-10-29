@@ -42,7 +42,7 @@ DeloresDev has 57 verbs; MMD has ten, the ones its global script's `TranslateAct
 
 - the pop-up lists its verbs in MMD's own numbering (0 Walk to … 9 Pull);
 - the two-object verbs are owned by their target, as AGS runs the target's handler: "Use $NOUN2$ with $NOUN1$", "Give $NOUN2$ to $NOUN1$";
-- Look at doesn't walk (`verb_no_walk_to`): MMD's room scripts never move the kid to look;
+- the engine doesn't walk for Look at (`verb_no_walk_to`): in MMD each room script decides. Most walk the kid to the object's walk-to point first (the global script's `any_click_walk_look`, `WalkedToLookedAt`, `MovedTo`), and those handlers call `walk_to_object` (`ManiacMansion/ActorHelpers.zak`); a few, like Room24's wires, answer where the kid stands;
 - no verb reaches: MMD's kids have no reach animations;
 - the default verb is Talk to on a character, Look at otherwise (`CheckDefaultAction`); an AGS name's suffix (`light>u`) gives an object its own `default_verb` when its room is ported.
 
@@ -90,7 +90,7 @@ A trigger isn't used to change scene: `Scene.enter_from` doesn't end the walk th
 
 Characters are defined in `ManiacMansion/Actors.zak` (`define_all_actors`), as Delores's, from AGS's character records (`parse_ac2game.py`): name, costume, and talk color. AGS colors below 32 in a hi-color game are its standard palette, the 16 EGA colors first (Dave's 9 is `#5555ffff`, Edna's 7 `#aaaaaaff`).
 
-The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`ManiacMansion/Hunting.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
+The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`ManiacMansion/ActorHelpers.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
 
 ### Verb UI: adapt Maniac to this engine, not the other way around
 

@@ -94,7 +94,7 @@ let define_room7 = function():
             name = "bowl of wax fruit",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a bowl of wax fruit.")
                 return nil
             end,
@@ -107,7 +107,7 @@ let define_room7 = function():
             name = "paint brush",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's an old paint brush.")
                 return nil
             end,
@@ -120,7 +120,7 @@ let define_room7 = function():
             name = "paint remover",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a large can of paint remover.")
                 return nil
             end,
@@ -131,7 +131,8 @@ let define_room7 = function():
         }),
 
         # Real hotspot2: no look line of its own (AGS's standard
-        # response). Stripped, it shows the bare canvas, object4.
+        # response, which AGS gives after walking there; here, where the
+        # kid stands). Stripped, it shows the bare canvas, object4.
         unfinished_painting = define_object("unfinished_painting", {
             name = "unfinished painting",
             stripped = false,
@@ -155,7 +156,7 @@ let define_room7 = function():
             name = "sketch",
             stripped = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It sure is spooky.")
                 return nil
             end,
@@ -189,7 +190,7 @@ let define_room7 = function():
         dried_purple_slime = define_object("dried_purple_slime", {
             name = "dried purple slime",
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "I'M not going to touch that slime!")
                 return nil
             end,

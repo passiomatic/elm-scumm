@@ -39,7 +39,7 @@ let define_all_actors = function():
         talk_color = "#aaaaaaff",
         default_costume = "NurseEdna",
         # Real `HunterSucceeded`'s line for her, before the dungeon
-        # (Hunting.zak).
+        # (ActorHelpers.zak).
         catch_line = "I got you!"
     })
     return nil

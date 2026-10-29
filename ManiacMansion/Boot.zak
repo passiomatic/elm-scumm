@@ -80,10 +80,10 @@ let alarm_ambience = function():
     return nil
 end
 
-# The characters (`define_all_actors`) and the hunt some of them start
-# (`start_hunting`).
+# The characters (`define_all_actors`), and Maniac's own actor helpers:
+# walking to an object (`walk_to_object`) and hunting (`start_hunting`).
 include("Actors.zak")
-include("Hunting.zak")
+include("ActorHelpers.zak")
 
 # Whether a room lit by its own switches goes dark while they're off
 # (Lighting.zak): `false` keeps every room lit, to compare.

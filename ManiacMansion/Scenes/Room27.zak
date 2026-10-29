@@ -134,6 +134,7 @@ let define_room27 = function():
                 return nil
             end,
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a bottle of film developer.")
                 return nil
             end,
@@ -154,7 +155,7 @@ let define_room27 = function():
             name = "tentacle chow",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "I love the cute commercials for this.")
                 return nil
             end,
@@ -167,7 +168,7 @@ let define_room27 = function():
             name = "canned goods",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "God knows how old these are.")
                 return nil
             end,
@@ -180,7 +181,7 @@ let define_room27 = function():
             name = "fruit drinks",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It comes in grape, orange, and lime flavors.")
                 return nil
             end,
@@ -193,7 +194,7 @@ let define_room27 = function():
             name = "glass jar",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "A jar is always useful.")
                 return nil
             end,
@@ -228,7 +229,7 @@ let define_room27 = function():
         }),
 
         # Real hotspot4: welded into the floor; once the developer has
-        # spilled, broken glass.
+        # spilled, broken glass. As in AGS, looking at it doesn't walk.
         grate = define_object("grate", {
             name = "grate",
             verb_walk_to = function(self):

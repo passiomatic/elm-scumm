@@ -1,5 +1,16 @@
 # ----------------------------------------------------------------------------
 #
+#  Maniac's own actor helpers, beside Shared/ActorHelpers.zak: the kid
+#  walking to an object before a verb, and hunting.
+#
+#  Walking to an object: MMD's room scripts, not its verbs, walk the kid
+#  before Look at. Most of their handlers do (the global script's
+#  `any_click_walk_look`, `WalkedToLookedAt`, `MovedTo`, or `MovePlayer`
+#  then a line); a few say their line where the kid stands, and a click
+#  their script leaves to `Unhandled ()` doesn't walk either. So the
+#  engine never walks for Look at (`verb_no_walk_to`, Verbs.zak), and a
+#  handler that walks calls `walk_to_object` first.
+#
 #  Hunting: a character chasing the kid through the room, the global
 #  script's `StartHunting`, `DoHunting`, `IsHunting`, `StopHunting` and
 #  `HunterSucceeded`. Nurse Edna hunts in the kitchen (Room25); Weird Ed
@@ -25,6 +36,24 @@
 #  (`StartCountdown`) instead of the dungeon.
 #
 # ----------------------------------------------------------------------------
+
+# `any_click_move`'s `Wait (5)` once the kid has turned: five cycles at
+# AGS's 40 a second.
+const WALK_TO_OBJECT_PAUSE = 0.125
+
+# Real `any_click_move (x, y, dir)`, to `object`'s walk-to point and
+# direction: the kid walks there, turns and pauses, and the handler goes
+# on. A click elsewhere on the way stops the handler, as `MovePlayer`
+# then returns 0 and nothing is said.
+let walk_to_object = function(object):
+    let kid = Actor.current()
+    let use = Actor.use_position(object)
+    Actor.walk_to(kid, point(use.x, use.y))
+    Thread.wait_while_walking(kid)
+    Actor.face(kid, use.direction)
+    Thread.wait_for(WALK_TO_OBJECT_PAUSE)
+    return nil
+end
 
 # `DoHunting`'s catch distance, squared.
 const HUNT_REACH_SQUARED = 500

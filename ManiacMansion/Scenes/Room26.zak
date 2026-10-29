@@ -92,7 +92,7 @@ let define_room26 = function():
             name = "old rotting turkey",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "I wouldn't be surprised...", "...if this was leftover from Thanksgiving dinner.")
                 return nil
             end,
@@ -107,7 +107,7 @@ let define_room26 = function():
             name = "week old roast",
             taken = false,
             verb_look_at = function(self):
-                Thread.wait_for(0.125)
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Ewww.")
                 return nil
             end,

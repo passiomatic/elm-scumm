@@ -124,6 +124,7 @@ let define_room5 = function():
             name = "phone",
             default_verb = "verb_use",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's covered in dust.")
                 return nil
             end,
@@ -157,6 +158,7 @@ let define_room5 = function():
         loose_panel = define_object("loose_panel", {
             name = "loose panel",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It appears to be loose.")
                 return nil
             end,
@@ -215,6 +217,7 @@ let define_room5 = function():
         chuck_the_plant = define_object("chuck_the_plant", {
             name = "Chuck the plant",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "This looks like the beginning of a beautiful friendship.")
                 return nil
             end
@@ -224,6 +227,7 @@ let define_room5 = function():
         sign = define_object("sign", {
             name = "sign",
             verb_look_at = function(self):
+                walk_to_object(self)
                 if is_lit(Room5):
                     Actor.say_line(Actor.current(), "'Staircase out of order.'")
                 else:
@@ -237,6 +241,7 @@ let define_room5 = function():
         chair = define_object("chair", {
             name = "chair",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Cozy.")
                 return nil
             end
@@ -247,6 +252,7 @@ let define_room5 = function():
         staircase = define_object("staircase", {
             name = "staircase",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Looks dangerous.")
                 return nil
             end,

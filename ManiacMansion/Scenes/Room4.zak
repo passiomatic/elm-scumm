@@ -181,6 +181,7 @@ let define_room4 = function():
         old_fashion_radio = define_object("old_fashion_radio", {
             name = "old fashion radio",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It sure is old.")
                 return nil
             end,
@@ -206,6 +207,7 @@ let define_room4 = function():
             name = "radio tube",
             initial_state = "on",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "This looks pretty technical.")
                 return nil
             end,
@@ -247,6 +249,7 @@ let define_room4 = function():
             initial_state = "on",
             default_verb = "verb_use",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Nice! Looks like it can only play tapes, though.")
                 return nil
             end,
@@ -336,6 +339,7 @@ let define_room4 = function():
         glass_chandelier = define_object("glass_chandelier", {
             name = "glass chandelier",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It looks expensive.")
                 return nil
             end
@@ -345,6 +349,7 @@ let define_room4 = function():
         key = define_object("key", {
             name = "key",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "I can't reach it.")
                 return nil
             end,
@@ -392,6 +397,7 @@ let define_room4 = function():
                 return nil
             end,
             verb_look_at = function(self):
+                walk_to_object(self)
                 Room4.look_out(Room4)
                 return nil
             end
@@ -402,6 +408,7 @@ let define_room4 = function():
                 return nil
             end,
             verb_look_at = function(self):
+                walk_to_object(self)
                 Room4.look_out(Room4)
                 return nil
             end
@@ -420,6 +427,7 @@ let define_room4 = function():
         couch = define_object("couch", {
             name = "couch",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Cozy.")
                 return nil
             end
@@ -429,6 +437,7 @@ let define_room4 = function():
         picture = define_object("picture", {
             name = "picture",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "That's castle Brunwald.")
                 return nil
             end

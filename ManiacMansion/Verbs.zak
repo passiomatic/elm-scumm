@@ -39,8 +39,9 @@ const master_verb_names = {
 # Verbs that walk but skip the distance check: none (Look at doesn't walk).
 const verb_not_close = []
 
-# Verbs run from where the kid stands: Look at, as in MMD, whose room
-# scripts never walk the kid anywhere to look.
+# Verbs the engine runs from where the kid stands: Look at, since in MMD
+# each room script decides whether the kid walks there first, and most
+# do. Those handlers call `walk_to_object` (ActorHelpers.zak).
 const verb_no_walk_to = ["verb_look_at"]
 
 # Every verb: MMD's kids have no reach animations.

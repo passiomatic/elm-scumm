@@ -19,8 +19,8 @@
 #      29), which set off events elsewhere in the mansion.
 #    - Dave's demo tour (flag 19, room_a and room_b).
 #    - Every click here first lets go of the gargoyle (each handler
-#      starts with `region1_a ()`), even Look at, which doesn't walk here.
-#      Only walking away does.
+#      starts with `region1_a ()`). Here only walking off its spot does,
+#      as most clicks do, Look at included.
 #
 #  As Room2, `update_objects` shows and hides the objects from the
 #  scene's fields on entering and after each change (room_a's
@@ -178,6 +178,7 @@ let define_room3 = function():
         gargoyle_1 = define_object("gargoyle_1", {
             name = "gargoyle",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "Hmm. It seems loose.")
                 return nil
             end,
@@ -205,6 +206,7 @@ let define_room3 = function():
         gargoyle_2 = define_object("gargoyle_2", {
             name = "gargoyle",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It is spooky-looking.")
                 return nil
             end
@@ -215,6 +217,7 @@ let define_room3 = function():
         grandfather_clock = define_object("grandfather_clock", {
             name = "grandfather clock",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's the correct time.")
                 return nil
             end
@@ -224,6 +227,7 @@ let define_room3 = function():
         vase_1 = define_object("vase_1", {
             name = "vase",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "The plants look unhealthy.")
                 return nil
             end
@@ -231,6 +235,7 @@ let define_room3 = function():
         vase_2 = define_object("vase_2", {
             name = "vase",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "The plants look unhealthy.")
                 return nil
             end

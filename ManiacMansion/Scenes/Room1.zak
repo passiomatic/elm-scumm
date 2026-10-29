@@ -34,6 +34,7 @@ let define_room1 = function():
         sign = define_object("sign", {
             name = "sign",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "WARNING!!", "Trespassers will be...", "...horribly mutilated.")
                 return nil
             end

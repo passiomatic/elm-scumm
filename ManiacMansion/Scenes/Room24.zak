@@ -104,7 +104,8 @@ let define_room24 = function():
         # region -- merged into one object here, as everywhere in this
         # port). Broken, the wires are part of the background and the
         # object shows nothing; fixed, it shows object1's sprite (its
-        # `on` state, AGS's `ObjectOn (1)`).
+        # `on` state, AGS's `ObjectOn (1)`). As in AGS, looking at them
+        # doesn't walk, unlike most Look at's (`walk_to_object`).
         wires = define_object("wires", {
             name = "wires",
             verb_look_at = function(self):
@@ -154,7 +155,7 @@ let define_room24 = function():
 
         # Real object2/hotspot4, merged the same way as `wires`. AGS
         # routes A_OPEN and A_PICK_UP to the identical response, so both
-        # verbs share one function here too.
+        # verbs share one function here too. Looking doesn't walk either.
         boarded_up_window = define_object("boarded_up_window", {
             name = "boarded up window",
             verb_look_at = function(self):

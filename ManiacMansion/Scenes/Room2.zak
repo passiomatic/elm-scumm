@@ -81,6 +81,7 @@ let define_room2 = function():
         door_mat_2 = define_object("door_mat_2", {
             name = "door mat",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says 'Go Away!'")
                 return nil
             end,
@@ -101,6 +102,7 @@ let define_room2 = function():
             name = "door mat",
             initial_state = "on",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says 'Go Away!'")
                 return nil
             end,
@@ -122,6 +124,7 @@ let define_room2 = function():
             name = "key",
             initial_state = "on",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It looks like an ordinary house key.")
                 return nil
             end,
@@ -184,6 +187,7 @@ let define_room2 = function():
             name = "doorbell",
             default_verb = "verb_push",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says, 'This is the home of Dr. Fred,", "Nurse Edna, Weird Ed, Dead Cousin Ted,", "Green Tentacle and Purple Tentacle.'")
                 return nil
             end,
@@ -201,6 +205,7 @@ let define_room2 = function():
         bushes_1 = define_object("bushes_1", {
             name = "bushes",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a patch of bushes.")
                 return nil
             end
@@ -211,6 +216,7 @@ let define_room2 = function():
         bushes_2 = define_object("bushes_2", {
             name = "bushes",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a patch of bushes.")
                 return nil
             end,
@@ -233,6 +239,7 @@ let define_room2 = function():
             initial_state = "on",
             default_verb = "verb_open",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's welded shut.")
                 return nil
             end,
@@ -264,6 +271,7 @@ let define_room2 = function():
             initial_state = "on",
             default_verb = "verb_close",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It leads under the house.")
                 return nil
             end,
@@ -280,6 +288,7 @@ let define_room2 = function():
         address_sign = define_object("address_sign", {
             name = "address sign",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), String.format("%d Cemetery Lane", [Random.number(1000, 9999)]))
                 return nil
             end
@@ -292,6 +301,7 @@ let define_room2 = function():
             name = "mailbox",
             default_verb = "verb_open",
             verb_look_at = function(self):
+                walk_to_object(self)
                 if Actor.state(self) != OPEN:
                     Actor.say_line(Actor.current(), "It's rather old.")
                 else:
@@ -321,6 +331,7 @@ let define_room2 = function():
             name = "flag",
             default_verb = "verb_use",
             verb_look_at = function(self):
+                walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a mailbox flag.")
                 return nil
             end,

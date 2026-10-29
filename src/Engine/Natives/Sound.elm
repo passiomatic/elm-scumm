@@ -1,18 +1,19 @@
 module Engine.Natives.Sound exposing (natives)
 
 {-| The `Sound` namespace, as TWP's `soundlib.cpp`: playing, stopping and
-asking about sounds, on what the game plays (`Game.sounds`), from its
-table (`Game.soundTable`). See `design/Sounds.md`.
+asking about sounds, on what the game plays (`Game.sounds`), from the
+sounds it has (`Game.soundLengths`). See `design/Sounds.md`.
 
-A sound starts at the frame's time (`Game.lastFrameTime`). Without a
-table, nothing plays and nothing is warned about: the game already said
-it has none when it loaded.
+A sound is the path of its MP3 under the game's `Sounds/`
+(`"objects/doors/door_open.mp3"`). It starts at the frame's time
+(`Game.lastFrameTime`).
 
 -}
 
+import Dict
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
-import Engine.Sound as Sound exposing (Handle)
+import Engine.Sound as Sound
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -21,84 +22,160 @@ natives =
     [ ( "Sound"
       , Zak.nativeTable
             [ ( "define", Zak.nativeFunction define )
-            , ( "play", Zak.nativeFunction (play False) )
-            , ( "play_global", Zak.nativeFunction (play True) )
-            , ( "play_at", Zak.nativeFunction playAt )
-            , ( "stop", Zak.nativeFunction (onHandle (\handle game -> Sound.stop handle game.sounds)) )
-            , ( "finish", Zak.nativeFunction (onHandle (\handle game -> Sound.finish handle game.lastFrameTime game.sounds)) )
+            , ( "play", Zak.nativeFunction (playAs { group = Sound.Effects, loop = False, global = False, atActor = False }) )
+            , ( "loop", Zak.nativeFunction (playAs { group = Sound.Effects, loop = True, global = False, atActor = False }) )
+            , ( "play_at", Zak.nativeFunction (playAs { group = Sound.Effects, loop = False, global = False, atActor = True }) )
+            , ( "loop_at", Zak.nativeFunction (playAs { group = Sound.Effects, loop = True, global = False, atActor = True }) )
+            , ( "play_music", Zak.nativeFunction (playAs { group = Sound.Music, loop = False, global = True, atActor = False }) )
+            , ( "loop_music", Zak.nativeFunction (playAs { group = Sound.Music, loop = True, global = True, atActor = False }) )
+            , ( "loop_global", Zak.nativeFunction (playAs { group = Sound.Effects, loop = True, global = True, atActor = False }) )
+            , ( "stop", Zak.nativeFunction stop )
             , ( "is_playing", Zak.nativeFunction isPlaying )
             ]
       )
     ]
 
 
-{-| `Sound.define(path)` (DeloresDev's `defineSound`): the path itself,
-after a warning if the table doesn't have it. Only a warning, like
+{-| `Sound.define(path)` (TWP's `defineSound`): the path itself, after a
+warning if the game has no such sound. Only a warning, like
 `_check_verbs`: a mistyped sound is silent, it doesn't stop the boot.
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =
     case args of
         [ String path ] ->
-            case (Zak.game world).soundTable of
-                Just table ->
-                    if Sound.event path table == Nothing then
-                        Ok ( String path, Zak.log LogWarning ("Unknown sound event: " ++ path) world )
+            if Dict.member path (Zak.game world).soundLengths then
+                Ok ( String path, world )
 
-                    else
-                        Ok ( String path, world )
-
-                Nothing ->
-                    Ok ( String path, world )
+            else
+                Ok ( String path, Zak.log LogWarning ("Unknown sound: " ++ path) world )
 
         [ other ] ->
-            Err (TypeError { expected = "a sound event path", got = other })
+            Err (TypeError { expected = "a sound's path", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Sound.play(id)` and `Sound.play_global(id)` (DeloresDev's
-`playSound(id[, GLOBAL])`): a local sound stops when the scene is left.
--}
-play : Bool -> List Value -> World Game -> Result Problem ( Value, World Game )
-play global args world =
-    case args of
-        [ String path ] ->
-            Ok (start path global Nothing world)
+{-| How each `Sound` native plays its sound, as TWP's own (`soundlib.cpp`):
 
-        [ other ] ->
+  - `Sound.play(id)` and `Sound.loop(id[, fade_in])`, an effect
+    (`playSound`, `loopSound`);
+  - `Sound.play_at(id, actor)` and `Sound.loop_at(id, actor[, fade_in])`,
+    an effect whose volume follows the actor's distance from the camera
+    (`playObjectSound`, `loopObjectSound`). The actor must be one the
+    game has;
+  - `Sound.play_music(id)` and `Sound.loop_music(id[, fade_in])`, music
+    (`playMusic`, `loopMusic`);
+  - `Sound.loop_global(id[, fade_in])`, an effect that carries on across
+    scenes, as DeloresDev's `playSound(id, GLOBAL)`: the ambience.
+
+A loop plays its whole file over and over, faded in over `fade_in`
+seconds if given (TWP's `fadeInTime`). Music and `loop_global` survive
+leaving the scene; every other sound stops then.
+
+-}
+type alias Way =
+    { group : Sound.Group
+    , loop : Bool
+    , global : Bool
+    , atActor : Bool
+    }
+
+
+playAs : Way -> List Value -> World Game -> Result Problem ( Value, World Game )
+playAs way args world =
+    case args of
+        (String path) :: rest ->
+            actorArg way world rest
+                |> Result.andThen
+                    (\( attachedTo, afterActor ) ->
+                        fadeInArg way afterActor
+                            |> Result.map
+                                (\fadeIn ->
+                                    start
+                                        { sound = path
+                                        , group = way.group
+                                        , loop = way.loop
+                                        , fadeIn = fadeIn
+                                        , global = way.global
+                                        , attachedTo = attachedTo
+                                        }
+                                        world
+                                )
+                    )
+                |> Result.mapError (wrongCount way args)
+
+        other :: _ ->
             Err (TypeError { expected = "a sound (from Sounds)", got = other })
 
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
+        [] ->
+            Err (wrongCount way args (WrongArgCount { expected = 0, got = 0 }))
 
 
-{-| `Sound.play_at(id, actor)` (DeloresDev's `playSoundAt`): a local
-sound whose volume follows the actor's distance from the camera, if the
-event is positional. The actor must be one the game has.
+{-| The actor a sound plays at, when the native takes one, and the
+arguments after it.
 -}
-playAt : List Value -> World Game -> Result Problem ( Value, World Game )
-playAt args world =
-    case args of
-        [ String path, actorValue ] ->
+actorArg : Way -> World Game -> List Value -> Result Problem ( Maybe Int, List Value )
+actorArg way world args =
+    case ( way.atActor, args ) of
+        ( True, actorValue :: rest ) ->
             Shared.gameActor world actorValue
-                |> Result.map (\actor -> start path False (Just actor.id) world)
+                |> Result.map (\actor -> ( Just actor.id, rest ))
 
-        [ other, _ ] ->
-            Err (TypeError { expected = "a sound (from Sounds)", got = other })
+        ( True, [] ) ->
+            Err (WrongArgCount { expected = 0, got = 0 })
+
+        ( False, _ ) ->
+            Ok ( Nothing, args )
+
+
+{-| A loop's fade-in in seconds, if given: 0 for none.
+-}
+fadeInArg : Way -> List Value -> Result Problem Float
+fadeInArg way args =
+    case ( way.loop, args ) of
+        ( _, [] ) ->
+            Ok 0
+
+        ( True, [ Number seconds ] ) ->
+            Ok seconds
+
+        ( True, [ other ] ) ->
+            Err (TypeError { expected = "a fade-in time in seconds", got = other })
 
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 0, got = 0 })
 
 
-{-| Starts `path` under the next handle, and gives the handle back. One
-that can't start (an unknown event, no table) is logged, unless there's
-no table, and its handle isn't playing, so a script waiting on it doesn't
-wait forever.
+{-| A wrong argument count, with the most arguments the native takes;
+any other problem as it is.
 -}
-start : String -> Bool -> Maybe Int -> World Game -> ( Value, World Game )
-start path global attachedTo world =
+wrongCount : Way -> List Value -> Problem -> Problem
+wrongCount way args problem =
+    case problem of
+        WrongArgCount _ ->
+            WrongArgCount { expected = 1 + boolCount way.atActor + boolCount way.loop, got = List.length args }
+
+        _ ->
+            problem
+
+
+boolCount : Bool -> Int
+boolCount bool =
+    if bool then
+        1
+
+    else
+        0
+
+
+{-| Starts `how.sound` under the next handle, and gives the handle back.
+One that can't start (a sound the game doesn't have) is logged, and its
+handle isn't playing, so a script waiting on it doesn't wait forever.
+-}
+start : { sound : String, group : Sound.Group, loop : Bool, fadeIn : Float, global : Bool, attachedTo : Maybe Int } -> World Game -> ( Value, World Game )
+start how world =
     let
         game =
             Zak.game world
@@ -107,40 +184,40 @@ start path global attachedTo world =
             Sound.nextHandle game.sounds
 
         request =
-            { handle = handle, event = path, global = global, attachedTo = attachedTo }
+            { handle = handle
+            , sound = how.sound
+            , group = how.group
+            , loop = how.loop
+            , fadeIn = how.fadeIn
+            , global = how.global
+            , attachedTo = how.attachedTo
+            }
 
         withSounds sounds =
             Zak.updateGame (\g -> { g | sounds = sounds }) world
     in
     ( Number (toFloat handle)
-    , case game.soundTable of
-        Just table ->
-            case Sound.play table request game.lastFrameTime counted of
-                Ok sounds ->
-                    withSounds sounds
+    , case Sound.play game.soundLengths request game.lastFrameTime counted of
+        Ok sounds ->
+            withSounds sounds
 
-                Err message ->
-                    withSounds counted |> Zak.log LogWarning message
-
-        Nothing ->
-            withSounds counted
+        Err message ->
+            withSounds counted |> Zak.log LogWarning message
     )
 
 
-{-| `Sound.stop(handle)` (DeloresDev's `stopSound`) and
-`Sound.finish(handle)` (DeloresDev's `soundParam(uid, "done", YES)`, a
-loop playing out its current pass and its tail): one handle, what plays
-changed by `f`. A `nil` or ended handle is ignored, and the native gives
-back `nil`, so `sid = Sound.stop(sid)` clears a handle.
+{-| `Sound.stop(handle)` (DeloresDev's `stopSound`). A `nil` or ended
+handle is ignored, and the native gives back `nil`, so
+`sid = Sound.stop(sid)` clears a handle.
 -}
-onHandle : (Handle -> Game -> Sound.Sounds) -> List Value -> World Game -> Result Problem ( Value, World Game )
-onHandle f args world =
+stop : List Value -> World Game -> Result Problem ( Value, World Game )
+stop args world =
     case args of
         [ Nil ] ->
             Ok ( Nil, world )
 
         [ Number handle ] ->
-            Ok ( Nil, Zak.updateGame (\game -> { game | sounds = f (round handle) game }) world )
+            Ok ( Nil, Zak.updateGame (\game -> { game | sounds = Sound.stop (round handle) game.sounds }) world )
 
         [ other ] ->
             Err (TypeError { expected = "a sound handle (from Sound.play)", got = other })

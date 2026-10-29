@@ -153,7 +153,7 @@ let defineAStreet = function():
                 # The trash can's own `stateChange` plays this and turns its
                 # light on once it burns; it isn't ported as a hook, and this
                 # is the only place it starts burning.
-                Sound.play_at(Sounds.trash_fire, self.trashcan)
+                Sound.loop_at(Sounds.trash_fire, self.trashcan)
                 Scene.enable_light(Scene.current(), 0)
                 Actor.place_at(Peter, AStreet, self.PeterSpot)
                 Actor.lock_facing(Peter, LEFT)

@@ -195,7 +195,7 @@ let defineBank = function():
             state_change = function(self):
                 if Actor.state(self) == "fire":
                     self._soundid = Sound.stop(self._soundid)
-                    self._soundid = Sound.play_at(Sounds.trash_fire, self)
+                    self._soundid = Sound.loop_at(Sounds.trash_fire, self)
                     Scene.enable_light(Bank, 4)
                 else:
                     self._soundid = Sound.stop(self._soundid)

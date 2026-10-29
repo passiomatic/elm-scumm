@@ -33,16 +33,11 @@ dialogId =
     "options"
 
 
-{-| The `paused` group follows the music, as in DeloresDev
-(`Options.dinky:298-299`).
--}
 update : Msg -> Sounds -> Sounds
 update msg sounds =
     case msg of
         MusicVolumeChanged volume ->
-            sounds
-                |> Sound.setMixVolume Music volume
-                |> Sound.setMixVolume Paused volume
+            Sound.setMixVolume Music volume sounds
 
         EffectsVolumeChanged volume ->
             Sound.setMixVolume Effects volume sounds

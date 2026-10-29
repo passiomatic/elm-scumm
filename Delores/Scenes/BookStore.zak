@@ -104,8 +104,8 @@ let defineBookStore = function():
                 self.random_rat_movement(self, Table.get(self, String.format("railRat%d", [i])), OPEN)
             end
             Scene.start_thread(function(): BookStore.watch_skull() end)
-            Sound.play_at(Sounds.creepy_ambient, self.downstairsAmbient)
-            Sound.play_at(Sounds.creepy_wind_loop, self.upstairsAmbient)
+            Sound.loop_at(Sounds.creepy_ambient, self.downstairsAmbient)
+            Sound.loop_at(Sounds.creepy_wind_loop, self.upstairsAmbient)
             return nil
         end,
         exit = function(self):

@@ -7,8 +7,9 @@
 #  From each AGS character (the Assets repo's `parse_ac2game.py`): the
 #  name, the costume extracted from its views, and the talk color. AGS
 #  numbers below 32 in a hi-color game are its standard palette, the 16
-#  EGA colors first: 7 is light grey, 9 light blue. Edna walks at AGS
-#  speed 3, as Dave does, so neither sets a speed of its own.
+#  EGA colors first: 7 is light grey, 9 light blue. A character's AGS
+#  walk speed sets its `walk_speed`, the kids' 3 being the engine's own
+#  default: Edna walks at 3, as Dave does, so neither sets one.
 #
 # ----------------------------------------------------------------------------
 
@@ -47,12 +48,13 @@ let define_all_actors = function():
     # hall (Room12), blocking the way until he's fed, then moves to his
     # room (Room16, not ported). His handlers are the global script's
     # `character12_b` (talking) and `character12_a` (giving). Not ported:
-    # his AGS speed 2, slower than the kids' 3, as every actor walks at
-    # the same speed (design/Maniac.md); and what he does in his room:
-    # talking there, playing a tape given to him, and the contracts.
+    # what he does in his room: talking there, playing a tape given to
+    # him, and the contracts.
     define_actor("GreenTentacle", {
         name = "Green Tentacle",
         talk_color = "#55ff55ff",
+        # His AGS speed 2, two thirds of the kids' 3 (the default 86).
+        walk_speed = 57,
         default_costume = "GreenTentacle",
         # Flag 89: "hungry", "thirsty" once he's eaten enough, "full" once
         # he's drunk. Flag 90 counts the foods he's eaten, other than the

@@ -92,6 +92,8 @@ Characters are defined in `ManiacMansion/Actors.zak` (`define_all_actors`), as D
 
 The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`ManiacMansion/ActorHelpers.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
 
+Each AGS character has a walk speed, and here each actor has a `walk_speed`, in scene pixels per second, read when a walk starts (as TWP's `actorWalkSpeed`). The kids' and Edna's 3 is the engine's default (86); the Green Tentacle's 2 is two thirds of it, 57.
+
 A character's state from the global script's flags is its own field, as a thing's is: the Green Tentacle's hunger and thirst (flags 89 and 90) are `GreenTentacle.appetite`, `.foods_eaten` and `.at_home`. His handlers (`character12_a`/`_b`) are his verbs, and where the kid stands to talk to him or give him something is a `Spot` in the scene JSON (`Room12.green_tentacle_spot`), copied with `Actor.set_use_position`.
 
 ### Verb UI: adapt Maniac to this engine, not the other way around
@@ -171,10 +173,6 @@ Deferred, not converted with the sound effects:
 - **Music control.** `SeekMIDIPosition` (19 calls) starts a track partway, and `SetMusicVolume` (49) changes its volume per room. Neither has an engine counterpart: a sound can't start at an offset, and the game has no per-sound volume. `StopMusic` (Room1, 2, 28-30 on entering) has no counterpart either: Delores's music pools only ever switch tracks, never go silent, so walking out of the main hall keeps its music playing in the front yard. Left for the sound model's rework, after the scenes are ported, rather than porting DeloresDev's `stopMusic` as it is. The tracks' own loudness varies a lot (about -14 to -28 LUFS) and is kept as rendered.
 - **Footsteps and other frame sounds.** AGS plays a sound on an animation frame: `sound97` on every kid's walk, five more on other views. Playing them needs frame triggers in the extracted costumes.
 - **Ambient volume and position.** `PlayAmbientSound (channel, sound, volume, x, y)` places a loop in the room at a volume; the loops play from nowhere at full volume.
-
-### Characters' walk speed
-
-AGS gives each character a walk speed: the kids and Edna walk at 3, the Green Tentacle at 2. This engine walks every actor at one speed (`Motor.walkSpeed`), so the Green Tentacle keeps pace with the kids. A per-actor speed is an engine change, to make when a scene's timing needs it.
 
 ### Cancelling a sentence
 

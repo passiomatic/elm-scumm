@@ -137,8 +137,9 @@ const Sounds = {
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
-# SoundHelpers.zak). Each pool is one music event, not a playlist:
-# `music/town` plays its variations back to back itself (design/Sounds.md).
+# SoundHelpers.zak). Each pool is one music event: `music/town`,
+# `music/cityhall` and `music/quickie_pal` have a variant per track, and
+# each play picks one at random, looping it (design/Sounds.md).
 const MUSIC_POOLS = {
     town = Sounds.town_music,
     quickiepal = Sounds.quickiepal_music,

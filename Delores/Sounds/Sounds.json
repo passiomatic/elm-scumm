@@ -864,13 +864,63 @@
       "gain": 1.01,
       "variants": [
         {
-          "file": "music/cityhall.mp3",
+          "file": "music/cityhall-1.mp3",
           "channels": 2,
-          "samples": 6352278,
-          "duration": 144.042585,
+          "samples": 1058407,
+          "duration": 24.000159,
           "loop": {
             "start": 0.0,
-            "end": 144.042585
+            "end": 24.000159
+          }
+        },
+        {
+          "file": "music/cityhall-2.mp3",
+          "channels": 2,
+          "samples": 1058713,
+          "duration": 24.007098,
+          "loop": {
+            "start": 0.0,
+            "end": 24.007098
+          }
+        },
+        {
+          "file": "music/cityhall-3.mp3",
+          "channels": 2,
+          "samples": 1058444,
+          "duration": 24.000998,
+          "loop": {
+            "start": 0.0,
+            "end": 24.000998
+          }
+        },
+        {
+          "file": "music/cityhall-4.mp3",
+          "channels": 2,
+          "samples": 1058054,
+          "duration": 23.992154,
+          "loop": {
+            "start": 0.0,
+            "end": 23.992154
+          }
+        },
+        {
+          "file": "music/cityhall-5.mp3",
+          "channels": 2,
+          "samples": 1058372,
+          "duration": 23.999365,
+          "loop": {
+            "start": 0.0,
+            "end": 23.999365
+          }
+        },
+        {
+          "file": "music/cityhall-6.mp3",
+          "channels": 2,
+          "samples": 1058384,
+          "duration": 23.999637,
+          "loop": {
+            "start": 0.0,
+            "end": 23.999637
           }
         }
       ]
@@ -972,13 +1022,53 @@
       "gain": 1.3,
       "variants": [
         {
-          "file": "music/quickie_pal.mp3",
+          "file": "music/quickie_pal-1.mp3",
           "channels": 2,
-          "samples": 3849290,
-          "duration": 87.285488,
+          "samples": 769700,
+          "duration": 17.453515,
           "loop": {
             "start": 0.0,
-            "end": 87.285488
+            "end": 17.453515
+          }
+        },
+        {
+          "file": "music/quickie_pal-2.mp3",
+          "channels": 2,
+          "samples": 769784,
+          "duration": 17.45542,
+          "loop": {
+            "start": 0.0,
+            "end": 17.45542
+          }
+        },
+        {
+          "file": "music/quickie_pal-3.mp3",
+          "channels": 2,
+          "samples": 769759,
+          "duration": 17.454853,
+          "loop": {
+            "start": 0.0,
+            "end": 17.454853
+          }
+        },
+        {
+          "file": "music/quickie_pal-4.mp3",
+          "channels": 2,
+          "samples": 769858,
+          "duration": 17.457098,
+          "loop": {
+            "start": 0.0,
+            "end": 17.457098
+          }
+        },
+        {
+          "file": "music/quickie_pal-5.mp3",
+          "channels": 2,
+          "samples": 769690,
+          "duration": 17.453288,
+          "loop": {
+            "start": 0.0,
+            "end": 17.453288
           }
         }
       ]
@@ -1044,13 +1134,63 @@
       "gain": 1.2,
       "variants": [
         {
-          "file": "music/town.mp3",
+          "file": "music/town-1.mp3",
           "channels": 2,
-          "samples": 4868978,
-          "duration": 110.407664,
+          "samples": 633958,
+          "duration": 14.375465,
           "loop": {
             "start": 0.0,
-            "end": 110.407664
+            "end": 14.375465
+          }
+        },
+        {
+          "file": "music/town-2.mp3",
+          "channels": 2,
+          "samples": 705152,
+          "duration": 15.989841,
+          "loop": {
+            "start": 0.0,
+            "end": 15.989841
+          }
+        },
+        {
+          "file": "music/town-3.mp3",
+          "channels": 2,
+          "samples": 989593,
+          "duration": 22.439751,
+          "loop": {
+            "start": 0.0,
+            "end": 22.439751
+          }
+        },
+        {
+          "file": "music/town-4.mp3",
+          "channels": 2,
+          "samples": 1270263,
+          "duration": 28.80415,
+          "loop": {
+            "start": 0.0,
+            "end": 28.80415
+          }
+        },
+        {
+          "file": "music/town-5.mp3",
+          "channels": 2,
+          "samples": 705222,
+          "duration": 15.991429,
+          "loop": {
+            "start": 0.0,
+            "end": 15.991429
+          }
+        },
+        {
+          "file": "music/town-6.mp3",
+          "channels": 2,
+          "samples": 564790,
+          "duration": 12.807029,
+          "loop": {
+            "start": 0.0,
+            "end": 12.807029
           }
         }
       ]

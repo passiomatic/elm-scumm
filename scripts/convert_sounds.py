@@ -27,13 +27,14 @@ How each shape is rendered:
     kept as a "take" that loops as a whole.
   - An event whose only random part is one multi gets one variant per
     child (footsteps, groans, `music/learn_clue`'s tubes).
+  - A music pool, an event whose only clip is a multi looped over
+    (`music/town`, `music/cityhall`, `music/quickie_pal`), gets one
+    variant per child too, each its track as is, at its own length, the
+    way TWP's scripts play the same tracks (design/Sounds.md, "Music").
+    For now each variant loops as a whole: nothing plays the next track
+    yet.
   - Other random events get RANDOM_RENDERS renders, duplicates dropped.
-  - A loop body with a multi in it is rendered once per child, in a
-    shuffled order, and concatenated, so each pass plays a different
-    variation, as FMOD picks one per pass (`music/cityhall`). A "loop
-    playlist" multi (`music/town`) plays its children back to back
-    instead, each at its own length. A loop body
-    with a scatterer is rendered SCATTER_PASSES times.
+  - A loop body with a scatterer is rendered SCATTER_PASSES times.
   - Loop regions with a `done` condition always loop: the engine's
     "finish" turns looping off, and the tail plays out.
 
@@ -143,7 +144,7 @@ class Clip:
     """A sound on the timeline: a SingleSound (`file` set), a MultiSound
     (`children` set) or a SoundScatterer (`scatter` set)."""
 
-    def __init__(self, start, length, offset, volume_db, fade_in, fade_out, file=None, children=None, scatter=None, is_async=False, is_playlist=False):
+    def __init__(self, start, length, offset, volume_db, fade_in, fade_out, file=None, children=None, scatter=None, is_async=False):
         self.start = start
         self.length = length
         self.offset = offset
@@ -154,7 +155,6 @@ class Clip:
         self.children = children
         self.scatter = scatter
         self.is_async = is_async
-        self.is_playlist = is_playlist
 
 
 def fade_span(project, curve_ids):
@@ -184,11 +184,9 @@ def read_clip(project, obj, assets, track_db):
     if cls == "MultiSound":
         children = [read_clip(project, project.get(c), assets, 0.0) for c in rel(obj, "sounds")]
         is_async = prop(obj, "isAsync") == "true"
-        # FMOD's "loop playlist": the multi plays its entries back to back.
-        is_playlist = prop(obj, "looping") == "true"
         return Clip(
             start, float(length) if length else None, offset, volume_db, fade_in, fade_out,
-            children=children, is_async=is_async, is_playlist=is_playlist,
+            children=children, is_async=is_async,
         )
 
     if cls == "SoundScatterer":
@@ -438,13 +436,17 @@ def render_segments(event, sources, channels, segments, rng, picks):
     return np.concatenate(parts) if parts else np.zeros((0, channels), dtype=np.float32)
 
 
-def loop_multis(event):
-    loop_start, loop_end = event.loop
-    return [c for c in event.clips if c.children and c.start < loop_end and c.start + (c.length or 0) > loop_start]
+def music_pool(event):
+    """The multi of a music pool, an event whose only clip is a multi
+    the loop region loops over, or None."""
+    if event.loop is None or event.jumps or len(event.clips) != 1:
+        return None
+    clip = event.clips[0]
+    return clip if clip.children else None
 
 
-def playlist_entry(multi, child, sources, channels):
-    """One entry of a playlist multi, at its own length."""
+def track(multi, child, sources, channels):
+    """One track of a music pool: the child as is, at its own length."""
     audio = single_audio(child, sources, 0.0) * db_to_gain(multi.volume_db)
     buffer = np.zeros((len(audio), channels), dtype=np.float32)
     mix_into(buffer, audio, 0)
@@ -452,23 +454,10 @@ def playlist_entry(multi, child, sources, channels):
 
 
 def loop_body(event, sources, channels, rng):
-    """The loop region's audio. One pass per child of the loop's multi,
-    shuffled, or SCATTER_PASSES passes for a scatterer; otherwise one.
-
-    A playlist multi alone on its timeline (`music/town`) is the
-    exception: its entries play back to back at their own lengths
-    (12.8 to 28.8 s), not one per region pass, which would pad the
-    shorter ones with silence up to the region's end."""
+    """The loop region's audio: SCATTER_PASSES passes for a scatterer,
+    otherwise one."""
     loop_start, loop_end = event.loop
-    multis = loop_multis(event)
-    if multis:
-        multi = max(multis, key=lambda m: len(m.children))
-        order = list(multi.children)
-        rng.shuffle(order)
-        if multi.is_playlist and len(event.clips) == 1:
-            return np.concatenate([playlist_entry(multi, child, sources, channels) for child in order])
-        passes = [{id(multi): child} for child in order]
-    elif any(c.scatter for c in event.clips):
+    if any(c.scatter for c in event.clips):
         passes = [{} for _ in range(SCATTER_PASSES)]
     else:
         passes = [{}]
@@ -507,6 +496,11 @@ def render_event(event, sources):
     """Every variant of an event, as a list of (samples, loop)."""
     channels = event_channels(event, sources)
     rng = random.Random(event.path)
+
+    pool = music_pool(event)
+    if pool is not None:
+        tracks = [track(pool, child, sources, channels) for child in pool.children]
+        return [(audio, (0.0, len(audio) / RATE)) for audio in tracks]
 
     multis = [clip for clip in event.clips if clip.children]
     only_one_multi = all(

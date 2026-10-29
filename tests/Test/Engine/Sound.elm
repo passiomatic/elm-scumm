@@ -166,63 +166,6 @@ playingSuite =
                     |> Sound.stop 2
                     |> playingAt 1 [ 0.5 ]
                     |> Expect.equal [ True ]
-        , test "a loop finished in its first pass plays out the rest of the file" <|
-            \_ ->
-                -- At 5 s it's 5 s in: 5 s are left, to the end of the file.
-                none
-                    |> start 1 music 0
-                    |> Sound.finish 1 (at 5)
-                    |> playingAt 1 [ 10.04, 10.05 ]
-                    |> Expect.equal [ True, False ]
-        , test "a loop finished after wrapping plays out from where it wrapped to" <|
-            \_ ->
-                -- At 9 s it has wrapped once (8 -> 2) and is 3 s in: 7 s left.
-                none
-                    |> start 1 music 0
-                    |> Sound.finish 1 (at 9)
-                    |> playingAt 1 [ 16.04, 16.05 ]
-                    |> Expect.equal [ True, False ]
-        , test "finishing a one-shot changes nothing" <|
-            \_ ->
-                none
-                    |> start 1 coin 0
-                    |> Sound.finish 1 (at 0.5)
-                    |> playingAt 1 [ 1.04, 1.05 ]
-                    |> Expect.equal [ True, False ]
-        , test "a paused sound keeps its place, and ends later by the pause" <|
-            \_ ->
-                none
-                    |> start 1 coin 0
-                    |> Sound.pauseGroup Effects True (at 0.4)
-                    |> Sound.pauseGroup Effects False (at 10.4)
-                    |> playingAt 1 [ 5, 11.04, 11.05 ]
-                    |> Expect.equal [ True, True, False ]
-        , test "pausing a group leaves the others playing" <|
-            \_ ->
-                none
-                    |> start 1 coin 0
-                    |> start 2 music 0
-                    |> Sound.pauseGroup Music True (at 0.5)
-                    |> playingAt 1 [ 1.05 ]
-                    |> Expect.equal [ False ]
-        , test "a sound started into a paused group waits for it" <|
-            \_ ->
-                none
-                    |> Sound.pauseGroup Effects True (at 0)
-                    |> start 1 coin 1
-                    |> Sound.pauseGroup Effects False (at 20)
-                    |> playingAt 1 [ 21.04, 21.05 ]
-                    |> Expect.equal [ True, False ]
-        , test "a loop finished while paused plays out once resumed" <|
-            \_ ->
-                -- Paused 3 s in, resumed at 100: 7 s left.
-                none
-                    |> start 1 music 0
-                    |> Sound.pauseGroup Music True (at 3)
-                    |> Sound.finish 1 (at 50)
-                    |> Sound.pauseGroup Music False (at 100)
-                    |> playingAt 1 [ 107.04, 107.05 ]
-                    |> Expect.equal [ True, False ]
         , test "stopLocal keeps the global sounds" <|
             \_ ->
                 none
@@ -393,14 +336,9 @@ nativesSuite =
                     |> Expect.equal (Ok ( Just [ Nil, Bool False ], False ))
         , test "a nil handle is ignored, and isn't playing" <|
             \_ ->
-                runNatives True "Sound.stop(nil)\nSound.finish(nil)\nreturn Sound.is_playing(nil)"
+                runNatives True "Sound.stop(nil)\nreturn Sound.is_playing(nil)"
                     |> value
                     |> Expect.equal (Ok (Bool False))
-        , test "finish leaves the handle playing" <|
-            \_ ->
-                runNatives True "let sid = Sound.play(\"event:/music\")\nSound.finish(sid)\nreturn Sound.is_playing(sid)"
-                    |> value
-                    |> Expect.equal (Ok (Bool True))
         , test "a handle that was never played isn't playing" <|
             \_ ->
                 runNatives True "return Sound.is_playing(7)"

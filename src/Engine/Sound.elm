@@ -10,22 +10,15 @@ module Engine.Sound exposing
     , distanceVolume
     , event
     , files
-    , finish
     , init
-    , isGroupPaused
     , isPlaying
     , mixVolume
     , nextHandle
-    , pauseGroup
     , play
     , prune
-    , setGroupVolume
-    , setMasterVolume
     , setMixVolume
-    , setVolume
     , smallFiles
     , stop
-    , stopGroup
     , stopLocal
     , toAudio
     )
@@ -40,7 +33,7 @@ the engine never sees FMOD's timelines, only what to play.
 Scripts reach it through the `Sound` natives (`Engine.Natives.Sound`).
 
 `Sounds` is what's playing, as data: which variant of which event, since
-when, from where in the file, looping or not. Whether a sound is still
+when, looping or not. Whether a sound is still
 playing is worked out from that and the table's durations, never asked of
 the browser, so the game's timing (`breakwhilesound`) doesn't depend on a
 file having loaded, and tests can check it. `toAudio` turns it into what
@@ -87,12 +80,10 @@ silentBeyond =
     1.25
 
 
-{-| The music group's mix volume to start with: at full volume the music
+{-| The music's mix volume to start with: at full volume the music
 covers everything else (decided 2026-10-14). The FMOD project leaves the
 music bus at 0 dB, and DeloresDev's own default is inside its engine. The
-`paused` group follows it, as DeloresDev's options keep `paused` at the
-music's volume (`Options.dinky:298-299`). The player changes both in the
-options dialog (`Engine.Ui.Options`).
+player changes it in the options dialog (`Engine.Ui.Options`).
 -}
 defaultMusicVolume : Float
 defaultMusicVolume =
@@ -129,14 +120,12 @@ type alias Event =
     }
 
 
-{-| The FMOD bus an event plays on; each has its own volumes
-(`soundMixVolume`/`soundVolume`).
+{-| What an event plays as, each with its own mix volume, as TWP's
+sound categories (`musicMixVolume`, `soundMixVolume`).
 -}
 type Group
     = Music
     | Effects
-    | Voice
-    | Paused
 
 
 {-| One finished MP3, picked at random among its event's variants. `file`
@@ -189,12 +178,12 @@ decodedBytes e =
 -- PLAYING
 
 
-{-| What's playing, and the volume settings.
+{-| What's playing, and each group's mix volume, the player's settings.
 -}
 type Sounds
     = Sounds
         { playing : Dict Handle Playing
-        , volumes : Volumes
+        , mix : { music : Float, effects : Float }
         , seed : Random.Seed
 
         -- The next handle `nextHandle` gives.
@@ -219,55 +208,7 @@ type alias Playing =
     -- `playSoundAt`'s actor: a positional event's volume follows its
     -- distance from the camera.
     , attachedTo : Maybe ActorId
-
-    -- `setVolume` (DeloresDev's `soundVolume(uid, v)`).
-    , volume : Float
-    , clock : Clock
-    , loop : LoopState
-    }
-
-
-{-| Where a sound is in its file: running since `since` from `from`
-seconds in, or held at `at` by a paused group. `elm-audio` recognizes a
-sound by its file, `since` and `from`: changing them restarts it, so only
-pausing and resuming do.
--}
-type Clock
-    = Running { since : Posix, from : Float }
-    | Held { at : Float }
-
-
-{-| `Finishing` was looping until then (`finish`), and plays out from
-there: the clock stays, only the loop points go, so the same sound runs
-on into its tail.
--}
-type LoopState
-    = Once
-    | Looping
-    | Finishing Posix
-
-
-type alias Volumes =
-    { master : Float
-
-    -- `soundMixVolume`: the player's settings.
-    , mix : PerGroup Float
-
-    -- `soundVolume` on a group: a script's temporary change.
-    , runtime : PerGroup Float
-
-    -- `pauseAllSounds`: a sound started into a paused group starts paused.
-    , paused : PerGroup Bool
-    }
-
-
-{-| One value per group: `Group` can't key a `Dict`.
--}
-type alias PerGroup a =
-    { music : a
-    , effects : a
-    , voice : a
-    , paused : a
+    , since : Posix
     }
 
 
@@ -275,12 +216,7 @@ init : Random.Seed -> Sounds
 init seed =
     Sounds
         { playing = Dict.empty
-        , volumes =
-            { master = 1
-            , mix = { music = defaultMusicVolume, effects = 1, voice = 1, paused = defaultMusicVolume }
-            , runtime = perGroup 1
-            , paused = perGroup False
-            }
+        , mix = { music = defaultMusicVolume, effects = 1 }
         , seed = seed
         , next = 1
         }
@@ -294,46 +230,9 @@ nextHandle (Sounds sounds) =
     ( sounds.next, Sounds { sounds | next = sounds.next + 1 } )
 
 
-perGroup : a -> PerGroup a
-perGroup a =
-    { music = a, effects = a, voice = a, paused = a }
-
-
-getGroup : Group -> PerGroup a -> a
-getGroup group values =
-    case group of
-        Music ->
-            values.music
-
-        Effects ->
-            values.effects
-
-        Voice ->
-            values.voice
-
-        Paused ->
-            values.paused
-
-
-setGroup : Group -> a -> PerGroup a -> PerGroup a
-setGroup group a values =
-    case group of
-        Music ->
-            { values | music = a }
-
-        Effects ->
-            { values | effects = a }
-
-        Voice ->
-            { values | voice = a }
-
-        Paused ->
-            { values | paused = a }
-
-
 {-| Starts `event` (a table path) under `handle`, on a variant picked at
-random, replacing whatever `handle` was playing. Starts paused if its
-group is. An error for an event the table doesn't have.
+random, replacing whatever `handle` was playing. An error for an event
+the table doesn't have.
 -}
 play : SoundTable -> { handle : Handle, event : String, global : Bool, attachedTo : Maybe ActorId } -> Posix -> Sounds -> Result String Sounds
 play table request now (Sounds sounds) =
@@ -356,20 +255,7 @@ play table request now (Sounds sounds) =
                             , variant = variant
                             , global = request.global
                             , attachedTo = request.attachedTo
-                            , volume = 1
-                            , clock =
-                                if getGroup e.group sounds.volumes.paused then
-                                    Held { at = 0 }
-
-                                else
-                                    Running { since = now, from = 0 }
-                            , loop =
-                                case variant.loop of
-                                    Just _ ->
-                                        Looping
-
-                                    Nothing ->
-                                        Once
+                            , since = now
                             }
                     in
                     Ok (Sounds { sounds | playing = Dict.insert request.handle playing sounds.playing, seed = seed })
@@ -382,118 +268,34 @@ stop handle (Sounds sounds) =
     Sounds { sounds | playing = Dict.remove handle sounds.playing }
 
 
-{-| Ends a loop gracefully (DeloresDev's `soundParam(uid, "done", YES)`):
-it stops looping, and plays out its current pass and its tail. Anything
-else is left alone.
--}
-finish : Handle -> Posix -> Sounds -> Sounds
-finish handle now =
-    updatePlaying handle
-        (\sound ->
-            case ( sound.loop, sound.clock ) of
-                ( Looping, Running _ ) ->
-                    { sound | loop = Finishing now }
-
-                -- Resumed, it plays straight on from where it was paused.
-                ( Looping, Held _ ) ->
-                    { sound | loop = Once }
-
-                _ ->
-                    sound
-        )
-
-
-setVolume : Handle -> Float -> Sounds -> Sounds
-setVolume handle volume =
-    updatePlaying handle (\sound -> { sound | volume = max 0 volume })
-
-
-updatePlaying : Handle -> (Playing -> Playing) -> Sounds -> Sounds
-updatePlaying handle f (Sounds sounds) =
-    Sounds { sounds | playing = Dict.update handle (Maybe.map f) sounds.playing }
-
-
 {-| A group's mix volume, the player's setting (`soundMixVolume`).
 -}
 setMixVolume : Group -> Float -> Sounds -> Sounds
-setMixVolume group volume =
-    updateVolumes (\volumes -> { volumes | mix = setGroup group (max 0 volume) volumes.mix })
+setMixVolume group volume (Sounds sounds) =
+    let
+        mix =
+            sounds.mix
+    in
+    Sounds
+        { sounds
+            | mix =
+                case group of
+                    Music ->
+                        { mix | music = max 0 volume }
+
+                    Effects ->
+                        { mix | effects = max 0 volume }
+        }
 
 
 mixVolume : Group -> Sounds -> Float
 mixVolume group (Sounds sounds) =
-    getGroup group sounds.volumes.mix
+    case group of
+        Music ->
+            sounds.mix.music
 
-
-{-| A group's runtime volume, a script's temporary change on top of the
-mix (`soundVolume` on a group).
--}
-setGroupVolume : Group -> Float -> Sounds -> Sounds
-setGroupVolume group volume =
-    updateVolumes (\volumes -> { volumes | runtime = setGroup group (max 0 volume) volumes.runtime })
-
-
-setMasterVolume : Float -> Sounds -> Sounds
-setMasterVolume volume =
-    updateVolumes (\volumes -> { volumes | master = max 0 volume })
-
-
-updateVolumes : (Volumes -> Volumes) -> Sounds -> Sounds
-updateVolumes f (Sounds sounds) =
-    Sounds { sounds | volumes = f sounds.volumes }
-
-
-{-| Pauses or resumes a group (`pauseAllSounds`). A paused sound keeps its
-place; resumed, it starts again from there. A finishing loop comes back
-as a one-shot, since all that's left of it is a straight play to the end.
--}
-pauseGroup : Group -> Bool -> Posix -> Sounds -> Sounds
-pauseGroup group paused now (Sounds sounds) =
-    let
-        volumes =
-            sounds.volumes
-
-        change sound =
-            if sound.event.group /= group then
-                sound
-
-            else
-                case ( paused, sound.clock ) of
-                    ( True, Running _ ) ->
-                        { sound
-                            | clock = Held { at = position now sound }
-                            , loop =
-                                case sound.loop of
-                                    Finishing _ ->
-                                        Once
-
-                                    loop ->
-                                        loop
-                        }
-
-                    ( False, Held { at } ) ->
-                        { sound | clock = Running { since = now, from = at } }
-
-                    _ ->
-                        sound
-    in
-    Sounds
-        { sounds
-            | playing = Dict.map (\_ sound -> change sound) sounds.playing
-            , volumes = { volumes | paused = setGroup group paused volumes.paused }
-        }
-
-
-isGroupPaused : Group -> Sounds -> Bool
-isGroupPaused group (Sounds sounds) =
-    getGroup group sounds.volumes.paused
-
-
-{-| Stops every sound of a group (`stopAllSounds`).
--}
-stopGroup : Group -> Sounds -> Sounds
-stopGroup group =
-    keep (\sound -> sound.event.group /= group)
+        Effects ->
+            sounds.mix.effects
 
 
 {-| Stops every sound not started as global (`stopLocalSounds`), as
@@ -510,8 +312,7 @@ keep f (Sounds sounds) =
 
 
 {-| Whether `handle` is still playing at `now`: started, not stopped, and
-not past its end, as heard (`stillPlaying`). A paused sound is still
-playing.
+not past its end, as heard (`stillPlaying`).
 -}
 isPlaying : Handle -> Posix -> Sounds -> Bool
 isPlaying handle now (Sounds sounds) =
@@ -544,67 +345,16 @@ stillPlaying now sound =
             True
 
 
-{-| When a sound ends: `Nothing` while it loops, or while it's paused.
+{-| When a sound ends: `Nothing` while it loops.
 -}
 endsAt : Playing -> Maybe Posix
 endsAt sound =
-    case sound.clock of
-        Held _ ->
+    case sound.variant.loop of
+        Just _ ->
             Nothing
 
-        Running { since, from } ->
-            case ( sound.loop, sound.variant.loop ) of
-                ( Looping, Just _ ) ->
-                    Nothing
-
-                ( Finishing finishedAt, _ ) ->
-                    Just (addSeconds (sound.variant.duration - position finishedAt sound) finishedAt)
-
-                _ ->
-                    Just (addSeconds (sound.variant.duration - from) since)
-
-
-{-| Seconds into the file at `now`. A loop wraps between its loop points;
-a finishing one wraps until it was finished, then runs straight on.
--}
-position : Posix -> Playing -> Float
-position now sound =
-    case sound.clock of
-        Held { at } ->
-            at
-
-        Running { since, from } ->
-            let
-                at time =
-                    from + secondsBetween since time
-            in
-            case ( sound.loop, sound.variant.loop ) of
-                ( Looping, Just loop ) ->
-                    wrap loop (at now)
-
-                ( Finishing finishedAt, Just loop ) ->
-                    wrap loop (at finishedAt) + secondsBetween finishedAt now
-
-                _ ->
-                    at now
-
-
-wrap : Loop -> Float -> Float
-wrap loop seconds =
-    let
-        length =
-            loop.end - loop.start
-    in
-    if seconds < loop.end || length <= 0 then
-        seconds
-
-    else
-        loop.start + (seconds - loop.start - length * toFloat (floor ((seconds - loop.start) / length)))
-
-
-secondsBetween : Posix -> Posix -> Float
-secondsBetween from to =
-    toFloat (Time.posixToMillis to - Time.posixToMillis from) / 1000
+        Nothing ->
+            Just (addSeconds sound.variant.duration sound.since)
 
 
 addSeconds : Float -> Posix -> Posix
@@ -629,8 +379,8 @@ distanceVolume distance =
 
 
 {-| What `elm-audio` plays: every running sound whose file has loaded
-(`source`), at master × mix × runtime × its own volume × its event's
-gain × its distance. `distance` is an actor's distance from the camera
+(`source`), at its group's mix volume × its event's gain × its
+distance. `distance` is an actor's distance from the camera
 in screen widths, `Nothing` if it isn't in the current scene: a sound
 attached to it is then silent, but keeps playing. Only events marked
 positional follow distance, as in DeloresDev, where `playSoundAt` on a
@@ -641,37 +391,27 @@ toAudio { source, distance } (Sounds sounds) =
     Dict.values sounds.playing
         |> List.filterMap
             (\sound ->
-                case ( sound.clock, source sound.variant.file ) of
-                    ( Running { since, from }, Just audioSource ) ->
-                        Audio.audioWithConfig
-                            { loop =
-                                case sound.loop of
-                                    Looping ->
-                                        sound.variant.loop
-                                            |> Maybe.map (\loop -> { loopStart = Duration.seconds loop.start, loopEnd = Duration.seconds loop.end })
-
-                                    _ ->
-                                        Nothing
-                            , playbackRate = 1
-                            , startAt = Duration.seconds from
-                            }
-                            audioSource
-                            since
-                            |> Audio.scaleVolume (volumeOf sounds.volumes distance sound)
-                            |> Just
-
-                    _ ->
-                        Nothing
+                source sound.variant.file
+                    |> Maybe.map
+                        (\audioSource ->
+                            Audio.audioWithConfig
+                                { loop =
+                                    sound.variant.loop
+                                        |> Maybe.map (\loop -> { loopStart = Duration.seconds loop.start, loopEnd = Duration.seconds loop.end })
+                                , playbackRate = 1
+                                , startAt = Duration.seconds 0
+                                }
+                                audioSource
+                                sound.since
+                                |> Audio.scaleVolume (volumeOf (Sounds sounds) distance sound)
+                        )
             )
         |> Audio.group
 
 
-volumeOf : Volumes -> (ActorId -> Maybe Float) -> Playing -> Float
-volumeOf volumes distance sound =
+volumeOf : Sounds -> (ActorId -> Maybe Float) -> Playing -> Float
+volumeOf sounds distance sound =
     let
-        group =
-            sound.event.group
-
         positional =
             case ( sound.event.positional, sound.attachedTo ) of
                 ( True, Just actorId ) ->
@@ -680,10 +420,7 @@ volumeOf volumes distance sound =
                 _ ->
                     1
     in
-    volumes.master
-        * getGroup group volumes.mix
-        * getGroup group volumes.runtime
-        * sound.volume
+    mixVolume sound.event.group sounds
         * (10 ^ (sound.event.gain / 20))
         * positional
 
@@ -726,8 +463,6 @@ groupCodec =
     Codec.enum Codec.string
         [ ( "music", Music )
         , ( "effects", Effects )
-        , ( "voice", Voice )
-        , ( "paused", Paused )
         ]
 
 

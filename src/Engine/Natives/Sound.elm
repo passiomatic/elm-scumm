@@ -12,7 +12,7 @@ it has none when it loaded.
 
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
-import Engine.Sound as Sound exposing (Handle)
+import Engine.Sound as Sound
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -24,8 +24,7 @@ natives =
             , ( "play", Zak.nativeFunction (play False) )
             , ( "play_global", Zak.nativeFunction (play True) )
             , ( "play_at", Zak.nativeFunction playAt )
-            , ( "stop", Zak.nativeFunction (onHandle (\handle game -> Sound.stop handle game.sounds)) )
-            , ( "finish", Zak.nativeFunction (onHandle (\handle game -> Sound.finish handle game.lastFrameTime game.sounds)) )
+            , ( "stop", Zak.nativeFunction stop )
             , ( "is_playing", Zak.nativeFunction isPlaying )
             ]
       )
@@ -127,20 +126,18 @@ start path global attachedTo world =
     )
 
 
-{-| `Sound.stop(handle)` (DeloresDev's `stopSound`) and
-`Sound.finish(handle)` (DeloresDev's `soundParam(uid, "done", YES)`, a
-loop playing out its current pass and its tail): one handle, what plays
-changed by `f`. A `nil` or ended handle is ignored, and the native gives
-back `nil`, so `sid = Sound.stop(sid)` clears a handle.
+{-| `Sound.stop(handle)` (DeloresDev's `stopSound`). A `nil` or ended
+handle is ignored, and the native gives back `nil`, so
+`sid = Sound.stop(sid)` clears a handle.
 -}
-onHandle : (Handle -> Game -> Sound.Sounds) -> List Value -> World Game -> Result Problem ( Value, World Game )
-onHandle f args world =
+stop : List Value -> World Game -> Result Problem ( Value, World Game )
+stop args world =
     case args of
         [ Nil ] ->
             Ok ( Nil, world )
 
         [ Number handle ] ->
-            Ok ( Nil, Zak.updateGame (\game -> { game | sounds = f (round handle) game }) world )
+            Ok ( Nil, Zak.updateGame (\game -> { game | sounds = Sound.stop (round handle) game.sounds }) world )
 
         [ other ] ->
             Err (TypeError { expected = "a sound handle (from Sound.play)", got = other })

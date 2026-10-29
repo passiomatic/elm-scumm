@@ -607,14 +607,25 @@ Checks:
 - 6 new or updated tests in `tests/Test/Engine/Sound.elm` (696 in all).
 - **In Chromium, in the PostOffice** (a temporary thread logging the keys every second): music and ambience (1, 2) stay; George's footsteps and `package` sounds come and go; the mailbox's break (32) stays for its 14 s while Delores reaches, then goes, and she turns and walks forward as before. 66 handles were handed out, and the table never held more than five.
 
+### Simplifying toward TWP (sound-refactor branch)
+
+`Engine.Sound` grew out of the FMOD project: event variants, loop points, gains, a positional flag, four buses with three layers of volume, pausing, and loops finished gracefully. TWP's engine has none of it (`engines/twp/audio.cpp`, `soundlib.cpp`): a sound is one file, looping is chosen by the call (`loopSound(s, times)` loops the whole file), scripts pick at random (`randomfrom`), a sound attached to an object always follows distance, and each category (music, sound, talkie) has one mix volume. Maniac's sounds are single files too. So the model follows TWP's (decided 2026-10-29), in four phases:
+
+1. **Dead code** (done 2026-10-29). Gone: pausing (`pauseGroup`, the `Held` clock), `finish` and the `Sound.finish` native, which no script called, the master, runtime and per-sound volumes, `stopGroup`, and the `voice` and `paused` groups. `music/pause_music`, the only `paused` event and never played, is in the music group now: DeloresDev keeps that bus at the music's volume. What's left of the volumes is one mix volume per group, music and effects, which the options dialog sets.
+2. **The converter bakes the FMOD extras in**: each event's gain goes into the samples, and a loop is cut to its loop part, so a loop is always the whole file.
+3. **One file per sound**: an event's variants become Zak arrays, picked with `Random.pick`; the manifest lists each MP3 with its duration, and `Sounds.json`, its codec and the engine's random seed go.
+4. **The call decides**, as TWP's natives: `Sound.play`/`loop`, `play_at`/`loop_at`, `play_music`/`loop_music`. `play_at` always follows distance (decided 2026-10-29), and music plays in the music group. `global` and `stopLocal` stay (decided 2026-10-29): TWP's rooms stop their own sounds in `exit`, which every scene would need here.
+
+Open: phase 2 drops the intros before a loop (the drone's 8.8 s, the title hum's 1 s, KSCUM's random start).
+
 ### Later
 
-- **Pause menu and options:** group pause, `pause_music` on the `paused` group, volume sliders and saving them, and the `hover_beep` toggle (the interface beeps are always on until then). This waits until the engine has a pause or options screen.
+- **Pause menu:** pausing sounds (gone in the simplification's phase 1; TWP has none), `pause_music`, and saving the volume settings, and the `hover_beep` toggle (the interface beeps are always on until then). This waits until the engine has a pause screen.
 - **Pan:** the `elm-audio` fork.
 - **Unloading sounds:** an `elm-audio` fork that frees a decoded file, if memory measured in Safari calls for it (see [Loading](#loading)). Could share the fork with pan.
 
 ## Open questions
 
-- **Simplify the sound model once every scene is ported** (decided 2026-10-16). Sounds, groups, mix volume, runtime volume and music pools have grown into more concepts than the game seems to need. Rather than add more now, wait until all the scenes are ported, so the whole picture of what the game really uses is known, then simplify. For music pools, TWP's scripts are one model to start from ([TWP's music](#music)). Known gap meanwhile: scripts can't change a sound's volume (`Engine.Sound.setVolume`/`setGroupVolume` exist but no native exposes them), so `play_room_music` (the Bathroom) stops the pool's music and restarts it instead of muting it, and the radios' music muting (`playRadio`'s `soundVolume("music", 0.0)`) isn't ported.
+- **Simplify the sound model once every scene is ported** (decided 2026-10-16; started early, see [Simplifying toward TWP](#simplifying-toward-twp-sound-refactor-branch)). Sounds, groups, mix volume, runtime volume and music pools have grown into more concepts than the game seems to need. Rather than add more now, wait until all the scenes are ported, so the whole picture of what the game really uses is known, then simplify. For music pools, TWP's scripts are one model to start from ([TWP's music](#music)). Known gap meanwhile: scripts can't change a sound's volume (`Engine.Sound.setVolume`/`setGroupVolume` exist but no native exposes them), so `play_room_music` (the Bathroom) stops the pool's music and restarts it instead of muting it, and the radios' music muting (`playRadio`'s `soundVolume("music", 0.0)`) isn't ported.
 
 Otherwise none. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)), and so was `_sounds_playing`'s growth, until [it was fixed](#_sounds_playing-holds-only-live-sounds-done).

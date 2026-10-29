@@ -121,7 +121,10 @@ def event_path(project, event):
 def event_group(project, event):
     mixer_input = project.get(rel(event, "mixerInput")[0])
     output = rel(mixer_input, "output")
-    return prop(project.get(output[0]), "name") if output else "master"
+    name = prop(project.get(output[0]), "name") if output else "master"
+    # `paused` (`music/pause_music`) is the music's: DeloresDev's options
+    # keep it at the music's volume (`Options.dinky:298-299`).
+    return "music" if name == "paused" else name
 
 
 def is_positional(project, ids):

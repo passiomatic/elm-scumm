@@ -999,7 +999,7 @@
     },
     {
       "path": "event:/music/pause_music",
-      "group": "paused",
+      "group": "music",
       "positional": false,
       "gain": -1.5,
       "variants": [

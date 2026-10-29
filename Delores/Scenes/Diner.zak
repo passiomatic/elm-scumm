@@ -1,62 +1,31 @@
 # ----------------------------------------------------------------------------
 #
-#  Tentative: Diner becomes the game's new startup scene, wiring a real
-#  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
-#  with Zak-defined scene behavior (this file), via define_scene's Scene.define
-#  and Scene.runEnter/runExit.
+#  Diner: Sandy's counter and Dave's kitchen, reached from MainStreet's
+#  `dinerDoor`. Ported from DeloresDev's `Scripts/Rooms/Diner.dinky`;
+#  every line is the real game's own text, except where noted below.
 #
-#  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
-#  that file directly first: its real `enter` script depends entirely on
-#  subsystems this engine doesn't have yet (most of the fireball
-#  animation, a cross-scene global read of
-#  Alleyway.valve.position, the same startYack dialogue-tree system found
-#  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
-#  So, matching the same "tentative, prove the mechanism" precedent
-#  Boot.zak already set for Sheriff's dialogue: `enter`/`exit` here are a
-#  minimal stand-in, not a recreation of Diner's real content.
+#  Ported: Sandy's greeting on the first visit (`enter`), Dave cooking
+#  (`dave_cooking`), the grill's flame and, with the Alleyway gas valve
+#  cranked, the wild fireballs and Dave shouting (`animate_fireball`,
+#  `crazy_fireballs`), the grill's and the hot dog machine's sounds, the
+#  four hot dogs, the menu, the fireballs, the door, and the radio's
+#  look-at and dance (`delores_dance`, which the SheriffsOffice radio
+#  starts too).
 #
-#  Diner.dinky's own 49 DEFINE_OBJECTs -- checked the whole file directly,
-#  not assumed: only 8 of them have any real behavior at all in the source
-#  game (MainStreetDoor, hotDog1-4, radio, menu, fireballsObject, below),
-#  each now a real `define_object` nested directly inside this scene's own
-#  table -- matching Diner.dinky's own real structure (every object sits as
-#  a sibling field inside the one DEFINE_ROOM("Diner", {...}) table, not as
-#  a separate top-level definition), rather than the flat top-level `let`s
-#  this file used before the engine learned to attach a define_object
-#  nested inside a define_scene's own fields. Each id still
-#  matches the id `Engine.Actor.objectActors` already stamped onto its own
-#  Diner.json geometry. hotDogMachine/fireball/fireball1-6/star1-3/starB1-2
-#  are bare `{}` in the real source too -- nothing to port. Everything else
-#  in Diner.json's 49 objects (counter, kitchen, CashRegister,
-#  counterLights, doorLights, smoke, flies, every *Spot marker) has no
-#  DEFINE_OBJECT in the real game at all -- pure geometry/navigation
-#  markers there too. `define_scene` still gives each one a table here
-#  (`Diner.daveSpot1`), not clickable, as the real engine does.
+#  Not ported, and why:
+#    - the radio's `on_off_verbs` and `playRadio`: it turns on and off
+#      through a `verb_use` of our own, with lines of our own, and plays
+#      no KSCUM, as the SheriffsOffice radio does (`play_radio`).
+#    - the radio's `empty` verb: pouring the glass on it shocks Delores
+#      through the screwdriver's `jab_with`, which isn't ported yet.
+#    - the door's `verb_use_text` ("Leave"); its look-at line is our own,
+#      the real door has none.
+#    - the stars' offset and `twinkleStar`, as in the other scenes.
 #
-#  What's deliberately NOT ported, and why (all pre-existing engine gaps,
-#  not new ones this creates):
-#    - MainStreetDoor's `verb_use_text`. Its door itself is ported
-#      (`is_door`/`to_door`); its look-at line is our own flavor text, the
-#      real object has no `verb_look_at` of its own.
-#    - radio's real VERB(empty) (needs Items.glass/.screwdriver -- no
-#      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
-#      ported, unlike dance below, since there's no Items.glass to
-#      guard against or interact with at all yet. VERB(lookat)/an on-off
-#      VERB(use) toggle are ported, via `Actor.set_state`/`Actor.state`
-#      (the real object gets the same toggle from `on_off_verbs`, not
-#      ported as a flag). VERB_OK(dance)/VERB(dance) are ported too:
-#      dancing is `delores_dance`, a cutscene.
-#    - `daveCooking`, `animateFireball` and `crazyFireballs` are ported
-#      (`dave_cooking`, `animate_fireball`, `crazy_fireballs`).
-#
-#  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
-#  runExit call them, before the game's own `Game.on_entered_scene`/
-#  `on_exited_scene`; a scene without one does nothing of its own on entry
-#  or exit.
-#
-#  Wired into the live game via Engine.Boot -- this file is fetched for
-#  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy.
+#  `hotDogMachine`, the fireballs and the stars are bare `{}` in the real
+#  game, and the other objects in `Diner.json` (the counter, the kitchen,
+#  the cash register, the lights, the smoke, the flies, the spots) have no
+#  script there either; they stay JSON-only.
 #
 # ----------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-23.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-29.
 
 ## How the game is won
 
@@ -48,7 +48,7 @@ flowchart TB
 
     DISSOLVE["Pour it on the ThimbleCon poster:<br/>the glue dissolves<br/><i>Alleyway</i>"]:::done
     PULL["Pull the poster down<br/><i>Alleyway</i>"]:::done
-    SCRAPE["Scrape the poster off with the screwdriver<br/><i>Alleyway</i>"]:::todo
+    SCRAPE["Scrape the poster off with the screwdriver<br/><i>Alleyway</i>"]:::done
     POSTER(["ThimbleCon poster;<br/>the Ransome poster is uncovered"]):::done
     FULL --> DISSOLVE --> PULL
     PULL -.-> POSTER
@@ -74,7 +74,7 @@ flowchart TB
     LIGHTS --> FLIP
     SCREW --> SCRAPE
 
-    CRANK["Loosen the gas valve with the screwdriver:<br/>the Diner's fireballs go wild<br/><i>Alleyway, then Diner</i>"]:::todo
+    CRANK["Loosen the gas valve with the screwdriver:<br/>the Diner's fireballs go wild<br/><i>Alleyway, then Diner</i>"]:::done
     VANDAL["Vandalize the mailbox with the screwdriver<br/><i>PostOffice</i>"]:::done
     SCREW --> CRANK
     SCREW --> VANDAL
@@ -133,7 +133,7 @@ flowchart TB
         S_SELFIE{{"selfie"}}:::partial
         S_DISGUSTING{{"disgusting"}}:::partial
         S_CATS{{"cats"}}:::partial
-        S_DANGER{{"danger_job"}}:::todo
+        S_DANGER{{"danger_job"}}:::partial
         S_VANDAL{{"vandalism"}}:::partial
         S_TELLER{{"bankteller"}}:::partial
         S_MANSION{{"mansion"}}:::todo
@@ -223,7 +223,8 @@ These need the subject's scene and the story to be active, nothing else.
 - Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
 - dissolving the glue;
-- pulling the ThimbleCon poster down;
+- pulling the ThimbleCon poster down, or scraping it off with the screwdriver;
+- loosening the Alleyway's gas valve with the screwdriver: the Diner's fireballs go wild, and Dave and the fireballs make the danger_job photo, until Delores walks out of MainStreet's `gasOffTrigger` (or tightens the valve);
 - photographing the bank's job posting (a kept photo, marked for Lenore);
 - hiring Lenore, by showing her the photo or through her yack: the Bank opens, and she works the counter with Peter and Chuckie moved in;
 - vandalizing the Post Office mailbox;
@@ -235,18 +236,17 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
-- the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
 - the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
 - the Fortran book can be taken from the top shelf, but not read: DeloresDev opens the Book close-up;
-- 25 stories can be photographed in the fifteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view), but not turned in yet.
+- 26 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Natalie's turn-in is the only dialogue step left. Sandy's glass, Leonard's letter, Natalie's stamps and film, Lenore's job and the Sheriff/Coroner errand are ported.
-- **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
+- **The shock:** the screwdriver's `jab_with` (on a radio or the Bathroom's switch), or the glass emptied on a radio, is the last screwdriver step left. It powers the strange device, which blows up the mansion; both are cutscenes.
 
 ## Not in the chart
 

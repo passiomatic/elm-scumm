@@ -6,12 +6,13 @@ waits is the thread, not the actor or the conversation, so they're
 `Thread.*`.
 -}
 
+import Dict
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Conversation as Conversation
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
-import Zak exposing (Problem(..), Value, World)
+import Zak exposing (Problem(..), Value(..), World)
 
 
 natives : List ( String, Zak.Native Game )
@@ -19,7 +20,7 @@ natives =
     [ ( "Thread"
       , Zak.nativeTable
             [ ( "wait_while_walking", waitWhile Motor.isWalking )
-            , ( "wait_while_talking", waitWhile Motor.isTalking )
+            , ( "wait_while_talking", Zak.nativeWaitingFunction waitWhileTalking )
             , ( "wait_while_animating", waitWhile Actor.isAnimating )
             , ( "wait_while_yacking", Zak.nativeWaitingFunction waitWhileYacking )
             , ( "with_input_off", Zak.nativeWaitingFunction withInputOff )
@@ -40,24 +41,48 @@ have ends the wait.
 -}
 waitWhile : (Actor -> Bool) -> Zak.Native Game
 waitWhile isBusy =
-    Zak.nativeWaitingFunction
-        (\args world ->
-            case args of
-                [ actor ] ->
-                    Shared.actorArg world actor
-                        |> Result.map
-                            (\id ->
-                                ( \w ->
-                                    Game.actor id (Zak.game w)
-                                        |> Maybe.map isBusy
-                                        |> Maybe.withDefault False
-                                , world
-                                )
-                            )
+    Zak.nativeWaitingFunction (waitWhileActor isBusy)
 
-                _ ->
-                    Err (WrongArgCount { expected = 1, got = List.length args })
-        )
+
+waitWhileActor : (Actor -> Bool) -> List Value -> World Game -> Result Problem ( World Game -> Bool, World Game )
+waitWhileActor isBusy args world =
+    case args of
+        [ actor ] ->
+            Shared.actorArg world actor
+                |> Result.map
+                    (\id ->
+                        ( \w ->
+                            Game.actor id (Zak.game w)
+                                |> Maybe.map isBusy
+                                |> Maybe.withDefault False
+                        , world
+                        )
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Thread.wait_while_talking(actor)`, as the waits above, and
+`Thread.wait_while_talking()`, DeloresDev's `breakwhiletalking()`: with no
+actor (or `nil`), the calling thread waits while anyone in the game is
+talking, as TWP's `SomeoneTalking` (`genlib.cpp`).
+-}
+waitWhileTalking : List Value -> World Game -> Result Problem ( World Game -> Bool, World Game )
+waitWhileTalking args world =
+    let
+        someoneTalking w =
+            List.any Motor.isTalking (Dict.values (Zak.game w).actors)
+    in
+    case args of
+        [] ->
+            Ok ( someoneTalking, world )
+
+        [ Nil ] ->
+            Ok ( someoneTalking, world )
+
+        _ ->
+            waitWhileActor Motor.isTalking args world
 
 
 {-| `Thread.wait_while_yacking()`, DeloresDev's `breakwhileyacking()`: the

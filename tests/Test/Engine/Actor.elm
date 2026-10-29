@@ -258,6 +258,38 @@ suite =
                                 ( after 1, after 2 )
                             )
                         |> Expect.equal (Ok ( Just (String "waiting"), Just (String "done") ))
+            , describe "Thread.wait_while_talking() waits until nobody is talking" <|
+                List.map
+                    (\call ->
+                        test call <|
+                            \_ ->
+                                runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ ThreadNatives.natives)
+                                    ("""
+                                    let taylor = define_actor("Taylor", {})
+                                    let rob = define_actor("Rob", {})
+                                    Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                                    Actor.place_at(rob, { _id = 5 }, { x = 20, y = 10 })
+                                    let log = { value = "waiting" }
+                                    Thread.start(function():
+                                        Actor.say_line(taylor, "A")
+                                        Actor.say_line(rob, "B", "C")
+                                        """ ++ call ++ """
+                                        log.value = "done"
+                                    end)
+                                    return log
+                                    """)
+                                    |> Result.map
+                                        (\( log, world ) ->
+                                            let
+                                                after skips =
+                                                    List.foldl (\_ w -> Zak.updateGame Game.skipLines w |> Zak.tick 0 |> Tuple.second) world (List.range 1 skips)
+                                                        |> Zak.getField "value" log
+                                            in
+                                            ( after 1, after 2 )
+                                        )
+                                    |> Expect.equal (Ok ( Just (String "waiting"), Just (String "done") ))
+                    )
+                    [ "Thread.wait_while_talking()", "Thread.wait_while_talking(nil)" ]
             ]
         , describe "Actor.walk_to(actor, target)" <|
             [ test "walks to the position at once" <|

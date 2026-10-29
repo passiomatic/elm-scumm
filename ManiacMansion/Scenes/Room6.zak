@@ -5,13 +5,12 @@
 #
 #  Ported: the music and the alarm ambience; the stairs down to the main
 #  hall (Room3); the doors to the studio (Room7) and the music room
-#  (Room8), and the door in the middle; the two wall lamps, which light
-#  the hall; the paintings of Fred and Edna.
+#  (Room8), and the doorway in the middle to Room9; the two wall lamps,
+#  which light the hall; the paintings of Fred and Edna.
 #
 #  Not ported:
-#    - Where the middle door leads: Room9 isn't ported. AGS walks through
-#      it to Room9 (`NewRoomEx (9, 144, 127)`, crossfading); here it only
-#      walks there.
+#    - The crossfade through the middle doorway (`SetScreenTransition
+#      (TRANSITION_CROSSFADE)`): every room change is a cut.
 #    - The flashlight lighting the dark hall (Lighting.zak).
 #    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
 #
@@ -116,12 +115,15 @@ let define_room6 = function():
             initial_state = "on"
         }),
 
-        # Real hotspot3 ("door"): AGS walks through it to Room9 (see
-        # header); here it only walks there.
+        # Real hotspot3 ("door"), a doorway: walking there goes through to
+        # Room9 (`NewRoomEx (9, 144, 127)`). One street exit, as the
+        # stairs; its use position (308,118) is where Room9's doorway puts
+        # the kid.
         door_3 = define_object("door_3", {
             name = "door",
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
+                exit_scene_from_door(self, Room9.door_1)
                 return nil
             end
         }),

@@ -80,7 +80,12 @@
     "width": 70,
     "height": 90
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -4.0,
+    "y": 51.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "door_2",
@@ -96,10 +101,11 @@
     "height": 86
    },
    "usePosition": {
-    "x": -276.5,
-    "y": -79.0
+    "x": -1.5,
+    "y": 49.0
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "useDirection": "Back"
   },
   {
    "name": "door_3",
@@ -115,10 +121,11 @@
     "height": 86
    },
    "usePosition": {
-    "x": -477.0,
-    "y": -79.0
+    "x": -1.0,
+    "y": 49.0
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "useDirection": "Back"
   },
   {
    "name": "plaque_on_statue",
@@ -133,7 +140,12 @@
     "width": 30,
     "height": 9
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": 82.0,
+    "y": 5.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "statue",
@@ -148,7 +160,12 @@
     "width": 111,
     "height": 80
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": 67.5,
+    "y": 34.0
+   },
+   "useDirection": "Left"
   },
   {
    "name": "stairs",
@@ -163,7 +180,12 @@
     "width": 70,
     "height": 12
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": 9.0,
+    "y": 13.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "region_1",

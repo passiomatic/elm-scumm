@@ -98,6 +98,7 @@ include("Scenes/Room5.zak")
 include("Scenes/Room6.zak")
 include("Scenes/Room7.zak")
 include("Scenes/Room8.zak")
+include("Scenes/Room9.zak")
 include("Scenes/Room12.zak")
 include("Scenes/Room25.zak")
 include("Scenes/Room26.zak")
@@ -117,7 +118,7 @@ include("Scenes/Room24.zak")
 # "Vase": in the music room (Room8), with the cassette tape and the
 # record, which nothing ported finds yet.
 # "Green Tentacle": in the hall he blocks (Room12), up the stairs from
-# Room9, which isn't ported, with food, drinks and things he turns down.
+# Room9, with food, drinks and things he turns down.
 const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
@@ -162,6 +163,7 @@ let main = function():
     define_room6()
     define_room7()
     define_room8()
+    define_room9()
     define_room12()
     define_room25()
     define_room26()

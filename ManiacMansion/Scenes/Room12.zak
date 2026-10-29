@@ -7,13 +7,14 @@
 #  Ported: the music and the alarm ambience; the Green Tentacle (Actors.zak),
 #  who keeps level with the kid (room_b) and pushes back a kid who walks
 #  past him (region3) until he's eaten and drunk, then steps aside, and
-#  goes to his room once the kid leaves (room_d); the door to Room13; the
-#  lovely plant, the windows and both stairs.
+#  goes to his room once the kid leaves (room_d); the stairs down to
+#  Room9; the door to Room13; the lovely plant, the windows and the
+#  stairs up.
 #
 #  Not ported:
-#    - Where the stairs and the door lead: Room9 (down), Room14 (up,
-#      region1) and Room13 aren't ported. The stairs only walk there, and
-#      the door opens but goes nowhere.
+#    - Where the stairs up and the door lead: Room14 (region1) and Room13
+#      aren't ported. The stairs only walk there, and the door opens but
+#      goes nowhere.
 #    - The kid coming down the stairs from Room14 (room_a and room_c's
 #      `NORMAL_ENTER_ROOM`).
 #    - `CanPass`: until the Green Tentacle is full, the door, the plant
@@ -165,15 +166,21 @@ let define_room12 = function():
             end
         }),
 
-        # Real hotspots 4 and 5: the stairs down to Room9 and up to Room14,
-        # whose regions (2 and 1) lead there. Neither is ported, so they
-        # only walk there.
+        # Real hotspot4, walked to, and region2 at the foot of the stairs,
+        # which goes down to Room9 (`EnterRoom (9, 575, 40, DIR_DOWN)`):
+        # one street exit, as Room9's stairs up. Its use position
+        # (440,129) is where Room9's stairs put the kid coming up.
         stairs_1 = define_object("stairs_1", {
             name = "stairs",
+            default_verb = "verb_walk_to",
             verb_walk_to = function(self):
+                exit_scene_from_door(self, Room9.stairs)
                 return nil
             end
         }),
+
+        # Real hotspot5, and region1 at the top of the stairs, up to
+        # Room14, which isn't ported: they only walk there.
         stairs_2 = define_object("stairs_2", {
             name = "stairs",
             verb_walk_to = function(self):

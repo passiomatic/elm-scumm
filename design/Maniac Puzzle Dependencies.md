@@ -331,7 +331,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 ## Where the port stands
 
 **Scenes with scripts:**
-- `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio, the music room and Room9 (not ported); the two wall lamps that light it; the paintings of Fred and Edna.
+- `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio and the music room, and the doorway to Room9; the two wall lamps that light it; the paintings of Fred and Edna.
 - `Room7` (the studio): the door to the second-floor hall; the wax fruit, the paint brush and the paint remover, which the brush dips into; the unfinished painting and the sketch, which the dipped brush strips bare; the easel, the crate and the slime.
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
@@ -342,7 +342,8 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 - `Room5` (the library): the door to the living room; the two lamps; the phone, broken; the loose panel and the cassette tape behind it; Chuck the plant, the sign, the chair and the staircase.
 - `Room26` (the dining room): the doors to the kitchen and the pantry; the turkey and the roast on the table; the candles, the gravy stain and the chairs.
 - `Room8` (the music room): the door to the second-floor hall; the Victrola, which plays the old record or the record, whose screech shatters the vase; the cassette recorder, which records the Victrola onto the cassette tape; the old record on the speaker; the vase, the TV (no ad), the piano (no kid can play it yet), its bench and the speaker.
-- `Room12` (the second-floor hall): the Green Tentacle, who blocks the way until he's fed and given a drink; the door to Room13, the lovely plant, the windows and both stairs (none of Room9, 13 and 14 ported).
+- `Room9` (the hall past Room6's doorway): the doorway back to Room6; the doors to Room10 and Room11 (neither ported); the statue and its plaque; the stairs up to Room12.
+- `Room12` (the Green Tentacle's hall): the Green Tentacle, who blocks the way until he's fed and given a drink; the stairs down to Room9; the door to Room13, the lovely plant, the windows and the stairs up (neither Room13 nor Room14 ported).
 - `Room27` (the pantry): the door back to the dining room and the locked back door to the pool; the tentacle chow, the canned goods, the fruit drinks and the glass jar, which can go back on the shelves; the bottle of developer, which spills through the grate.
 
 All 36 playable scenes have art and walkboxes.
@@ -351,7 +352,7 @@ All 36 playable scenes have art and walkboxes.
 - **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
 - **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
 - **The chandelier** is green: a tape of the screeching record, recorded in the music room, shatters it and drops the old rusty key. The "Chandelier" debug scenario starts with the tape.
-- **The Green Tentacle** is amber: in Room12 he keeps level with the kid and sends back one who walks past him, takes the wax fruit (or seven other foods), then the fruit drinks, and steps aside; he goes to his room once the kid leaves. But Room12 is up the stairs from Room9, and the way on leads to Room14, neither ported. The "Green Tentacle" debug scenario starts in Room12 with what he wants.
+- **The Green Tentacle** is amber: in Room12 he keeps level with the kid and sends back one who walks past him, takes the wax fruit (or seven other foods), then the fruit drinks, and steps aside; he goes to his room once the kid leaves. Room12 is reached through Room6's middle doorway and Room9's stairs, but the way on, up to Room14, isn't ported. The "Green Tentacle" debug scenario starts in Room12 with what he wants.
 - **The vase** is amber: with the blank tape recording in the recorder, the record on the Victrola shatters the vase and the tape keeps the screech, but the record is in the Green Tentacle's room (Room16), not ported. The "Vase" debug scenario starts with the tape and the record.
 - **The TV** is amber: it switches on with the power, but the ad it leads to (Room44) isn't ported.
 - **The library** is green: a lamp lights it enough to read the sign, and the blank cassette tape is behind the loose panel. The room doesn't actually go dark or light up: there's no toggleable lighting yet.

@@ -90,8 +90,8 @@ flowchart TB
 
     %% ---------- Old rusty key ----------
     LAMP["Turn on the lamp, open the loose panel,<br/>take the blank cassette tape<br/><i>Room5 library</i>"]:::done
-    VASE["Tape in the recorder, record on the Victrola,<br/>both on: the vase shatters, the tape keeps the sound<br/><i>Room8 music room</i>"]:::todo
-    CHANDELIER["Play that tape in the cabinet's player:<br/>the chandelier shatters<br/><i>Room4 living room</i>"]:::partial
+    VASE["Tape in the recorder, record on the Victrola,<br/>both on: the vase shatters, the tape keeps the sound<br/><i>Room8 music room</i>"]:::partial
+    CHANDELIER["Play that tape in the cabinet's player:<br/>the chandelier shatters<br/><i>Room4 living room</i>"]:::done
     RUSTY(["old rusty key:<br/>opens the dungeon door"]):::todo
     FRONT --> LAMP
     LAMP --> VASE
@@ -188,7 +188,7 @@ flowchart TB
 
     %% ---------- Mailing for a contract ----------
     STEAM["Sealed envelope and a jar of tap water<br/>in the microwave: it steams open, reusable<br/><i>Room25</i>"]:::todo
-    TV["Watch Mark Eteer's ad on the TV:<br/>he publishes anything you mail him<br/><i>Room8, Room44</i>"]:::todo
+    TV["Watch Mark Eteer's ad on the TV:<br/>he publishes anything you mail him<br/><i>Room8, Room44</i>"]:::partial
     TYPE["Envelope in the typewriter: type the address<br/><i>Room22</i>"]:::todo
     SAFE --> STEAM
     PANTRY --> STEAM
@@ -331,7 +331,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 ## Where the port stands
 
 **Scenes with scripts:**
-- `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio, the music room and Room9 (none ported yet); the two wall lamps that light it; the paintings of Fred and Edna.
+- `Room6` (the second-floor hall): the stairs down to the main hall; the doors to the studio, the music room and Room9 (not ported); the two wall lamps that light it; the paintings of Fred and Edna.
 - `Room7` (the studio): the door to the second-floor hall; the wax fruit, the paint brush and the paint remover, which the brush dips into; the unfinished painting and the sketch, which the dipped brush strips bare; the easel, the crate and the slime.
 - `Room24` (the wires room), the pilot: the wires, the light switch, the boarded window, and the hatch to `Room22`.
 - `Room1` (the road, where the game starts): the sign, and the way to Room2.
@@ -341,6 +341,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 - `Room4` (the living room): the doors to the main hall and the library; the old radio and its tube; the cabinet and its cassette player, which plays either tape; the chandelier, which the screeching tape shatters, dropping the old rusty key; the windows, the couch, the picture.
 - `Room5` (the library): the door to the living room; the two lamps; the phone, broken; the loose panel and the cassette tape behind it; Chuck the plant, the sign, the chair and the staircase.
 - `Room26` (the dining room): the doors to the kitchen and the pantry; the turkey and the roast on the table; the candles, the gravy stain and the chairs.
+- `Room8` (the music room): the door to the second-floor hall; the Victrola, which plays the old record or the record, whose screech shatters the vase; the cassette recorder, which records the Victrola onto the cassette tape; the old record on the speaker; the vase, the TV (no ad), the piano (no kid can play it yet), its bench and the speaker.
 - `Room27` (the pantry): the door back to the dining room and the locked back door to the pool; the tentacle chow, the canned goods, the fruit drinks and the glass jar, which can go back on the shelves; the bottle of developer, which spills through the grate.
 
 All 36 playable scenes have art and walkboxes.
@@ -348,7 +349,9 @@ All 36 playable scenes have art and walkboxes.
 **On the chart:**
 - **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
 - **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
-- **The chandelier** is amber: a tape of the screeching record shatters it and drops the old rusty key, but nothing ported records it yet: the blank tape is in the library, the recorder in the music room (Room8). The "Chandelier" debug scenario starts with one.
+- **The chandelier** is green: a tape of the screeching record, recorded in the music room, shatters it and drops the old rusty key. The "Chandelier" debug scenario starts with the tape.
+- **The vase** is amber: with the blank tape recording in the recorder, the record on the Victrola shatters the vase and the tape keeps the screech, but the record is in the Green Tentacle's room (Room16), not ported. The "Vase" debug scenario starts with the tape and the record.
+- **The TV** is amber: it switches on with the power, but the ad it leads to (Room44) isn't ported.
 - **The library** is green: a lamp lights it enough to read the sign, and the blank cassette tape is behind the loose panel. The room doesn't actually go dark or light up: there's no toggleable lighting yet.
 - **The studio** is green: up the stairs and through the second-floor hall, the kid takes the wax fruit and the paint remover, and the paint brush to use it with. With the pantry's fruit drinks, that's all the Green Tentacle wants; he's in Room12, not ported.
 - **The pantry** is green: through the dining room, the kid takes the fruit drinks and the glass jar. The back door to the pool stays locked until the silver key and Room28 are ported.

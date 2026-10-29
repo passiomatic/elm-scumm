@@ -41,9 +41,9 @@ const Items = {
     # it, at the music room's recorder (Room8). `recording` is flag 23:
     # `nil` for nothing, "old_record" (the Victrola's old record),
     # "record" (the record whose screech shatters glass) or "piano" (Syd
-    # or Razor at the piano). It plays in the living room's cassette
-    # player (Room4). Not ported: where it's found (Room5) and recorded
-    # (Room8), and mailing it (`inventory14_b`).
+    # or Razor at the piano). It's found in the library (Room5), and plays
+    # in the living room's cassette player (Room4). Not ported: mailing
+    # it (`inventory14_b`).
     cassette_tape = define_inventory("cassette_tape", {
         name = "cassette tape",
         icon = "cassette_tape",
@@ -59,6 +59,31 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "It's a blank cassette tape.")
             end
+            return nil
+        end
+    }),
+
+    # Real item 18, `old record`, from the music room's shelf (Room8):
+    # old-fashioned music on the Victrola.
+    old_record = define_inventory("old_record", {
+        name = "old record",
+        icon = "old_record",
+        # Real `inventory18_a`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album'.")
+            return nil
+        end
+    }),
+
+    # Real item 19, `record`: tentacle mating calls, whose screech on the
+    # music room's Victrola (Room8) shatters glass. Not ported: where
+    # it's found (Room16).
+    record = define_inventory("record", {
+        name = "record",
+        icon = "record",
+        # Real `inventory19_a`.
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "'Tentacle mating calls.'")
             return nil
         end
     }),

@@ -66,7 +66,6 @@ const Sounds = {
     hunk_o_matic = Sound.define("sound31"),       # Room20
     microwave = Sound.define("sound90"),          # Room25
     arcade_game = Sound.define("sound64"),        # Room11's arcade games
-    victrola = Sound.define("sound41"),           # Room8
     water_valve = Sound.define("sound79"),        # Room36
     toilet_flush = Sound.define("sound38"),       # Room21's pull chain
     edsel = Sound.define("sound75"),              # Room30's weird Edsel
@@ -82,6 +81,7 @@ const Sounds = {
     # Events
     electric_shock = Sound.define("sound40"),     # Room24's wires
     glass_break = Sound.define("sound59"),        # Room4's cassette player
+    vase_break = Sound.define("sound41"),         # Room8's Victrola
     piggy_bank_break = Sound.define("sound26"),   # Room19
     plant_eats = Sound.define("sound16"),         # Room22's man-eating plant
     bushes = Sound.define("sound71"),             # Room2

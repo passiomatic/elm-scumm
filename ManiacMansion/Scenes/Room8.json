@@ -50,7 +50,12 @@
       "room8_424"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 2.5,
+    "y": 52.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "cassette_tape",
@@ -77,7 +82,12 @@
       "room8_425"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 4.0,
+    "y": 22.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "old_record",
@@ -100,7 +110,12 @@
       "room8_427"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": -1.0,
+    "y": 10.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "vase",
@@ -124,12 +139,17 @@
      ]
     },
     {
-     "name": "state1",
+     "name": "broken",
      "frames": [
       "room8_765"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 0.5,
+    "y": 32.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "record_2",
@@ -156,7 +176,12 @@
       "room8_424"
      ]
     }
-   ]
+   ],
+   "usePosition": {
+    "x": 2.5,
+    "y": 52.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "object6",
@@ -219,7 +244,12 @@
     "width": 26,
     "height": 95
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": 11.0,
+    "y": 44.5
+   },
+   "useDirection": "Left"
   },
   {
    "name": "cassette_recorder",
@@ -234,7 +264,12 @@
     "width": 34,
     "height": 18
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": -2.0,
+    "y": 26.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "victrola",
@@ -249,7 +284,12 @@
     "width": 46,
     "height": 42
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": 3.0,
+    "y": 61.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "tv",
@@ -265,10 +305,11 @@
     "height": 36
    },
    "usePosition": {
-    "x": -376.5,
-    "y": -77.0
+    "x": 4.5,
+    "y": 48.0
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "useDirection": "Back"
   },
   {
    "name": "speaker",
@@ -283,7 +324,12 @@
     "width": 52,
     "height": 26
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": 5.0,
+    "y": -1.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "piano_bench",
@@ -298,7 +344,12 @@
     "width": 41,
     "height": 28
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -33.5,
+    "y": 12.0
+   },
+   "useDirection": "Front"
   },
   {
    "name": "piano",
@@ -313,7 +364,12 @@
     "width": 134,
     "height": 53
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "usePosition": {
+    "x": -48.0,
+    "y": 31.5
+   },
+   "useDirection": "Right"
   }
  ],
  "size": {

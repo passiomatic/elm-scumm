@@ -9,10 +9,9 @@
 #  the hall; the paintings of Fred and Edna.
 #
 #  Not ported:
-#    - Where the other doors lead: Room8 and Room9 aren't ported. The
-#      right-hand door opens but goes nowhere; the middle one, which AGS
-#      walks through to Room9 (`NewRoomEx (9, 144, 127)`, crossfading),
-#      only walks there.
+#    - Where the middle door leads: Room9 isn't ported. AGS walks through
+#      it to Room9 (`NewRoomEx (9, 144, 127)`, crossfading); here it only
+#      walks there.
 #    - The flashlight lighting the dark hall (Lighting.zak).
 #    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
 #
@@ -102,11 +101,11 @@ let define_room6 = function():
         }),
 
         # Real hotspot2 ("door>v"), `any_click_on_door (112, 1, ...)`: the
-        # door to the music room (Room8), not ported (no `to_door` yet).
-        # Open art: object1.
+        # door to the music room (Room8). Open art: object1.
         door_2 = define_object("door_2", {
             name = "door",
             is_door = true,
+            to_door = function(): return Room8.door end,
             autoclose = false,
             state_change = function(self):
                 Room6.update_objects(Room6)

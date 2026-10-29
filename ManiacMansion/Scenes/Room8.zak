@@ -1,0 +1,455 @@
+# ----------------------------------------------------------------------------
+#
+#  Room8: the music room. Ported from `../Manic Mansion Deluxe Assets/
+#  export/Scripts/Room8.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the door back to the
+#  second-floor hall (Room6); the Victrola, which plays the old record or
+#  the record, whose screech shatters the vase the first time; the
+#  cassette recorder, which records what the Victrola plays onto the
+#  cassette tape; the old record on the shelf; the vase; the TV, the
+#  speaker, the piano and its bench.
+#
+#  Not ported:
+#    - Syd or Razor playing the piano (`PlayMusic (2)` for 1400 cycles,
+#      flags 23 and 215), the tape that records it, and the Green
+#      Tentacle's deal it leads to: neither kid is ported, so every kid
+#      can't play it.
+#    - The TV's ad (Room44, or Room51 in German, and flag 40, which the
+#      typewriter in Room22 reads): the screen flickers on and off.
+#    - The old record starting a way in (`SeekMIDIPosition (150)`): it
+#      starts from the top.
+#    - Where the record comes from (Room16).
+#    - The music's volume (`SetMusicVolume (3)`): no volume per sound.
+#
+#  As Room4's cassette player, the Victrola's music or screech is the
+#  scene's music or ambience (`victrola_music_pool`, `victrola_ambience`),
+#  started on entering and after each change. As Room2, `update_objects`
+#  shows and hides the objects from the scene's fields on entering and
+#  after each change: the door's open art (object0), the records on the
+#  Victrola, the tape in the recorder, the old record on the shelf. AGS
+#  makes the door's art and the TV's flicker (object6) unclickable; here
+#  they're props, as is object7, a "dummy" nothing turns on. Every
+#  walk-to point is the script's own, a hand fix in Scenes/Room8.json,
+#  as is the vase's state name.
+#
+# ----------------------------------------------------------------------------
+
+let define_room8 = function():
+    let Room8 = define_scene("Room8", {
+        # Real room_a's `PlayMusic (6)`, or the old record's while it
+        # plays (`victrola_music_pool`), started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "ground_floor",
+
+        # Flag 15: the record on the Victrola (`nil`, `Items.old_record`
+        # or `Items.record`); flag 17: whether it's playing.
+        on_victrola = nil,
+        victrola_playing = false,
+        # Flag 16: the cassette tape is in the recorder; flag 24: it's
+        # recording.
+        tape_in_recorder = false,
+        recording = false,
+        # Flag 268: the record's screech has shattered the vase.
+        vase_broken = false,
+
+        enter = function(self, from_door):
+            Actor.set_interactive(self.dummy, false)
+            self.music_pool = self.victrola_music_pool(self)
+            # `AlarmSound ()` after the Victrola's sound, which it takes
+            # over.
+            self.ambient_sound = self.victrola_ambience(self)
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door) == OPEN)
+            Actor.set_visible(self.record_1, self.on_victrola == Items.old_record)
+            Actor.set_visible(self.record_2, self.on_victrola == Items.record)
+            Actor.set_visible(self.cassette_tape, self.tape_in_recorder)
+            Actor.set_visible(self.old_record, not self.old_record.taken)
+            return nil
+        end,
+
+        # What the Victrola plays, as the cassette tape's `recording`
+        # names it (flag 17): "old_record", "record", or `nil` for silence.
+        sound_playing = function(self):
+            if not self.victrola_playing:
+                return nil
+            end
+            if self.on_victrola == Items.old_record:
+                return "old_record"
+            end
+            return "record"
+        end,
+
+        # The music room_a plays for the Victrola: the old record while it
+        # plays, else the main hall's.
+        victrola_music_pool = function(self):
+            if self.sound_playing(self) == "old_record":
+                return "old_record"
+            end
+            return "ground_floor"
+        end,
+
+        # The ambience room_a plays: the alarm, else the screech while the
+        # record plays (`PlayAmbientSound (1, 70, ...)`).
+        victrola_ambience = function(self):
+            let alarm = alarm_ambience()
+            if alarm != nil:
+                return alarm
+            end
+            if self.sound_playing(self) == "record":
+                return Sounds.device_music
+            end
+            return nil
+        end,
+
+        # Starts the Victrola's music and ambience after a change, as
+        # `enter` does on entering.
+        play_victrola = function(self):
+            self.music_pool = self.victrola_music_pool(self)
+            start_music_pool(self.music_pool)
+            self.ambient_sound = self.victrola_ambience(self)
+            if self.ambient_sound != nil:
+                start_ambient(self.ambient_sound)
+            else:
+                stop_ambient()
+            end
+            return nil
+        end,
+
+        # A record off the Victrola, unless it's playing (the records'
+        # `A_PICK_UP`).
+        take_record = function(self, item):
+            Thread.wait_for(0.125)
+            if self.victrola_playing:
+                Actor.say_line(Actor.current(), "It's still playing!")
+                return nil
+            end
+            pickup_object(item)
+            self.on_victrola = nil
+            self.update_objects(self)
+            return nil
+        end,
+
+        # The record's screech, the first time it plays: a while later the
+        # vase shatters.
+        shatter = function(self):
+            Thread.with_input_off(function():
+                Thread.wait_for(1.5)
+                Sound.play(Sounds.vase_break)
+                Actor.set_state(Room8.vase, "broken")
+                Room8.vase_broken = true
+            end)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (112, 0, ...)`: the
+        # door to the second-floor hall, Room6's right-hand door from this
+        # side. Open art: object0.
+        door = define_object("door", {
+            name = "door",
+            is_door = true,
+            to_door = function(): return Room6.door_2 end,
+            autoclose = false,
+            state_change = function(self):
+                Room8.update_objects(Room8)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {}),
+
+        # Real hotspot3: plays and stops the record on it, with the power
+        # on. Recording, the tape gets what starts playing.
+        victrola = define_object("victrola", {
+            name = "Victrola",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_use = function(self):
+                Thread.wait_for(0.125)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                    return nil
+                end
+                if Room8.on_victrola == nil:
+                    Actor.say_line(Actor.current(), "There's no record on the Victrola.")
+                    return nil
+                end
+                Room8.victrola_playing = not Room8.victrola_playing
+                if Room8.victrola_playing and Room8.recording:
+                    Items.cassette_tape.recording = Room8.sound_playing(Room8)
+                end
+                Sound.play(Sounds.tape_button)
+                if Room8.sound_playing(Room8) == "record":
+                    Thread.wait_for(0.125)
+                end
+                Room8.play_victrola(Room8)
+                if Room8.sound_playing(Room8) == "record" and not Room8.vase_broken:
+                    Room8.shatter(Room8)
+                end
+                return nil
+            end,
+            # Real `A_USE_INV` with item 18 or 19: on goes a record, if
+            # there's none. The record needs the power on; the old record
+            # doesn't.
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.old_record or noun2 == Items.record
+            end,
+            verb_use_with = function(self, noun2):
+                if Room8.on_victrola != nil:
+                    Thread.wait_for(0.25)
+                    Actor.say_line(Actor.current(), "There's already a record here.")
+                    return nil
+                end
+                if noun2 == Items.record:
+                    Thread.wait_for(0.125)
+                    if not Flags.power_on:
+                        Actor.say_line(Actor.current(), "The power is off.")
+                        return nil
+                    end
+                else:
+                    Thread.wait_for(0.25)
+                end
+                Sound.play(Sounds.put_item)
+                remove_inventory(noun2)
+                Room8.on_victrola = noun2
+                Room8.update_objects(Room8)
+                return nil
+            end
+        }),
+
+        # Real objects 1 and 5 ("record"), the old record and the record
+        # on the Victrola.
+        record_1 = define_object("record_1", {
+            name = "record",
+            initial_state = "on",
+            verb_look_at = function(self):
+                walk_to_object(self)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "It's too dark to read.")
+                else:
+                    Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album.'")
+                end
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room8.take_record(Room8, Items.old_record)
+                return nil
+            end
+        }),
+        record_2 = define_object("record_2", {
+            name = "record",
+            initial_state = "on",
+            verb_look_at = function(self):
+                walk_to_object(self)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "It's too dark to read.")
+                else:
+                    Actor.say_line(Actor.current(), "'Tentacle mating calls.'")
+                end
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Room8.take_record(Room8, Items.record)
+                return nil
+            end
+        }),
+
+        # Real hotspot2: in goes the cassette tape, with the power on;
+        # used, it starts recording, with the power on, or stops. What
+        # the Victrola plays at either end goes on the tape, and starting
+        # with it silent records silence.
+        cassette_recorder = define_object("cassette_recorder", {
+            name = "cassette recorder",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_use = function(self):
+                if not Room8.tape_in_recorder:
+                    Thread.wait_for(0.25)
+                    Actor.say_line(Actor.current(), "There's no tape in the recorder.")
+                    return nil
+                end
+                if Room8.recording:
+                    Thread.wait_for(0.25)
+                    Room8.recording = false
+                    if Room8.victrola_playing:
+                        Items.cassette_tape.recording = Room8.sound_playing(Room8)
+                    end
+                    Sound.play(Sounds.tape_button)
+                    Actor.say_line(Actor.current(), "It stopped recording.")
+                    return nil
+                end
+                Thread.wait_for(0.125)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                    return nil
+                end
+                Items.cassette_tape.recording = Room8.sound_playing(Room8)
+                Room8.recording = true
+                Sound.play(Sounds.tape_button)
+                Actor.say_line(Actor.current(), "Ok, it's recording.")
+                return nil
+            end,
+            # Real `A_USE_INV` with item 14, or 26, the demo tape, which
+            # it won't record on.
+            can_use_with = function(self, noun2 = nil):
+                return noun2 == Items.cassette_tape or noun2 == Items.demo_tape
+            end,
+            verb_use_with = function(self, noun2):
+                if noun2 == Items.demo_tape:
+                    Thread.wait_for(0.25)
+                    Actor.say_line(Actor.current(), "I can't record on this tape.")
+                    return nil
+                end
+                Thread.wait_for(0.125)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                    return nil
+                end
+                Sound.play(Sounds.insert)
+                remove_inventory(noun2)
+                Room8.tape_in_recorder = true
+                Room8.update_objects(Room8)
+                return nil
+            end
+        }),
+
+        # Real object2, the cassette tape in the recorder: its look is the
+        # item's own.
+        cassette_tape = define_object("cassette_tape", {
+            name = "cassette tape",
+            initial_state = "on",
+            verb_look_at = function(self):
+                walk_to_object(self)
+                Items.cassette_tape.verb_look_at(Items.cassette_tape)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                if Room8.recording:
+                    Thread.wait_for(0.25)
+                    Actor.say_line(Actor.current(), "It's still recording!")
+                    return nil
+                end
+                Thread.wait_for(0.125)
+                pickup_object(Items.cassette_tape)
+                Room8.tape_in_recorder = false
+                Room8.update_objects(Room8)
+                return nil
+            end
+        }),
+
+        # Real object3, on the shelf.
+        old_record = define_object("old_record", {
+            name = "old record",
+            taken = false,
+            verb_look_at = function(self):
+                walk_to_object(self)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "It's too dark to read.")
+                else:
+                    Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album'.")
+                end
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Thread.wait_for(0.125)
+                pickup_object(Items.old_record)
+                self.taken = true
+                Room8.update_objects(Room8)
+                return nil
+            end
+        }),
+
+        # Real object4: whole, then shattered by the record's screech
+        # (`SetObjectGraphic (4, 765)`).
+        vase = define_object("vase", {
+            name = "vase",
+            verb_look_at = function(self):
+                walk_to_object(self)
+                if Room8.vase_broken:
+                    Actor.say_line(Actor.current(), "It's broken from the noise.")
+                else:
+                    Actor.say_line(Actor.current(), "It's a fragile-looking glass vase.")
+                end
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Thread.wait_for(0.125)
+                if Room8.vase_broken:
+                    Actor.say_line(Actor.current(), "Yech, broken glass!")
+                else:
+                    Actor.say_line(Actor.current(), "I'd better not.", "It's obviously a valuable antique!")
+                end
+                return nil
+            end
+        }),
+
+        # Real hotspot4 ("TV>u"): Look at only walks there. Switched on,
+        # the screen flickers (object6) before the ad, Room44, which isn't
+        # ported (see header).
+        tv = define_object("tv", {
+            name = "TV",
+            default_verb = "verb_use",
+            verb_look_at = function(self):
+                walk_to_object(self)
+                return nil
+            end,
+            verb_use = function(self):
+                Thread.wait_for(0.5)
+                if not Flags.power_on:
+                    Actor.say_line(Actor.current(), "The power is off.")
+                    return nil
+                end
+                Sound.play(Sounds.light_switch)
+                Actor.set_visible(Room8.object6, true)
+                Thread.wait_for(0.25)
+                Debug.log_warning("Room8's TV: the ad (Room44) isn't ported")
+                Actor.set_visible(Room8.object6, false)
+                return nil
+            end
+        }),
+        object6 = define_object("object6", {
+            initial_state = "on"
+        }),
+
+        # Real hotspot9: only Syd and Razor can play it (see header).
+        piano = define_object("piano", {
+            name = "piano",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_use = function(self):
+                Thread.wait_for(0.125)
+                Actor.say_line(Actor.current(), "I can't play that thing!")
+                return nil
+            end
+        }),
+
+        # Real hotspots 5 and 7: they only walk there.
+        speaker = define_object("speaker", {
+            name = "speaker",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        piano_bench = define_object("piano_bench", {
+            name = "piano bench",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+
+        # Real object7, "dummy": its script does nothing, and nothing turns
+        # it on.
+        dummy = define_object("dummy", {})
+    })
+    return nil
+end

@@ -89,7 +89,7 @@ Most puzzles exist to make a story's subject photographable.
   - **Alleyway:** the Ransome poster ("ransome"), the poster edge (two "ransome" hints, the second after looking at it), the trash can ("trash", `is_trash`, the "round" and "disgusting" hints), the box (the "cats" hint), the ThimbleCon poster ("thimblecon").
   - **AStreet:** notes 2 and 5 ("trash"), note 7 ("poetry"), notes 1, 6 and 10 (hints), the burning trash can and the dumpster ("trash", `is_trash`, "disgusting" hints), the bottle ("trash"). Each note's headline now carries its article ("an official notice").
   - **MainStreet,** with 15 objects added: the Thimbleweed sign ("thimbleweed_county,videogames"), Willie's watch sign ("tiny_clock"), the PillowBear door and sign ("pillow_bears"), three traffic cones ("road_safety"), the bank's job posting (`keep_photo`, marks its photo `bank_sign_photo`), the realtor's office (the "mansion" hint), the hydrant's hints, and the shops and exits with their names and lines.
-  - **Diner:** photo names, and the fireballs' "danger_job". Dave's switch to "danger_job" comes with the cranked valve, which isn't ported.
+  - **Diner:** photo names, and the fireballs' "danger_job". With the valve cranked, Dave is a "danger_job" subject too ("Dave and the fireballs", `Diner.animate_fireball`).
 - **Items:** the bottle is "trash" too.
 - **Characters:** Lenore's photo name; Chuckie refuses a photo until he gets a present (his own `verb_take_photo`).
 - **Two-object verbs,** two fixes to match DeloresDev, both needed by Chuckie:

@@ -38,8 +38,6 @@
 #    - MainStreetDoor's `verb_use_text`. Its door itself is ported
 #      (`is_door`/`to_door`); its look-at line is our own flavor text, the
 #      real object has no `verb_look_at` of its own.
-#    - Dave's `for_story`/`photo_name` switch to "danger_job"/"Dave and
-#      the fireballs" with the valve cranked: that branch isn't ported.
 #    - radio's real VERB(empty) (needs Items.glass/.screwdriver -- no
 #      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
 #      ported, unlike dance below, since there's no Items.glass to
@@ -48,9 +46,8 @@
 #      (the real object gets the same toggle from `on_off_verbs`, not
 #      ported as a flag). VERB_OK(dance)/VERB(dance) are ported too:
 #      dancing is `delores_dance`, a cutscene.
-#    - `daveCooking` and `animateFireball` are ported (`dave_cooking`,
-#      `animate_fireball`), the latter without its "valve cranked" branch
-#      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
+#    - `daveCooking`, `animateFireball` and `crazyFireballs` are ported
+#      (`dave_cooking`, `animate_fireball`, `crazy_fireballs`).
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
 #  runExit call them, before the game's own `Game.on_entered_scene`/
@@ -131,40 +128,98 @@ let Diner = define_scene("Diner", {
         return nil
     end,
 
-    # DeloresDev's `animateFireball`, its "valve normal" branch: every 3 to
-    # 6 seconds the grill's flame flares up, with a sizzle, somewhere new
-    # between `flameMinSpot` and `flameMaxSpot`, and Dave goes there to
-    # cook (`dave_cooking`). Not ported: Dave's photo fields
-    # (`for_story`/`photo_name`), and the "valve cranked" branch (crazy
-    # fireballs, Dave shouting), whose `breakwhiletalking()` waits while
-    # anyone talks, which Zak can't see. The Alleyway valve can't be
-    # turned yet anyway.
+    # DeloresDev's `animateFireball`. With the gas valve normal
+    # (`Alleyway.valve`), every 3 to 6 seconds the grill's flame flares up
+    # somewhere new between `flameMinSpot` and `flameMaxSpot`, and Dave
+    # goes there to cook (`dave_cooking`). With it cranked, every fireball
+    # flares on its own (`crazy_fireballs`), Dave shouts, and he and the
+    # fireballs are the "danger_job" story's subject.
     animate_fireball = function(self):
         let fireballs = [self.fireball, self.fireball1, self.fireball2, self.fireball3,
                          self.fireball4, self.fireball5, self.fireball6]
         for fireball in fireballs:
             Actor.set_state(fireball, GONE)
         end
+        Dave.for_story = ""
+        Dave.photo_name = "Dave"
         Actor.set_interactive(self.fireballsObject, false)
         # DeloresDev's `point(-15,20), point(15,63)`, from the feet with y
-        # up, for Dave's 64x100 costume (see `ActorHelpers.zak`).
-        Actor.set_hotspot(Dave, { x = -15, y = -13 }, { x = 15, y = 30 })
+        # up (see `define_actor`, ActorHelpers.zak).
+        Actor.set_hotspot(Dave, { x = -15, y = -18 }, { x = 15, y = 25 })
         let min = Actor.position(self.flameMinSpot)
-        let max = Actor.position(self.flameMaxSpot)
-        self.flame_spot.x = Math.round(Random.number(min.x, max.x))
+        self.flame_spot.x = Math.round(Random.number(min.x, Actor.position(self.flameMaxSpot).x))
         self.flame_spot.y = min.y
         if Alleyway.valve.position == "normal":
-            # The flame is drawn at the fireball's own position plus its
-            # offset; the position itself never moves.
-            let base_x = Actor.position(self.fireball).x
             while true:
                 Thread.wait_for(Random.number(3, 6))
-                self.flame_spot.x = Math.round(Random.number(min.x, max.x))
-                Actor.set_offset(self.fireball, { x = self.flame_spot.x - base_x, y = 0 })
-                Actor.set_state(self.fireball, "flare_up_down")
-                Sound.play_at(Sounds.sizzle_flare_up, self.fireball)
-                Thread.wait_while_animating(self.fireball)
+                self.move_flame(self)
+                self.flare(self, self.fireball, 3)
             end
+        else:
+            Dave.for_story = "danger_job"
+            Dave.photo_name = "Dave and the fireballs"
+            Actor.set_interactive(self.fireballsObject, true)
+            # DeloresDev's `point(-10,38), point(10,63)`: only his head
+            # shows above the fire.
+            Actor.set_hotspot(Dave, { x = -10, y = -18 }, { x = 10, y = 7 })
+            Thread.wait_for(0.1)
+            for fireball in fireballs:
+                Thread.start(function(): self.crazy_fireballs(self, fireball) end)
+            end
+            while true:
+                Thread.wait_for(Random.number(3, 4))
+                Thread.wait_while_talking()
+                Actor.say_line(Dave, Random.pick([
+                    "Gas is on too high!",
+                    "Agggg!",
+                    "Man oh man oh man!",
+                    "Noooo!",
+                    "Someone turn down the gas!",
+                    "Down! Stay down!"
+                ]))
+                Thread.wait_while_talking(Dave)
+            end
+        end
+        return nil
+    end,
+
+    # DeloresDev's `crazyFireballs`: with the gas cranked, `fire` flares
+    # again and again, each time somewhere new, a moment apart.
+    crazy_fireballs = function(self, fire):
+        while true:
+            Thread.wait_for(Random.number(0.1, 1.0))
+            self.move_flame(self)
+            self.flare(self, fire, Random.pick([2, 3, 3, 4]))
+        end
+        return nil
+    end,
+
+    # A new `flame_spot`, somewhere along the grill.
+    move_flame = function(self):
+        let min = Actor.position(self.flameMinSpot).x
+        let max = Actor.position(self.flameMaxSpot).x
+        self.flame_spot.x = Math.round(Random.number(min, max))
+        return nil
+    end,
+
+    # `fire` flares once at `flame_spot`, with a sizzle. DeloresDev's
+    # `firetype` 2 flares up, burns for a while and dies down; 3 and 4
+    # flare up and down at once. Every fireball is drawn at its own
+    # position plus its offset, measured from `fireball`'s, as in
+    # DeloresDev; the positions themselves never move.
+    flare = function(self, fire, firetype):
+        Actor.set_offset(fire, { x = self.flame_spot.x - Actor.position(self.fireball).x, y = 0 })
+        if firetype == 2:
+            Actor.set_state(fire, "flare_up")
+            Sound.play_at(Sounds.sizzle_flare_up, fire)
+            Thread.wait_while_animating(fire)
+            Actor.set_state(fire, "flare_loop")
+            Thread.wait_for(Random.number(0.5, 3))
+            Actor.set_state(fire, "flare_down")
+        else:
+            Actor.set_state(fire, "flare_up_down")
+            Sound.play_at(Sounds.sizzle_flare_up, fire)
+            Thread.wait_while_animating(fire)
         end
         return nil
     end,

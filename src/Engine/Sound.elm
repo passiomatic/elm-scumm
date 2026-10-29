@@ -2,6 +2,7 @@ module Engine.Sound exposing
     ( Event
     , Group(..)
     , Handle
+    , Request
     , SoundTable
     , Sounds
     , Variant
@@ -32,7 +33,8 @@ the engine never sees FMOD's timelines, only what to play.
 Scripts reach it through the `Sound` natives (`Engine.Natives.Sound`).
 
 `Sounds` is what's playing, as data: which variant of which event, since
-when, looping or not. Whether a sound is still
+when, and how the script played it, as TWP's natives do: looping or
+not, as music or an effect, at an actor or not. Whether a sound is still
 playing is worked out from that and the table's durations, never asked of
 the browser, so the game's timing (`breakwhilesound`) doesn't depend on a
 file having loaded, and tests can check it. `toAudio` turns it into what
@@ -111,14 +113,12 @@ type alias SoundTable =
 -}
 type alias Event =
     { path : String
-    , group : Group
-    , positional : Bool
     , variants : List Variant
     }
 
 
-{-| What an event plays as, each with its own mix volume, as TWP's
-sound categories (`musicMixVolume`, `soundMixVolume`).
+{-| What a sound plays as, each with its own mix volume, as TWP's sound
+categories (`musicMixVolume`, `soundMixVolume`).
 -}
 type Group
     = Music
@@ -127,15 +127,13 @@ type Group
 
 {-| One finished MP3, picked at random among its event's variants. `file`
 is relative to the table's folder; `duration` is in seconds, and is what
-the game's timing goes by, never the decoded file. A `loop` plays the
-whole file over and over, as TWP's loops do.
+the game's timing goes by, never the decoded file.
 -}
 type alias Variant =
     { file : String
     , channels : Int
     , samples : Int
     , duration : Float
-    , loop : Bool
     }
 
 
@@ -187,15 +185,30 @@ type alias Handle =
     Int
 
 
-type alias Playing =
-    { event : Event
-    , variant : Variant
-
-    -- Survives `stopLocal` (DeloresDev's `GLOBAL` flag).
+{-| How a script plays `event` under `handle`, as TWP's natives tell
+it: `playSound`, `loopSound`, `playMusic`… A `loop` plays the whole file
+over and over, and fades in over `fadeIn` seconds (0 for none). A
+`global` sound survives `stopLocal` (DeloresDev's `GLOBAL` flag). One
+`attachedTo` an actor follows its distance from the camera, as TWP's
+`playObjectSound`.
+-}
+type alias Request =
+    { handle : Handle
+    , event : String
+    , group : Group
+    , loop : Bool
+    , fadeIn : Float
     , global : Bool
+    , attachedTo : Maybe ActorId
+    }
 
-    -- `playSoundAt`'s actor: a positional event's volume follows its
-    -- distance from the camera.
+
+type alias Playing =
+    { variant : Variant
+    , group : Group
+    , loop : Bool
+    , fadeIn : Float
+    , global : Bool
     , attachedTo : Maybe ActorId
     , since : Posix
     }
@@ -219,11 +232,11 @@ nextHandle (Sounds sounds) =
     ( sounds.next, Sounds { sounds | next = sounds.next + 1 } )
 
 
-{-| Starts `event` (a table path) under `handle`, on a variant picked at
-random, replacing whatever `handle` was playing. An error for an event
-the table doesn't have.
+{-| Starts the request's `event` (a table path) under its `handle`, on a
+variant picked at random, replacing whatever `handle` was playing. An
+error for an event the table doesn't have.
 -}
-play : SoundTable -> { handle : Handle, event : String, global : Bool, attachedTo : Maybe ActorId } -> Posix -> Sounds -> Result String Sounds
+play : SoundTable -> Request -> Posix -> Sounds -> Result String Sounds
 play table request now (Sounds sounds) =
     case Dict.get request.event table.events of
         Nothing ->
@@ -240,8 +253,10 @@ play table request now (Sounds sounds) =
                             Random.step (Random.uniform first rest) sounds.seed
 
                         playing =
-                            { event = e
-                            , variant = variant
+                            { variant = variant
+                            , group = request.group
+                            , loop = request.loop
+                            , fadeIn = request.fadeIn
                             , global = request.global
                             , attachedTo = request.attachedTo
                             , since = now
@@ -338,7 +353,7 @@ stillPlaying now sound =
 -}
 endsAt : Playing -> Maybe Posix
 endsAt sound =
-    if sound.variant.loop then
+    if sound.loop then
         Nothing
 
     else
@@ -366,12 +381,11 @@ distanceVolume distance =
     clamp 0 1 ((silentBeyond - abs distance) / (silentBeyond - fullVolumeWithin))
 
 
-{-| What `elm-audio` plays: every running sound whose file has loaded
-(`source`), at its group's mix volume × its distance. `distance` is an actor's distance from the camera
-in screen widths, `Nothing` if it isn't in the current scene: a sound
-attached to it is then silent, but keeps playing. Only events marked
-positional follow distance, as in DeloresDev, where `playSoundAt` on a
-non-positional event just plays it.
+{-| What `elm-audio` plays: every sound whose file has loaded (`source`),
+at its group's mix volume × its distance, faded in over its `fadeIn`.
+`distance` is an actor's distance from the camera in screen widths,
+`Nothing` if it isn't in the current scene: a sound attached to it is
+then silent, but keeps playing.
 -}
 toAudio : { source : String -> Maybe Audio.Source, distance : ActorId -> Maybe Float } -> Sounds -> Audio
 toAudio { source, distance } (Sounds sounds) =
@@ -383,7 +397,7 @@ toAudio { source, distance } (Sounds sounds) =
                         (\audioSource ->
                             Audio.audioWithConfig
                                 { loop =
-                                    if sound.variant.loop then
+                                    if sound.loop then
                                         -- To the table's duration, not the
                                         -- decoded file's, which may have
                                         -- the MP3's padding past it.
@@ -397,6 +411,7 @@ toAudio { source, distance } (Sounds sounds) =
                                 audioSource
                                 sound.since
                                 |> Audio.scaleVolume (volumeOf (Sounds sounds) distance sound)
+                                |> fadeIn sound
                         )
             )
         |> Audio.group
@@ -406,14 +421,26 @@ volumeOf : Sounds -> (ActorId -> Maybe Float) -> Playing -> Float
 volumeOf sounds distance sound =
     let
         positional =
-            case ( sound.event.positional, sound.attachedTo ) of
-                ( True, Just actorId ) ->
+            case sound.attachedTo of
+                Just actorId ->
                     distance actorId |> Maybe.map distanceVolume |> Maybe.withDefault 0
 
-                _ ->
+                Nothing ->
                     1
     in
-    mixVolume sound.event.group sounds * positional
+    mixVolume sound.group sounds * positional
+
+
+{-| From silence at its start to its volume `fadeIn` seconds later, as
+TWP's `loopSound(sound, times, fadeInTime)`.
+-}
+fadeIn : Playing -> Audio -> Audio
+fadeIn sound audio =
+    if sound.fadeIn > 0 then
+        Audio.scaleVolumeAt [ ( sound.since, 0 ), ( addSeconds sound.fadeIn sound.since, 1 ) ] audio
+
+    else
+        audio
 
 
 
@@ -442,18 +469,8 @@ eventCodec : Codec Event
 eventCodec =
     Codec.object Event
         |> Codec.field "path" .path Codec.string
-        |> Codec.field "group" .group groupCodec
-        |> Codec.field "positional" .positional Codec.bool
         |> Codec.field "variants" .variants (Codec.list variantCodec)
         |> Codec.buildObject
-
-
-groupCodec : Codec Group
-groupCodec =
-    Codec.enum Codec.string
-        [ ( "music", Music )
-        , ( "effects", Effects )
-        ]
 
 
 variantCodec : Codec Variant
@@ -463,5 +480,4 @@ variantCodec =
         |> Codec.field "channels" .channels Codec.int
         |> Codec.field "samples" .samples Codec.int
         |> Codec.field "duration" .duration Codec.float
-        |> Codec.field "loop" .loop Codec.bool
         |> Codec.buildObject

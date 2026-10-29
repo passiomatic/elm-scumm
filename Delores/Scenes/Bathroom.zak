@@ -341,7 +341,7 @@ let defineBathroom = function():
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
                     self.water_sid = Sound.stop(self.water_sid)
-                    self.water_sid = Sound.play_at(Sounds.water_running, self)
+                    self.water_sid = Sound.loop_at(Sounds.water_running, self)
                 else:
                     self.default_verb = "verb_turn_on"
                     self.water_sid = Sound.stop(self.water_sid)

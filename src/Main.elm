@@ -836,7 +836,9 @@ playInterfaceSound event model =
         ( handle, sounds ) =
             Sound.nextHandle (game model).sounds
     in
-    playSound (game model).lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } (updateGame (\g -> { g | sounds = sounds }) model)
+    playSound (game model).lastFrameTime
+        { handle = handle, event = event, group = Sound.Effects, loop = False, fadeIn = 0, global = False, attachedTo = Nothing }
+        (updateGame (\g -> { g | sounds = sounds }) model)
 
 
 {-| A string unique to a hovered object, keying its hover text: its engine
@@ -2043,7 +2045,7 @@ tickZak dt model =
 (an unknown event) is logged; without a table, the game plays silently,
 already warned about.
 -}
-playSound : Posix -> { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId } -> PlayingModel -> PlayingModel
+playSound : Posix -> Sound.Request -> PlayingModel -> PlayingModel
 playSound now request model =
     case (game model).soundTable of
         Just table ->

@@ -207,7 +207,7 @@ let defineQuickiePal = function():
                 end
                 if snapping:
                     Actor.set_state(self, "start_snapping")
-                    self.snapping_sound = Sound.play(Sounds.plant_snapping)
+                    self.snapping_sound = Sound.loop(Sounds.plant_snapping)
                 else:
                     Actor.set_state(self, "stop_snapping")
                 end

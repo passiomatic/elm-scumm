@@ -13,23 +13,22 @@ import Time exposing (Posix)
 import Zak exposing (Effect(..), LogLevel(..), Problem(..), Value(..), World)
 
 
-{-| A cut-down `Sounds.json`, in the converter's own shape: a looping
-stereo music event (61 MB decoded, so loaded on first play), and a
-one-shot effect with two mono variants (small, so loaded at boot).
+{-| A cut-down `Sounds.json`, in the converter's own shape: a stereo
+music event (61 MB decoded, so loaded on first play), and an effect with
+two mono variants (small, so loaded at boot).
 -}
 tableJson : String
 tableJson =
     """
     { "sampleRate": 44100,
       "events": [
-        { "path": "event:/music/town", "group": "music", "positional": false,
+        { "path": "event:/music/town",
           "variants": [
-            { "file": "music/town.mp3", "channels": 2, "samples": 7621578, "duration": 172.824898,
-              "loop": true } ] },
-        { "path": "event:/objects/misc/drop_coin", "group": "effects", "positional": true,
+            { "file": "music/town.mp3", "channels": 2, "samples": 7621578, "duration": 172.824898 } ] },
+        { "path": "event:/objects/misc/drop_coin",
           "variants": [
-            { "file": "objects/misc/drop_coin-1.mp3", "channels": 1, "samples": 30000, "duration": 0.680272, "loop": false },
-            { "file": "objects/misc/drop_coin-2.mp3", "channels": 1, "samples": 31000, "duration": 0.702948, "loop": false } ] }
+            { "file": "objects/misc/drop_coin-1.mp3", "channels": 1, "samples": 30000, "duration": 0.680272 },
+            { "file": "objects/misc/drop_coin-2.mp3", "channels": 1, "samples": 31000, "duration": 0.702948 } ] }
       ] }
     """
 
@@ -43,8 +42,8 @@ suite =
                     case Codec.decodeString Sound.codec tableJson of
                         Ok decoded ->
                             Sound.event "event:/music/town" decoded
-                                |> Maybe.map (\e -> ( e.group, e.positional, List.map .loop e.variants ))
-                                |> Expect.equal (Just ( Music, False, [ True ] ))
+                                |> Maybe.map (\e -> List.map (\v -> ( v.file, v.duration )) e.variants)
+                                |> Expect.equal (Just [ ( "music/town.mp3", 172.824898 ) ])
 
                         Err error ->
                             Expect.fail (Debug.toString error)
@@ -70,8 +69,7 @@ suite =
         ]
 
 
-{-| A one-shot coin (1 s, two variants, positional) and a 10 s music
-loop.
+{-| A 1 s coin, in two variants, and 10 s of music.
 -}
 table : SoundTable
 table =
@@ -80,19 +78,15 @@ table =
         Dict.fromList
             [ ( coin
               , { path = coin
-                , group = Effects
-                , positional = True
                 , variants =
-                    [ { file = "coin-1.mp3", channels = 1, samples = 44100, duration = 1, loop = False }
-                    , { file = "coin-2.mp3", channels = 1, samples = 44100, duration = 1, loop = False }
+                    [ { file = "coin-1.mp3", channels = 1, samples = 44100, duration = 1 }
+                    , { file = "coin-2.mp3", channels = 1, samples = 44100, duration = 1 }
                     ]
                 }
               )
             , ( music
               , { path = music
-                , group = Music
-                , positional = False
-                , variants = [ { file = "music.mp3", channels = 2, samples = 441000, duration = 10, loop = True } ]
+                , variants = [ { file = "music.mp3", channels = 2, samples = 441000, duration = 10 } ]
                 }
               )
             ]
@@ -116,10 +110,27 @@ at seconds =
     Time.millisToPosix (1000000 + round (seconds * 1000))
 
 
-start : Sound.Handle -> String -> Float -> Sounds -> Sounds
-start handle path seconds sounds =
-    Sound.play table { handle = handle, event = path, global = False, attachedTo = Nothing } (at seconds) sounds
+{-| Playing `path` once under `handle`, as `Sound.play` does.
+-}
+request : Sound.Handle -> String -> Sound.Request
+request handle path =
+    { handle = handle, event = path, group = Effects, loop = False, fadeIn = 0, global = False, attachedTo = Nothing }
+
+
+startWith : Sound.Request -> Float -> Sounds -> Sounds
+startWith playRequest seconds sounds =
+    Sound.play table playRequest (at seconds) sounds
         |> Result.withDefault sounds
+
+
+start : Sound.Handle -> String -> Float -> Sounds -> Sounds
+start handle path =
+    startWith (request handle path)
+
+
+startLoop : Sound.Handle -> String -> Float -> Sounds -> Sounds
+startLoop handle path =
+    startWith (request handle path |> (\r -> { r | loop = True }))
 
 
 none : Sounds
@@ -148,13 +159,19 @@ playingSuite =
                     |> Expect.equal [ True, True, True, False ]
         , test "an unknown event is an error" <|
             \_ ->
-                Sound.play table { handle = 1, event = "event:/nothing", global = False, attachedTo = Nothing } (at 0) none
+                Sound.play table (request 1 "event:/nothing") (at 0) none
                     |> Result.map (always ())
                     |> Expect.equal (Err "Unknown sound event: event:/nothing")
-        , test "a loop plays until stopped" <|
+        , test "a sound played once ends with its file" <|
             \_ ->
                 none
                     |> start 1 music 0
+                    |> playingAt 1 [ 10.04, 10.05 ]
+                    |> Expect.equal [ True, False ]
+        , test "a loop plays until stopped" <|
+            \_ ->
+                none
+                    |> startLoop 1 music 0
                     |> (\sounds -> ( Sound.isPlaying 1 (at 1000) sounds, Sound.isPlaying 1 (at 1000) (Sound.stop 1 sounds) ))
                     |> Expect.equal ( True, False )
         , test "stopping a handle that isn't playing changes nothing" <|
@@ -167,8 +184,8 @@ playingSuite =
         , test "stopLocal keeps the global sounds" <|
             \_ ->
                 none
-                    |> start 1 music 0
-                    |> (\sounds -> Sound.play table { handle = 2, event = music, global = True, attachedTo = Nothing } (at 0) sounds |> Result.withDefault sounds)
+                    |> startLoop 1 music 0
+                    |> startWith (request 2 music |> (\r -> { r | loop = True, global = True })) 0
                     |> Sound.stopLocal
                     |> (\sounds -> ( Sound.isPlaying 1 (at 1) sounds, Sound.isPlaying 2 (at 1) sounds ))
                     |> Expect.equal ( False, True )
@@ -176,7 +193,7 @@ playingSuite =
             \_ ->
                 none
                     |> start 1 coin 0
-                    |> start 2 music 0
+                    |> startLoop 2 music 0
                     |> Sound.prune (at 2)
                     |> Sound.files
                     |> Expect.equal [ "music.mp3" ]
@@ -293,12 +310,12 @@ nativesSuite =
                     |> Expect.equal (Ok [])
         , test "each play hands out the next handle" <|
             \_ ->
-                runNatives True "let a = Sound.play(\"event:/coin\")\nlet b = Sound.play_global(\"event:/coin\")\nreturn [a, b]"
+                runNatives True "let a = Sound.play(\"event:/coin\")\nlet b = Sound.loop_global(\"event:/coin\")\nreturn [a, b]"
                     |> Result.map (\( result, world ) -> Zak.items result world)
                     |> Expect.equal (Ok (Just [ Number 1, Number 2 ]))
         , test "play starts the sound in the game, and it reads as playing at once" <|
             \_ ->
-                runNatives True "let sid = Sound.play_global(\"event:/coin\")\nreturn Sound.is_playing(sid)"
+                runNatives True "let sid = Sound.play(\"event:/coin\")\nreturn Sound.is_playing(sid)"
                     |> Result.map (\( playing, world ) -> ( playing, playsAt 0 1 world ))
                     |> Expect.equal (Ok ( Bool True, True ))
         , test "an event the table doesn't have is a warning, and its handle isn't playing" <|
@@ -322,6 +339,35 @@ nativesSuite =
                 runNatives True "Sound.play_at(\"event:/coin\", { _id = 3000 })"
                     |> Result.map (Tuple.second >> playsAt 0 1)
                     |> Expect.equal (Ok True)
+        , test "every loop native loops: a 1 s sound still plays 100 s later" <|
+            \_ ->
+                runNatives True "Sound.loop(\"event:/coin\")\nSound.loop_at(\"event:/coin\", { _id = 3000 }, 0.5)\nSound.loop_music(\"event:/coin\", 2)\nSound.loop_global(\"event:/coin\")"
+                    |> Result.map (\( _, world ) -> List.map (\handle -> playsAt 100 handle world) [ 1, 2, 3, 4 ])
+                    |> Expect.equal (Ok [ True, True, True, True ])
+        , test "music and loop_global survive leaving the scene; every other sound stops" <|
+            \_ ->
+                runNatives True "Sound.play(\"event:/coin\")\nSound.loop(\"event:/coin\")\nSound.play_at(\"event:/coin\", { _id = 3000 })\nSound.loop_at(\"event:/coin\", { _id = 3000 })\nSound.play_music(\"event:/coin\")\nSound.loop_music(\"event:/coin\")\nSound.loop_global(\"event:/coin\")"
+                    |> Result.map
+                        (\( _, world ) ->
+                            Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds }) world
+                                |> (\left -> List.map (\handle -> playsAt 0.5 handle left) (List.range 1 7))
+                        )
+                    |> Expect.equal (Ok [ False, False, False, False, True, True, True ])
+        , test "a fade-in is a number of seconds" <|
+            \_ ->
+                runNatives True "Sound.loop(\"event:/coin\", \"slow\")"
+                    |> value
+                    |> Expect.equal (Err (TypeError { expected = "a fade-in time in seconds", got = String "slow" }))
+        , test "a sound played once takes no fade-in" <|
+            \_ ->
+                runNatives True "Sound.play_at(\"event:/coin\", { _id = 3000 }, 1)"
+                    |> value
+                    |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
+        , test "loop_at wants an actor" <|
+            \_ ->
+                runNatives True "Sound.loop_at(\"event:/coin\")"
+                    |> value
+                    |> Expect.equal (Err (WrongArgCount { expected = 3, got = 1 }))
         , test "play_at on an actor the game doesn't have is an error" <|
             \_ ->
                 runNatives True "Sound.play_at(\"event:/coin\", { _id = 3999 })"

@@ -5,8 +5,9 @@
 #  defineSound(path)`: real `SOUNDID(doorOpen)` is `Sounds.door_open` here
 #  (names in snake_case). A sound id is its FMOD event path, checked
 #  against the sound table by `Sound.define` (a warning if it's missing),
-#  and played with `Sound.play`/`play_global`/`play_at`. See
-#  design/Sounds.md.
+#  and played with the `Sound` natives, which say how, as TWP's do:
+#  `Sound.play`/`loop`, `play_at`/`loop_at`, `play_music`/`loop_music`,
+#  `loop_global`. See design/Sounds.md.
 #
 #  Dropped: the 14 `jibber_*` talk-blip sounds. Their audio exists only
 #  in DeloresDev's packed FMOD bank, not in the source project the sound

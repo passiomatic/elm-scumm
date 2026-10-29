@@ -90,8 +90,8 @@ let Diner = define_scene("Diner", {
         Thread.start(function(): self.animate_fireball(self) end)
         # The grill's and the hot dog machine's loops, until Delores
         # leaves.
-        Sound.play_at(Sounds.sizzle_loop, self.daveSpot2)
-        Sound.play_at(Sounds.hotdog_machine, self.hotDogMachine)
+        Sound.loop_at(Sounds.sizzle_loop, self.daveSpot2)
+        Sound.loop_at(Sounds.hotdog_machine, self.hotDogMachine)
         # Real `enter`: Sandy greets Delores on her first visit, unless
         # the kitchen is in chaos (the gas valve cranked).
         if self.first_time and Alleyway.valve.position == "normal":

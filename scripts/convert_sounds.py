@@ -7,14 +7,11 @@ An FMOD event is a small multitrack timeline: clips at start times, with
 trims, fades and volumes, random containers ("multis"), a scatterer,
 loop regions and markers that jump the playhead, some of them at random.
 All of that is rendered here, at build time, so the engine only ever
-sees, per event:
-
-  - its group (`music` or `effects`), and whether it's positional (a
-    Spatializer effect);
-  - one or more variants, picked at random per play, each a finished MP3
-    with its channel count, exact length, and whether it loops, always
-    over the whole file (channels and length give the engine its decoded
-    size).
+sees, per event, one or more variants, picked at random per play, each a
+finished MP3 with its channel count and exact length (which give the
+engine its decoded size). Whether it loops, its group and whether it
+follows distance are up to the script that plays it, as in TWP: a loop
+plays its whole file.
 
 The event's gain (its master fader) is in the samples. Where that would
 go past PEAK, the event is scaled down to PEAK instead, a little quieter
@@ -122,28 +119,6 @@ def event_path(project, event):
     return "event:/" + "/".join(reversed(parts))
 
 
-def event_group(project, event):
-    mixer_input = project.get(rel(event, "mixerInput")[0])
-    output = rel(mixer_input, "output")
-    name = prop(project.get(output[0]), "name") if output else "master"
-    # `paused` (`music/pause_music`) is the music's: DeloresDev's options
-    # keep it at the music's volume (`Options.dinky:298-299`).
-    return "music" if name == "paused" else name
-
-
-def is_positional(project, ids):
-    for obj_id in ids:
-        obj = project.get(obj_id)
-        if obj.get("class") == "SpatialiserEffect":
-            return True
-        if obj.get("class") == "ProxyEffect":
-            preset = project.get(rel(obj, "preset")[0])
-            effects = [project.get(e).get("class") for e in rel(preset, "effect")]
-            if "SpatialiserEffect" in effects:
-                return True
-    return False
-
-
 # --- Timeline model --------------------------------------------------------
 
 
@@ -213,8 +188,6 @@ class Event:
         objects = [project.get(i) for i in ids]
         event = next(o for o in objects if o.get("class") == "Event")
         self.path = event_path(project, event)
-        self.group = event_group(project, event)
-        self.positional = is_positional(project, ids)
 
         master = next((o for o in objects if o.get("class") == "EventMixerMaster"), None)
         self.gain_db = fprop(master, "volume") if master is not None else 0.0
@@ -472,28 +445,22 @@ def loop_body(event, sources, channels, rng):
 
 
 def render_run(event, sources, channels, rng, picks):
-    """One variant: (samples, loops). A loop is its loop body alone."""
+    """One variant's samples. A loop is its loop body alone."""
     end = event.content_end(sources)
     segments, kind = simulate(event, end, rng)
-
-    if kind == "end":
-        return render_segments(event, sources, channels, segments, rng, picks), False
-
-    if kind == "take":
-        return render_segments(event, sources, channels, segments, rng, picks), True
-
-    return loop_body(event, sources, channels, rng), True
+    if kind == "loop":
+        return loop_body(event, sources, channels, rng)
+    return render_segments(event, sources, channels, segments, rng, picks)
 
 
 def render_event(event, sources):
-    """Every variant of an event, as a list of (samples, loops)."""
+    """Every variant of an event, as a list of samples."""
     channels = event_channels(event, sources)
     rng = random.Random(event.path)
 
     pool = music_pool(event)
     if pool is not None:
-        tracks = [track(pool, child, sources, channels) for child in pool.children]
-        return [(audio, True) for audio in tracks]
+        return [track(pool, child, sources, channels) for child in pool.children]
 
     multis = [clip for clip in event.clips if clip.children]
     only_one_multi = all(
@@ -513,11 +480,11 @@ def render_event(event, sources):
     variants = []
     seen = set()
     for _ in range(RANDOM_RENDERS):
-        audio, loop = render_run(event, sources, channels, rng, {})
-        key = (len(audio), loop, float(np.abs(audio).sum()))
+        audio = render_run(event, sources, channels, rng, {})
+        key = (len(audio), float(np.abs(audio).sum()))
         if key not in seen:
             seen.add(key)
-            variants.append((audio, loop))
+            variants.append(audio)
     return variants
 
 
@@ -559,13 +526,13 @@ def convert(fmod_dir, out_dir):
         # The gain goes into the samples, down to PEAK where mixing or
         # the gain would push them past it.
         gain = db_to_gain(event.gain_db)
-        peak = max(float(np.abs(audio).max(initial=0.0)) for audio, _ in variants) * gain
+        peak = max(float(np.abs(audio).max(initial=0.0)) for audio in variants) * gain
         scale = gain * (PEAK / peak if peak > PEAK else 1.0)
         if peak > PEAK:
             print(f"{event.path}: {20.0 * np.log10(PEAK / peak):.2f} dB under FMOD's level")
 
         out_variants = []
-        for index, (audio, loops) in enumerate(variants):
+        for index, audio in enumerate(variants):
             name = file_name(event.path, index, len(variants))
             encode_mp3(audio * scale, out_dir / name)
             written.add(name)
@@ -576,7 +543,6 @@ def convert(fmod_dir, out_dir):
                         ("channels", audio.shape[1]),
                         ("samples", len(audio)),
                         ("duration", seconds(len(audio) / RATE)),
-                        ("loop", loops),
                     ]
                 )
             )
@@ -585,8 +551,6 @@ def convert(fmod_dir, out_dir):
             OrderedDict(
                 [
                     ("path", event.path),
-                    ("group", event.group),
-                    ("positional", event.positional),
                     ("variants", out_variants),
                 ]
             )

@@ -84,7 +84,7 @@ Sandy: "Sure thing! Coming right up."
     Actor.walk_to(Sandy, Diner.sandySpot)
     Thread.wait_while_walking(Sandy)
     Actor.set_offset(Sandy, { x = 0, y = 10 }, 0.25)
-    let water = Sound.play_at(Sounds.water_running, Sandy)
+    let water = Sound.loop_at(Sounds.water_running, Sandy)
     Thread.wait_for(2.5)
     Sound.stop(water)
     Actor.set_offset(Sandy, { x = 0, y = 0 }, 0.25)

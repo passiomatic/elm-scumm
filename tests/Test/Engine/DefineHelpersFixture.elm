@@ -85,9 +85,7 @@ soundTable paths =
         event path =
             ( path
             , { path = path
-              , group = Sound.Effects
-              , positional = False
-              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1, loop = False } ]
+              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1 } ]
               }
             )
     in
@@ -305,7 +303,7 @@ soundHelpersSource =
             Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
             return nil
         end
-        _music_sid = Sound.play_global(music)
+        _music_sid = Sound.loop_music(music)
         return nil
     end
 
@@ -314,7 +312,7 @@ soundHelpersSource =
     let play_room_music = function(music):
         _music_sid = Sound.stop(_music_sid)
         _room_music_sid = Sound.stop(_room_music_sid)
-        _room_music_sid = Sound.play_global(music)
+        _room_music_sid = Sound.loop_music(music)
         return nil
     end
 
@@ -337,7 +335,7 @@ soundHelpersSource =
         radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid", nil))
         if Actor.state(radio) == ON:
             _music_sid = Sound.stop(_music_sid)
-            radio._radio_sid = Sound.play_at(Sounds.kscum_music, radio)
+            radio._radio_sid = Sound.loop_at(Sounds.kscum_music, radio)
         else:
             _resume_music_pool()
         end
@@ -357,7 +355,7 @@ soundHelpersSource =
         end
         _ambient_sid = Sound.stop(_ambient_sid)
         _ambient_sound = sound
-        _ambient_sid = Sound.play_global(sound)
+        _ambient_sid = Sound.loop_global(sound)
         return nil
     end
 

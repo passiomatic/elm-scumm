@@ -131,7 +131,7 @@ let defineNickel = function():
         start_typing = function(self):
             let speed = 3.0
             let paper = self.typewriterPaper
-            self._typing_sound = Sound.play(Sounds.typing)
+            self._typing_sound = Sound.loop(Sounds.typing)
             Actor.play_animation(Natalie, "typing", true)
             Natalie.typing = true
             if self._typing_thread != nil:

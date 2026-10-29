@@ -3,2094 +3,1696 @@
   "events": [
     {
       "path": "event:/ambients/cityhall",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/cityhall.mp3",
           "channels": 2,
           "samples": 441000,
-          "duration": 10.0,
-          "loop": true
+          "duration": 10.0
         }
       ]
     },
     {
       "path": "event:/ambients/coroner",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/coroner.mp3",
           "channels": 2,
           "samples": 441000,
-          "duration": 10.0,
-          "loop": true
+          "duration": 10.0
         }
       ]
     },
     {
       "path": "event:/ambients/county",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/county.mp3",
           "channels": 1,
           "samples": 370102,
-          "duration": 8.392336,
-          "loop": true
+          "duration": 8.392336
         }
       ]
     },
     {
       "path": "event:/ambients/drone",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/drone.mp3",
           "channels": 2,
           "samples": 599760,
-          "duration": 13.6,
-          "loop": true
+          "duration": 13.6
         }
       ]
     },
     {
       "path": "event:/ambients/inside",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/inside.mp3",
           "channels": 2,
           "samples": 441000,
-          "duration": 10.0,
-          "loop": true
+          "duration": 10.0
         }
       ]
     },
     {
       "path": "event:/ambients/town",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ambients/town.mp3",
           "channels": 2,
           "samples": 2719744,
-          "duration": 61.6722,
-          "loop": true
+          "duration": 61.6722
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_cabbage_arms",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/dance_cabbage_arms-1.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         },
         {
           "file": "foot_steps/dance_cabbage_arms-2.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         },
         {
           "file": "foot_steps/dance_cabbage_arms-3.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         },
         {
           "file": "foot_steps/dance_cabbage_arms-4.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         },
         {
           "file": "foot_steps/dance_cabbage_arms-5.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         },
         {
           "file": "foot_steps/dance_cabbage_arms-6.mp3",
           "channels": 1,
           "samples": 32256,
-          "duration": 0.731429,
-          "loop": false
+          "duration": 0.731429
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_cabbage_step1",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/dance_cabbage_step1-1.mp3",
           "channels": 1,
           "samples": 5632,
-          "duration": 0.12771,
-          "loop": false
+          "duration": 0.12771
         },
         {
           "file": "foot_steps/dance_cabbage_step1-2.mp3",
           "channels": 1,
           "samples": 5632,
-          "duration": 0.12771,
-          "loop": false
+          "duration": 0.12771
         },
         {
           "file": "foot_steps/dance_cabbage_step1-3.mp3",
           "channels": 1,
           "samples": 5632,
-          "duration": 0.12771,
-          "loop": false
+          "duration": 0.12771
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_cabbage_step2",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/dance_cabbage_step2-1.mp3",
           "channels": 1,
           "samples": 7360,
-          "duration": 0.166893,
-          "loop": false
+          "duration": 0.166893
         },
         {
           "file": "foot_steps/dance_cabbage_step2-2.mp3",
           "channels": 1,
           "samples": 7360,
-          "duration": 0.166893,
-          "loop": false
+          "duration": 0.166893
         },
         {
           "file": "foot_steps/dance_cabbage_step2-3.mp3",
           "channels": 1,
           "samples": 7360,
-          "duration": 0.166893,
-          "loop": false
+          "duration": 0.166893
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_egyptian",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/dance_egyptian-1.mp3",
           "channels": 1,
           "samples": 46080,
-          "duration": 1.044898,
-          "loop": false
+          "duration": 1.044898
         },
         {
           "file": "foot_steps/dance_egyptian-2.mp3",
           "channels": 1,
           "samples": 46080,
-          "duration": 1.044898,
-          "loop": false
+          "duration": 1.044898
         },
         {
           "file": "foot_steps/dance_egyptian-3.mp3",
           "channels": 1,
           "samples": 46080,
-          "duration": 1.044898,
-          "loop": false
+          "duration": 1.044898
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_moonwalk",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/dance_moonwalk-1.mp3",
           "channels": 1,
           "samples": 58832,
-          "duration": 1.334059,
-          "loop": false
+          "duration": 1.334059
         },
         {
           "file": "foot_steps/dance_moonwalk-2.mp3",
           "channels": 1,
           "samples": 58832,
-          "duration": 1.334059,
-          "loop": false
+          "duration": 1.334059
         },
         {
           "file": "foot_steps/dance_moonwalk-3.mp3",
           "channels": 1,
           "samples": 58832,
-          "duration": 1.334059,
-          "loop": false
+          "duration": 1.334059
         },
         {
           "file": "foot_steps/dance_moonwalk-4.mp3",
           "channels": 1,
           "samples": 58832,
-          "duration": 1.334059,
-          "loop": false
+          "duration": 1.334059
         }
       ]
     },
     {
       "path": "event:/foot_steps/dance_swish",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "foot_steps/dance_swish-1.mp3",
           "channels": 1,
           "samples": 17152,
-          "duration": 0.388934,
-          "loop": false
+          "duration": 0.388934
         },
         {
           "file": "foot_steps/dance_swish-2.mp3",
           "channels": 1,
           "samples": 17152,
-          "duration": 0.388934,
-          "loop": false
+          "duration": 0.388934
         },
         {
           "file": "foot_steps/dance_swish-3.mp3",
           "channels": 1,
           "samples": 17152,
-          "duration": 0.388934,
-          "loop": false
+          "duration": 0.388934
         },
         {
           "file": "foot_steps/dance_swish-4.mp3",
           "channels": 1,
           "samples": 17152,
-          "duration": 0.388934,
-          "loop": false
+          "duration": 0.388934
         }
       ]
     },
     {
       "path": "event:/foot_steps/grass",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/grass-1.mp3",
           "channels": 1,
           "samples": 20818,
-          "duration": 0.472063,
-          "loop": false
+          "duration": 0.472063
         },
         {
           "file": "foot_steps/grass-2.mp3",
           "channels": 1,
           "samples": 20818,
-          "duration": 0.472063,
-          "loop": false
+          "duration": 0.472063
         }
       ]
     },
     {
       "path": "event:/foot_steps/normal",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/normal-1.mp3",
           "channels": 2,
           "samples": 1313,
-          "duration": 0.029773,
-          "loop": false
+          "duration": 0.029773
         },
         {
           "file": "foot_steps/normal-2.mp3",
           "channels": 2,
           "samples": 1313,
-          "duration": 0.029773,
-          "loop": false
+          "duration": 0.029773
         },
         {
           "file": "foot_steps/normal-3.mp3",
           "channels": 2,
           "samples": 1313,
-          "duration": 0.029773,
-          "loop": false
+          "duration": 0.029773
         }
       ]
     },
     {
       "path": "event:/foot_steps/ransome",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/ransome-1.mp3",
           "channels": 1,
           "samples": 8805,
-          "duration": 0.19966,
-          "loop": false
+          "duration": 0.19966
         },
         {
           "file": "foot_steps/ransome-2.mp3",
           "channels": 1,
           "samples": 8805,
-          "duration": 0.19966,
-          "loop": false
+          "duration": 0.19966
         },
         {
           "file": "foot_steps/ransome-3.mp3",
           "channels": 1,
           "samples": 8805,
-          "duration": 0.19966,
-          "loop": false
+          "duration": 0.19966
         },
         {
           "file": "foot_steps/ransome-4.mp3",
           "channels": 1,
           "samples": 8805,
-          "duration": 0.19966,
-          "loop": false
+          "duration": 0.19966
         }
       ]
     },
     {
       "path": "event:/foot_steps/water",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "foot_steps/water-1.mp3",
           "channels": 2,
           "samples": 33187,
-          "duration": 0.75254,
-          "loop": false
+          "duration": 0.75254
         },
         {
           "file": "foot_steps/water-2.mp3",
           "channels": 2,
           "samples": 33187,
-          "duration": 0.75254,
-          "loop": false
+          "duration": 0.75254
         }
       ]
     },
     {
       "path": "event:/misc/big_distant_explosion",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/big_distant_explosion.mp3",
           "channels": 2,
           "samples": 378462,
-          "duration": 8.581905,
-          "loop": false
+          "duration": 8.581905
         }
       ]
     },
     {
       "path": "event:/misc/coin_flip",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/coin_flip.mp3",
           "channels": 1,
           "samples": 33507,
-          "duration": 0.759796,
-          "loop": false
+          "duration": 0.759796
         }
       ]
     },
     {
       "path": "event:/misc/discard_photos",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/discard_photos.mp3",
           "channels": 2,
           "samples": 48510,
-          "duration": 1.1,
-          "loop": false
+          "duration": 1.1
         }
       ]
     },
     {
       "path": "event:/misc/electric_shock",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/electric_shock.mp3",
           "channels": 2,
           "samples": 158709,
-          "duration": 3.598844,
-          "loop": false
+          "duration": 3.598844
         }
       ]
     },
     {
       "path": "event:/misc/floppy_long",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/floppy_long.mp3",
           "channels": 1,
           "samples": 793800,
-          "duration": 18.0,
-          "loop": false
+          "duration": 18.0
         }
       ]
     },
     {
       "path": "event:/misc/floppy_short",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/floppy_short.mp3",
           "channels": 1,
           "samples": 220500,
-          "duration": 5.0,
-          "loop": false
+          "duration": 5.0
         }
       ]
     },
     {
       "path": "event:/misc/glitch",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/glitch.mp3",
           "channels": 2,
           "samples": 51401,
-          "duration": 1.165556,
-          "loop": false
+          "duration": 1.165556
         }
       ]
     },
     {
       "path": "event:/misc/keyboard_typing_short",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/keyboard_typing_short-1.mp3",
           "channels": 1,
           "samples": 110240,
-          "duration": 2.499773,
-          "loop": false
+          "duration": 2.499773
         },
         {
           "file": "misc/keyboard_typing_short-2.mp3",
           "channels": 1,
           "samples": 110240,
-          "duration": 2.499773,
-          "loop": false
+          "duration": 2.499773
         },
         {
           "file": "misc/keyboard_typing_short-3.mp3",
           "channels": 1,
           "samples": 90400,
-          "duration": 2.049887,
-          "loop": false
+          "duration": 2.049887
         },
         {
           "file": "misc/keyboard_typing_short-4.mp3",
           "channels": 1,
           "samples": 46300,
-          "duration": 1.049887,
-          "loop": false
+          "duration": 1.049887
         }
       ]
     },
     {
       "path": "event:/misc/kscum",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/kscum.mp3",
           "channels": 2,
           "samples": 3519073,
-          "duration": 79.797574,
-          "loop": true
+          "duration": 79.797574
         }
       ]
     },
     {
       "path": "event:/misc/low_boom",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/low_boom.mp3",
           "channels": 1,
           "samples": 206450,
-          "duration": 4.681406,
-          "loop": false
+          "duration": 4.681406
         }
       ]
     },
     {
       "path": "event:/misc/mail_package",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/mail_package-1.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-2.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-3.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-4.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-5.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-6.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-7.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-8.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         },
         {
           "file": "misc/mail_package-9.mp3",
           "channels": 1,
           "samples": 40960,
-          "duration": 0.928798,
-          "loop": false
+          "duration": 0.928798
         }
       ]
     },
     {
       "path": "event:/misc/quiet_glitch",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/quiet_glitch.mp3",
           "channels": 2,
           "samples": 51401,
-          "duration": 1.165556,
-          "loop": false
+          "duration": 1.165556
         }
       ]
     },
     {
       "path": "event:/misc/title_hum",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/title_hum.mp3",
           "channels": 2,
           "samples": 451277,
-          "duration": 10.233039,
-          "loop": true
+          "duration": 10.233039
         }
       ]
     },
     {
       "path": "event:/misc/title_stab",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "misc/title_stab-1.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "misc/title_stab-2.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "misc/title_stab-3.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "misc/title_stab-4.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         }
       ]
     },
     {
       "path": "event:/misc/typing",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/typing-1.mp3",
           "channels": 1,
           "samples": 662558,
-          "duration": 15.023991,
-          "loop": true
+          "duration": 15.023991
         },
         {
           "file": "misc/typing-2.mp3",
           "channels": 1,
           "samples": 669085,
-          "duration": 15.171995,
-          "loop": true
+          "duration": 15.171995
         },
         {
           "file": "misc/typing-3.mp3",
           "channels": 1,
           "samples": 662643,
-          "duration": 15.025918,
-          "loop": true
+          "duration": 15.025918
         },
         {
           "file": "misc/typing-4.mp3",
           "channels": 1,
           "samples": 670760,
-          "duration": 15.209977,
-          "loop": true
+          "duration": 15.209977
         }
       ]
     },
     {
       "path": "event:/misc/typing_return",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/typing_return.mp3",
           "channels": 1,
           "samples": 69111,
-          "duration": 1.567143,
-          "loop": false
+          "duration": 1.567143
         }
       ]
     },
     {
       "path": "event:/misc/typing_roll",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "misc/typing_roll.mp3",
           "channels": 1,
           "samples": 14871,
-          "duration": 0.337211,
-          "loop": false
+          "duration": 0.337211
         }
       ]
     },
     {
       "path": "event:/music/bathroom",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/bathroom.mp3",
           "channels": 2,
           "samples": 746402,
-          "duration": 16.925215,
-          "loop": true
+          "duration": 16.925215
         }
       ]
     },
     {
       "path": "event:/music/cityhall",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/cityhall-1.mp3",
           "channels": 2,
           "samples": 1058407,
-          "duration": 24.000159,
-          "loop": true
+          "duration": 24.000159
         },
         {
           "file": "music/cityhall-2.mp3",
           "channels": 2,
           "samples": 1058713,
-          "duration": 24.007098,
-          "loop": true
+          "duration": 24.007098
         },
         {
           "file": "music/cityhall-3.mp3",
           "channels": 2,
           "samples": 1058444,
-          "duration": 24.000998,
-          "loop": true
+          "duration": 24.000998
         },
         {
           "file": "music/cityhall-4.mp3",
           "channels": 2,
           "samples": 1058054,
-          "duration": 23.992154,
-          "loop": true
+          "duration": 23.992154
         },
         {
           "file": "music/cityhall-5.mp3",
           "channels": 2,
           "samples": 1058372,
-          "duration": 23.999365,
-          "loop": true
+          "duration": 23.999365
         },
         {
           "file": "music/cityhall-6.mp3",
           "channels": 2,
           "samples": 1058384,
-          "duration": 23.999637,
-          "loop": true
+          "duration": 23.999637
         }
       ]
     },
     {
       "path": "event:/music/credits",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/credits.mp3",
           "channels": 2,
           "samples": 17592407,
-          "duration": 398.920794,
-          "loop": false
+          "duration": 398.920794
         }
       ]
     },
     {
       "path": "event:/music/learn_clue",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/learn_clue-1.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-2.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-3.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-4.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-5.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-6.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         },
         {
           "file": "music/learn_clue-7.mp3",
           "channels": 2,
           "samples": 238140,
-          "duration": 5.4,
-          "loop": false
+          "duration": 5.4
         }
       ]
     },
     {
       "path": "event:/music/pause_music",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/pause_music.mp3",
           "channels": 2,
           "samples": 2469956,
-          "duration": 56.008073,
-          "loop": true
+          "duration": 56.008073
         }
       ]
     },
     {
       "path": "event:/music/quickie_pal",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/quickie_pal-1.mp3",
           "channels": 2,
           "samples": 769700,
-          "duration": 17.453515,
-          "loop": true
+          "duration": 17.453515
         },
         {
           "file": "music/quickie_pal-2.mp3",
           "channels": 2,
           "samples": 769784,
-          "duration": 17.45542,
-          "loop": true
+          "duration": 17.45542
         },
         {
           "file": "music/quickie_pal-3.mp3",
           "channels": 2,
           "samples": 769759,
-          "duration": 17.454853,
-          "loop": true
+          "duration": 17.454853
         },
         {
           "file": "music/quickie_pal-4.mp3",
           "channels": 2,
           "samples": 769858,
-          "duration": 17.457098,
-          "loop": true
+          "duration": 17.457098
         },
         {
           "file": "music/quickie_pal-5.mp3",
           "channels": 2,
           "samples": 769690,
-          "duration": 17.453288,
-          "loop": true
+          "duration": 17.453288
         }
       ]
     },
     {
       "path": "event:/music/startscreen",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/startscreen.mp3",
           "channels": 2,
           "samples": 2267954,
-          "duration": 51.427528,
-          "loop": true
+          "duration": 51.427528
         }
       ]
     },
     {
       "path": "event:/music/title_stab",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "music/title_stab-1.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "music/title_stab-2.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "music/title_stab-3.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         },
         {
           "file": "music/title_stab-4.mp3",
           "channels": 1,
           "samples": 412672,
-          "duration": 9.357642,
-          "loop": false
+          "duration": 9.357642
         }
       ]
     },
     {
       "path": "event:/music/town",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/town-1.mp3",
           "channels": 2,
           "samples": 633958,
-          "duration": 14.375465,
-          "loop": true
+          "duration": 14.375465
         },
         {
           "file": "music/town-2.mp3",
           "channels": 2,
           "samples": 705152,
-          "duration": 15.989841,
-          "loop": true
+          "duration": 15.989841
         },
         {
           "file": "music/town-3.mp3",
           "channels": 2,
           "samples": 989593,
-          "duration": 22.439751,
-          "loop": true
+          "duration": 22.439751
         },
         {
           "file": "music/town-4.mp3",
           "channels": 2,
           "samples": 1270263,
-          "duration": 28.80415,
-          "loop": true
+          "duration": 28.80415
         },
         {
           "file": "music/town-5.mp3",
           "channels": 2,
           "samples": 705222,
-          "duration": 15.991429,
-          "loop": true
+          "duration": 15.991429
         },
         {
           "file": "music/town-6.mp3",
           "channels": 2,
           "samples": 564790,
-          "duration": 12.807029,
-          "loop": true
+          "duration": 12.807029
         }
       ]
     },
     {
       "path": "event:/music/vista",
-      "group": "music",
-      "positional": false,
       "variants": [
         {
           "file": "music/vista.mp3",
           "channels": 2,
           "samples": 1137780,
-          "duration": 25.8,
-          "loop": true
+          "duration": 25.8
         }
       ]
     },
     {
       "path": "event:/objects/ambients/creepy_ambient",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/creepy_ambient.mp3",
           "channels": 2,
           "samples": 5957233,
-          "duration": 135.084649,
-          "loop": true
+          "duration": 135.084649
         }
       ]
     },
     {
       "path": "event:/objects/ambients/flicker_fluorescent",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/flicker_fluorescent-1.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         },
         {
           "file": "objects/ambients/flicker_fluorescent-2.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         },
         {
           "file": "objects/ambients/flicker_fluorescent-3.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         },
         {
           "file": "objects/ambients/flicker_fluorescent-4.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         },
         {
           "file": "objects/ambients/flicker_fluorescent-5.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         },
         {
           "file": "objects/ambients/flicker_fluorescent-6.mp3",
           "channels": 1,
           "samples": 28928,
-          "duration": 0.655964,
-          "loop": false
+          "duration": 0.655964
         }
       ]
     },
     {
       "path": "event:/objects/ambients/flicker_fluorescent_quick",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/flicker_fluorescent_quick-1.mp3",
           "channels": 1,
           "samples": 6394,
-          "duration": 0.144989,
-          "loop": false
+          "duration": 0.144989
         },
         {
           "file": "objects/ambients/flicker_fluorescent_quick-2.mp3",
           "channels": 1,
           "samples": 6394,
-          "duration": 0.144989,
-          "loop": false
+          "duration": 0.144989
         },
         {
           "file": "objects/ambients/flicker_fluorescent_quick-3.mp3",
           "channels": 1,
           "samples": 6394,
-          "duration": 0.144989,
-          "loop": false
+          "duration": 0.144989
         },
         {
           "file": "objects/ambients/flicker_fluorescent_quick-4.mp3",
           "channels": 1,
           "samples": 6394,
-          "duration": 0.144989,
-          "loop": false
+          "duration": 0.144989
         },
         {
           "file": "objects/ambients/flicker_fluorescent_quick-5.mp3",
           "channels": 1,
           "samples": 6394,
-          "duration": 0.144989,
-          "loop": false
+          "duration": 0.144989
         }
       ]
     },
     {
       "path": "event:/objects/ambients/hotdog_machine",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/hotdog_machine.mp3",
           "channels": 1,
           "samples": 494132,
-          "duration": 11.204807,
-          "loop": true
+          "duration": 11.204807
         }
       ]
     },
     {
       "path": "event:/objects/ambients/neon_light2",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/ambients/neon_light2.mp3",
           "channels": 1,
           "samples": 132327,
-          "duration": 3.000612,
-          "loop": false
+          "duration": 3.000612
         }
       ]
     },
     {
       "path": "event:/objects/ambients/neon_light_zap",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/neon_light_zap.mp3",
           "channels": 1,
           "samples": 8820,
-          "duration": 0.2,
-          "loop": false
+          "duration": 0.2
         }
       ]
     },
     {
       "path": "event:/objects/ambients/sizzle_flare_up",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/sizzle_flare_up.mp3",
           "channels": 2,
           "samples": 148786,
-          "duration": 3.373832,
-          "loop": false
+          "duration": 3.373832
         }
       ]
     },
     {
       "path": "event:/objects/ambients/sizzle_loop",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/sizzle_loop.mp3",
           "channels": 2,
           "samples": 389351,
-          "duration": 8.828821,
-          "loop": true
+          "duration": 8.828821
         }
       ]
     },
     {
       "path": "event:/objects/ambients/wind_loop",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/ambients/wind_loop.mp3",
           "channels": 2,
           "samples": 3430730,
-          "duration": 77.794331,
-          "loop": true
+          "duration": 77.794331
         }
       ]
     },
     {
       "path": "event:/objects/doors/close_jail_door",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/close_jail_door.mp3",
           "channels": 1,
           "samples": 119371,
-          "duration": 2.706825,
-          "loop": false
+          "duration": 2.706825
         }
       ]
     },
     {
       "path": "event:/objects/doors/door_close",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/door_close.mp3",
           "channels": 1,
           "samples": 37084,
-          "duration": 0.840907,
-          "loop": false
+          "duration": 0.840907
         }
       ]
     },
     {
       "path": "event:/objects/doors/door_handle_jiggle",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/door_handle_jiggle.mp3",
           "channels": 2,
           "samples": 42336,
-          "duration": 0.96,
-          "loop": false
+          "duration": 0.96
         }
       ]
     },
     {
       "path": "event:/objects/doors/door_open",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/door_open.mp3",
           "channels": 1,
           "samples": 54249,
-          "duration": 1.230136,
-          "loop": false
+          "duration": 1.230136
         }
       ]
     },
     {
       "path": "event:/objects/doors/drawer_close",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/drawer_close.mp3",
           "channels": 1,
           "samples": 18240,
-          "duration": 0.413605,
-          "loop": false
+          "duration": 0.413605
         }
       ]
     },
     {
       "path": "event:/objects/doors/drawer_open",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/drawer_open.mp3",
           "channels": 1,
           "samples": 19937,
-          "duration": 0.452086,
-          "loop": false
+          "duration": 0.452086
         }
       ]
     },
     {
       "path": "event:/objects/doors/open_jail_door",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/open_jail_door.mp3",
           "channels": 2,
           "samples": 297520,
-          "duration": 6.746485,
-          "loop": false
+          "duration": 6.746485
         }
       ]
     },
     {
       "path": "event:/objects/doors/sliding_door_close",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/sliding_door_close.mp3",
           "channels": 1,
           "samples": 35280,
-          "duration": 0.8,
-          "loop": false
+          "duration": 0.8
         }
       ]
     },
     {
       "path": "event:/objects/doors/sliding_door_open",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/doors/sliding_door_open.mp3",
           "channels": 1,
           "samples": 30937,
-          "duration": 0.701519,
-          "loop": false
+          "duration": 0.701519
         }
       ]
     },
     {
       "path": "event:/objects/misc/break_mailbox",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/break_mailbox.mp3",
           "channels": 2,
           "samples": 619709,
-          "duration": 14.052358,
-          "loop": false
+          "duration": 14.052358
         }
       ]
     },
     {
       "path": "event:/objects/misc/button_click",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/button_click-1.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-2.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-3.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-4.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-5.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-6.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-7.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         },
         {
           "file": "objects/misc/button_click-8.mp3",
           "channels": 2,
           "samples": 11054,
-          "duration": 0.250658,
-          "loop": false
+          "duration": 0.250658
         }
       ]
     },
     {
       "path": "event:/objects/misc/candy_crunch",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/candy_crunch.mp3",
           "channels": 2,
           "samples": 16187,
-          "duration": 0.367052,
-          "loop": false
+          "duration": 0.367052
         }
       ]
     },
     {
       "path": "event:/objects/misc/drop_coin",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/drop_coin-1.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/drop_coin-2.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/drop_coin-3.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/drop_coin-4.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/drop_coin-5.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         }
       ]
     },
     {
       "path": "event:/objects/misc/flip_photo",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/flip_photo-1.mp3",
           "channels": 1,
           "samples": 23040,
-          "duration": 0.522449,
-          "loop": false
+          "duration": 0.522449
         },
         {
           "file": "objects/misc/flip_photo-2.mp3",
           "channels": 1,
           "samples": 23040,
-          "duration": 0.522449,
-          "loop": false
+          "duration": 0.522449
         },
         {
           "file": "objects/misc/flip_photo-3.mp3",
           "channels": 1,
           "samples": 23040,
-          "duration": 0.522449,
-          "loop": false
+          "duration": 0.522449
         },
         {
           "file": "objects/misc/flip_photo-4.mp3",
           "channels": 1,
           "samples": 23040,
-          "duration": 0.522449,
-          "loop": false
+          "duration": 0.522449
         }
       ]
     },
     {
       "path": "event:/objects/misc/flip_toilet_paper",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/flip_toilet_paper.mp3",
           "channels": 1,
           "samples": 35743,
-          "duration": 0.810499,
-          "loop": false
+          "duration": 0.810499
         }
       ]
     },
     {
       "path": "event:/objects/misc/flush_toilet",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/flush_toilet.mp3",
           "channels": 1,
           "samples": 176389,
-          "duration": 3.999751,
-          "loop": false
+          "duration": 3.999751
         }
       ]
     },
     {
       "path": "event:/objects/misc/jiggle_jail",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/jiggle_jail.mp3",
           "channels": 2,
           "samples": 315160,
-          "duration": 7.146485,
-          "loop": false
+          "duration": 7.146485
         }
       ]
     },
     {
       "path": "event:/objects/misc/kick_can",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/kick_can.mp3",
           "channels": 2,
           "samples": 61740,
-          "duration": 1.4,
-          "loop": false
+          "duration": 1.4
         }
       ]
     },
     {
       "path": "event:/objects/misc/light_switch",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/light_switch.mp3",
           "channels": 1,
           "samples": 6456,
-          "duration": 0.146395,
-          "loop": false
+          "duration": 0.146395
         }
       ]
     },
     {
       "path": "event:/objects/misc/liquid_spill",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/liquid_spill.mp3",
           "channels": 1,
           "samples": 41946,
-          "duration": 0.951156,
-          "loop": false
+          "duration": 0.951156
         }
       ]
     },
     {
       "path": "event:/objects/misc/load_film",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/load_film.mp3",
           "channels": 1,
           "samples": 22396,
-          "duration": 0.507846,
-          "loop": false
+          "duration": 0.507846
         }
       ]
     },
     {
       "path": "event:/objects/misc/mailbox_drop",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/mailbox_drop.mp3",
           "channels": 2,
           "samples": 19845,
-          "duration": 0.45,
-          "loop": false
+          "duration": 0.45
         }
       ]
     },
     {
       "path": "event:/objects/misc/mailbox_open",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/mailbox_open.mp3",
           "channels": 1,
           "samples": 26460,
-          "duration": 0.6,
-          "loop": false
+          "duration": 0.6
         }
       ]
     },
     {
       "path": "event:/objects/misc/pickup",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/pickup.mp3",
           "channels": 1,
           "samples": 11466,
-          "duration": 0.26,
-          "loop": false
+          "duration": 0.26
         }
       ]
     },
     {
       "path": "event:/objects/misc/plant_snapping",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/plant_snapping.mp3",
           "channels": 1,
           "samples": 19132,
-          "duration": 0.433832,
-          "loop": true
+          "duration": 0.433832
         }
       ]
     },
     {
       "path": "event:/objects/misc/pry_open",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/pry_open-1.mp3",
           "channels": 1,
           "samples": 35280,
-          "duration": 0.8,
-          "loop": false
+          "duration": 0.8
         },
         {
           "file": "objects/misc/pry_open-2.mp3",
           "channels": 1,
           "samples": 35280,
-          "duration": 0.8,
-          "loop": false
+          "duration": 0.8
         }
       ]
     },
     {
       "path": "event:/objects/misc/repair_faucet",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/repair_faucet-1.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/repair_faucet-2.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/repair_faucet-3.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/repair_faucet-4.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         },
         {
           "file": "objects/misc/repair_faucet-5.mp3",
           "channels": 1,
           "samples": 52920,
-          "duration": 1.2,
-          "loop": false
+          "duration": 1.2
         }
       ]
     },
     {
       "path": "event:/objects/misc/rusty_metal_scrape",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/rusty_metal_scrape.mp3",
           "channels": 2,
           "samples": 91728,
-          "duration": 2.08,
-          "loop": false
+          "duration": 2.08
         }
       ]
     },
     {
       "path": "event:/objects/misc/small_splat",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/small_splat.mp3",
           "channels": 2,
           "samples": 22050,
-          "duration": 0.5,
-          "loop": false
+          "duration": 0.5
         }
       ]
     },
     {
       "path": "event:/objects/misc/spin_toilet_paper",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/spin_toilet_paper.mp3",
           "channels": 1,
           "samples": 61327,
-          "duration": 1.390635,
-          "loop": false
+          "duration": 1.390635
         }
       ]
     },
     {
       "path": "event:/objects/misc/take_photo",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/take_photo.mp3",
           "channels": 1,
           "samples": 59727,
-          "duration": 1.354354,
-          "loop": false
+          "duration": 1.354354
         }
       ]
     },
     {
       "path": "event:/objects/misc/toss_trash",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/toss_trash.mp3",
           "channels": 1,
           "samples": 26131,
-          "duration": 0.59254,
-          "loop": false
+          "duration": 0.59254
         }
       ]
     },
     {
       "path": "event:/objects/misc/trash_fire",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/misc/trash_fire.mp3",
           "channels": 1,
           "samples": 442367,
-          "duration": 10.030998,
-          "loop": true
+          "duration": 10.030998
         }
       ]
     },
     {
       "path": "event:/objects/misc/unlock_jail",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/unlock_jail.mp3",
           "channels": 2,
           "samples": 149039,
-          "duration": 3.379569,
-          "loop": false
+          "duration": 3.379569
         }
       ]
     },
     {
       "path": "event:/objects/misc/water_dripping",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/misc/water_dripping.mp3",
           "channels": 1,
           "samples": 86436,
-          "duration": 1.96,
-          "loop": true
+          "duration": 1.96
         }
       ]
     },
     {
       "path": "event:/objects/misc/water_fill_glass",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/water_fill_glass.mp3",
           "channels": 1,
           "samples": 64239,
-          "duration": 1.456667,
-          "loop": false
+          "duration": 1.456667
         }
       ]
     },
     {
       "path": "event:/objects/misc/water_pour",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "objects/misc/water_pour.mp3",
           "channels": 1,
           "samples": 26460,
-          "duration": 0.6,
-          "loop": false
+          "duration": 0.6
         }
       ]
     },
     {
       "path": "event:/objects/misc/water_running",
-      "group": "effects",
-      "positional": true,
       "variants": [
         {
           "file": "objects/misc/water_running.mp3",
           "channels": 1,
           "samples": 449374,
-          "duration": 10.189887,
-          "loop": true
+          "duration": 10.189887
         }
       ]
     },
     {
       "path": "event:/system/error",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "system/error.mp3",
           "channels": 2,
           "samples": 8958,
-          "duration": 0.203129,
-          "loop": false
+          "duration": 0.203129
         }
       ]
     },
     {
       "path": "event:/system/warning",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "system/warning.mp3",
           "channels": 2,
           "samples": 7149,
-          "duration": 0.162109,
-          "loop": false
+          "duration": 0.162109
         }
       ]
     },
     {
       "path": "event:/ui/close_inventory",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ui/close_inventory.mp3",
           "channels": 2,
           "samples": 13755,
-          "duration": 0.311905,
-          "loop": false
+          "duration": 0.311905
         }
       ]
     },
     {
       "path": "event:/ui/hover_object",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ui/hover_object.mp3",
           "channels": 2,
           "samples": 5733,
-          "duration": 0.13,
-          "loop": false
+          "duration": 0.13
         }
       ]
     },
     {
       "path": "event:/ui/open_inventory",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ui/open_inventory.mp3",
           "channels": 2,
           "samples": 13755,
-          "duration": 0.311905,
-          "loop": false
+          "duration": 0.311905
         }
       ]
     },
     {
       "path": "event:/ui/open_verb_menu",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "ui/open_verb_menu.mp3",
           "channels": 2,
           "samples": 5733,
-          "duration": 0.13,
-          "loop": false
+          "duration": 0.13
         }
       ]
     },
     {
       "path": "event:/vocalizations/drinking",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "vocalizations/drinking.mp3",
           "channels": 1,
           "samples": 258011,
-          "duration": 5.85059,
-          "loop": false
+          "duration": 5.85059
         }
       ]
     },
     {
       "path": "event:/vocalizations/groan",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "vocalizations/groan-1.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-2.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-3.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-4.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-5.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-6.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-7.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         },
         {
           "file": "vocalizations/groan-8.mp3",
           "channels": 1,
           "samples": 75529,
-          "duration": 1.712676,
-          "loop": false
+          "duration": 1.712676
         }
       ]
     },
     {
       "path": "event:/vocalizations/vomit",
-      "group": "effects",
-      "positional": false,
       "variants": [
         {
           "file": "vocalizations/vomit-1.mp3",
           "channels": 1,
           "samples": 46335,
-          "duration": 1.05068,
-          "loop": false
+          "duration": 1.05068
         },
         {
           "file": "vocalizations/vomit-2.mp3",
           "channels": 1,
           "samples": 46335,
-          "duration": 1.05068,
-          "loop": false
+          "duration": 1.05068
         },
         {
           "file": "vocalizations/vomit-3.mp3",
           "channels": 1,
           "samples": 46335,
-          "duration": 1.05068,
-          "loop": false
+          "duration": 1.05068
         }
       ]
     }

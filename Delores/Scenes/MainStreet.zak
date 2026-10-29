@@ -60,7 +60,7 @@ let defineMainStreet = function():
             # so the scene's does it.
             if self.fireHydrant.isWaterSource:
                 Actor.set_state(self.fireHydrantWater, "open")
-                Sound.play_at(Sounds.water_dripping, self.fireHydrant)
+                Sound.loop_at(Sounds.water_dripping, self.fireHydrant, 0.2)
             else:
                 Actor.set_state(self.fireHydrantWater, "closed")
             end

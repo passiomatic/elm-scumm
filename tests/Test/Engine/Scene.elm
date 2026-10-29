@@ -303,16 +303,16 @@ withLamp =
     Zak.updateGame (\g -> { g | scenes = Zipper.map lit g.scenes })
 
 
-{-| A sound table with a looping town music and a looping inside
-ambience.
+{-| A sound table with the town music and the inside ambience, 100 s
+each.
 -}
 musicAndAmbience : Sound.SoundTable
 musicAndAmbience =
     let
-        loop path group =
-            "{ \"path\": \"" ++ path ++ "\", \"group\": \"" ++ group ++ "\", \"positional\": false, \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100, \"loop\": true } ] }"
+        event path =
+            "{ \"path\": \"" ++ path ++ "\", \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100 } ] }"
     in
-    case Codec.decodeString Sound.codec ("{ \"sampleRate\": 44100, \"events\": [ " ++ loop "event:/music/town" "music" ++ ", " ++ loop "event:/ambients/inside" "effects" ++ " ] }") of
+    case Codec.decodeString Sound.codec ("{ \"sampleRate\": 44100, \"events\": [ " ++ event "event:/music/town" ++ ", " ++ event "event:/ambients/inside" ++ " ] }") of
         Ok decoded ->
             decoded
 

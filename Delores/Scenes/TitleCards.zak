@@ -38,7 +38,7 @@ let defineTitleCards = function():
         # skipped.
         show_titles = function():
             Scene.show(TitleCards)
-            let hum = Sound.play(Sounds.title_hum)
+            let hum = Sound.loop(Sounds.title_hum, 1.0)
             Thread.wait_for(2)
             Scene.transition("fade_out", 0)
             Actor.set_state(TitleCards.date, "show")

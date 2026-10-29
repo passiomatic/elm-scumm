@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "wendy_77",
       "wendy_251",
       "wendy_252",
       "wendy_253",
       "wendy_254"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "wendy_68",
       "wendy_69",
       "wendy_70",
       "wendy_71",
@@ -31,7 +30,8 @@
       "wendy_74",
       "wendy_75",
       "wendy_76"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "wendy_255",
       "wendy_256",
       "wendy_257",
       "wendy_258",
       "wendy_259"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

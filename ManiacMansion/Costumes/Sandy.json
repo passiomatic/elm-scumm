@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "sandy_291",
       "sandy_301",
       "sandy_302",
       "sandy_303",
       "sandy_304"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "sandy_292",
       "sandy_293",
       "sandy_294",
       "sandy_295",
@@ -31,7 +30,8 @@
       "sandy_298",
       "sandy_299",
       "sandy_300"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "sandy_305",
       "sandy_306",
       "sandy_307",
       "sandy_308",
       "sandy_309"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

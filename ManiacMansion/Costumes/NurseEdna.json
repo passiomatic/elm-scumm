@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "nurse_edna_426",
       "nurse_edna_497",
       "nurse_edna_498",
       "nurse_edna_499",
       "nurse_edna_500"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "nurse_edna_501",
       "nurse_edna_502",
       "nurse_edna_503",
       "nurse_edna_504",
@@ -31,7 +30,8 @@
       "nurse_edna_507",
       "nurse_edna_508",
       "nurse_edna_509"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "nurse_edna_510",
       "nurse_edna_511",
       "nurse_edna_512",
       "nurse_edna_513",
       "nurse_edna_514"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

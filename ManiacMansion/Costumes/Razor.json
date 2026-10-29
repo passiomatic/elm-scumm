@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "razor_235",
       "razor_284",
       "razor_285",
       "razor_286",
       "razor_287"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,16 +22,34 @@
     {
      "name": "body",
      "frames": [
-      "razor_236",
+      "razor_262",
+      "razor_262",
       "razor_262",
       "razor_263",
+      "razor_263",
+      "razor_263",
+      "razor_264",
+      "razor_264",
       "razor_264",
       "razor_265",
+      "razor_265",
+      "razor_265",
+      "razor_266",
+      "razor_266",
       "razor_266",
       "razor_267",
+      "razor_267",
+      "razor_267",
       "razor_268",
+      "razor_268",
+      "razor_268",
+      "razor_269",
+      "razor_269",
+      "razor_269",
+      "razor_269",
       "razor_269"
-     ]
+     ],
+     "fps": 40
     }
    ]
   },
@@ -41,12 +59,12 @@
     {
      "name": "body",
      "frames": [
-      "razor_279",
       "razor_280",
       "razor_281",
       "razor_282",
       "razor_283"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

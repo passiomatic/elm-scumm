@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "mark_eteer_550",
       "mark_eteer_551",
       "mark_eteer_552",
       "mark_eteer_553",
       "mark_eteer_554"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "mark_eteer_555",
       "mark_eteer_556",
       "mark_eteer_557",
       "mark_eteer_558",
@@ -31,7 +30,8 @@
       "mark_eteer_561",
       "mark_eteer_562",
       "mark_eteer_563"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "mark_eteer_564",
       "mark_eteer_565",
       "mark_eteer_566",
       "mark_eteer_567",
       "mark_eteer_568"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "bernard_44",
       "bernard_45",
       "bernard_46",
       "bernard_47",
       "bernard_48"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "bernard_49",
       "bernard_50",
       "bernard_51",
       "bernard_52",
@@ -31,7 +30,8 @@
       "bernard_55",
       "bernard_56",
       "bernard_57"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "bernard_58",
       "bernard_359",
       "bernard_360",
       "bernard_361",
       "bernard_362"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

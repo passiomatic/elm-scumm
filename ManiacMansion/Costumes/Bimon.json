@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "bimon_1051",
       "bimon_1056",
       "bimon_1057",
       "bimon_1058",
       "bimon_1059"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "bimon_1060",
       "bimon_1061",
       "bimon_1062",
       "bimon_1063",
@@ -31,7 +30,8 @@
       "bimon_1066",
       "bimon_1067",
       "bimon_1068"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "bimon_1069",
       "bimon_1070",
       "bimon_1071",
       "bimon_1072",
       "bimon_1073"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

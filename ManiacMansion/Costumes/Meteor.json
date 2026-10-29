@@ -7,9 +7,9 @@
     {
      "name": "body",
      "frames": [
-      "meteor_775",
       "meteor_775"
-     ]
+     ],
+     "fps": 8
     }
    ]
   },
@@ -19,9 +19,9 @@
     {
      "name": "body",
      "frames": [
-      "meteor_775",
       "meteor_775"
-     ]
+     ],
+     "fps": 8
     }
    ]
   },
@@ -31,9 +31,9 @@
     {
      "name": "body",
      "frames": [
-      "meteor_775",
       "meteor_775"
-     ]
+     ],
+     "fps": 8
     }
    ]
   },

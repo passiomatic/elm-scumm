@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "michael_michael_326",
       "michael_michael_327",
       "michael_michael_328",
       "michael_michael_329",
       "michael_michael_330"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,16 +22,34 @@
     {
      "name": "body",
      "frames": [
-      "michael_michael_343",
+      "michael_michael_344",
+      "michael_michael_344",
       "michael_michael_344",
       "michael_michael_345",
+      "michael_michael_345",
+      "michael_michael_345",
+      "michael_michael_346",
+      "michael_michael_346",
       "michael_michael_346",
       "michael_michael_347",
+      "michael_michael_347",
+      "michael_michael_347",
+      "michael_michael_348",
+      "michael_michael_348",
       "michael_michael_348",
       "michael_michael_349",
+      "michael_michael_349",
+      "michael_michael_349",
       "michael_michael_350",
+      "michael_michael_350",
+      "michael_michael_350",
+      "michael_michael_351",
+      "michael_michael_351",
+      "michael_michael_351",
+      "michael_michael_351",
       "michael_michael_351"
-     ]
+     ],
+     "fps": 40
     }
    ]
   },
@@ -41,12 +59,12 @@
     {
      "name": "body",
      "frames": [
-      "michael_michael_352",
       "michael_michael_353",
       "michael_michael_354",
       "michael_michael_355",
       "michael_michael_356"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

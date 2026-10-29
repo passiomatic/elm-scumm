@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "dr_fred_517",
       "dr_fred_518",
       "dr_fred_519",
       "dr_fred_520",
       "dr_fred_521"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "dr_fred_522",
       "dr_fred_523",
       "dr_fred_524",
       "dr_fred_525",
@@ -31,7 +30,8 @@
       "dr_fred_528",
       "dr_fred_529",
       "dr_fred_530"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "dr_fred_599",
       "dr_fred_600",
       "dr_fred_601",
       "dr_fred_602",
       "dr_fred_603"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

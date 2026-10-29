@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "dave_321",
       "dave_322",
       "dave_323",
       "dave_324",
       "dave_325"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "dave_312",
       "dave_313",
       "dave_314",
       "dave_315",
@@ -31,7 +30,8 @@
       "dave_318",
       "dave_319",
       "dave_320"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "dave_336",
       "dave_337",
       "dave_338",
       "dave_339",
       "dave_340"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

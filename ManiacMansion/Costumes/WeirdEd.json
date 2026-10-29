@@ -7,12 +7,12 @@
     {
      "name": "body",
      "frames": [
-      "weird_ed_578",
       "weird_ed_579",
       "weird_ed_580",
       "weird_ed_581",
       "weird_ed_582"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -22,7 +22,6 @@
     {
      "name": "body",
      "frames": [
-      "weird_ed_583",
       "weird_ed_584",
       "weird_ed_585",
       "weird_ed_586",
@@ -31,7 +30,8 @@
       "weird_ed_589",
       "weird_ed_590",
       "weird_ed_591"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },
@@ -41,12 +41,12 @@
     {
      "name": "body",
      "frames": [
-      "weird_ed_592",
       "weird_ed_593",
       "weird_ed_594",
       "weird_ed_595",
       "weird_ed_596"
-     ]
+     ],
+     "fps": 13
     }
    ]
   },

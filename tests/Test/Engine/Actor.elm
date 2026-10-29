@@ -112,7 +112,7 @@ runWithNatives natives source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame natives
-                |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundTable = Just sounds })
+                |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundLengths = sounds })
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -122,14 +122,14 @@ runWithNatives natives source =
 
 {-| The sounds the door and inventory tests hear.
 -}
-sounds : Sound.SoundTable
+sounds : Sound.Lengths
 sounds =
-    DefineHelpersFixture.soundTable
-        [ "event:/objects/doors/door_open"
-        , "event:/objects/doors/door_close"
-        , "event:/sliding_open"
-        , "event:/sliding_close"
-        , "event:/objects/misc/pickup"
+    DefineHelpersFixture.soundLengths
+        [ "objects/doors/door_open.mp3"
+        , "objects/doors/door_close.mp3"
+        , "sliding_open.mp3"
+        , "sliding_close.mp3"
+        , "objects/misc/pickup.mp3"
         ]
 
 
@@ -610,7 +610,7 @@ suite =
                                 |> Expect.equal
                                     ( String "verb_use verb_use"
                                     , ( Just "open", Just "open" )
-                                    , [ "event:/objects/doors/door_open" ]
+                                    , [ "objects/doors/door_open.mp3" ]
                                     )
 
                         Err err ->
@@ -641,16 +641,16 @@ suite =
                                 |> Expect.equal
                                     ( String "verb_open verb_open"
                                     , ( Just "closed", Just "closed" )
-                                    , [ "event:/objects/doors/door_close" ]
+                                    , [ "objects/doors/door_close.mp3" ]
                                     )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "a door's own door_sound plays instead of the default one" <|
                 \_ ->
-                    run "doors.street.door_sound = { open = \"event:/sliding_open\", close = \"event:/sliding_close\" }\ndoors.street.verb_open(doors.street)\ndoors.street.verb_close(doors.street)\nreturn nil"
+                    run "doors.street.door_sound = { open = \"sliding_open.mp3\", close = \"sliding_close.mp3\" }\ndoors.street.verb_open(doors.street)\ndoors.street.verb_close(doors.street)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
-                        |> Expect.equal (Ok [ "event:/sliding_open", "event:/sliding_close" ])
+                        |> Expect.equal (Ok [ "sliding_open.mp3", "sliding_close.mp3" ])
             , test "the can_* checks follow the door's state" <|
                 \_ ->
                     returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])"
@@ -1702,7 +1702,7 @@ suite =
                 \_ ->
                     runWithState (setup ++ "pickup_object(key, hero)\npickup_object(key, sidekick, true)\nreturn nil")
                         |> Result.map (Tuple.second >> playing)
-                        |> Expect.equal (Ok [ "event:/objects/misc/pickup" ])
+                        |> Expect.equal (Ok [ "objects/misc/pickup.mp3" ])
             , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")

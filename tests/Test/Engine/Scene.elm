@@ -303,21 +303,11 @@ withLamp =
     Zak.updateGame (\g -> { g | scenes = Zipper.map lit g.scenes })
 
 
-{-| A sound table with a looping town music and a looping inside
-ambience.
+{-| The town music and the inside ambience, 100 s each.
 -}
-musicAndAmbience : Sound.SoundTable
+musicAndAmbience : Sound.Lengths
 musicAndAmbience =
-    let
-        loop path group =
-            "{ \"path\": \"" ++ path ++ "\", \"group\": \"" ++ group ++ "\", \"positional\": false, \"gain\": 0, \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100, \"loop\": { \"start\": 0, \"end\": 100 } } ] }"
-    in
-    case Codec.decodeString Sound.codec ("{ \"sampleRate\": 44100, \"events\": [ " ++ loop "event:/music/town" "music" ++ ", " ++ loop "event:/ambients/inside" "effects" ++ " ] }") of
-        Ok decoded ->
-            decoded
-
-        Err error ->
-            Debug.todo (Debug.toString error)
+    Dict.fromList [ ( "music/town.mp3", 100 ), ( "ambients/inside.mp3", 100 ) ]
 
 
 {-| The scene with this id, as the game holds it.
@@ -978,9 +968,9 @@ suite =
                         -- `define_scene` makes each scene a global.
                         state =
                             case
-                                runPrepared (Zak.updateGame (\g -> { g | soundTable = Just musicAndAmbience }))
+                                runPrepared (Zak.updateGame (\g -> { g | soundLengths = musicAndAmbience }))
                                     """
-                                    define_scene("Diner", { music_pool = "town", ambient_sound = "event:/ambients/inside" })
+                                    define_scene("Diner", { music_pool = "town", ambient_sound = "ambients/inside.mp3" })
                                     define_scene("AStreet", { music_pool = "town" })
                                     return nil
                                     """

@@ -3,11 +3,11 @@
 #  Sound ids, as `Delores/Sounds.zak`: one field per Maniac Mansion
 #  Deluxe sound effect and music track. AGS has no names for them, only
 #  numbers (`PlaySound (72)` plays `sound72`, `PlayMusic (6)` plays
-#  `music6`), so an id keeps its number (`Sound.define("sound72")`, the
-#  event in `Sounds/Sounds.json`, made by the Assets repo's
-#  `tools/convert_sounds.py`), and its field is named after what the
-#  scripts play it for. Where they don't make that clear, the field is
-#  `sound_N` or `music_N`.
+#  `music6`), so an id keeps its number in its file's path under Sounds/
+#  (`Sound.define("sound72.mp3")`, `"music/music6.mp3"`, made by the Assets
+#  repo's `tools/convert_sounds.py`), and its field is named after what
+#  the scripts play it for. Where they don't make that clear, the field
+#  is `sound_N` or `music_N`.
 #
 #  The comment after each field says where MMD plays it: a room script,
 #  the global script's door, light-switch and pick-up helpers, or an
@@ -15,142 +15,144 @@
 #
 #  No sounds 52-55: AGS's own interface clicks, with no file. No music
 #  12. The music is MIDI (`musicN.mid`), rendered through the Roland
-#  SC-55 soundfont, and every track loops.
+#  SC-55 soundfont, and every track loops (`start_music_pool` plays it
+#  with `Sound.loop_music`), as do the six sounds `PlayAmbientSound`
+#  plays, the ambiences (`start_ambient`, with `Sound.loop_global`).
 #
 # ----------------------------------------------------------------------------
 
 const Sounds = {
     # Doors, drawers and lids
-    door_open = Sound.define("sound2"),           # any_click_on_door
-    door_close = Sound.define("sound3"),          # any_click_on_door
-    drawer_open = Sound.define("sound1"),         # Room4's cabinet, Room10's desk
-    drawer_close = Sound.define("sound5"),        # Room4's cabinet, Room11's coin boxes
-    hatch_open = Sound.define("sound72"),         # hatches (Room16, 18, 23, 24), gates, loose panels
-    hatch_close = Sound.define("sound84"),        # hatches, toilet lid, door mat
-    gate_close = Sound.define("sound73"),         # Room28/30's gate
-    lab_door_open = Sound.define("sound43"),      # Room32-34's doors, loose brick, card slot
-    lab_door_close = Sound.define("sound44"),     # Room32-35's doors
-    outer_door_open = Sound.define("sound18"),    # Room32's outer door
-    outer_door_close = Sound.define("sound17"),   # Room32's outer door
-    garage_door = Sound.define("sound74"),        # Room30
-    grate_open = Sound.define("sound81"),         # Room2's grating, Room36's grate
-    grate_close = Sound.define("sound82"),        # Room2's grating, Room36's grate
-    lid_open = Sound.define("sound83"),           # mailbox, toilet lid, microwave
-    safe_open = Sound.define("sound46"),          # Room18's wall safe, Room20's sarcophagus
-    safe_close = Sound.define("sound47"),         # Room18's wall safe, Room20's sarcophagus
-    shower_curtain = Sound.define("sound37"),     # Room21
+    door_open = Sound.define("sound2.mp3"),           # any_click_on_door
+    door_close = Sound.define("sound3.mp3"),          # any_click_on_door
+    drawer_open = Sound.define("sound1.mp3"),         # Room4's cabinet, Room10's desk
+    drawer_close = Sound.define("sound5.mp3"),        # Room4's cabinet, Room11's coin boxes
+    hatch_open = Sound.define("sound72.mp3"),         # hatches (Room16, 18, 23, 24), gates, loose panels
+    hatch_close = Sound.define("sound84.mp3"),        # hatches, toilet lid, door mat
+    gate_close = Sound.define("sound73.mp3"),         # Room28/30's gate
+    lab_door_open = Sound.define("sound43.mp3"),      # Room32-34's doors, loose brick, card slot
+    lab_door_close = Sound.define("sound44.mp3"),     # Room32-35's doors
+    outer_door_open = Sound.define("sound18.mp3"),    # Room32's outer door
+    outer_door_close = Sound.define("sound17.mp3"),   # Room32's outer door
+    garage_door = Sound.define("sound74.mp3"),        # Room30
+    grate_open = Sound.define("sound81.mp3"),         # Room2's grating, Room36's grate
+    grate_close = Sound.define("sound82.mp3"),        # Room2's grating, Room36's grate
+    lid_open = Sound.define("sound83.mp3"),           # mailbox, toilet lid, microwave
+    safe_open = Sound.define("sound46.mp3"),          # Room18's wall safe, Room20's sarcophagus
+    safe_close = Sound.define("sound47.mp3"),         # Room18's wall safe, Room20's sarcophagus
+    shower_curtain = Sound.define("sound37.mp3"),     # Room21
 
     # Items
-    pickup = Sound.define("sound4"),              # any_click_walk_look_pick
-    put_item = Sound.define("sound77"),           # mailbox, Victrola, desk, faucet, many items
-    insert = Sound.define("sound60"),             # cassettes, the flashlight's batteries
-    tube_insert = Sound.define("sound66"),        # the radio tube
-    envelope_open = Sound.define("sound45"),      # the sealed envelope (item 48)
-    pour_water = Sound.define("sound33"),         # a jar of water on the vase, Chuck the plant
-    pour_into_tray = Sound.define("sound25"),     # Room13's developer tray
-    fill_jar = Sound.define("sound32"),           # Room13's developer tray, Room28's pool
-    fill_jar_at_tap = Sound.define("sound34"),    # Room21's sink, Room25's faucet
-    sponge_soak = Sound.define("sound28"),        # Room36's puddle of developer
-    paint_remover = Sound.define("sound65"),      # Room7's painting and sketch, Room22's paint blotch
+    pickup = Sound.define("sound4.mp3"),              # any_click_walk_look_pick
+    put_item = Sound.define("sound77.mp3"),           # mailbox, Victrola, desk, faucet, many items
+    insert = Sound.define("sound60.mp3"),             # cassettes, the flashlight's batteries
+    tube_insert = Sound.define("sound66.mp3"),        # the radio tube
+    envelope_open = Sound.define("sound45.mp3"),      # the sealed envelope (item 48)
+    pour_water = Sound.define("sound33.mp3"),         # a jar of water on the vase, Chuck the plant
+    pour_into_tray = Sound.define("sound25.mp3"),     # Room13's developer tray
+    fill_jar = Sound.define("sound32.mp3"),           # Room13's developer tray, Room28's pool
+    fill_jar_at_tap = Sound.define("sound34.mp3"),    # Room21's sink, Room25's faucet
+    sponge_soak = Sound.define("sound28.mp3"),        # Room36's puddle of developer
+    paint_remover = Sound.define("sound65.mp3"),      # Room7's painting and sketch, Room22's paint blotch
 
     # Switches, buttons and machines
-    light_switch = Sound.define("sound93"),       # any_click_on_light_switch, the flashlight, TV
-    switch_push = Sound.define("sound19"),        # Room35's switch
-    keypad_button = Sound.define("sound8"),       # Room45/50's keypads
-    button_1_tone = Sound.define("sound23"),      # Room34's buttons, card slot
-    button_2_tone = Sound.define("sound20"),      # Room34
-    button_3_tone = Sound.define("sound21"),      # Room34
-    button_4_tone = Sound.define("sound22"),      # Room34
-    tape_button = Sound.define("sound94"),        # cassette player and recorder, stereo
-    typewriter = Sound.define("sound29"),         # Room22
-    hunk_o_matic = Sound.define("sound31"),       # Room20
-    microwave = Sound.define("sound90"),          # Room25
-    arcade_game = Sound.define("sound64"),        # Room11's arcade games
-    water_valve = Sound.define("sound79"),        # Room36
-    toilet_flush = Sound.define("sound38"),       # Room21's pull chain
-    edsel = Sound.define("sound75"),              # Room30's weird Edsel
-    doorbell = Sound.define("sound99"),           # Room2
+    light_switch = Sound.define("sound93.mp3"),       # any_click_on_light_switch, the flashlight, TV
+    switch_push = Sound.define("sound19.mp3"),        # Room35's switch
+    keypad_button = Sound.define("sound8.mp3"),       # Room45/50's keypads
+    button_1_tone = Sound.define("sound23.mp3"),      # Room34's buttons, card slot
+    button_2_tone = Sound.define("sound20.mp3"),      # Room34
+    button_3_tone = Sound.define("sound21.mp3"),      # Room34
+    button_4_tone = Sound.define("sound22.mp3"),      # Room34
+    tape_button = Sound.define("sound94.mp3"),        # cassette player and recorder, stereo
+    typewriter = Sound.define("sound29.mp3"),         # Room22
+    hunk_o_matic = Sound.define("sound31.mp3"),       # Room20
+    microwave = Sound.define("sound90.mp3"),          # Room25
+    arcade_game = Sound.define("sound64.mp3"),        # Room11's arcade games
+    water_valve = Sound.define("sound79.mp3"),        # Room36
+    toilet_flush = Sound.define("sound38.mp3"),       # Room21's pull chain
+    edsel = Sound.define("sound75.mp3"),              # Room30's weird Edsel
+    doorbell = Sound.define("sound99.mp3"),           # Room2
 
     # Phone (Room5)
-    phone_dial_1 = Sound.define("sound61"),
-    phone_dial_2 = Sound.define("sound62"),
-    phone_dial_3 = Sound.define("sound63"),
-    phone_hang_up = Sound.define("sound89"),
-    wrong_number = Sound.define("sound87"),
+    phone_dial_1 = Sound.define("sound61.mp3"),
+    phone_dial_2 = Sound.define("sound62.mp3"),
+    phone_dial_3 = Sound.define("sound63.mp3"),
+    phone_hang_up = Sound.define("sound89.mp3"),
+    wrong_number = Sound.define("sound87.mp3"),
 
     # Events
-    electric_shock = Sound.define("sound40"),     # Room24's wires
-    glass_break = Sound.define("sound59"),        # Room4's cassette player
-    vase_break = Sound.define("sound41"),         # Room8's Victrola
-    piggy_bank_break = Sound.define("sound26"),   # Room19
-    plant_eats = Sound.define("sound16"),         # Room22's man-eating plant
-    bushes = Sound.define("sound71"),             # Room2
-    rumble = Sound.define("sound49"),             # Room23's buttons, with ShakeScreen
-    drowning = Sound.define("sound80"),           # Room28's pool
+    electric_shock = Sound.define("sound40.mp3"),     # Room24's wires
+    glass_break = Sound.define("sound59.mp3"),        # Room4's cassette player
+    vase_break = Sound.define("sound41.mp3"),         # Room8's Victrola
+    piggy_bank_break = Sound.define("sound26.mp3"),   # Room19
+    plant_eats = Sound.define("sound16.mp3"),         # Room22's man-eating plant
+    bushes = Sound.define("sound71.mp3"),             # Room2
+    rumble = Sound.define("sound49.mp3"),             # Room23's buttons, with ShakeScreen
+    drowning = Sound.define("sound80.mp3"),           # Room28's pool
 
     # Loops (PlayAmbientSound)
-    alarm = Sound.define("sound27"),              # the global AlarmSound, power off
-    device_music = Sound.define("sound70"),       # radio, Victrola, cassette player, stereo
-    phone_ringing = Sound.define("sound88"),      # Room5
-    running_water = Sound.define("sound95"),      # Room21's sink
-    outdoors = Sound.define("sound96"),           # Room1, 2, 28, 29, 30
-    sound_76 = Sound.define("sound76"),           # Room47
+    alarm = Sound.define("sound27.mp3"),              # the global AlarmSound, power off
+    device_music = Sound.define("sound70.mp3"),       # radio, Victrola, cassette player, stereo
+    phone_ringing = Sound.define("sound88.mp3"),      # Room5
+    running_water = Sound.define("sound95.mp3"),      # Room21's sink
+    outdoors = Sound.define("sound96.mp3"),           # Room1, 2, 28, 29, 30
+    sound_76 = Sound.define("sound76.mp3"),           # Room47
 
     # Animation frames
-    footstep = Sound.define("sound97"),           # every kid's walk
-    sound_13 = Sound.define("sound13"),           # view 111
-    sound_14 = Sound.define("sound14"),           # view 110
-    sound_36 = Sound.define("sound36"),           # views 25, 27
-    sound_91 = Sound.define("sound91"),           # view 102
-    sound_92 = Sound.define("sound92"),           # view 102
+    footstep = Sound.define("sound97.mp3"),           # every kid's walk
+    sound_13 = Sound.define("sound13.mp3"),           # view 111
+    sound_14 = Sound.define("sound14.mp3"),           # view 110
+    sound_36 = Sound.define("sound36.mp3"),           # views 25, 27
+    sound_91 = Sound.define("sound91.mp3"),           # view 102
+    sound_92 = Sound.define("sound92.mp3"),           # view 102
 
     # Played, purpose unclear
-    sound_42 = Sound.define("sound42"),           # Room32/35/38, the police taking the meteor
-    sound_48 = Sound.define("sound48"),           # Room41, entering
-    sound_58 = Sound.define("sound58"),           # Room4's cassette player, Room37
-    sound_67 = Sound.define("sound67"),           # paint remover (item 15)
-    sound_68 = Sound.define("sound68"),           # paint remover, paint brush (items 15, 16)
-    sound_69 = Sound.define("sound69"),           # Room4's cassette player, Room27's developer
-    sound_78 = Sound.define("sound78"),           # Room30's trunk, Room34's locker
-    sound_85 = Sound.define("sound85"),           # Room2's flag, Room25's fridge, Room30's trunk
-    sound_86 = Sound.define("sound86"),           # Room5, 17, 52, entering
-    sound_98 = Sound.define("sound98"),           # Room40, entering
+    sound_42 = Sound.define("sound42.mp3"),           # Room32/35/38, the police taking the meteor
+    sound_48 = Sound.define("sound48.mp3"),           # Room41, entering
+    sound_58 = Sound.define("sound58.mp3"),           # Room4's cassette player, Room37
+    sound_67 = Sound.define("sound67.mp3"),           # paint remover (item 15)
+    sound_68 = Sound.define("sound68.mp3"),           # paint remover, paint brush (items 15, 16)
+    sound_69 = Sound.define("sound69.mp3"),           # Room4's cassette player, Room27's developer
+    sound_78 = Sound.define("sound78.mp3"),           # Room30's trunk, Room34's locker
+    sound_85 = Sound.define("sound85.mp3"),           # Room2's flag, Room25's fridge, Room30's trunk
+    sound_86 = Sound.define("sound86.mp3"),           # Room5, 17, 52, entering
+    sound_98 = Sound.define("sound98.mp3"),           # Room40, entering
 
     # Never played
-    sound_15 = Sound.define("sound15"),
-    sound_24 = Sound.define("sound24"),
-    sound_30 = Sound.define("sound30"),
-    sound_35 = Sound.define("sound35"),
-    sound_39 = Sound.define("sound39"),
-    sound_50 = Sound.define("sound50"),
-    sound_51 = Sound.define("sound51"),
+    sound_15 = Sound.define("sound15.mp3"),
+    sound_24 = Sound.define("sound24.mp3"),
+    sound_30 = Sound.define("sound30.mp3"),
+    sound_35 = Sound.define("sound35.mp3"),
+    sound_39 = Sound.define("sound39.mp3"),
+    sound_50 = Sound.define("sound50.mp3"),
+    sound_51 = Sound.define("sound51.mp3"),
 
     # Music: a room's own, played on entering it
-    ground_floor_music = Sound.define("music6"),  # Room3, 6, 7, 8, 25, 26, 27, and the basement, Room31
-    living_room_music = Sound.define("music13"),  # Room4 (its cassette player off), Room5
-    second_floor_music = Sound.define("music14"), # Room9-13
-    third_floor_music = Sound.define("music8"),   # Room14-24
-    dungeon_music = Sound.define("music11"),      # Room32
-    lab_music = Sound.define("music7"),           # Room33-35
+    ground_floor_music = Sound.define("music/music6.mp3"),  # Room3, 6, 7, 8, 25, 26, 27, and the basement, Room31
+    living_room_music = Sound.define("music/music13.mp3"),  # Room4 (its cassette player off), Room5
+    second_floor_music = Sound.define("music/music14.mp3"), # Room9-13
+    third_floor_music = Sound.define("music/music8.mp3"),   # Room14-24
+    dungeon_music = Sound.define("music/music11.mp3"),      # Room32
+    lab_music = Sound.define("music/music7.mp3"),           # Room33-35
 
     # Music: records and tapes, on Room4's cassette player, Room8's
     # Victrola and Room16's stereo, and at the publisher's (Room37)
-    old_record_music = Sound.define("music4"),    # the old record, or a tape of it
-    piano_music = Sound.define("music2"),         # Syd or Razor at Room8's piano, or a tape of it
-    demo_tape_music = Sound.define("music3"),     # the Green Tentacle's demo tape (item 26)
+    old_record_music = Sound.define("music/music4.mp3"),    # the old record, or a tape of it
+    piano_music = Sound.define("music/music2.mp3"),         # Syd or Razor at Room8's piano, or a tape of it
+    demo_tape_music = Sound.define("music/music3.mp3"),     # the Green Tentacle's demo tape (item 26)
 
     # Music: cutscenes
-    theme_music = Sound.define("music1"),         # the title (Room50), the endings (Room2, 38, 40), Room53
-    cutscene_music = Sound.define("music9"),      # Room17 and Room33's cutscenes, Room53
-    weird_ed_music = Sound.define("music16"),     # Ed's cutscenes in Room19 and Room25
-    space_music = Sound.define("music17"),        # Room38 (the meteor), Room47 (the Edsel), Room52
-    showdown_music = Sound.define("music19"),     # Room11, Dave facing Ed (flag 284)
+    theme_music = Sound.define("music/music1.mp3"),         # the title (Room50), the endings (Room2, 38, 40), Room53
+    cutscene_music = Sound.define("music/music9.mp3"),      # Room17 and Room33's cutscenes, Room53
+    weird_ed_music = Sound.define("music/music16.mp3"),     # Ed's cutscenes in Room19 and Room25
+    space_music = Sound.define("music/music17.mp3"),        # Room38 (the meteor), Room47 (the Edsel), Room52
+    showdown_music = Sound.define("music/music19.mp3"),     # Room11, Dave facing Ed (flag 284)
 
     # Music: never played
-    music_5 = Sound.define("music5"),             # Room16's death, commented out
-    music_10 = Sound.define("music10"),
-    music_15 = Sound.define("music15"),
-    music_18 = Sound.define("music18")
+    music_5 = Sound.define("music/music5.mp3"),             # Room16's death, commented out
+    music_10 = Sound.define("music/music10.mp3"),
+    music_15 = Sound.define("music/music15.mp3"),
+    music_18 = Sound.define("music/music18.mp3")
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
@@ -160,16 +162,18 @@ const Sounds = {
 # going. A record or tape playing is a pool too: AGS has one music
 # channel, so its music plays on until the next room's `PlayMusic`, as a
 # pool does until the next scene's (Room4's cassette player picks its
-# scene's pool from what it plays). Not ported: the volume each room sets
-# (`SetMusicVolume`), and Room16's stereo playing a tape on entering.
+# scene's pool from what it plays). Each pool is a list of tracks, as
+# Delores's, of which `start_music_pool` picks one: here always the one.
+# Not ported: the volume each room sets (`SetMusicVolume`), and Room16's
+# stereo playing a tape on entering.
 const MUSIC_POOLS = {
-    ground_floor = Sounds.ground_floor_music,
-    living_room = Sounds.living_room_music,
-    old_record = Sounds.old_record_music,
-    piano = Sounds.piano_music,
-    demo_tape = Sounds.demo_tape_music,
-    second_floor = Sounds.second_floor_music,
-    third_floor = Sounds.third_floor_music,
-    dungeon = Sounds.dungeon_music,
-    lab = Sounds.lab_music
+    ground_floor = [Sounds.ground_floor_music],
+    living_room = [Sounds.living_room_music],
+    old_record = [Sounds.old_record_music],
+    piano = [Sounds.piano_music],
+    demo_tape = [Sounds.demo_tape_music],
+    second_floor = [Sounds.second_floor_music],
+    third_floor = [Sounds.third_floor_music],
+    dungeon = [Sounds.dungeon_music],
+    lab = [Sounds.lab_music]
 }

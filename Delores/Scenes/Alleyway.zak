@@ -42,7 +42,7 @@ let defineAlleyway = function():
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
                     Scene.enable_light(Scene.current(), 1)
-                    Sound.play_at(Sounds.flicker_fluorescent, neon)
+                    Sound.play_at(Random.pick(Sounds.flicker_fluorescent), neon)
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
                     Scene.disable_light(Scene.current(), 1)
@@ -217,7 +217,7 @@ let defineAlleyway = function():
             verb_turn = function(self):
                 Thread.with_input_off(function():
                     Actor.play_animation(Delores, "reach_med")
-                    Thread.wait_while_sound(Sound.play_at(Sounds.groan, Delores))
+                    Thread.wait_while_sound(Sound.play_at(Random.pick(Sounds.groan), Delores))
                     Thread.wait_for(1.5)
                     Actor.play_animation(Delores, "stand", true)
                     if not self.moved:

@@ -21,20 +21,20 @@ let _playing_pool = nil
 let _ambient_sid = nil
 let _ambient_sound = nil
 
-# Real `startMusicPool(pool)`: plays the pool's music, unless it's
-# already playing.
+# Real `startMusicPool(pool)`: plays one of the pool's tracks, unless the
+# pool is already playing.
 let start_music_pool = function(pool):
     if pool == _playing_pool:
         return nil
     end
     _music_sid = Sound.stop(_music_sid)
     _playing_pool = pool
-    let music = Table.get_default(MUSIC_POOLS, pool, nil)
-    if music == nil:
+    let tracks = Table.get_default(MUSIC_POOLS, pool, nil)
+    if tracks == nil:
         Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
         return nil
     end
-    _music_sid = Sound.play_global(music)
+    _music_sid = Sound.loop_music(Random.pick(tracks))
     return nil
 end
 
@@ -49,7 +49,7 @@ let _room_music_sid = nil
 let play_room_music = function(music):
     _music_sid = Sound.stop(_music_sid)
     _room_music_sid = Sound.stop(_room_music_sid)
-    _room_music_sid = Sound.play_global(music)
+    _room_music_sid = Sound.loop_music(music)
     return nil
 end
 
@@ -78,7 +78,7 @@ let play_radio = function(radio):
     radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid", nil))
     if Actor.state(radio) == ON:
         _music_sid = Sound.stop(_music_sid)
-        radio._radio_sid = Sound.play_at(Sounds.kscum_music, radio)
+        radio._radio_sid = Sound.loop_at(Sounds.kscum_music, radio)
     else:
         _resume_music_pool()
     end
@@ -103,7 +103,7 @@ let start_ambient = function(sound):
     end
     _ambient_sid = Sound.stop(_ambient_sid)
     _ambient_sound = sound
-    _ambient_sid = Sound.play_global(sound)
+    _ambient_sid = Sound.loop_global(sound)
     return nil
 end
 

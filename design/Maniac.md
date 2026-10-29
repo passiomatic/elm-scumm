@@ -62,9 +62,9 @@ The engine links a scene table's fields to the scene's objects by name: an objec
 
 ### Sound effects
 
-MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them only by number: `PlaySound (72)` plays `sound72`. The Assets repo's `tools/convert_sounds.py` makes each an MP3 and an event in a `Sounds.json` of the same shape as Delores's, so the engine plays them unchanged. The six `PlayAmbientSound` plays loop over their whole length; everything else is a one-shot in the `effects` group.
+MMD has 87 sound effects, `ManiacFiles/soundN.ogg` or `.wav`, and AGS knows them only by number: `PlaySound (72)` plays `sound72`. The Assets repo's `tools/convert_sounds.py` makes each an MP3, `soundN.mp3`, and lists its length in `Sounds.json`, the same list Delores's converter writes, which `scripts/manifest.py` compiles into `Manifest.sounds`. Whether a sound loops is the script's call, as in TWP (design/Sounds.md, "Simplifying toward TWP"): the six `PlayAmbientSound` plays are ambiences, which `start_ambient` loops (`Sound.loop_global`), the alarm among them, so it rings on across scenes; everything else is a one-shot (`Sound.play`). A file louder than −1 dBFS is scaled down to it, so a few effects play up to 3.7 dB quieter than AGS plays them (sound75, sound64, sound41, sound20…).
 
-**Decision: the event keeps the AGS number, the field gets a name.** `Sounds.hatch_open = Sound.define("sound72")`: a ported `PlaySound (n)` finds its sound by number, and the Zak reads by name. A field is named after what the scripts play it for, `sound_N` where they don't make that clear. The ids the shared helpers play are MMD's own: `door_open`/`door_close` are the global script's door defaults (2, 3), `pickup` its pick-up sound (4).
+**Decision: the file keeps the AGS number, the field gets a name.** `Sounds.hatch_open = Sound.define("sound72.mp3")`: a ported `PlaySound (n)` finds its sound by number, and the Zak reads by name. A field is named after what the scripts play it for, `sound_N` where they don't make that clear. The ids the shared helpers play are MMD's own: `door_open`/`door_close` are the global script's door defaults (2, 3), `pickup` its pick-up sound (4).
 
 ### Doors (`any_click_on_door`)
 
@@ -129,7 +129,7 @@ Walk-to points: MMD leaves most unset, so a ported room sets each from its scrip
 
 ### Music
 
-MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The same `tools/convert_sounds.py` renders each through FluidSynth with the Roland SC-55 soundfont ScummVM ships, into an event `musicN` in the `music` group, file `music/musicN.mp3`. Every room that plays music sets `SetMusicRepeat (1)`, so every track loops, from the start to the MIDI song's end; the render's tail past it (reverb, released notes) plays only when a loop finishes gracefully. Music events are over the 2 MB preload limit, so they load on first play.
+MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The same `tools/convert_sounds.py` renders each through FluidSynth with the Roland SC-55 soundfont ScummVM ships, into `music/musicN.mp3`. Every room that plays music sets `SetMusicRepeat (1)`, so every track loops (`start_music_pool` plays it with `Sound.loop_music`), over the whole file: the converter cuts it at the MIDI song's end, leaving out the render's tail (reverb, released notes). The tracks are longer than the 4 s preload limit, so they load on first play.
 
 **Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `MUSIC_POOLS` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. A record or tape playing is a pool too (`old_record`, `piano`, `demo_tape`): AGS has one music channel, so a tape's music plays on until the next room's `PlayMusic`, as a pool does until the next scene's; Room4 picks its `music_pool` from what its cassette player plays. Cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
 
@@ -164,7 +164,7 @@ A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled
 
 ### Delores's interface sounds
 
-The engine plays two interface sounds itself, by Delores's event names (`event:/ui/hover_object`, `event:/ui/open_verb_menu`, `Main.elm`). Maniac's sound table has neither, so each hover and pop-up logs "Unknown sound event". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
+The engine plays two interface sounds itself, by Delores's file names (`ui/hover_object.mp3`, `ui/open_verb_menu.mp3`, `Main.elm`). Maniac has neither, so each hover and pop-up logs "Unknown sound". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
 
 ### Music and the rest of AGS's audio
 

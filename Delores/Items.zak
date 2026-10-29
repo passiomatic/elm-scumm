@@ -379,7 +379,7 @@ const Items = {
                 Actor.set_costume(actor, "DeloresVomitAnimation")
                 Actor.play_animation(actor, "vomit")
                 Thread.wait_for(0.5)
-                Sound.play_at(Sounds.vomit, actor)
+                Sound.play_at(Random.pick(Sounds.vomit), actor)
                 Actor.say_line(actor, Random.pick(["*huurrrll*", "*bleeeuuurrrggghh*", "*raaaaaallllllllllffff*"]))
                 Thread.wait_while_animating(actor)
                 Actor.set_costume(actor, "DeloresAnimation")

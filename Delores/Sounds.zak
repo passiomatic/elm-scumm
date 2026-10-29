@@ -3,9 +3,14 @@
 #  Sound ids -- ported from real DeloresDev's own
 #  `Scripts/Defines/DefineSounds.dinky`, one field per `SOUNDID(name) =
 #  defineSound(path)`: real `SOUNDID(doorOpen)` is `Sounds.door_open` here
-#  (names in snake_case). A sound id is its FMOD event path, checked
-#  against the sound table by `Sound.define` (a warning if it's missing),
-#  and played with `Sound.play`/`play_global`/`play_at`. See
+#  (names in snake_case). A sound id is its MP3's path under Sounds/,
+#  as TWP's `defineSound("DoorOpen.wav")` names a file, checked by
+#  `Sound.define` (a warning if the game has no such file), and played
+#  with the `Sound` natives, which say how, as TWP's do: `Sound.play`/
+#  `loop`, `play_at`/`loop_at`, `play_music`/`loop_music`, `loop_global`.
+#  Where DeloresDev's FMOD event picks among variants, the field is a
+#  list, one id per variant, and the script playing it picks one with
+#  `Random.pick`, as TWP's scripts do with `randomfrom`. See
 #  design/Sounds.md.
 #
 #  Dropped: the 14 `jibber_*` talk-blip sounds. Their audio exists only
@@ -17,132 +22,285 @@
 
 const Sounds = {
     # System + UI
-    hover_object = Sound.define("event:/ui/hover_object"),
-    open_verb_menu = Sound.define("event:/ui/open_verb_menu"),
-    open_inventory = Sound.define("event:/ui/open_inventory"),
-    close_inventory = Sound.define("event:/ui/close_inventory"),
+    hover_object = Sound.define("ui/hover_object.mp3"),
+    open_verb_menu = Sound.define("ui/open_verb_menu.mp3"),
+    open_inventory = Sound.define("ui/open_inventory.mp3"),
+    close_inventory = Sound.define("ui/close_inventory.mp3"),
 
     # Game
     # Generic pickup
-    pickup = Sound.define("event:/objects/misc/pickup"),
+    pickup = Sound.define("objects/misc/pickup.mp3"),
 
     # Default sounds for doors
-    door_open = Sound.define("event:/objects/doors/door_open"),
-    door_close = Sound.define("event:/objects/doors/door_close"),
-    sliding_door_open = Sound.define("event:/objects/doors/sliding_door_open"),
-    sliding_door_close = Sound.define("event:/objects/doors/sliding_door_close"),
-    drawer_open = Sound.define("event:/objects/doors/drawer_open"),
-    drawer_close = Sound.define("event:/objects/doors/drawer_close"),
-    door_jiggle = Sound.define("event:/objects/doors/door_handle_jiggle"),
-    open_jail_door = Sound.define("event:/objects/doors/open_jail_door"),
-    close_jail_door = Sound.define("event:/objects/doors/close_jail_door"),
-    unlock_jail = Sound.define("event:/objects/misc/unlock_jail"),
-    jiggle_jail = Sound.define("event:/objects/misc/jiggle_jail"),
+    door_open = Sound.define("objects/doors/door_open.mp3"),
+    door_close = Sound.define("objects/doors/door_close.mp3"),
+    sliding_door_open = Sound.define("objects/doors/sliding_door_open.mp3"),
+    sliding_door_close = Sound.define("objects/doors/sliding_door_close.mp3"),
+    drawer_open = Sound.define("objects/doors/drawer_open.mp3"),
+    drawer_close = Sound.define("objects/doors/drawer_close.mp3"),
+    door_jiggle = Sound.define("objects/doors/door_handle_jiggle.mp3"),
+    open_jail_door = Sound.define("objects/doors/open_jail_door.mp3"),
+    close_jail_door = Sound.define("objects/doors/close_jail_door.mp3"),
+    unlock_jail = Sound.define("objects/misc/unlock_jail.mp3"),
+    jiggle_jail = Sound.define("objects/misc/jiggle_jail.mp3"),
 
     # Footsteps
-    footstep_normal = Sound.define("event:/foot_steps/normal"),
-    footstep_grass = Sound.define("event:/foot_steps/grass"),
-    footstep_water = Sound.define("event:/foot_steps/water"),
-    footstep_ransome = Sound.define("event:/foot_steps/ransome"),
-    dance_swish = Sound.define("event:/foot_steps/dance_swish"),
-    dance_cabbage_step1 = Sound.define("event:/foot_steps/dance_cabbage_step1"),
-    dance_cabbage_step2 = Sound.define("event:/foot_steps/dance_cabbage_step2"),
-    dance_cabbage_arms = Sound.define("event:/foot_steps/dance_cabbage_arms"),
-    dance_egyptian = Sound.define("event:/foot_steps/dance_egyptian"),
+    footstep_normal = [
+        Sound.define("foot_steps/normal-1.mp3"),
+        Sound.define("foot_steps/normal-2.mp3"),
+        Sound.define("foot_steps/normal-3.mp3")
+    ],
+    footstep_grass = [
+        Sound.define("foot_steps/grass-1.mp3"),
+        Sound.define("foot_steps/grass-2.mp3")
+    ],
+    footstep_water = [
+        Sound.define("foot_steps/water-1.mp3"),
+        Sound.define("foot_steps/water-2.mp3")
+    ],
+    footstep_ransome = [
+        Sound.define("foot_steps/ransome-1.mp3"),
+        Sound.define("foot_steps/ransome-2.mp3"),
+        Sound.define("foot_steps/ransome-3.mp3"),
+        Sound.define("foot_steps/ransome-4.mp3")
+    ],
+    dance_swish = [
+        Sound.define("foot_steps/dance_swish-1.mp3"),
+        Sound.define("foot_steps/dance_swish-2.mp3"),
+        Sound.define("foot_steps/dance_swish-3.mp3"),
+        Sound.define("foot_steps/dance_swish-4.mp3")
+    ],
+    dance_cabbage_step1 = [
+        Sound.define("foot_steps/dance_cabbage_step1-1.mp3"),
+        Sound.define("foot_steps/dance_cabbage_step1-2.mp3"),
+        Sound.define("foot_steps/dance_cabbage_step1-3.mp3")
+    ],
+    dance_cabbage_step2 = [
+        Sound.define("foot_steps/dance_cabbage_step2-1.mp3"),
+        Sound.define("foot_steps/dance_cabbage_step2-2.mp3"),
+        Sound.define("foot_steps/dance_cabbage_step2-3.mp3")
+    ],
+    dance_cabbage_arms = [
+        Sound.define("foot_steps/dance_cabbage_arms-1.mp3"),
+        Sound.define("foot_steps/dance_cabbage_arms-2.mp3"),
+        Sound.define("foot_steps/dance_cabbage_arms-3.mp3"),
+        Sound.define("foot_steps/dance_cabbage_arms-4.mp3"),
+        Sound.define("foot_steps/dance_cabbage_arms-5.mp3"),
+        Sound.define("foot_steps/dance_cabbage_arms-6.mp3")
+    ],
+    dance_egyptian = [
+        Sound.define("foot_steps/dance_egyptian-1.mp3"),
+        Sound.define("foot_steps/dance_egyptian-2.mp3"),
+        Sound.define("foot_steps/dance_egyptian-3.mp3")
+    ],
 
     # PostalWorker sorting
-    mail_package = Sound.define("event:/misc/mail_package"),
+    mail_package = [
+        Sound.define("misc/mail_package-1.mp3"),
+        Sound.define("misc/mail_package-2.mp3"),
+        Sound.define("misc/mail_package-3.mp3"),
+        Sound.define("misc/mail_package-4.mp3"),
+        Sound.define("misc/mail_package-5.mp3"),
+        Sound.define("misc/mail_package-6.mp3"),
+        Sound.define("misc/mail_package-7.mp3"),
+        Sound.define("misc/mail_package-8.mp3"),
+        Sound.define("misc/mail_package-9.mp3")
+    ],
 
     # Ambients
-    sizzle_loop = Sound.define("event:/objects/ambients/sizzle_loop"),
-    sizzle_flare_up = Sound.define("event:/objects/ambients/sizzle_flare_up"),
-    hotdog_machine = Sound.define("event:/objects/ambients/hotdog_machine"),
-    flicker_fluorescent = Sound.define("event:/objects/ambients/flicker_fluorescent"),
-    neon_light_zap = Sound.define("event:/objects/ambients/neon_light_zap"),
-    neon_light2 = Sound.define("event:/objects/ambients/neon_light2"),
-    creepy_ambient = Sound.define("event:/objects/ambients/creepy_ambient"),
-    creepy_wind_loop = Sound.define("event:/objects/ambients/wind_loop"),
-    flicker_fluorescent_quick = Sound.define("event:/objects/ambients/flicker_fluorescent_quick"),
-    floppy_short = Sound.define("event:/misc/floppy_short"),
-    floppy_long = Sound.define("event:/misc/floppy_long"),
-    keyboard_typing_short = Sound.define("event:/misc/keyboard_typing_short"),
-    low_boom = Sound.define("event:/misc/low_boom"),
-    drone = Sound.define("event:/ambients/drone"),
-    ambient_town = Sound.define("event:/ambients/town"),
-    ambient_cityhall = Sound.define("event:/ambients/cityhall"),
-    ambient_inside = Sound.define("event:/ambients/inside"),
-    ambient_coroner = Sound.define("event:/ambients/coroner"),
-    ambient_county = Sound.define("event:/ambients/county"),
+    sizzle_loop = Sound.define("objects/ambients/sizzle_loop.mp3"),
+    sizzle_flare_up = Sound.define("objects/ambients/sizzle_flare_up.mp3"),
+    hotdog_machine = Sound.define("objects/ambients/hotdog_machine.mp3"),
+    flicker_fluorescent = [
+        Sound.define("objects/ambients/flicker_fluorescent-1.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent-2.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent-3.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent-4.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent-5.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent-6.mp3")
+    ],
+    neon_light_zap = Sound.define("objects/ambients/neon_light_zap.mp3"),
+    neon_light2 = Sound.define("objects/ambients/neon_light2.mp3"),
+    creepy_ambient = Sound.define("objects/ambients/creepy_ambient.mp3"),
+    creepy_wind_loop = Sound.define("objects/ambients/wind_loop.mp3"),
+    flicker_fluorescent_quick = [
+        Sound.define("objects/ambients/flicker_fluorescent_quick-1.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent_quick-2.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent_quick-3.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent_quick-4.mp3"),
+        Sound.define("objects/ambients/flicker_fluorescent_quick-5.mp3")
+    ],
+    floppy_short = Sound.define("misc/floppy_short.mp3"),
+    floppy_long = Sound.define("misc/floppy_long.mp3"),
+    keyboard_typing_short = [
+        Sound.define("misc/keyboard_typing_short-1.mp3"),
+        Sound.define("misc/keyboard_typing_short-2.mp3"),
+        Sound.define("misc/keyboard_typing_short-3.mp3"),
+        Sound.define("misc/keyboard_typing_short-4.mp3")
+    ],
+    low_boom = Sound.define("misc/low_boom.mp3"),
+    drone = Sound.define("ambients/drone.mp3"),
+    ambient_town = Sound.define("ambients/town.mp3"),
+    ambient_cityhall = Sound.define("ambients/cityhall.mp3"),
+    ambient_inside = Sound.define("ambients/inside.mp3"),
+    ambient_coroner = Sound.define("ambients/coroner.mp3"),
+    ambient_county = Sound.define("ambients/county.mp3"),
 
     # Misc objects
-    mailbox_open = Sound.define("event:/objects/misc/mailbox_open"),
-    pry_open = Sound.define("event:/objects/misc/pry_open"),
-    trash_fire = Sound.define("event:/objects/misc/trash_fire"),
-    drop_coin = Sound.define("event:/objects/misc/drop_coin"),
-    repair_faucet = Sound.define("event:/objects/misc/repair_faucet"),
-    water_running = Sound.define("event:/objects/misc/water_running"),
-    water_dripping = Sound.define("event:/objects/misc/water_dripping"),
-    take_photo = Sound.define("event:/objects/misc/take_photo"),
-    load_film = Sound.define("event:/objects/misc/load_film"),
-    liquid_spill = Sound.define("event:/objects/misc/liquid_spill"),
-    typing = Sound.define("event:/misc/typing"),
-    typing_return = Sound.define("event:/misc/typing_return"),
-    typing_roll = Sound.define("event:/misc/typing_roll"),
-    plant_snapping = Sound.define("event:/objects/misc/plant_snapping"),
-    light_switch = Sound.define("event:/objects/misc/light_switch"),
-    spin_toilet_paper = Sound.define("event:/objects/misc/spin_toilet_paper"),
-    flip_toilet_paper = Sound.define("event:/objects/misc/flip_toilet_paper"),
-    flush_toilet = Sound.define("event:/objects/misc/flush_toilet"),
-    break_mailbox = Sound.define("event:/objects/misc/break_mailbox"),
-    flip_photo = Sound.define("event:/objects/misc/flip_photo"),
-    discard_photos = Sound.define("event:/misc/discard_photos"),
-    button_click = Sound.define("event:/objects/misc/button_click"),
-    rusty_metal_scrape = Sound.define("event:/objects/misc/rusty_metal_scrape"),
-    toss_trash = Sound.define("event:/objects/misc/toss_trash"),
-    kick_can = Sound.define("event:/objects/misc/kick_can"),
-    candy_crunch = Sound.define("event:/objects/misc/candy_crunch"),
-    water_pour = Sound.define("event:/objects/misc/water_pour"),
-    water_fill_glass = Sound.define("event:/objects/misc/water_fill_glass"),
+    mailbox_open = Sound.define("objects/misc/mailbox_open.mp3"),
+    pry_open = [
+        Sound.define("objects/misc/pry_open-1.mp3"),
+        Sound.define("objects/misc/pry_open-2.mp3")
+    ],
+    trash_fire = Sound.define("objects/misc/trash_fire.mp3"),
+    drop_coin = [
+        Sound.define("objects/misc/drop_coin-1.mp3"),
+        Sound.define("objects/misc/drop_coin-2.mp3"),
+        Sound.define("objects/misc/drop_coin-3.mp3"),
+        Sound.define("objects/misc/drop_coin-4.mp3"),
+        Sound.define("objects/misc/drop_coin-5.mp3")
+    ],
+    repair_faucet = [
+        Sound.define("objects/misc/repair_faucet-1.mp3"),
+        Sound.define("objects/misc/repair_faucet-2.mp3"),
+        Sound.define("objects/misc/repair_faucet-3.mp3"),
+        Sound.define("objects/misc/repair_faucet-4.mp3"),
+        Sound.define("objects/misc/repair_faucet-5.mp3")
+    ],
+    water_running = Sound.define("objects/misc/water_running.mp3"),
+    water_dripping = Sound.define("objects/misc/water_dripping.mp3"),
+    take_photo = Sound.define("objects/misc/take_photo.mp3"),
+    load_film = Sound.define("objects/misc/load_film.mp3"),
+    liquid_spill = Sound.define("objects/misc/liquid_spill.mp3"),
+    typing = [
+        Sound.define("misc/typing-1.mp3"),
+        Sound.define("misc/typing-2.mp3"),
+        Sound.define("misc/typing-3.mp3"),
+        Sound.define("misc/typing-4.mp3")
+    ],
+    typing_return = Sound.define("misc/typing_return.mp3"),
+    typing_roll = Sound.define("misc/typing_roll.mp3"),
+    plant_snapping = Sound.define("objects/misc/plant_snapping.mp3"),
+    light_switch = Sound.define("objects/misc/light_switch.mp3"),
+    spin_toilet_paper = Sound.define("objects/misc/spin_toilet_paper.mp3"),
+    flip_toilet_paper = Sound.define("objects/misc/flip_toilet_paper.mp3"),
+    flush_toilet = Sound.define("objects/misc/flush_toilet.mp3"),
+    break_mailbox = Sound.define("objects/misc/break_mailbox.mp3"),
+    flip_photo = [
+        Sound.define("objects/misc/flip_photo-1.mp3"),
+        Sound.define("objects/misc/flip_photo-2.mp3"),
+        Sound.define("objects/misc/flip_photo-3.mp3"),
+        Sound.define("objects/misc/flip_photo-4.mp3")
+    ],
+    discard_photos = Sound.define("misc/discard_photos.mp3"),
+    button_click = [
+        Sound.define("objects/misc/button_click-1.mp3"),
+        Sound.define("objects/misc/button_click-2.mp3"),
+        Sound.define("objects/misc/button_click-3.mp3"),
+        Sound.define("objects/misc/button_click-4.mp3"),
+        Sound.define("objects/misc/button_click-5.mp3"),
+        Sound.define("objects/misc/button_click-6.mp3"),
+        Sound.define("objects/misc/button_click-7.mp3"),
+        Sound.define("objects/misc/button_click-8.mp3")
+    ],
+    rusty_metal_scrape = Sound.define("objects/misc/rusty_metal_scrape.mp3"),
+    toss_trash = Sound.define("objects/misc/toss_trash.mp3"),
+    kick_can = Sound.define("objects/misc/kick_can.mp3"),
+    candy_crunch = Sound.define("objects/misc/candy_crunch.mp3"),
+    water_pour = Sound.define("objects/misc/water_pour.mp3"),
+    water_fill_glass = Sound.define("objects/misc/water_fill_glass.mp3"),
 
     # Misc sounds
-    small_splat = Sound.define("event:/objects/misc/small_splat"),
-    mailbox_drop = Sound.define("event:/objects/misc/mailbox_drop"),
-    quiet_glitch = Sound.define("event:/misc/quiet_glitch"),
-    glitch = Sound.define("event:/misc/glitch"),
-    electric_shock = Sound.define("event:/misc/electric_shock"),
-    big_distant_explosion = Sound.define("event:/misc/big_distant_explosion"),
-    coin_flip = Sound.define("event:/misc/coin_flip"),
+    small_splat = Sound.define("objects/misc/small_splat.mp3"),
+    mailbox_drop = Sound.define("objects/misc/mailbox_drop.mp3"),
+    quiet_glitch = Sound.define("misc/quiet_glitch.mp3"),
+    glitch = Sound.define("misc/glitch.mp3"),
+    electric_shock = Sound.define("misc/electric_shock.mp3"),
+    big_distant_explosion = Sound.define("misc/big_distant_explosion.mp3"),
+    coin_flip = Sound.define("misc/coin_flip.mp3"),
 
     # Vocalizations
-    drinking = Sound.define("event:/vocalizations/drinking"),
-    groan = Sound.define("event:/vocalizations/groan"),
-    vomit = Sound.define("event:/vocalizations/vomit"),
+    drinking = Sound.define("vocalizations/drinking.mp3"),
+    groan = [
+        Sound.define("vocalizations/groan-1.mp3"),
+        Sound.define("vocalizations/groan-2.mp3"),
+        Sound.define("vocalizations/groan-3.mp3"),
+        Sound.define("vocalizations/groan-4.mp3"),
+        Sound.define("vocalizations/groan-5.mp3"),
+        Sound.define("vocalizations/groan-6.mp3"),
+        Sound.define("vocalizations/groan-7.mp3"),
+        Sound.define("vocalizations/groan-8.mp3")
+    ],
+    vomit = [
+        Sound.define("vocalizations/vomit-1.mp3"),
+        Sound.define("vocalizations/vomit-2.mp3"),
+        Sound.define("vocalizations/vomit-3.mp3")
+    ],
 
     # Music
-    pause_music = Sound.define("event:/music/pause_music"),
-    startscreen_music = Sound.define("event:/music/startscreen"),
-    town_music = Sound.define("event:/music/town"),
-    vista_music = Sound.define("event:/music/vista"),
-    cityhall_music = Sound.define("event:/music/cityhall"),
-    quickiepal_music = Sound.define("event:/music/quickie_pal"),
-    bathroom_music = Sound.define("event:/music/bathroom"),
-    title_stabs = Sound.define("event:/music/title_stab"),
-    learn_clue = Sound.define("event:/music/learn_clue"),
-    kscum_music = Sound.define("event:/misc/kscum"),
-    credits_music = Sound.define("event:/music/credits"),
+    pause_music = Sound.define("music/pause_music.mp3"),
+    startscreen_music = Sound.define("music/startscreen.mp3"),
+    town_music = [
+        Sound.define("music/town-1.mp3"),
+        Sound.define("music/town-2.mp3"),
+        Sound.define("music/town-3.mp3"),
+        Sound.define("music/town-4.mp3"),
+        Sound.define("music/town-5.mp3"),
+        Sound.define("music/town-6.mp3")
+    ],
+    vista_music = Sound.define("music/vista.mp3"),
+    cityhall_music = [
+        Sound.define("music/cityhall-1.mp3"),
+        Sound.define("music/cityhall-2.mp3"),
+        Sound.define("music/cityhall-3.mp3"),
+        Sound.define("music/cityhall-4.mp3"),
+        Sound.define("music/cityhall-5.mp3"),
+        Sound.define("music/cityhall-6.mp3")
+    ],
+    quickiepal_music = [
+        Sound.define("music/quickie_pal-1.mp3"),
+        Sound.define("music/quickie_pal-2.mp3"),
+        Sound.define("music/quickie_pal-3.mp3"),
+        Sound.define("music/quickie_pal-4.mp3"),
+        Sound.define("music/quickie_pal-5.mp3")
+    ],
+    bathroom_music = Sound.define("music/bathroom.mp3"),
+    title_stabs = [
+        Sound.define("music/title_stab-1.mp3"),
+        Sound.define("music/title_stab-2.mp3"),
+        Sound.define("music/title_stab-3.mp3"),
+        Sound.define("music/title_stab-4.mp3")
+    ],
+    learn_clue = [
+        Sound.define("music/learn_clue-1.mp3"),
+        Sound.define("music/learn_clue-2.mp3"),
+        Sound.define("music/learn_clue-3.mp3"),
+        Sound.define("music/learn_clue-4.mp3"),
+        Sound.define("music/learn_clue-5.mp3"),
+        Sound.define("music/learn_clue-6.mp3"),
+        Sound.define("music/learn_clue-7.mp3")
+    ],
+    kscum_music = Sound.define("misc/kscum.mp3"),
+    credits_music = Sound.define("music/credits.mp3"),
 
     # Opening
-    title_stab = Sound.define("event:/misc/title_stab"),
-    title_hum = Sound.define("event:/misc/title_hum")
+    title_stab = [
+        Sound.define("misc/title_stab-1.mp3"),
+        Sound.define("misc/title_stab-2.mp3"),
+        Sound.define("misc/title_stab-3.mp3"),
+        Sound.define("misc/title_stab-4.mp3")
+    ],
+    title_hum = Sound.define("misc/title_hum.mp3")
 }
 
 # The music pools a scene's `music_pool` names (`start_music_pool`,
-# SoundHelpers.zak). Each pool is one music event, not a playlist:
-# `music/town` plays its variations back to back itself (design/Sounds.md).
+# SoundHelpers.zak): each a list of tracks, as TWP's `townMusicPool` and
+# the rest (`MusicHelpers.nut`), of which a play picks one at random,
+# looping it (design/Sounds.md).
 const MUSIC_POOLS = {
     town = Sounds.town_music,
     quickiepal = Sounds.quickiepal_music,
-    bathroom = Sounds.bathroom_music,
+    bathroom = [Sounds.bathroom_music],
     cityhall = Sounds.cityhall_music,
-    vista = Sounds.vista_music
+    vista = [Sounds.vista_music]
 }

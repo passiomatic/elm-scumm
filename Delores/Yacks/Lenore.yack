@@ -169,7 +169,7 @@ end
 
 === balance ===
 Lenore: "Let me see..."
-{ Thread.wait_while_sound(Sound.play(Sounds.keyboard_typing_short)) }
+{ Thread.wait_while_sound(Sound.play(Random.pick(Sounds.keyboard_typing_short))) }
 
 Lenore: "You have..."
 Lenore: (Random.pick(["NOTHING!", "Zip squat!", "Zero dollars and zero cents.", "Nada!", "A big zero point zero zero dollars."]))

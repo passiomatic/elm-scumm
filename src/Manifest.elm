@@ -3,7 +3,7 @@
 -- adding/removing/renaming a file under ManiacMansion/ or Shared/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles, yacks)
+module Manifest exposing (baseFolder, costumes, scenes, sounds, sources, spriteSheetData, textures, totalFiles, yacks)
 
 {-| Every real game asset under `ManiacMansion/`, and the Zak helpers
 under `Shared/`, as `( key, path )` pairs -- `path` relative to the site
@@ -14,6 +14,10 @@ before any Zak script runs -- see `Main.elm`'s `LoadingModel`.
 
 `baseFolder` is the game's own folder, for the tools that load a game
 asset by its name (`Tools.SceneStudio`, `Tools.AnimationStudio`).
+
+`sounds` are the game's MP3s, by their path under `Sounds/`, with their
+lengths in seconds: not loaded upfront, but by `Engine.Sound`'s rules.
+`totalFiles` doesn't count them.
 -}
 
 
@@ -304,9 +308,113 @@ costumes =
     ]
 
 
-soundTable : List ( String, String )
-soundTable =
-    [ ( "Sounds", "ManiacMansion/Sounds/Sounds.json" )
+sounds : List ( String, Float )
+sounds =
+    [ ( "music/music1.mp3", 97.124989 )
+    , ( "music/music10.mp3", 60.0 )
+    , ( "music/music11.mp3", 82.265624 )
+    , ( "music/music13.mp3", 41.27712 )
+    , ( "music/music14.mp3", 73.166712 )
+    , ( "music/music15.mp3", 57.272721 )
+    , ( "music/music16.mp3", 84.48 )
+    , ( "music/music17.mp3", 78.751995 )
+    , ( "music/music18.mp3", 121.5 )
+    , ( "music/music19.mp3", 375.782336 )
+    , ( "music/music2.mp3", 36.8 )
+    , ( "music/music3.mp3", 102.455011 )
+    , ( "music/music4.mp3", 146.0 )
+    , ( "music/music5.mp3", 85.683333 )
+    , ( "music/music6.mp3", 134.389615 )
+    , ( "music/music7.mp3", 87.374127 )
+    , ( "music/music8.mp3", 113.712222 )
+    , ( "music/music9.mp3", 105.006803 )
+    , ( "sound1.mp3", 0.372744 )
+    , ( "sound13.mp3", 0.729161 )
+    , ( "sound14.mp3", 0.539864 )
+    , ( "sound15.mp3", 0.199773 )
+    , ( "sound16.mp3", 0.199773 )
+    , ( "sound17.mp3", 0.230975 )
+    , ( "sound18.mp3", 0.218413 )
+    , ( "sound19.mp3", 0.623288 )
+    , ( "sound2.mp3", 0.349456 )
+    , ( "sound20.mp3", 0.057483 )
+    , ( "sound21.mp3", 0.092132 )
+    , ( "sound22.mp3", 0.567324 )
+    , ( "sound23.mp3", 0.11517 )
+    , ( "sound24.mp3", 0.290839 )
+    , ( "sound25.mp3", 1.350113 )
+    , ( "sound26.mp3", 0.218413 )
+    , ( "sound27.mp3", 1.795465 )
+    , ( "sound28.mp3", 0.101406 )
+    , ( "sound29.mp3", 1.798027 )
+    , ( "sound3.mp3", 0.302857 )
+    , ( "sound30.mp3", 0.411814 )
+    , ( "sound31.mp3", 0.334059 )
+    , ( "sound32.mp3", 0.868571 )
+    , ( "sound33.mp3", 1.369977 )
+    , ( "sound34.mp3", 1.555737 )
+    , ( "sound35.mp3", 0.163084 )
+    , ( "sound36.mp3", 0.232971 )
+    , ( "sound37.mp3", 0.458594 )
+    , ( "sound38.mp3", 2.597619 )
+    , ( "sound39.mp3", 0.256259 )
+    , ( "sound4.mp3", 0.19737 )
+    , ( "sound40.mp3", 0.745488 )
+    , ( "sound41.mp3", 0.371519 )
+    , ( "sound42.mp3", 0.42966 )
+    , ( "sound43.mp3", 0.311905 )
+    , ( "sound44.mp3", 0.889887 )
+    , ( "sound45.mp3", 0.751746 )
+    , ( "sound46.mp3", 0.624943 )
+    , ( "sound47.mp3", 0.339864 )
+    , ( "sound48.mp3", 1.240907 )
+    , ( "sound49.mp3", 5.105215 )
+    , ( "sound5.mp3", 0.336281 )
+    , ( "sound50.mp3", 0.377324 )
+    , ( "sound51.mp3", 0.336689 )
+    , ( "sound58.mp3", 1.332245 )
+    , ( "sound59.mp3", 1.088005 )
+    , ( "sound60.mp3", 0.103696 )
+    , ( "sound61.mp3", 0.299524 )
+    , ( "sound62.mp3", 0.339864 )
+    , ( "sound63.mp3", 0.357143 )
+    , ( "sound64.mp3", 0.230408 )
+    , ( "sound65.mp3", 0.655964 )
+    , ( "sound66.mp3", 0.296054 )
+    , ( "sound67.mp3", 0.316961 )
+    , ( "sound68.mp3", 0.121905 )
+    , ( "sound69.mp3", 0.851565 )
+    , ( "sound70.mp3", 0.580499 )
+    , ( "sound71.mp3", 0.241927 )
+    , ( "sound72.mp3", 0.16678 )
+    , ( "sound73.mp3", 0.172812 )
+    , ( "sound74.mp3", 0.94034 )
+    , ( "sound75.mp3", 3.640317 )
+    , ( "sound76.mp3", 1.095193 )
+    , ( "sound77.mp3", 0.08127 )
+    , ( "sound78.mp3", 0.768005 )
+    , ( "sound79.mp3", 2.052063 )
+    , ( "sound8.mp3", 0.215737 )
+    , ( "sound80.mp3", 4.847574 )
+    , ( "sound81.mp3", 0.422313 )
+    , ( "sound82.mp3", 0.620816 )
+    , ( "sound83.mp3", 0.371519 )
+    , ( "sound84.mp3", 0.232744 )
+    , ( "sound85.mp3", 0.43102 )
+    , ( "sound86.mp3", 2.763175 )
+    , ( "sound87.mp3", 1.044898 )
+    , ( "sound88.mp3", 0.396372 )
+    , ( "sound89.mp3", 0.414376 )
+    , ( "sound90.mp3", 0.768776 )
+    , ( "sound91.mp3", 0.033469 )
+    , ( "sound92.mp3", 0.156735 )
+    , ( "sound93.mp3", 0.075465 )
+    , ( "sound94.mp3", 0.16254 )
+    , ( "sound95.mp3", 1.46585 )
+    , ( "sound96.mp3", 1.787937 )
+    , ( "sound97.mp3", 0.25542 )
+    , ( "sound98.mp3", 2.581224 )
+    , ( "sound99.mp3", 1.248005 )
     ]
 
 
@@ -317,4 +425,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    258
+    257

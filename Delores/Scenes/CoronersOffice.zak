@@ -98,7 +98,7 @@ let defineCoronersOffice = function():
                     Actor.set_state(light, ON)
                     Actor.set_state(gurney, ON)
                     Scene.enable_light(Scene.current(), 0)
-                    Sound.play_at(Sounds.flicker_fluorescent_quick, light)
+                    Sound.play_at(Random.pick(Sounds.flicker_fluorescent_quick), light)
                     Thread.wait_for(Random.number(1.0, 8.0))
                     Actor.set_state(light, OFF)
                     Actor.set_state(gurney, OFF)

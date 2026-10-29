@@ -25,7 +25,6 @@ import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)
 import List.Zipper as Zipper exposing (Zipper)
-import Random
 import Time exposing (Posix)
 import Zak exposing (World)
 
@@ -38,8 +37,8 @@ The scenes are a zipper whose current scene is the one the player is in.
 `triggers` are the current scene's armed triggers (`Engine.Trigger`),
 armed on entering it and run each frame. `sounds` are what's playing
 (`Engine.Sound`), pruned every frame and played by `Main`'s `audio`.
-`soundTable` is the sound events the game has (`Engine.Sound`),
-`Nothing` for a game with none, which plays silently. `gameTime` is the
+`soundLengths` are the sounds the game has, with their lengths
+(`Manifest.sounds`). `gameTime` is the
 seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumeSizes` are
@@ -58,7 +57,7 @@ type alias Game =
     , triggers : Triggers
     , fx : SceneFx
     , sounds : Sound.Sounds
-    , soundTable : Maybe Sound.SoundTable
+    , soundLengths : Sound.Lengths
     , gameTime : Float
     , lastFrameTime : Posix
     , costumeSizes : Dict String Vec2
@@ -69,7 +68,7 @@ type alias Game =
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
 with these costume sizes: nothing selected, no trigger armed, no effect,
-no sound and no sound table, the time at 0, no conversation, no
+no sound playing and none to play, the time at 0, no conversation, no
 cutscene.
 -}
 init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
@@ -80,8 +79,8 @@ init scenes camera costumeSizes =
     , camera = camera
     , triggers = Trigger.none
     , fx = SceneFx.none
-    , sounds = Sound.init (Random.initialSeed 0)
-    , soundTable = Nothing
+    , sounds = Sound.init
+    , soundLengths = Dict.empty
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
     , costumeSizes = costumeSizes

@@ -361,15 +361,16 @@ end
 # ENGINE-CALLED -- the engine calls this when an actor's animation
 # reaches a frame with a trigger (`Engine.Animation.triggersReached`), as
 # a thread the current scene owns. Real
-# `_triggerSound` (`SystemHelpers.dinky:1186-1197`): `"step"` plays the
-# actor's `footstep_sound` at the actor (`nil` for none), any other name
+# `_triggerSound` (`SystemHelpers.dinky:1186-1197`): `"step"` plays one
+# of the actor's `footstep_sound`, a list of sounds to pick from, at the
+# actor (`nil` for none), any other name
 # goes to its `trigger_sound`, which ignores the ones it doesn't know
 # (`@1`, `@soundEyeDrop`: no script handles those either).
 Game.on_animation_triggered = function(actor, name):
     if name == "step":
         let sound = Table.get_default(actor, "footstep_sound", nil)
         if sound != nil:
-            Sound.play_at(sound, actor)
+            Sound.play_at(Random.pick(sound), actor)
         end
     else:
         let handler = Table.get_default(actor, "trigger_sound", nil)

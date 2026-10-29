@@ -1630,9 +1630,10 @@ playingUpdate msg model =
             )
 
         MousePressed event clickCount ->
-            if event.button /= MainButton || isInputOff model then
+            if event.button /= MainButton || event.keys.ctrl || isInputOff model then
                 -- The right button goes through `contextmenu`
-                -- (`MouseRightClicked`).
+                -- (`MouseRightClicked`), and so does a Mac's Ctrl-click:
+                -- its press is the left button's, with Ctrl held.
                 ( model, Cmd.none )
 
             else
@@ -1658,13 +1659,13 @@ playingUpdate msg model =
                             )
 
                         else
-                            pressed event model
+                            pressed False event model
 
                     _ ->
                         -- Anything else acts on the press, as DeloresDev's
                         -- `_clickedDownAt`: the pop-up's rows, a scene
                         -- object, the floor.
-                        pressed event model
+                        pressed False event model
 
         MouseReleased event ->
             let
@@ -1690,20 +1691,21 @@ playingUpdate msg model =
                         ( released, Cmd.none )
 
         MouseRightClicked event ->
-            pressed event model
+            -- Whatever its button: a Mac's Ctrl-click is the left one.
+            pressed True event model
 
         _ ->
             ( model, Cmd.none )
 
 
-{-| A press that acts at once: a right click anywhere, or a left one
-anywhere but on an inventory item. Any press while the verb pop-up is open
+{-| A press that acts at once: a right click (`secondary`, the browser's
+`contextmenu`) anywhere, or a left one anywhere but on an inventory item. Any press while the verb pop-up is open
 is the pop-up's, as real `_clickedDownAt` returns `HANDLED` once it has
 closed it: a row runs its verb, anywhere else only closes it. Otherwise
 it's an item, a scene object or the floor (`clickedOutsideMenu`).
 -}
-pressed : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
-pressed event model =
+pressed : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
+pressed secondary event model =
     if isInputOff model then
         -- A conversation, a cutscene or a `Thread.with_input_off` block
         -- is running (`isInputOff`).
@@ -1730,7 +1732,7 @@ pressed event model =
                         ( closed, Cmd.none )
 
             Nothing ->
-                clickedOutsideMenu event model
+                clickedOutsideMenu secondary event model
 
 
 {-| A press with no verb pop-up open: a right click on an item, or either
@@ -1739,12 +1741,9 @@ object opens the pop-up (`openVerbMenu`), a left one hands it to
 `_on_object_clicked`. A left press on an item waits for the release
 instead (`MousePressed`).
 -}
-clickedOutsideMenu : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
-clickedOutsideMenu event model =
+clickedOutsideMenu : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
+clickedOutsideMenu rightClick event model =
     let
-        rightClick =
-            event.button == SecondButton
-
         scene =
             Zipper.current (game model).scenes
 

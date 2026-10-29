@@ -87,8 +87,7 @@ soundTable paths =
             , { path = path
               , group = Sound.Effects
               , positional = False
-              , gain = 0
-              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1, loop = Nothing } ]
+              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1, loop = False } ]
               }
             )
     in

@@ -9,34 +9,38 @@ loop regions and markers that jump the playhead, some of them at random.
 All of that is rendered here, at build time, so the engine only ever
 sees, per event:
 
-  - its group (`music`, `effects`, `paused`, `voice`), whether it's
-    positional (a Spatializer effect), and a gain in dB (the event's
-    master fader);
+  - its group (`music` or `effects`), and whether it's positional (a
+    Spatializer effect);
   - one or more variants, picked at random per play, each a finished MP3
-    with its channel count, exact length and, for loops, its loop points
-    (channels and length give the engine its decoded size).
+    with its channel count, exact length, and whether it loops, always
+    over the whole file (channels and length give the engine its decoded
+    size).
+
+The event's gain (its master fader) is in the samples. Where that would
+go past PEAK, the event is scaled down to PEAK instead, a little quieter
+than FMOD plays it.
 
 How each shape is rendered:
 
   - The playhead is simulated from 0: markers jump it (at random when
     they have a trigger probability), loop regions send it back. A run
     either reaches the end of the content (a one-shot), reaches a loop
-    region's end (a loop: everything before it, then the loop body, then
-    the tail after it for a graceful "done" end), or neither within
-    TAKE_SECONDS (endless random jumps, e.g. `misc/typing`): that run is
-    kept as a "take" that loops as a whole.
+    region's end (a loop: only the loop body is kept, as TWP's loops play
+    a whole file), or neither within TAKE_SECONDS (endless random jumps,
+    e.g. `misc/typing`): that run is kept as a "take" that loops as a
+    whole. Dropped with what's before a loop body: the fade-ins
+    (`misc/title_hum`, `objects/misc/water_dripping`), which a script's
+    loop gives back, and `misc/kscum`'s random start in its song. Dropped
+    after it: the tail FMOD plays when a loop is ended gracefully.
   - An event whose only random part is one multi gets one variant per
     child (footsteps, groans, `music/learn_clue`'s tubes).
   - A music pool, an event whose only clip is a multi looped over
     (`music/town`, `music/cityhall`, `music/quickie_pal`), gets one
     variant per child too, each its track as is, at its own length, the
     way TWP's scripts play the same tracks (design/Sounds.md, "Music").
-    For now each variant loops as a whole: nothing plays the next track
-    yet.
+    For now each variant loops: nothing plays the next track yet.
   - Other random events get RANDOM_RENDERS renders, duplicates dropped.
   - A loop body with a scatterer is rendered SCATTER_PASSES times.
-  - Loop regions with a `done` condition always loop: the engine's
-    "finish" turns looping off, and the tail plays out.
 
 Not reproduced: fade curve shapes (fades are linear), clip pitch (one
 clip), the scatterer's real spawn timing (approximated, see
@@ -468,42 +472,28 @@ def loop_body(event, sources, channels, rng):
 
 
 def render_run(event, sources, channels, rng, picks):
-    """One variant: (samples, loop) where loop is (start, end) seconds in
-    the samples, or None."""
+    """One variant: (samples, loops). A loop is its loop body alone."""
     end = event.content_end(sources)
     segments, kind = simulate(event, end, rng)
 
     if kind == "end":
-        return render_segments(event, sources, channels, segments, rng, picks), None
+        return render_segments(event, sources, channels, segments, rng, picks), False
 
     if kind == "take":
-        audio = render_segments(event, sources, channels, segments, rng, picks)
-        return audio, (0.0, len(audio) / RATE)
+        return render_segments(event, sources, channels, segments, rng, picks), True
 
-    # A loop: what's played before the loop's first wrap, the loop body,
-    # then the tail after it. A run that enters the region from its start
-    # leaves the first pass to the body; one that jumps into its middle
-    # (`misc/kscum`) plays up to the region's end first.
-    loop_start, loop_end = event.loop
-    *before, (last_from, _) = segments
-    before.append((last_from, loop_start) if last_from <= loop_start else (last_from, loop_end))
-    intro = render_segments(event, sources, channels, before, rng, picks)
-    body = loop_body(event, sources, channels, rng)
-    tail = render_span(event, sources, channels, loop_end, max(end, loop_end), rng, picks)
-    audio = np.concatenate([intro, body, tail])
-    start = len(intro) / RATE
-    return audio, (start, start + len(body) / RATE)
+    return loop_body(event, sources, channels, rng), True
 
 
 def render_event(event, sources):
-    """Every variant of an event, as a list of (samples, loop)."""
+    """Every variant of an event, as a list of (samples, loops)."""
     channels = event_channels(event, sources)
     rng = random.Random(event.path)
 
     pool = music_pool(event)
     if pool is not None:
         tracks = [track(pool, child, sources, channels) for child in pool.children]
-        return [(audio, (0.0, len(audio) / RATE)) for audio in tracks]
+        return [(audio, True) for audio in tracks]
 
     multis = [clip for clip in event.clips if clip.children]
     only_one_multi = all(
@@ -566,14 +556,16 @@ def convert(fmod_dir, out_dir):
         event = Event(project, ids, assets)
         variants = render_event(event, sources)
 
-        # Mixing can push past full scale: scale the samples down to
-        # PEAK and give the difference back through the gain.
-        peak = max(float(np.abs(audio).max(initial=0.0)) for audio, _ in variants)
-        headroom_db = 20.0 * np.log10(peak / PEAK) if peak > PEAK else 0.0
-        scale = db_to_gain(-headroom_db)
+        # The gain goes into the samples, down to PEAK where mixing or
+        # the gain would push them past it.
+        gain = db_to_gain(event.gain_db)
+        peak = max(float(np.abs(audio).max(initial=0.0)) for audio, _ in variants) * gain
+        scale = gain * (PEAK / peak if peak > PEAK else 1.0)
+        if peak > PEAK:
+            print(f"{event.path}: {20.0 * np.log10(PEAK / peak):.2f} dB under FMOD's level")
 
         out_variants = []
-        for index, (audio, loop) in enumerate(variants):
+        for index, (audio, loops) in enumerate(variants):
             name = file_name(event.path, index, len(variants))
             encode_mp3(audio * scale, out_dir / name)
             written.add(name)
@@ -584,7 +576,7 @@ def convert(fmod_dir, out_dir):
                         ("channels", audio.shape[1]),
                         ("samples", len(audio)),
                         ("duration", seconds(len(audio) / RATE)),
-                        ("loop", OrderedDict([("start", seconds(loop[0])), ("end", seconds(loop[1]))]) if loop else None),
+                        ("loop", loops),
                     ]
                 )
             )
@@ -595,7 +587,6 @@ def convert(fmod_dir, out_dir):
                     ("path", event.path),
                     ("group", event.group),
                     ("positional", event.positional),
-                    ("gain", round(event.gain_db + headroom_db, 2)),
                     ("variants", out_variants),
                 ]
             )

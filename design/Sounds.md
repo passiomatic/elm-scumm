@@ -255,7 +255,7 @@ The 203 source files (144 WAV, 59 OGG, five sample rates) are converted to MP3 o
 Conversion settings (`scripts/convert_sounds.py`):
 - 44.1 kHz everywhere; an event is mono if all its clips are mono, otherwise stereo;
 - LAME VBR quality 4 (`-q:a 4`), which sets the bitrate per file;
-- peaks normalized down to −1 dBFS when mixing goes over it, with the difference added back to the event's gain. Encoding overshoots sharp transients (coins, the camera shutter) by up to ~10%, so −1 dBFS keeps them under full scale.
+- the event's gain in the samples, with peaks normalized down to −1 dBFS when the gain or mixing goes over it. Encoding overshoots sharp transients (coins, the camera shutter) by up to ~10%, so −1 dBFS keeps them under full scale. Until 2026-10-29 the difference went back through the event's gain; since [phase 2 of the simplification](#simplifying-toward-twp-sound-refactor-branch) it's left out, and 21 events play up to 1.6 dB quieter than FMOD does.
 
 **Caveat: MP3 padding and seamless loops.** MP3 encoders add silence at the start of a file and pad its end to a whole frame (about 26 ms at 44.1 kHz). One-shots don't care, but a loop that wraps at the file's edges clicks or gaps, and 23 events loop. Two ways to handle it:
 - the encoder writes the exact padding into the file's header (LAME does), and the browser trims it when decoding *(unverified: which browsers honor it in `decodeAudioData`, Safari especially)*;
@@ -272,15 +272,16 @@ The second doesn't depend on the browser, and it's needed anyway: FMOD's loop re
 - markers that jump the playhead, some at random (16, e.g. `misc/typing`, `misc/kscum`);
 - layered events: `objects/misc/break_mailbox` has 14 clips over 12 s.
 
-Rather than play timelines at runtime, `scripts/convert_sounds.py` renders them into finished MP3s. The engine only sees variants, loop points, group, positional flag and gain. The script's header has the full rules; in short:
+Rather than play timelines at runtime, `scripts/convert_sounds.py` renders them into finished MP3s. The engine only sees variants, whether each loops, group and positional flag. The script's header has the full rules; in short:
 - **One-shots** are mixed into one file.
 - **An event whose only random part is one multi** gets one variant per child (footsteps, groans).
 - **Other random events** get up to four renders.
-- **Loops** keep what's before the loop and the tail after it in the same file, with loop points around the body. A loop body with a multi in it is rendered once per child, shuffled and concatenated, so each pass plays a different variation (`music/cityhall`, `music/quickie_pal`). A "loop playlist" multi (`music/town`, FMOD's only one) plays its children back to back at their own lengths instead. The first bake padded each of them to the region's 28.8 s, leaving up to 16 s of silence after the shorter ones (12.8 to 22.4 s); heard in Safari and fixed. See the music decision below.
+- **Loops** are their loop body alone, looping over the whole file, as TWP's loops do (since 2026-10-29). What FMOD plays before the body (the fade-ins of `misc/title_hum` and `objects/misc/water_dripping`, `misc/kscum`'s random start in its song) and after it (a graceful end's tail) is left out. Until then a file kept them, with loop points around the body.
+- **Music pools** (`music/town`, `music/cityhall`, `music/quickie_pal`) get one variant per track, the track as is (since 2026-10-29). Until then a loop body with a multi was rendered once per child, shuffled and concatenated, and the "loop playlist" `music/town` played its children back to back.
 - **Endless random jumps** (`misc/typing`) become a 15 s take that loops as a whole.
 - A multi's variants last as long as the multi's region, not the child (`vocalizations/groan`: 1.71 s for every grunt), because FMOD keeps the event playing until its timeline reaches the end, and `breakwhilesound` waits for that.
 
-**Music variations are concatenated (decided 2026-10-14).** FMOD picks a random variation per loop pass; we bake them into one file in a shuffled order and loop the whole thing. Same memory as separate files, gapless, nothing at runtime; the order repeats every few minutes.
+**Music variations are concatenated (decided 2026-10-14; replaced 2026-10-29 by one variant per track).** FMOD picks a random variation per loop pass; we bake them into one file in a shuffled order and loop the whole thing. Same memory as separate files, gapless, nothing at runtime; the order repeats every few minutes.
 
 Not reproduced:
 - fade curve shapes (fades are linear);
@@ -612,11 +613,9 @@ Checks:
 `Engine.Sound` grew out of the FMOD project: event variants, loop points, gains, a positional flag, four buses with three layers of volume, pausing, and loops finished gracefully. TWP's engine has none of it (`engines/twp/audio.cpp`, `soundlib.cpp`): a sound is one file, looping is chosen by the call (`loopSound(s, times)` loops the whole file), scripts pick at random (`randomfrom`), a sound attached to an object always follows distance, and each category (music, sound, talkie) has one mix volume. Maniac's sounds are single files too. So the model follows TWP's (decided 2026-10-29), in four phases:
 
 1. **Dead code** (done 2026-10-29). Gone: pausing (`pauseGroup`, the `Held` clock), `finish` and the `Sound.finish` native, which no script called, the master, runtime and per-sound volumes, `stopGroup`, and the `voice` and `paused` groups. `music/pause_music`, the only `paused` event and never played, is in the music group now: DeloresDev keeps that bus at the music's volume. What's left of the volumes is one mix volume per group, music and effects, which the options dialog sets.
-2. **The converter bakes the FMOD extras in**: each event's gain goes into the samples, and a loop is cut to its loop part, so a loop is always the whole file.
+2. **The converter bakes the FMOD extras in** (done 2026-10-29): each event's gain goes into the samples, and a loop is cut to its loop body, so a loop is always the whole file; the engine has no loop points and no gain left. Where the gain or the source went past −1 dBFS, the event stays under it, 0.03 to 1.6 dB quieter than FMOD plays it: the music (town −1.2, cityhall −1.0, quickie_pal −1.3, vista −1.45, bathroom −1.05, credits −1.6, the title stabs −1.15) and a few loud effects (the coin, the photo, the mailbox breaking, a door closing, the jail door, …). The fade-ins dropped with what's before a loop (the title hum's 1 s, the hydrant's dripping's 0.2 s) come back with phase 4's loop natives, which take a fade-in as TWP's `loopSound(sound, times, fadeInTime)` does (decided 2026-10-29). KSCUM is one file now, its three variants having differed only in where the song started; its random start waits for a start offset, which Maniac needs too (`SeekMIDIPosition`).
 3. **One file per sound**: an event's variants become Zak arrays, picked with `Random.pick`; the manifest lists each MP3 with its duration, and `Sounds.json`, its codec and the engine's random seed go.
 4. **The call decides**, as TWP's natives: `Sound.play`/`loop`, `play_at`/`loop_at`, `play_music`/`loop_music`. `play_at` always follows distance (decided 2026-10-29), and music plays in the music group. `global` and `stopLocal` stay (decided 2026-10-29): TWP's rooms stop their own sounds in `exit`, which every scene would need here.
-
-Open: phase 2 drops the intros before a loop (the drone's 8.8 s, the title hum's 1 s, KSCUM's random start).
 
 ### Later
 

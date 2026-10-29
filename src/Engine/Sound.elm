@@ -2,7 +2,6 @@ module Engine.Sound exposing
     ( Event
     , Group(..)
     , Handle
-    , Loop
     , SoundTable
     , Sounds
     , Variant
@@ -40,7 +39,7 @@ file having loaded, and tests can check it. `toAudio` turns it into what
 `elm-audio` plays.
 
 Known limit: a sound whose file loads later than its first loop end (a
-load slower than 13.6 s, the shortest loop among the big sounds) starts
+load slower than 8.8 s, the shortest loop among the big sounds) starts
 past the loop, not wrapped back into it: `elm-audio` catches a late sound
 up by its start time without looping.
 
@@ -108,14 +107,12 @@ type alias SoundTable =
     }
 
 
-{-| One FMOD event. `gain` is in dB: the event's master fader, plus
-whatever the converter took off to keep its mix under full scale.
+{-| One FMOD event. Its gain is already in the samples.
 -}
 type alias Event =
     { path : String
     , group : Group
     , positional : Bool
-    , gain : Float
     , variants : List Variant
     }
 
@@ -130,23 +127,15 @@ type Group
 
 {-| One finished MP3, picked at random among its event's variants. `file`
 is relative to the table's folder; `duration` is in seconds, and is what
-the game's timing goes by, never the decoded file.
+the game's timing goes by, never the decoded file. A `loop` plays the
+whole file over and over, as TWP's loops do.
 -}
 type alias Variant =
     { file : String
     , channels : Int
     , samples : Int
     , duration : Float
-    , loop : Maybe Loop
-    }
-
-
-{-| Loop points in seconds, within the file: what's before `start` plays
-once, what's after `end` plays when a loop is finished gracefully.
--}
-type alias Loop =
-    { start : Float
-    , end : Float
+    , loop : Bool
     }
 
 
@@ -349,12 +338,11 @@ stillPlaying now sound =
 -}
 endsAt : Playing -> Maybe Posix
 endsAt sound =
-    case sound.variant.loop of
-        Just _ ->
-            Nothing
+    if sound.variant.loop then
+        Nothing
 
-        Nothing ->
-            Just (addSeconds sound.variant.duration sound.since)
+    else
+        Just (addSeconds sound.variant.duration sound.since)
 
 
 addSeconds : Float -> Posix -> Posix
@@ -379,8 +367,7 @@ distanceVolume distance =
 
 
 {-| What `elm-audio` plays: every running sound whose file has loaded
-(`source`), at its group's mix volume × its event's gain × its
-distance. `distance` is an actor's distance from the camera
+(`source`), at its group's mix volume × its distance. `distance` is an actor's distance from the camera
 in screen widths, `Nothing` if it isn't in the current scene: a sound
 attached to it is then silent, but keeps playing. Only events marked
 positional follow distance, as in DeloresDev, where `playSoundAt` on a
@@ -396,8 +383,14 @@ toAudio { source, distance } (Sounds sounds) =
                         (\audioSource ->
                             Audio.audioWithConfig
                                 { loop =
-                                    sound.variant.loop
-                                        |> Maybe.map (\loop -> { loopStart = Duration.seconds loop.start, loopEnd = Duration.seconds loop.end })
+                                    if sound.variant.loop then
+                                        -- To the table's duration, not the
+                                        -- decoded file's, which may have
+                                        -- the MP3's padding past it.
+                                        Just { loopStart = Duration.seconds 0, loopEnd = Duration.seconds sound.variant.duration }
+
+                                    else
+                                        Nothing
                                 , playbackRate = 1
                                 , startAt = Duration.seconds 0
                                 }
@@ -420,9 +413,7 @@ volumeOf sounds distance sound =
                 _ ->
                     1
     in
-    mixVolume sound.event.group sounds
-        * (10 ^ (sound.event.gain / 20))
-        * positional
+    mixVolume sound.event.group sounds * positional
 
 
 
@@ -453,7 +444,6 @@ eventCodec =
         |> Codec.field "path" .path Codec.string
         |> Codec.field "group" .group groupCodec
         |> Codec.field "positional" .positional Codec.bool
-        |> Codec.field "gain" .gain Codec.float
         |> Codec.field "variants" .variants (Codec.list variantCodec)
         |> Codec.buildObject
 
@@ -473,13 +463,5 @@ variantCodec =
         |> Codec.field "channels" .channels Codec.int
         |> Codec.field "samples" .samples Codec.int
         |> Codec.field "duration" .duration Codec.float
-        |> Codec.field "loop" .loop (Codec.nullable loopCodec)
-        |> Codec.buildObject
-
-
-loopCodec : Codec Loop
-loopCodec =
-    Codec.object Loop
-        |> Codec.field "start" .start Codec.float
-        |> Codec.field "end" .end Codec.float
+        |> Codec.field "loop" .loop Codec.bool
         |> Codec.buildObject

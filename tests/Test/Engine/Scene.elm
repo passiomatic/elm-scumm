@@ -310,7 +310,7 @@ musicAndAmbience : Sound.SoundTable
 musicAndAmbience =
     let
         loop path group =
-            "{ \"path\": \"" ++ path ++ "\", \"group\": \"" ++ group ++ "\", \"positional\": false, \"gain\": 0, \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100, \"loop\": { \"start\": 0, \"end\": 100 } } ] }"
+            "{ \"path\": \"" ++ path ++ "\", \"group\": \"" ++ group ++ "\", \"positional\": false, \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100, \"loop\": true } ] }"
     in
     case Codec.decodeString Sound.codec ("{ \"sampleRate\": 44100, \"events\": [ " ++ loop "event:/music/town" "music" ++ ", " ++ loop "event:/ambients/inside" "effects" ++ " ] }") of
         Ok decoded ->

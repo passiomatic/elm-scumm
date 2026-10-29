@@ -22,14 +22,14 @@ tableJson =
     """
     { "sampleRate": 44100,
       "events": [
-        { "path": "event:/music/town", "group": "music", "positional": false, "gain": 0.37,
+        { "path": "event:/music/town", "group": "music", "positional": false,
           "variants": [
             { "file": "music/town.mp3", "channels": 2, "samples": 7621578, "duration": 172.824898,
-              "loop": { "start": 0.0, "end": 172.824898 } } ] },
-        { "path": "event:/objects/misc/drop_coin", "group": "effects", "positional": true, "gain": -9.5,
+              "loop": true } ] },
+        { "path": "event:/objects/misc/drop_coin", "group": "effects", "positional": true,
           "variants": [
-            { "file": "objects/misc/drop_coin-1.mp3", "channels": 1, "samples": 30000, "duration": 0.680272, "loop": null },
-            { "file": "objects/misc/drop_coin-2.mp3", "channels": 1, "samples": 31000, "duration": 0.702948, "loop": null } ] }
+            { "file": "objects/misc/drop_coin-1.mp3", "channels": 1, "samples": 30000, "duration": 0.680272, "loop": false },
+            { "file": "objects/misc/drop_coin-2.mp3", "channels": 1, "samples": 31000, "duration": 0.702948, "loop": false } ] }
       ] }
     """
 
@@ -44,7 +44,7 @@ suite =
                         Ok decoded ->
                             Sound.event "event:/music/town" decoded
                                 |> Maybe.map (\e -> ( e.group, e.positional, List.map .loop e.variants ))
-                                |> Expect.equal (Just ( Music, False, [ Just { start = 0.0, end = 172.824898 } ] ))
+                                |> Expect.equal (Just ( Music, False, [ True ] ))
 
                         Err error ->
                             Expect.fail (Debug.toString error)
@@ -71,7 +71,7 @@ suite =
 
 
 {-| A one-shot coin (1 s, two variants, positional) and a 10 s music
-loop with loop points at 2 and 8 s.
+loop.
 -}
 table : SoundTable
 table =
@@ -82,10 +82,9 @@ table =
               , { path = coin
                 , group = Effects
                 , positional = True
-                , gain = 0
                 , variants =
-                    [ { file = "coin-1.mp3", channels = 1, samples = 44100, duration = 1, loop = Nothing }
-                    , { file = "coin-2.mp3", channels = 1, samples = 44100, duration = 1, loop = Nothing }
+                    [ { file = "coin-1.mp3", channels = 1, samples = 44100, duration = 1, loop = False }
+                    , { file = "coin-2.mp3", channels = 1, samples = 44100, duration = 1, loop = False }
                     ]
                 }
               )
@@ -93,8 +92,7 @@ table =
               , { path = music
                 , group = Music
                 , positional = False
-                , gain = 0
-                , variants = [ { file = "music.mp3", channels = 2, samples = 441000, duration = 10, loop = Just { start = 2, end = 8 } } ]
+                , variants = [ { file = "music.mp3", channels = 2, samples = 441000, duration = 10, loop = True } ]
                 }
               )
             ]

@@ -75,7 +75,7 @@ flowchart TB
     FRONT --> STUDIO
 
     %% ---------- Green Tentacle on the stairs ----------
-    GT["Give the Green Tentacle the wax fruit,<br/>then the fruit drinks: he lets you upstairs<br/>not Bernard; he won't take the Pepsi<br/><i>Room12 third floor</i>"]:::todo
+    GT["Give the Green Tentacle the wax fruit,<br/>then the fruit drinks: he lets you upstairs<br/>not Bernard; he won't take the Pepsi<br/><i>Room12 third floor</i>"]:::partial
     STUDIO --> GT
     PANTRY --> GT
     UPSTAIRS(["the top floor is open"]):::todo
@@ -342,6 +342,7 @@ The walkthroughs agree on every step unless the table says otherwise. A **Deluxe
 - `Room5` (the library): the door to the living room; the two lamps; the phone, broken; the loose panel and the cassette tape behind it; Chuck the plant, the sign, the chair and the staircase.
 - `Room26` (the dining room): the doors to the kitchen and the pantry; the turkey and the roast on the table; the candles, the gravy stain and the chairs.
 - `Room8` (the music room): the door to the second-floor hall; the Victrola, which plays the old record or the record, whose screech shatters the vase; the cassette recorder, which records the Victrola onto the cassette tape; the old record on the speaker; the vase, the TV (no ad), the piano (no kid can play it yet), its bench and the speaker.
+- `Room12` (the second-floor hall): the Green Tentacle, who blocks the way until he's fed and given a drink; the door to Room13, the lovely plant, the windows and both stairs (none of Room9, 13 and 14 ported).
 - `Room27` (the pantry): the door back to the dining room and the locked back door to the pool; the tentacle chow, the canned goods, the fruit drinks and the glass jar, which can go back on the shelves; the bottle of developer, which spills through the grate.
 
 All 36 playable scenes have art and walkboxes.
@@ -350,10 +351,11 @@ All 36 playable scenes have art and walkboxes.
 - **Getting in** is green: pull the door mat, take the key, unlock the front door and walk into the hall.
 - **The kitchen** is green: Edna waits at the open fridge and hunts the kid who steps in; one who gets away (or is caught) finds her gone, takes the flashlight and opens the fridge for the Pepsi. Her catch sends the kid to the main hall until the dungeon is ported.
 - **The chandelier** is green: a tape of the screeching record, recorded in the music room, shatters it and drops the old rusty key. The "Chandelier" debug scenario starts with the tape.
+- **The Green Tentacle** is amber: in Room12 he keeps level with the kid and sends back one who walks past him, takes the wax fruit (or seven other foods), then the fruit drinks, and steps aside; he goes to his room once the kid leaves. But Room12 is up the stairs from Room9, and the way on leads to Room14, neither ported. The "Green Tentacle" debug scenario starts in Room12 with what he wants.
 - **The vase** is amber: with the blank tape recording in the recorder, the record on the Victrola shatters the vase and the tape keeps the screech, but the record is in the Green Tentacle's room (Room16), not ported. The "Vase" debug scenario starts with the tape and the record.
 - **The TV** is amber: it switches on with the power, but the ad it leads to (Room44) isn't ported.
 - **The library** is green: a lamp lights it enough to read the sign, and the blank cassette tape is behind the loose panel. The room doesn't actually go dark or light up: there's no toggleable lighting yet.
-- **The studio** is green: up the stairs and through the second-floor hall, the kid takes the wax fruit and the paint remover, and the paint brush to use it with. With the pantry's fruit drinks, that's all the Green Tentacle wants; he's in Room12, not ported.
+- **The studio** is green: up the stairs and through the second-floor hall, the kid takes the wax fruit and the paint remover, and the paint brush to use it with. With the pantry's fruit drinks, that's all the Green Tentacle wants.
 - **The pantry** is green: through the dining room, the kid takes the fruit drinks and the glass jar. The back door to the pool stays locked until the silver key and Room28 are ported.
 - **The gargoyle** is amber: pushing it opens the basement door and stepping away shuts it, but only one kid plays, so nobody can walk through, and Room31 isn't ported.
 - **The grate** is amber: pulling the bushes and opening the grate play, but only for a trained kid, and nobody can train until Room20 is ported. The open grate leads nowhere until Room36 is.

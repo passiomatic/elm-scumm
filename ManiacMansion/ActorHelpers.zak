@@ -55,6 +55,16 @@ let walk_to_object = function(object):
     return nil
 end
 
+# DeloresDev's `cancelSentence(actor)` (`SystemHelpers.dinky`): drops the
+# sentence `actor` is walking to run, so its arrival runs nothing (for a
+# script that stops the kid on the way, as the Green Tentacle does in
+# Room12). Shared/SystemHelpers.zak doesn't port it yet; here until it
+# does (design/Maniac.md, "Cancelling a sentence").
+let cancel_sentence = function(actor):
+    actor._exec = nil
+    return nil
+end
+
 # `DoHunting`'s catch distance, squared.
 const HUNT_REACH_SQUARED = 500
 # Its 10 cycles between walks, at AGS's 40 a second.

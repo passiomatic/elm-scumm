@@ -42,5 +42,124 @@ let define_all_actors = function():
         # (ActorHelpers.zak).
         catch_line = "I got you!"
     })
+
+    # Real character 12, talk color 10. He starts in the second-floor
+    # hall (Room12), blocking the way until he's fed, then moves to his
+    # room (Room16, not ported). His handlers are the global script's
+    # `character12_b` (talking) and `character12_a` (giving). Not ported:
+    # his AGS speed 2, slower than the kids' 3, as every actor walks at
+    # the same speed (design/Maniac.md); and what he does in his room:
+    # talking there, playing a tape given to him, and the contracts.
+    define_actor("GreenTentacle", {
+        name = "Green Tentacle",
+        talk_color = "#55ff55ff",
+        default_costume = "GreenTentacle",
+        # Flag 89: "hungry", "thirsty" once he's eaten enough, "full" once
+        # he's drunk. Flag 90 counts the foods he's eaten, other than the
+        # wax fruit, which is enough on its own.
+        appetite = "hungry",
+        foods_eaten = 0,
+        # Flag 89 being 3: he's gone to his room.
+        at_home = false,
+
+        # Real `character12_b`, from beside him (Room12's
+        # `green_tentacle_spot`). Full, he says nothing in the hall.
+        verb_talk_to = function(self):
+            Thread.wait_for(0.25)
+            if self.appetite == "hungry":
+                Actor.say_line(self, "I'm sooo hungry!")
+            else if self.appetite == "thirsty":
+                Actor.say_line(self, "I'm thirsty!")
+            end
+            return nil
+        end,
+
+        # Real `character12_a`'s food and drink: the items he answers to
+        # now (`green_tentacle_answers`, below).
+        can_give_to = function(self, noun2 = nil):
+            return green_tentacle_answers(self, noun2)
+        end,
+        verb_give_to = function(self, noun2):
+            Thread.wait_for(0.25)
+            if self.appetite == "hungry":
+                feed_green_tentacle(self, noun2)
+            else:
+                give_green_tentacle_drink(self, noun2)
+            end
+            return nil
+        end
+    })
+    return nil
+end
+
+# The foods the Green Tentacle eats, seven of which make him thirsty (real
+# items 29-33, 35 and 36), and the drinks he turns down while hungry
+# (items 11 and 34; 39 and 56, the jars of water, aren't ported).
+const GREEN_TENTACLE_FOODS = [Items.cheese, Items.lettuce, Items.broken_bottle_of_ketchup, Items.old_rotten_turkey, Items.week_old_roast, Items.canned_goods, Items.tentacle_chow]
+const GREEN_TENTACLE_DRINKS = [Items.can_of_pepsi, Items.fruit_drinks]
+# Hungry, he turns down items 1-10 ("No thanks."): those ported so far.
+const GREEN_TENTACLE_REFUSED = [Items.key, Items.old_rusty_key, Items.flashlight, Items.old_batteries]
+# How many foods he eats before he's thirsty (flag 90 reaching 7).
+const GREEN_TENTACLE_MEAL = 7
+
+# Whether the Green Tentacle has something to say about `item` now.
+let green_tentacle_answers = function(tentacle, item):
+    if item == nil:
+        return false
+    end
+    if tentacle.appetite == "hungry":
+        return item == Items.wax_fruit or Array.contains(GREEN_TENTACLE_FOODS, item) or Array.contains(GREEN_TENTACLE_DRINKS, item) or Array.contains(GREEN_TENTACLE_REFUSED, item)
+    end
+    if tentacle.appetite == "thirsty":
+        return Array.contains(GREEN_TENTACLE_DRINKS, item) or item == Items.paint_remover or item == Items.wax_fruit
+    end
+    return false
+end
+
+# Real `character12_a` while he's hungry (flag 89 being 0): the wax fruit
+# is all he wants; seven other foods do as well.
+let feed_green_tentacle = function(tentacle, item):
+    if item == Items.wax_fruit:
+        Actor.say_line(tentacle, "WOW! My favorite!", "THAT's what I wanted!", "Now I'm thirsty!")
+        remove_inventory(item)
+        tentacle.appetite = "thirsty"
+    else if Array.contains(GREEN_TENTACLE_FOODS, item):
+        tentacle.foods_eaten = tentacle.foods_eaten + 1
+        remove_inventory(item)
+        if tentacle.foods_eaten == GREEN_TENTACLE_MEAL:
+            Actor.say_line(tentacle, "Now I'm thirsty!")
+            tentacle.appetite = "thirsty"
+        else:
+            Actor.say_line(tentacle, "Thanks. More food!")
+        end
+    else if Array.contains(GREEN_TENTACLE_DRINKS, item):
+        Actor.say_line(tentacle, "I'm hungry!")
+    else:
+        Actor.say_line(tentacle, "No thanks.")
+    end
+    return nil
+end
+
+# Real `character12_a` while he's thirsty (flag 89 being 1): the fruit
+# drinks fill him up, and he steps aside, out of the kid's way
+# (`MoveCharacterBlocking (GREEN, 145, 125, 0)`), and stops blocking it
+# (`DisableRegion (3)`).
+let give_green_tentacle_drink = function(tentacle, item):
+    if item == Items.fruit_drinks:
+        remove_inventory(item)
+        tentacle.appetite = "full"
+        Actor.say_line(tentacle, "Thanks!")
+        Thread.wait_while_talking(tentacle)
+        Thread.with_input_off(function():
+            Actor.walk_to(tentacle, point(145, 125))
+            Thread.wait_while_walking(tentacle)
+        end)
+    else if item == Items.can_of_pepsi:
+        Actor.say_line(tentacle, "No thanks, it makes me burp.")
+    else if item == Items.paint_remover:
+        Actor.say_line(tentacle, "Yech! No thanks.")
+    else:
+        Actor.say_line(tentacle, "I'm thirsty!")
+    end
     return nil
 end

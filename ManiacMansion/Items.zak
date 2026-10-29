@@ -101,8 +101,8 @@ const Items = {
         end
     }),
 
-    # Real item 17, `wax fruit`, from the studio (Room7). Not ported:
-    # giving it to the Green Tentacle (Room12).
+    # Real item 17, `wax fruit`, from the studio (Room7): the Green
+    # Tentacle's favorite food (Actors.zak).
     wax_fruit = define_inventory("wax_fruit", {
         name = "wax fruit",
         icon = "wax_fruit",
@@ -330,8 +330,9 @@ const Items = {
     # Real items 29, 30, 11 and 31, from the kitchen's fridge (Room25),
     # where they can go back. Their look lines are the global script's
     # (`inventory29_b`, `inventory30_a`, `inventory11_a`, `inventory31_a`).
-    # Not ported: what the Pepsi does given to the Green Tentacle
-    # (`inventory11_a`'s other lines), the cheese for the hamster.
+    # The Green Tentacle eats the cheese, the lettuce and the ketchup,
+    # and turns down the Pepsi (Actors.zak). Not ported: the cheese for
+    # the hamster.
     cheese = define_inventory("cheese", {
         name = "cheese",
         icon = "cheese",
@@ -387,9 +388,10 @@ const Items = {
     # Real items 34, 35, 36 and 38, from the pantry's shelves (Room27),
     # where they can go back. Their look lines are the global script's
     # (`inventory34_a`, `inventory35_a`, `inventory36_a`, `inventory38_b`).
-    # Not ported: the fruit drinks for the Green Tentacle; the glass jar
-    # filled with water, developer or pool water (items 39, 40, 56), and
-    # used on a sponge (`inventory38_a`).
+    # The fruit drinks are the Green Tentacle's drink, and he eats the
+    # canned goods and the tentacle chow (Actors.zak). Not ported: the
+    # glass jar filled with water, developer or pool water (items 39, 40,
+    # 56), and used on a sponge (`inventory38_a`).
     fruit_drinks = define_inventory("fruit_drinks", {
         name = "fruit drinks",
         icon = "fruit_drinks",

@@ -43,10 +43,11 @@
     "height": 94
    },
    "usePosition": {
-    "x": -221.0,
-    "y": -75.0
+    "x": -2.0,
+    "y": 52.0
    },
-   "zOrder": 207
+   "zOrder": 207,
+   "useDirection": "Back"
   },
   {
    "name": "window_1",
@@ -61,7 +62,12 @@
     "width": 57,
     "height": 73
    },
-   "zOrder": 203
+   "zOrder": 203,
+   "usePosition": {
+    "x": -14.5,
+    "y": 61.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "lovely_plant",
@@ -76,7 +82,12 @@
     "width": 47,
     "height": 96
    },
-   "zOrder": 206
+   "zOrder": 206,
+   "usePosition": {
+    "x": 3.5,
+    "y": 59.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "stairs_1",
@@ -91,7 +102,12 @@
     "width": 72,
     "height": 24
    },
-   "zOrder": 202
+   "zOrder": 202,
+   "usePosition": {
+    "x": -19.0,
+    "y": 5.0
+   },
+   "useDirection": "Right"
   },
   {
    "name": "stairs_2",
@@ -106,7 +122,12 @@
     "width": 74,
     "height": 18
    },
-   "zOrder": 201
+   "zOrder": 201,
+   "usePosition": {
+    "x": -2.0,
+    "y": 0.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "window_2",
@@ -121,7 +142,12 @@
     "width": 57,
     "height": 74
    },
-   "zOrder": 205
+   "zOrder": 205,
+   "usePosition": {
+    "x": -15.5,
+    "y": 61.0
+   },
+   "useDirection": "Back"
   },
   {
    "name": "window_3",
@@ -136,7 +162,12 @@
     "width": 57,
     "height": 73
    },
-   "zOrder": 204
+   "zOrder": 204,
+   "usePosition": {
+    "x": -16.5,
+    "y": 73.5
+   },
+   "useDirection": "Back"
   },
   {
    "name": "region_1",
@@ -192,6 +223,15 @@
     "y": -21.5,
     "width": 116,
     "height": 43
+   }
+  },
+  {
+   "name": "green_tentacle_spot",
+   "kind": "Spot",
+   "useDirection": "Left",
+   "position": {
+    "x": 295,
+    "y": 136
    }
   }
  ],

@@ -1,0 +1,185 @@
+# ----------------------------------------------------------------------------
+#
+#  Room12: the second-floor hall, where the Green Tentacle blocks the way
+#  until he's fed. Ported from `../Manic Mansion Deluxe Assets/export/
+#  Scripts/Room12.ags.txt`.
+#
+#  Ported: the music and the alarm ambience; the Green Tentacle (Actors.zak),
+#  who keeps level with the kid (room_b) and pushes back a kid who walks
+#  past him (region3) until he's eaten and drunk, then steps aside, and
+#  goes to his room once the kid leaves (room_d); the door to Room13; the
+#  lovely plant, the windows and both stairs.
+#
+#  Not ported:
+#    - Where the stairs and the door lead: Room9 (down), Room14 (up,
+#      region1) and Room13 aren't ported. The stairs only walk there, and
+#      the door opens but goes nowhere.
+#    - The kid coming down the stairs from Room14 (room_a and room_c's
+#      `NORMAL_ENTER_ROOM`).
+#    - `CanPass`: until the Green Tentacle is full, the door, the plant
+#      and the stairs up do nothing but walk there. A kid coming from
+#      Room9 can't reach them anyway; only one from Room14 could.
+#    - Bernard screaming and running from the Green Tentacle (region4).
+#    - Watering the plant with a jar of water (items 39 and 56): those
+#      items aren't ported.
+#    - The music's volume (`SetMusicVolume (2)`): no volume per sound.
+#
+#  As Room2, `update_objects` shows the door's open art (object0) from
+#  its state, on entering and after each change. Every walk-to point is
+#  the script's own, a hand fix in Scenes/Room12.json, as is
+#  `green_tentacle_spot`, where the kid stands to talk to or give things
+#  to the Green Tentacle (his handlers' `MoveCharacter (.., 295, 136)`).
+#
+# ----------------------------------------------------------------------------
+
+# Room_b runs every game cycle, AGS's 40 a second.
+const GREEN_TENTACLE_FOLLOW_INTERVAL = 0.025
+
+let define_room12 = function():
+    let Room12 = define_scene("Room12", {
+        # Real room_a's `PlayMusic (14)`, started on entry
+        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        music_pool = "second_floor",
+
+        enter = function(self, from_door):
+            # Real room_a's `AlarmSound ()`.
+            self.ambient_sound = alarm_ambience()
+            # The Green Tentacle's own room is 12 until he's gone home.
+            if not GreenTentacle.at_home:
+                Actor.place_at(GreenTentacle, self, { x = 260, y = 136 })
+                Actor.set_use_position(GreenTentacle, self.green_tentacle_spot)
+                self.follow_kid(self)
+            end
+            self.update_objects(self)
+            return nil
+        end,
+        # Real room_d: leaving once he's full, the Green Tentacle goes to
+        # his room (Room16, not ported), and stops blocking.
+        exit = function(self):
+            if GreenTentacle.appetite == "full" and not GreenTentacle.at_home:
+                GreenTentacle.at_home = true
+                Actor.remove(GreenTentacle)
+            end
+            return nil
+        end,
+
+        # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
+        update_objects = function(self):
+            Actor.set_visible(self.object0, Actor.state(self.door) == OPEN)
+            return nil
+        end,
+
+        # Real room_b: until he's full, whenever he's standing still, the
+        # Green Tentacle walks up or down to the kid's level, in his way.
+        follow_kid = function(self):
+            Scene.start_thread(function():
+                while GreenTentacle.appetite != "full":
+                    let at = Actor.position(GreenTentacle)
+                    let y = Actor.position(Actor.current()).y
+                    if not Actor.is_walking(GreenTentacle) and at.y != y:
+                        Actor.walk_to(GreenTentacle, point(at.x, y))
+                    end
+                    Thread.wait_for(GREEN_TENTACLE_FOLLOW_INTERVAL)
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real hotspot1 ("door>v"), `any_click_on_door (117, 0, ...)`: the
+        # door to Room13, not ported (no `to_door` yet). Open art: object0.
+        door = define_object("door", {
+            name = "door",
+            is_door = true,
+            autoclose = false,
+            state_change = function(self):
+                Room12.update_objects(Room12)
+                return nil
+            end
+        }),
+        object0 = define_object("object0", {
+            initial_state = "on"
+        }),
+
+        # Real region3, in front of the Green Tentacle: until he's full,
+        # a kid walking past him is sent back (to x 310, facing him) and
+        # told why. The walk's sentence is dropped, as AGS's `CanPass`
+        # does for what's behind him.
+        region_3 = define_object("region_3", {
+            trigger_enter = function(self, actor):
+                if actor != Actor.current() or GreenTentacle.appetite == "full":
+                    return nil
+                end
+                cancel_sentence(actor)
+                Scene.start_thread(function():
+                    Thread.with_input_off(function():
+                        Actor.walk_to(actor, point(310, Actor.position(actor).y))
+                        Thread.wait_while_walking(actor)
+                        Actor.face(actor, LEFT)
+                        if GreenTentacle.appetite == "hungry":
+                            Actor.say_line(GreenTentacle, "You can't pass until you feed me!")
+                        else:
+                            Actor.say_line(GreenTentacle, "Where's my drink!")
+                        end
+                        Thread.wait_while_talking(GreenTentacle)
+                    end)
+                    return nil
+                end)
+                return nil
+            end
+        }),
+
+        # Real hotspot3. Not ported: the jar of water (see header).
+        lovely_plant = define_object("lovely_plant", {
+            name = "lovely plant",
+            verb_walk_to = function(self):
+                return nil
+            end,
+            verb_look_at = function(self):
+                walk_to_object(self)
+                Actor.say_line(Actor.current(), "It sure is lovely.")
+                return nil
+            end
+        }),
+
+        # Real hotspots 2, 6 and 7: they only walk there.
+        window_1 = define_object("window_1", {
+            name = "window",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        window_2 = define_object("window_2", {
+            name = "window",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        window_3 = define_object("window_3", {
+            name = "window",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+
+        # Real hotspots 4 and 5: the stairs down to Room9 and up to Room14,
+        # whose regions (2 and 1) lead there. Neither is ported, so they
+        # only walk there.
+        stairs_1 = define_object("stairs_1", {
+            name = "stairs",
+            verb_walk_to = function(self):
+                return nil
+            end
+        }),
+        stairs_2 = define_object("stairs_2", {
+            name = "stairs",
+            verb_walk_to = function(self):
+                return nil
+            end
+        })
+    })
+    return nil
+end

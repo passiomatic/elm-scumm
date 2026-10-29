@@ -98,6 +98,7 @@ include("Scenes/Room5.zak")
 include("Scenes/Room6.zak")
 include("Scenes/Room7.zak")
 include("Scenes/Room8.zak")
+include("Scenes/Room12.zak")
 include("Scenes/Room25.zak")
 include("Scenes/Room26.zak")
 include("Scenes/Room27.zak")
@@ -115,6 +116,8 @@ include("Scenes/Room24.zak")
 # record, which nothing ported finds yet (see "Vase").
 # "Vase": in the music room (Room8), with the cassette tape and the
 # record, which nothing ported finds yet.
+# "Green Tentacle": in the hall he blocks (Room12), up the stairs from
+# Room9, which isn't ported, with food, drinks and things he turns down.
 const DEBUG_SCENARIO = nil
 
 let start_debug_scenario = function(name):
@@ -136,6 +139,11 @@ let start_debug_scenario = function(name):
         pickup_object(Items.cassette_tape, Dave, true)
         pickup_object(Items.record, Dave, true)
         Scene.enter_from(Room8.door)
+    else if name == "Green Tentacle":
+        Array.each([Items.wax_fruit, Items.cheese, Items.fruit_drinks, Items.can_of_pepsi, Items.paint_remover, Items.key], function(item):
+            pickup_object(item, Dave, true)
+        end)
+        Scene.enter_from(Room12.stairs_1)
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
@@ -154,6 +162,7 @@ let main = function():
     define_room6()
     define_room7()
     define_room8()
+    define_room12()
     define_room25()
     define_room26()
     define_room27()

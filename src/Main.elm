@@ -27,7 +27,7 @@ import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
-import Engine.Sound as Sound exposing (SoundTable)
+import Engine.Sound as Sound
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.ChoiceMenu as ChoiceMenu
@@ -50,7 +50,6 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Manifest
 import Math.Matrix4 as Mat4 exposing (Mat4)
-import Random
 import Settings
 import Task
 import Time exposing (Posix)
@@ -83,18 +82,25 @@ sceneScalingFor maybeAssets =
 {-| The interface sounds, DeloresDev's `hover_beep` setting (on by
 default, `Settings.dinky:68`): a beep when the hover text moves to a new
 object, a dragged item's target included, and one when the verb pop-up
-opens. They're event paths, as `Delores/Sounds.zak` defines them
+opens. They're sounds as `Delores/Sounds.zak` defines them
 (`hover_object`, `open_verb_menu`): Elm plays them itself, since the hover
 text and the verb pop-up are Elm's (`playInterfaceSound`).
 -}
 hoverSound : String
 hoverSound =
-    "event:/ui/hover_object"
+    "ui/hover_object.mp3"
 
 
 verbMenuSound : String
 verbMenuSound =
-    "event:/ui/open_verb_menu"
+    "ui/open_verb_menu.mp3"
+
+
+{-| The game's sounds, with their lengths (`Manifest.sounds`).
+-}
+soundLengths : Sound.Lengths
+soundLengths =
+    Dict.fromList Manifest.sounds
 
 
 type alias PlayingModel =
@@ -333,16 +339,12 @@ updateActor id fn actors =
 -- already-`Loaded` dicts.
 
 
-{-| The sound table (`Sounds/Sounds.json`, in `Manifest.soundTable`) and
-the MP3s it lists, by file, as far as they've loaded. `NotAsked` for the
-table means the game has none (`Manifest.soundTable` is empty): it plays
-silently. Sounds never block the game: a table or file that fails to load
-is logged and stays silent.
+{-| The game's MP3s, by their path under `Sounds/`, as far as they've
+loaded. Sounds never block the game: a file that fails to load is logged
+and stays silent.
 -}
 type alias SoundAssets =
-    { table : LoadStatus SoundTable
-    , files : Dict String (LoadStatus Audio.Source)
-    }
+    Dict String (LoadStatus Audio.Source)
 
 
 type Model
@@ -408,15 +410,6 @@ init () =
         ( yacks, yacksCmd ) =
             Assets.startAll Manifest.yacks
                 (\key path -> Assets.fetchText path (YackReceived key))
-
-        -- At most one table; none for a game without sounds.
-        ( soundTable, soundTableCmd ) =
-            case Manifest.soundTable of
-                ( _, path ) :: _ ->
-                    ( Assets.Loading, Assets.fetchJson path Sound.codec SoundTableReceived )
-
-                [] ->
-                    ( Assets.NotAsked, Cmd.none )
     in
     ( Loading
         { loaded = 0
@@ -426,7 +419,7 @@ init () =
         , textures = textures
         , costumes = costumes
         , yacks = yacks
-        , soundAssets = { table = soundTable, files = Dict.empty }
+        , soundAssets = Dict.empty
         }
     , Cmd.batch
         [ sourcesCmd
@@ -435,7 +428,6 @@ init () =
         , texturesCmd
         , costumesCmd
         , yacksCmd
-        , soundTableCmd
         ]
     )
 
@@ -491,7 +483,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , showDebugOverlay = False
     , optionsOpen = False
     , world = world
-    , soundAssets = { table = Assets.NotAsked, files = Dict.empty }
+    , soundAssets = Dict.empty
 
     -- Every scene/costume, not just the starting one, is already `Loaded`
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
@@ -532,7 +524,6 @@ type Msg
     | TextureReceived String (Result Texture.Error Texture.Texture)
     | CostumeReceived String (Result Http.Error Costume)
     | YackReceived String (Result Http.Error String)
-    | SoundTableReceived (Result Http.Error SoundTable)
     | SoundReceived String (Result Audio.LoadError Audio.Source)
     | ReadyToPlay Posix
     | DebugOverlayToggled
@@ -661,8 +652,8 @@ withConsoleLogs ( model, cmd ) =
 every MP3 the model wants and hasn't asked for yet is marked `Loading`
 and fetched (`Audio.loadAudio`, through `elm-audio`'s JS). Wanted are:
 
-  - while loading, the small sounds (`Sound.smallFiles`), once the table
-    is in; the boot waits for them (`soundsSettled`);
+  - while loading, the short sounds (`Sound.preloaded`); the boot waits
+    for them (`soundsSettled`);
   - while playing, the files of the sounds playing: a big one loads the
     first time it's played, and joins in where it would be by then.
 
@@ -672,16 +663,8 @@ withSoundLoads ( model, cmd ) =
     case model of
         Loading loading ->
             let
-                wanted =
-                    case loading.soundAssets.table of
-                        Assets.Loaded table ->
-                            Sound.smallFiles table
-
-                        _ ->
-                            []
-
                 ( sounds, audioCmd ) =
-                    requestSounds wanted loading.soundAssets
+                    requestSounds (Sound.preloaded soundLengths) loading.soundAssets
             in
             ( Loading { loading | soundAssets = sounds }, cmd, audioCmd )
 
@@ -701,18 +684,17 @@ requestSounds wanted sounds =
     let
         new =
             wanted
-                |> List.filter (\file -> not (Dict.member file sounds.files))
+                |> List.filter (\file -> not (Dict.member file sounds))
                 |> List.unique
     in
-    ( { sounds | files = List.foldl (\file -> Dict.insert file Assets.Loading) sounds.files new }
+    ( List.foldl (\file -> Dict.insert file Assets.Loading) sounds new
     , new
         |> List.map (\file -> Audio.loadAudio (SoundReceived file) (soundUrl file))
         |> Audio.cmdBatch
     )
 
 
-{-| A table file's URL: the converter writes the MP3s next to the table,
-in `Sounds/`.
+{-| A sound's URL: its MP3, under the game's `Sounds/`.
 -}
 soundUrl : String -> String
 soundUrl file =
@@ -831,13 +813,13 @@ that in the future (`Sound.audioOffsetMs`), so it plays whole. Its handle
 comes from the scripts' own counter (`Sound.nextHandle`).
 -}
 playInterfaceSound : String -> PlayingModel -> PlayingModel
-playInterfaceSound event model =
+playInterfaceSound sound model =
     let
         ( handle, sounds ) =
             Sound.nextHandle (game model).sounds
     in
     playSound (game model).lastFrameTime
-        { handle = handle, event = event, group = Sound.Effects, loop = False, fadeIn = 0, global = False, attachedTo = Nothing }
+        { handle = handle, sound = sound, group = Sound.Effects, loop = False, fadeIn = 0, global = False, attachedTo = Nothing }
         (updateGame (\g -> { g | sounds = sounds }) model)
 
 
@@ -1168,14 +1150,6 @@ loadingUpdate msg loading =
 
         -- Sounds never fail the boot: a failure is logged and stays
         -- silent (`SoundAssets`).
-        SoundTableReceived result ->
-            let
-                ( sounds, warning ) =
-                    receiveSoundTable result loading.soundAssets
-            in
-            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, soundAssets = sounds }
-                |> withWarning warning
-
         SoundReceived file result ->
             let
                 ( sounds, warning ) =
@@ -1223,37 +1197,20 @@ firstFailure loading =
         |> List.head
 
 
-{-| Records the sound table's arrival, and a warning for the console if
-it failed.
--}
-receiveSoundTable : Result Http.Error SoundTable -> SoundAssets -> ( SoundAssets, Maybe String )
-receiveSoundTable result sounds =
-    case result of
-        Ok table ->
-            ( { sounds | table = Assets.Loaded table }, Nothing )
-
-        Err _ ->
-            let
-                message =
-                    "Couldn't load the sound table: the game plays without sound"
-            in
-            ( { sounds | table = Assets.Failed message }, Just message )
-
-
 {-| Records an MP3's arrival, and a warning for the console if it failed.
 -}
 receiveSound : String -> Result Audio.LoadError Audio.Source -> SoundAssets -> ( SoundAssets, Maybe String )
 receiveSound file result sounds =
     case result of
         Ok source ->
-            ( { sounds | files = Dict.insert file (Assets.Loaded source) sounds.files }, Nothing )
+            ( Dict.insert file (Assets.Loaded source) sounds, Nothing )
 
         Err error ->
             let
                 message =
                     "Couldn't load sound " ++ file ++ " (" ++ audioLoadErrorToString error ++ "): it stays silent"
             in
-            ( { sounds | files = Dict.insert file (Assets.Failed message) sounds.files }, Just message )
+            ( Dict.insert file (Assets.Failed message) sounds, Just message )
 
 
 audioLoadErrorToString : Audio.LoadError -> String
@@ -1285,36 +1242,25 @@ withWarning warning ( model, cmd ) =
             ( model, cmd )
 
 
-{-| Whether the boot can stop waiting for sounds: every small one
-(`Sound.smallFiles`) has loaded or failed. No table, or a failed one,
-means no sounds to wait for. The big ones load on first play.
+{-| Whether the boot can stop waiting for sounds: every short one
+(`Sound.preloaded`) has loaded or failed. The longer ones load on first
+play.
 -}
 soundsSettled : SoundAssets -> Bool
 soundsSettled sounds =
-    case sounds.table of
-        Assets.Loaded table ->
-            Sound.smallFiles table
-                |> List.all
-                    (\file ->
-                        case Dict.get file sounds.files of
-                            Just (Assets.Loaded _) ->
-                                True
+    Sound.preloaded soundLengths
+        |> List.all
+            (\file ->
+                case Dict.get file sounds of
+                    Just (Assets.Loaded _) ->
+                        True
 
-                            Just (Assets.Failed _) ->
-                                True
+                    Just (Assets.Failed _) ->
+                        True
 
-                            _ ->
-                                False
-                    )
-
-        Assets.Loading ->
-            False
-
-        Assets.NotAsked ->
-            True
-
-        Assets.Failed _ ->
-            True
+                    _ ->
+                        False
+            )
 
 
 {-| Checked after every `*Received` message -- only actually starts the
@@ -1408,14 +1354,8 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                         (\g ->
                                             { g
                                                 | actors = allObjectActors
-                                                , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
-                                                , soundTable =
-                                                    case loading.soundAssets.table of
-                                                        Assets.Loaded table ->
-                                                            Just table
-
-                                                        _ ->
-                                                            Nothing
+                                                , sounds = Sound.init
+                                                , soundLengths = soundLengths
                                                 , lastFrameTime = time
                                             }
                                         )
@@ -2042,22 +1982,16 @@ tickZak dt model =
 
 
 {-| Starts an interface sound (`playInterfaceSound`). One that can't start
-(an unknown event) is logged; without a table, the game plays silently,
-already warned about.
+(a sound the game doesn't have) is logged.
 -}
 playSound : Posix -> Sound.Request -> PlayingModel -> PlayingModel
 playSound now request model =
-    case (game model).soundTable of
-        Just table ->
-            case Sound.play table request now (game model).sounds of
-                Ok sounds ->
-                    updateGame (\g -> { g | sounds = sounds }) model
+    case Sound.play (game model).soundLengths request now (game model).sounds of
+        Ok sounds ->
+            updateGame (\g -> { g | sounds = sounds }) model
 
-                Err message ->
-                    logMessage LogWarning message model
-
-        Nothing ->
-            model
+        Err message ->
+            logMessage LogWarning message model
 
 
 toScenePoint point scaling camera =
@@ -2103,16 +2037,11 @@ loadingBar loaded total =
 
 
 {-| Every file the loading screen waits for: `Manifest`'s, plus the
-small sounds once the table says which they are.
+short sounds.
 -}
 loadingTotal : LoadingModel -> Int
-loadingTotal loading =
-    case loading.soundAssets.table of
-        Assets.Loaded table ->
-            Manifest.totalFiles + List.length (Sound.smallFiles table)
-
-        _ ->
-            Manifest.totalFiles
+loadingTotal _ =
+    Manifest.totalFiles + List.length (Sound.preloaded soundLengths)
 
 
 playingView : PlayingModel -> Html Msg
@@ -2524,7 +2453,7 @@ audio model =
             Sound.toAudio
                 { source =
                     \file ->
-                        case Dict.get file playing.soundAssets.files of
+                        case Dict.get file playing.soundAssets of
                             Just (Assets.Loaded source) ->
                                 Just source
 

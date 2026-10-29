@@ -45,10 +45,15 @@ let define_all_actors = function():
         footstep_sound = Sounds.footstep_normal,
 
         # Each of these triggers is named after its sound, which isn't
-        # positional (`playSound`).
+        # positional (`playSound`): one sound, or a list of variants to
+        # pick from (the dances).
         trigger_sound = function(self, name):
             if Array.contains(["low_boom", "liquid_spill", "kick_can", "dance_swish", "dance_cabbage_step1", "dance_cabbage_step2", "dance_cabbage_arms", "dance_egyptian"], name):
-                Sound.play(Table.get_default(Sounds, name, nil))
+                let sound = Table.get_default(Sounds, name, nil)
+                if is_array(sound):
+                    sound = Random.pick(sound)
+                end
+                Sound.play(sound)
             end
             return nil
         end
@@ -320,7 +325,7 @@ let define_all_actors = function():
         # Putting mail in a sorting slot (`PostOffice.zak`).
         trigger_sound = function(self, name):
             if name == "package":
-                Sound.play_at(Sounds.mail_package, self)
+                Sound.play_at(Random.pick(Sounds.mail_package), self)
             end
             return nil
         end

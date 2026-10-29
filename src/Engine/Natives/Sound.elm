@@ -1,15 +1,16 @@
 module Engine.Natives.Sound exposing (natives)
 
 {-| The `Sound` namespace, as TWP's `soundlib.cpp`: playing, stopping and
-asking about sounds, on what the game plays (`Game.sounds`), from its
-table (`Game.soundTable`). See `design/Sounds.md`.
+asking about sounds, on what the game plays (`Game.sounds`), from the
+sounds it has (`Game.soundLengths`). See `design/Sounds.md`.
 
-A sound starts at the frame's time (`Game.lastFrameTime`). Without a
-table, nothing plays and nothing is warned about: the game already said
-it has none when it loaded.
+A sound is the path of its MP3 under the game's `Sounds/`
+(`"objects/doors/door_open.mp3"`). It starts at the frame's time
+(`Game.lastFrameTime`).
 
 -}
 
+import Dict
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
 import Engine.Sound as Sound
@@ -35,27 +36,22 @@ natives =
     ]
 
 
-{-| `Sound.define(path)` (DeloresDev's `defineSound`): the path itself,
-after a warning if the table doesn't have it. Only a warning, like
+{-| `Sound.define(path)` (TWP's `defineSound`): the path itself, after a
+warning if the game has no such sound. Only a warning, like
 `_check_verbs`: a mistyped sound is silent, it doesn't stop the boot.
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =
     case args of
         [ String path ] ->
-            case (Zak.game world).soundTable of
-                Just table ->
-                    if Sound.event path table == Nothing then
-                        Ok ( String path, Zak.log LogWarning ("Unknown sound event: " ++ path) world )
+            if Dict.member path (Zak.game world).soundLengths then
+                Ok ( String path, world )
 
-                    else
-                        Ok ( String path, world )
-
-                Nothing ->
-                    Ok ( String path, world )
+            else
+                Ok ( String path, Zak.log LogWarning ("Unknown sound: " ++ path) world )
 
         [ other ] ->
-            Err (TypeError { expected = "a sound event path", got = other })
+            Err (TypeError { expected = "a sound's path", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -98,7 +94,7 @@ playAs way args world =
                             |> Result.map
                                 (\fadeIn ->
                                     start
-                                        { event = path
+                                        { sound = path
                                         , group = way.group
                                         , loop = way.loop
                                         , fadeIn = fadeIn
@@ -174,12 +170,11 @@ boolCount bool =
         0
 
 
-{-| Starts `how.event` under the next handle, and gives the handle back. One
-that can't start (an unknown event, no table) is logged, unless there's
-no table, and its handle isn't playing, so a script waiting on it doesn't
-wait forever.
+{-| Starts `how.sound` under the next handle, and gives the handle back.
+One that can't start (a sound the game doesn't have) is logged, and its
+handle isn't playing, so a script waiting on it doesn't wait forever.
 -}
-start : { event : String, group : Sound.Group, loop : Bool, fadeIn : Float, global : Bool, attachedTo : Maybe Int } -> World Game -> ( Value, World Game )
+start : { sound : String, group : Sound.Group, loop : Bool, fadeIn : Float, global : Bool, attachedTo : Maybe Int } -> World Game -> ( Value, World Game )
 start how world =
     let
         game =
@@ -190,7 +185,7 @@ start how world =
 
         request =
             { handle = handle
-            , event = how.event
+            , sound = how.sound
             , group = how.group
             , loop = how.loop
             , fadeIn = how.fadeIn
@@ -202,17 +197,12 @@ start how world =
             Zak.updateGame (\g -> { g | sounds = sounds }) world
     in
     ( Number (toFloat handle)
-    , case game.soundTable of
-        Just table ->
-            case Sound.play table request game.lastFrameTime counted of
-                Ok sounds ->
-                    withSounds sounds
+    , case Sound.play game.soundLengths request game.lastFrameTime counted of
+        Ok sounds ->
+            withSounds sounds
 
-                Err message ->
-                    withSounds counted |> Zak.log LogWarning message
-
-        Nothing ->
-            withSounds counted
+        Err message ->
+            withSounds counted |> Zak.log LogWarning message
     )
 
 

@@ -378,7 +378,7 @@ let defineBathroom = function():
                 let faucet = self
                 Thread.with_input_off(function():
                     for i in [1, 2, 3, 4, 5]:
-                        Sound.play(Sounds.drop_coin)
+                        Sound.play(Random.pick(Sounds.drop_coin))
                         actor_quick_reach(Delores, REACH_MED)
                         Thread.wait_for(Random.number(0.2, 0.4))
                     end

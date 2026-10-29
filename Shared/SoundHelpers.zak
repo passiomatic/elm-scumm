@@ -21,20 +21,20 @@ let _playing_pool = nil
 let _ambient_sid = nil
 let _ambient_sound = nil
 
-# Real `startMusicPool(pool)`: plays the pool's music, unless it's
-# already playing.
+# Real `startMusicPool(pool)`: plays one of the pool's tracks, unless the
+# pool is already playing.
 let start_music_pool = function(pool):
     if pool == _playing_pool:
         return nil
     end
     _music_sid = Sound.stop(_music_sid)
     _playing_pool = pool
-    let music = Table.get_default(MUSIC_POOLS, pool, nil)
-    if music == nil:
+    let tracks = Table.get_default(MUSIC_POOLS, pool, nil)
+    if tracks == nil:
         Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
         return nil
     end
-    _music_sid = Sound.loop_music(music)
+    _music_sid = Sound.loop_music(Random.pick(tracks))
     return nil
 end
 

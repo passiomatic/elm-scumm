@@ -122,7 +122,7 @@ let defineQuickiePal = function():
                     Thread.wait_for(Random.number(0.05, 0.2))
                     Actor.set_state(light, ON)
                     Scene.set_ambient_light(QuickiePal, "#97b3a5")
-                    Sound.play(Sounds.flicker_fluorescent_quick)
+                    Sound.play(Random.pick(Sounds.flicker_fluorescent_quick))
                     Thread.wait_for(Random.number(0.1, 1))
                     Actor.set_state(light, OFF)
                     Scene.set_ambient_light(QuickiePal, "#cbfae3")

@@ -52,7 +52,7 @@ let defineTitleCards = function():
             Actor.set_state(TitleCards.line, "show")
             Actor.set_state(TitleCards.text, "show")
             Scene.transition("fade_in", 0)
-            Sound.play(Sounds.title_stab)
+            Sound.play(Random.pick(Sounds.title_stab))
             Sound.stop(hum)
             Thread.wait_for(5)
             Scene.transition("fade_out", 2)

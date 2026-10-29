@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundLengths, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
 
 {-| Hand-synced mirrors of the Zak helpers every game shares -- `Shared/Helpers.zak`,
 `SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
@@ -75,21 +75,11 @@ scenes list =
             Zipper.singleton Scene.void
 
 
-{-| A sound table with these events, each a one-shot second of sound
-in one file named after the event's path, so what plays reads as the
-events themselves (`Engine.Sound.files`).
+{-| These sounds, a second each.
 -}
-soundTable : List String -> Sound.SoundTable
-soundTable paths =
-    let
-        event path =
-            ( path
-            , { path = path
-              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1 } ]
-              }
-            )
-    in
-    { sampleRate = 44100, events = Dict.fromList (List.map event paths) }
+soundLengths : List String -> Sound.Lengths
+soundLengths files =
+    Dict.fromList (List.map (\file -> ( file, 1 )) files)
 
 
 {-| `world` with the player in the scene with this id, as if it had just
@@ -264,22 +254,22 @@ soundsSource : String
 soundsSource =
     """
     const Sounds = {
-        town_music = "event:/music/town",
-        vista_music = "event:/music/vista",
-        cityhall_music = "event:/music/cityhall",
-        quickiepal_music = "event:/music/quickie_pal",
-        bathroom_music = "event:/music/bathroom",
-        door_open = "event:/objects/doors/door_open",
-        door_close = "event:/objects/doors/door_close",
-        pickup = "event:/objects/misc/pickup"
+        town_music = "music/town.mp3",
+        vista_music = "music/vista.mp3",
+        cityhall_music = "music/cityhall.mp3",
+        quickiepal_music = "music/quickie_pal.mp3",
+        bathroom_music = "music/bathroom.mp3",
+        door_open = "objects/doors/door_open.mp3",
+        door_close = "objects/doors/door_close.mp3",
+        pickup = "objects/misc/pickup.mp3"
     }
 
     const MUSIC_POOLS = {
-        town = Sounds.town_music,
-        quickiepal = Sounds.quickiepal_music,
-        bathroom = Sounds.bathroom_music,
-        cityhall = Sounds.cityhall_music,
-        vista = Sounds.vista_music
+        town = [Sounds.town_music],
+        quickiepal = [Sounds.quickiepal_music],
+        bathroom = [Sounds.bathroom_music],
+        cityhall = [Sounds.cityhall_music],
+        vista = [Sounds.vista_music]
     }
     """
 
@@ -298,12 +288,12 @@ soundHelpersSource =
         end
         _music_sid = Sound.stop(_music_sid)
         _playing_pool = pool
-        let music = Table.get_default(MUSIC_POOLS, pool, nil)
-        if music == nil:
+        let tracks = Table.get_default(MUSIC_POOLS, pool, nil)
+        if tracks == nil:
             Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
             return nil
         end
-        _music_sid = Sound.loop_music(music)
+        _music_sid = Sound.loop_music(Random.pick(tracks))
         return nil
     end
 
@@ -633,7 +623,7 @@ systemHelpersSource =
         if name == "step":
             let sound = Table.get_default(actor, "footstep_sound", nil)
             if sound != nil:
-                Sound.play_at(sound, actor)
+                Sound.play_at(Random.pick(sound), actor)
             end
         else:
             let handler = Table.get_default(actor, "trigger_sound", nil)

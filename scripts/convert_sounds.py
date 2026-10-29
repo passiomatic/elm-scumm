@@ -1,17 +1,18 @@
 """Bakes DeloresDev's FMOD Studio project (`Source/FMODSound/`: the
-`Metadata/` XML plus the raw `Assets/`) into MP3s and an event table the
-engine can play without FMOD. See design/Sounds.md ("All audio is
-converted to MP3", "Roadmap > Phase 1").
+`Metadata/` XML plus the raw `Assets/`) into MP3s the engine can play
+without FMOD, and `Sounds.json`, each MP3's length in seconds, which
+`scripts/manifest.py` hands to the engine. See design/Sounds.md ("All
+audio is converted to MP3", "Simplifying toward TWP").
 
 An FMOD event is a small multitrack timeline: clips at start times, with
 trims, fades and volumes, random containers ("multis"), a scatterer,
 loop regions and markers that jump the playhead, some of them at random.
-All of that is rendered here, at build time, so the engine only ever
-sees, per event, one or more variants, picked at random per play, each a
-finished MP3 with its channel count and exact length (which give the
-engine its decoded size). Whether it loops, its group and whether it
-follows distance are up to the script that plays it, as in TWP: a loop
-plays its whole file.
+All of that is rendered here, at build time, into one or more finished
+MP3s per event: its variants, `foot_steps/normal-1.mp3`, `-2`…, which a
+script picks from at random, as TWP's `randomfrom`. An event with one
+variant is one file, `objects/doors/door_open.mp3`. Whether a sound
+loops, its group and whether it follows distance are up to the script
+that plays it, as in TWP: a loop plays its whole file.
 
 The event's gain (its master fader) is in the samples. Where that would
 go past PEAK, the event is scaled down to PEAK instead, a little quieter
@@ -56,7 +57,6 @@ import random
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
-from collections import OrderedDict
 
 import numpy as np
 
@@ -514,8 +514,7 @@ def convert(fmod_dir, out_dir):
     project = Project(fmod_dir / "Metadata")
     sources = Sources()
     assets = fmod_dir / "Assets"
-    written = set()
-    entries = []
+    durations = {}
 
     for ids in project.event_files:
         if not any(project.get(i).get("class") == "Event" for i in ids):
@@ -531,41 +530,19 @@ def convert(fmod_dir, out_dir):
         if peak > PEAK:
             print(f"{event.path}: {20.0 * np.log10(PEAK / peak):.2f} dB under FMOD's level")
 
-        out_variants = []
         for index, audio in enumerate(variants):
             name = file_name(event.path, index, len(variants))
             encode_mp3(audio * scale, out_dir / name)
-            written.add(name)
-            out_variants.append(
-                OrderedDict(
-                    [
-                        ("file", name),
-                        ("channels", audio.shape[1]),
-                        ("samples", len(audio)),
-                        ("duration", seconds(len(audio) / RATE)),
-                    ]
-                )
-            )
-
-        entries.append(
-            OrderedDict(
-                [
-                    ("path", event.path),
-                    ("variants", out_variants),
-                ]
-            )
-        )
+            durations[name] = seconds(len(audio) / RATE)
         print(f"{event.path}: {len(variants)} variant(s)")
 
     # Drop MP3s left over from an earlier run.
     for path in out_dir.rglob("*.mp3"):
-        if path.relative_to(out_dir).as_posix() not in written:
+        if path.relative_to(out_dir).as_posix() not in durations:
             path.unlink()
 
-    entries.sort(key=lambda e: e["path"])
-    table = OrderedDict([("sampleRate", RATE), ("events", entries)])
-    (out_dir / "Sounds.json").write_text(json.dumps(table, indent=2) + "\n")
-    print(f"wrote {len(entries)} events, {len(written)} files to {out_dir}")
+    (out_dir / "Sounds.json").write_text(json.dumps(dict(sorted(durations.items())), indent=2) + "\n")
+    print(f"wrote {len(durations)} files to {out_dir}")
 
 
 def main():

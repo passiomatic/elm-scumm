@@ -75,7 +75,7 @@ let heard_about = function(subject, force = false):
     if force or not subject in heard_about_subjects:
         heard_about_count = heard_about_count + 1
         Scene.flash("#ffffff80", 0.5)
-        Sound.play_music(Sounds.learn_clue)
+        Sound.play_music(Random.pick(Sounds.learn_clue))
     end
     if not subject in heard_about_subjects:
         Array.push(heard_about_subjects, subject)

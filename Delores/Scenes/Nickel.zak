@@ -131,7 +131,7 @@ let defineNickel = function():
         start_typing = function(self):
             let speed = 3.0
             let paper = self.typewriterPaper
-            self._typing_sound = Sound.loop(Sounds.typing)
+            self._typing_sound = Sound.loop(Random.pick(Sounds.typing))
             Actor.play_animation(Natalie, "typing", true)
             Natalie.typing = true
             if self._typing_thread != nil:
@@ -187,7 +187,7 @@ let defineNickel = function():
             let bad_count = 0
             for photo in get_inventory(actor):
                 if "is_photo" in photo:
-                    Sound.play(Sounds.flip_photo)
+                    Sound.play(Random.pick(Sounds.flip_photo))
                     Thread.wait_for(0.25)
                     if Note.is_active_story(photo.photo_for_story):
                         good_count = good_count + 1

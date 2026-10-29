@@ -257,7 +257,6 @@ let start_opening = function():
 end
 
 let main = function():
-    print("Boot.zak: main() running...")
     define_all_actors()
     Actor.select(Delores)
     # Real `Boot.dinky:132`, right after selecting Delores.

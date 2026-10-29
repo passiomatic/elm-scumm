@@ -2,24 +2,19 @@
 #
 #  Diner: Sandy's counter and Dave's kitchen, reached from MainStreet's
 #  `dinerDoor`. Ported from DeloresDev's `Scripts/Rooms/Diner.dinky`;
-#  every line is the real game's own text, except where noted below.
+#  every line is the real game's own text.
 #
 #  Ported: Sandy's greeting on the first visit (`enter`), Dave cooking
 #  (`dave_cooking`), the grill's flame and, with the Alleyway gas valve
 #  cranked, the wild fireballs and Dave shouting (`animate_fireball`,
 #  `crazy_fireballs`), the grill's and the hot dog machine's sounds, the
-#  four hot dogs, the menu, the fireballs, the door, and the radio's
-#  look-at and dance (`delores_dance`, which the SheriffsOffice radio
-#  starts too).
+#  four hot dogs, the menu, the fireballs, the door, and the radio: KSCUM
+#  while it's on (`play_radio`), and the dance (`delores_dance`, which the
+#  SheriffsOffice radio starts too).
 #
 #  Not ported, and why:
-#    - the radio's `on_off_verbs` and `playRadio`: it turns on and off
-#      through a `verb_use` of our own, with lines of our own, and plays
-#      no KSCUM, as the SheriffsOffice radio does (`play_radio`).
 #    - the radio's `empty` verb: pouring the glass on it shocks Delores
 #      through the screwdriver's `jab_with`, which isn't ported yet.
-#    - the door's `verb_use_text` ("Leave"); its look-at line is our own,
-#      the real door has none.
 #    - the stars' offset and `twinkleStar`, as in the other scenes.
 #
 #  `hotDogMachine`, the fireballs and the stars are bare `{}` in the real
@@ -67,6 +62,7 @@ let Diner = define_scene("Diner", {
         return nil
     end,
     exit = function(self):
+        leave_radio(self.radio)
         return nil
     end,
 
@@ -286,19 +282,18 @@ let Diner = define_scene("Diner", {
         name = "door",
         photo_name = "the Diner door",
         is_door = true,
+        verb_use_text = "Leave",
         verb_use_desc = "Leave the Diner",
-        to_door = function(): return MainStreet.dinerDoor end,
-        verb_look_at = function(self):
-            Actor.say_line(Delores, "It's the door to Main Street.")
-            return nil
-        end
+        to_door = function(): return MainStreet.dinerDoor end
     }),
 
+    # Real `on_off_verbs`: the generic turn on/off verbs, and the default
+    # verb following the state (in `state_change`).
     radio = define_object("radio", {
         name = "radio",
         article = "a",
         initial_state = OFF,
-        default_verb = "verb_use",
+        default_verb = "verb_turn_on",
         verb_look_at = function(self):
             if Actor.state(self) == ON:
                 Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
@@ -307,14 +302,16 @@ let Diner = define_scene("Diner", {
             end
             return nil
         end,
-        verb_use = function(self):
-            if Actor.state(self) == ON:
-                Actor.set_state(self, OFF)
-                Actor.say_line(Delores, "You turn the radio off.")
-            else:
-                Actor.set_state(self, ON)
-                Actor.say_line(Delores, "You turn the radio on.")
-            end
+        can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
+        verb_turn_on = function(self):
+            Actor.set_state(self, ON)
+            self.state_change(self)
+            return nil
+        end,
+        can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
+        verb_turn_off = function(self):
+            Actor.set_state(self, OFF)
+            self.state_change(self)
             return nil
         end,
 
@@ -327,6 +324,18 @@ let Diner = define_scene("Diner", {
         # Real `VERB(dance) { startthread(deloresDance) }`.
         verb_dance = function(self):
             Diner.delores_dance()
+            return nil
+        end,
+
+        # Real `stateChange`, called by the verbs above: KSCUM instead of
+        # the music while it's on (`play_radio`).
+        state_change = function(self):
+            if Actor.state(self) == ON:
+                self.default_verb = "verb_turn_off"
+            else:
+                self.default_verb = "verb_turn_on"
+            end
+            play_radio(self)
             return nil
         end
     }),

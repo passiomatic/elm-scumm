@@ -12,9 +12,11 @@
 #    - the exit button and the back key (`createExitButton`, `keyDown`),
 #      so nothing leads back to Delores's scene, and the assignment's
 #      `verb_read` doesn't show it yet;
-#    - `closeup = YES`, which hides the inventory;
-#    - the check mark's sprite (`text_checkmark_big`, `fontAddImage` in
-#      `Boot.dinky`): the browser draws `✓` from a fallback font.
+#    - `closeup = YES`, which hides the inventory.
+#
+#  Won't do: the check mark's sprite (`text_checkmark_big`, `fontAddImage`
+#  in `Boot.dinky`). The browser draws `✓` from a fallback font
+#  (`design/Unimplemented.md`).
 #
 # ----------------------------------------------------------------------------
 

@@ -1966,7 +1966,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
             , on "click" (Decode.map2 ClickedScene (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float))
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
-                ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
+                ++ List.map (viewObject imageUrl sheet) scene.objects
                 ++ ambientLightOverlay
                 ++ walkboxesOverlay
                 ++ lightsOverlay
@@ -2224,16 +2224,12 @@ viewTiles imageUrl sheet names =
 {-| One object, if it has anything to show -- see this module's own doc
 for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
-_center_ rather than its top-left. Outlined in cyan when it's the
-currently-selected one -- selection itself is resolved elsewhere (see
-`smallestObjectAt`'s own doc for why this div has no `onClick` of its
-own). `outline` rather than `border` deliberately: it doesn't add to
-the box's own size/position the way a border would, so the selection
-highlight can't ever nudge this object's real, already-verified
-geometry.
+_center_ rather than its top-left. Selection itself is resolved elsewhere
+(see `smallestObjectAt`'s own doc for why this div has no `onClick` of its
+own).
 -}
-viewObject : Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
-viewObject selectedObjectName imageUrl sheet object =
+viewObject : String -> SpriteSheet -> ObjectEntry -> Html Msg
+viewObject imageUrl sheet object =
     case renderableFrame sheet object of
         Nothing ->
             text ""
@@ -2246,15 +2242,7 @@ viewObject selectedObjectName imageUrl sheet object =
                 , style "z-index" (objectZIndexFor zOrder)
                 ]
                 [ viewFrame
-                    [ style "cursor" "pointer"
-                    , style "outline"
-                        (if selectedObjectName == Just object.name then
-                            "2px solid cyan"
-
-                         else
-                            "none"
-                        )
-                    ]
+                    [ style "cursor" "pointer" ]
                     imageUrl
                     geometry
                 ]
@@ -2618,17 +2606,8 @@ hitRectContains rect x y =
 rather than shared, since the two tools' view code has no other reason
 to depend on each other.
 
-`extraAttrs` lets `viewObject` attach `onClick`/`cursor`/`outline`
-directly to _this_ div rather than the canvas-anchor wrapper around it
--- that wrapper only ever gets a real on-screen size from its own
-`width`/`height` styles, and (confirmed live, the hard way) a
-`position: absolute` child never contributes to its parent's size, so
-attaching click/outline to the wrapper instead produced a real bug: the
-click still worked (events bubble regardless of the target's box size),
-but the outline traced an invisible 0x0 box instead of the visible
-sprite. This div (unlike that wrapper) already has its own real
-`width`/`height`, so anything attached here traces the actual, visible
-frame correctly.
+`extraAttrs` lets `viewObject` attach its `cursor` directly to _this_ div
+rather than the canvas-anchor wrapper around it.
 
 -}
 viewFrame : List (Html.Attribute msg) -> String -> FrameGeometry -> Html msg

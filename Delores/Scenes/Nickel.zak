@@ -13,9 +13,9 @@
 #  and the ambience.
 #
 #  Not ported, and why:
-#    - the newspaper close-up (`Newspaper.genericNewspaper`): the close-up
-#      scenes aren't ported. Reading a headline has Delores say the
-#      article instead, as AStreet's notes do.
+#    - showing the newspaper close-up (`Newspaper.show_article`) on
+#      reading a headline: the close-up has no way back yet. Reading one
+#      has Delores say the article instead, as AStreet's notes do.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #    - Natalie's opening and turn-in, in her yack
 #      (`Yacks/Natalie.yack`). Its "see work" and film run
@@ -84,7 +84,8 @@ let defineNickel = function():
                 if headline == 15:
                     Nickel.seen_story = 1
                 end
-                # Newspaper.genericNewspaper(...) -- not ported: the close-ups aren't ported
+                # Real `Newspaper.genericNewspaper(strupper(this.note[1]))`:
+                # `Newspaper.show_article`, once the close-up has a way back.
                 Actor.say_line(Actor.current(), self.note[1])
                 return nil
             end

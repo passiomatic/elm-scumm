@@ -117,6 +117,7 @@ include("Scenes/Bank.zak")
 include("Scenes/BookStore.zak")
 include("Scenes/TitleCards.zak")
 include("Scenes/Assignment.zak")
+include("Scenes/Newspaper.zak")
 
 # Required (see this file's own header) -- `Engine.Boot.run`
 # calls this once every `include(...)` above has finished, matching real
@@ -154,7 +155,8 @@ include("Scenes/Assignment.zak")
 #
 # Ported: "Photograph Ransome Poster", "Rotate Valve", "Bathroom Power
 # On", "Nickel w/Camera" and "Lenore in bank". Ours: "Read Note" shows
-# the assignment sheet, with its first story photographed. "Opening" is what `nil`
+# the assignment sheet, with its first story photographed, and "Read
+# Newspaper" the Nickel's longest article, Franklin's ghost. "Opening" is what `nil`
 # does: with no start screen, the game starts with the opening. "Blow up
 # mansion" needs activating the strange device, a cutscene not ported yet.
 #
@@ -198,6 +200,8 @@ let start_debug_scenario = function(name):
         Diner.first_time = false
     else if name == "Read Note":
         Note.take_photo(Note.active_stories()[0])
+    else if name == "Read Newspaper":
+        return nil
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
@@ -282,6 +286,7 @@ let main = function():
     defineBookStore()
     defineTitleCards()
     defineAssignment()
+    defineNewspaper()
     if DEBUG_SCENARIO == nil:
         start_opening()
         return nil
@@ -299,6 +304,8 @@ let main = function():
     # After Delores is in her scene, which would replace it.
     if DEBUG_SCENARIO == "Read Note":
         Scene.show(Assignment)
+    else if DEBUG_SCENARIO == "Read Newspaper":
+        Newspaper.show_article(String.upper(Nickel.newspaper15.note[1]))
     end
     return nil
 end

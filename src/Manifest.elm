@@ -43,6 +43,7 @@ sources =
     , ( "Scenes/CoronersOffice.zak", "Delores/Scenes/CoronersOffice.zak" )
     , ( "Scenes/Diner.zak", "Delores/Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Delores/Scenes/MainStreet.zak" )
+    , ( "Scenes/Newspaper.zak", "Delores/Scenes/Newspaper.zak" )
     , ( "Scenes/Nickel.zak", "Delores/Scenes/Nickel.zak" )
     , ( "Scenes/PostOffice.zak", "Delores/Scenes/PostOffice.zak" )
     , ( "Scenes/QuickiePal.zak", "Delores/Scenes/QuickiePal.zak" )
@@ -76,6 +77,7 @@ scenes =
     , ( "CoronersOffice", "Delores/Scenes/CoronersOffice.json" )
     , ( "Diner", "Delores/Scenes/Diner.json" )
     , ( "MainStreet", "Delores/Scenes/MainStreet.json" )
+    , ( "Newspaper", "Delores/Scenes/Newspaper.json" )
     , ( "Nickel", "Delores/Scenes/Nickel.json" )
     , ( "PostOffice", "Delores/Scenes/PostOffice.json" )
     , ( "QuickiePal", "Delores/Scenes/QuickiePal.json" )
@@ -110,6 +112,7 @@ spriteSheetData =
     , ( "MainStreet", "Delores/SpriteSheets/MainStreet.json" )
     , ( "Morena", "Delores/SpriteSheets/Morena.json" )
     , ( "Natalie", "Delores/SpriteSheets/Natalie.json" )
+    , ( "Newspaper", "Delores/SpriteSheets/Newspaper.json" )
     , ( "Nickel", "Delores/SpriteSheets/Nickel.json" )
     , ( "Peter", "Delores/SpriteSheets/Peter.json" )
     , ( "PostOffice", "Delores/SpriteSheets/PostOffice.json" )
@@ -150,6 +153,7 @@ textures =
     , ( "MainStreet", "Delores/SpriteSheets/MainStreet.png" )
     , ( "Morena", "Delores/SpriteSheets/Morena.png" )
     , ( "Natalie", "Delores/SpriteSheets/Natalie.png" )
+    , ( "Newspaper", "Delores/SpriteSheets/Newspaper.png" )
     , ( "Nickel", "Delores/SpriteSheets/Nickel.png" )
     , ( "Peter", "Delores/SpriteSheets/Peter.png" )
     , ( "PostOffice", "Delores/SpriteSheets/PostOffice.png" )
@@ -410,4 +414,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    147
+    151

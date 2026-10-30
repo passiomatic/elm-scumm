@@ -7,7 +7,10 @@ Two separate problems hide in them:
 1. **Showing a scene Delores isn't in.** Every close-up needs it, and it's the smaller job.
 2. **Drawing text with a custom font over the scene.** Three of the six need it.
 
-**One constraint (decided 2026-10-30):** a close-up's text is an HTML overlay, as the say lines, hover text and verb menu already are. The browser does the fonts and the layout, so we write little code and need no new toolchain: no glyph atlas, no font rasterizing script. Everything else is drawn with the scene, the exit button included: it's art, not text, so it's an actor.
+**Two constraints (decided 2026-10-30):**
+
+- **A close-up's text is an HTML overlay,** as the say lines, hover text and verb menu already are. The browser does the fonts and the layout, so we write little code and need no new toolchain: no glyph atlas, no font rasterizing script. Everything else is drawn with the scene, the exit button included: it's art, not text, so it's an actor.
+- **A text's look comes from the script,** as DeloresDev's `createFont` and `createTextImage` flags do. Nobody writes CSS for a close-up: the engine's stylesheet has one generic rule, and Elm sets the rest inline.
 
 ## What each close-up does
 
@@ -99,60 +102,82 @@ This part is independent of text. TitleCards is ported.
 
 ## Problem 2: drawing the text
 
-### Requirements
+This is the hard part. The overlay makes the drawing cheap, but three things need care: an interface that lets a script say everything DeloresDev's text images say, a placement that lands the text where DeloresDev's lands, and a look close enough to DeloresDev's renderer.
 
-From the three uses above:
+### What DeloresDev's text images do
 
-- **Fonts:**
-  - Savior1 at 48 px. It's already a web font (`Misc/app.css`).
-  - SpecialElite at 16 px, scaled ×3. It's Apache 2.0, so its `.woff2` can go in `Misc/` from Google Fonts.
-- **Layout:**
-  - left- or center-aligned;
-  - wrapped at a width;
-  - explicit line breaks.
-- **Inline color:** the Note's green photographed stories.
-- **Glyphs from sprites:** ✓ and ●.
-- **Transforms:** position, color, scale (×3), rotation (−3.5°, −5°).
-- **Lifetime:** created on entry, gone on exit.
+From the three uses above, and DeloresDev's docs (`HelpDocsHtml/image_functions.html`):
 
-### How the overlay covers them
+- **Fonts** are made once at boot, from a file and a size in pixels (`createFont("Savior1.ttf", 48)`, `Boot.dinky:99-128`): Savior1 at 48 for the Note and the Book, SpecialElite at 16 for the Newspaper.
+- **`createTextImage(font, text, flags)`** lays the text out: an alignment (`ALIGN_LEFT`, `ALIGN_CENTER`, `ALIGN_RIGHT`, plus `ALIGN_TOP`) and a wrap width in the low bits (`ALIGN_LEFT|800`). The image is in screen pixels, 1280×720 with y up.
+- **Markup in the text:** `⏎` breaks the line, and `#{008000}…#{}` colors a run (the Note's photographed stories).
+- **Sprite glyphs:** `fontAddImage` draws a character with a sprite. The Note's font maps `✓` to `text_checkmark_big` and `●` to `text_rarrow`, but the Note's bullet is `•`, so only `✓` is used.
+- **Transforms:** `imageAt` places it; `imageColor`, `imageRotate` (−3.5° and −5°, counter-clockwise on screen, matching the paper's tilt in the art), `imageScale` (×3 for the Newspaper) and `imageFilter` (nearest-neighbor) do the rest.
+- **Lifetime:** made in the scene's `enter`, deleted in its `exit`.
 
-Most of the list is plain CSS, so it goes in `Misc/app.css`, not in natives:
+### The interface: text on a scene object
 
-- **Fonts, size, color, alignment, wrap width and rotation** are one CSS class per text style: `.closeup-text--note`, `--book`, `--newspaper`. DeloresDev's numbers go in as they are, since `createTextImage` works in screen pixels as the overlay does.
-- **Line breaks:** `white-space: pre-line`, so a line break in the text breaks the line. Zak has no `\n` escape, but a string can span lines.
-- **Inline color:** Elm turns DeloresDev's `#{008000}…#{}` markup into `<span>`s with an inline color. That's the only markup the Note uses.
-- **✓ and ●:** the browser draws a glyph Savior1 lacks from a fallback font. If that looks wrong, the two sprites can be cut out of DeloresDev's `GameSheet` as small images and drawn inline.
-- **Position:** the text's scene point mapped to the screen, as the say line's is (`Engine.Ui.Placement`).
-- **Fades:** `SceneFx` draws under the overlay, so the overlay takes `opacity: 1 − SceneFx.coverAmount`, and a `"fade_out"` takes the text with it.
-
-What we give up, against DeloresDev:
-
-- **Smooth text:** the browser draws the font's outline at its final size. SpecialElite ×3 comes out smooth instead of chunky, and the rotated pixel text gets antialiased.
-- **No sorting with the scene:** the text always sits over the art. Nothing in Note, Book or Newspaper draws over the text, so it doesn't show.
-
-### Natives: text on a scene object
-
-A scene object shows text over its art. Text needs one new native:
-
-- **`Actor.set_text(object, text, style)`** shows `text` at the object, styled by the CSS class for `style`; `Actor.set_text(object, nil)` takes it away. The engine keeps the text and style on the object, as typed Elm state.
-- **Position:** from the object. The Newspaper already has `textSpot`; for Note and Book we add marker objects to their data (one per page for the Book), since we're free to reshape data files.
-- **Lifetime:** the scene's. The text goes when the scene does, so there's no cleanup, and the Book's two pages need no parent image.
-- **The rest:** the existing `Actor` natives. A hidden object hides its text.
-
-The script side stays short. The Note's `enter`, for example, with a new `Note.sheet_text()` that builds the sheet from the stories (`Note.dinky:169-181`):
+A scene object shows text over its art. One native sets it, with the look in a table:
 
 ```
-Actor.set_text(self.note_text, Note.sheet_text(), "note")
+Actor.set_text(self.note_text, Note.sheet_text(), {
+    font = "Savior1.ttf",
+    size = 24,
+    color = "#000000",
+    width = 400,
+    rotation = -3.5
+})
 ```
 
-DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `deleteImage`) aren't ported: they'd need a native per transform and a delete on every exit, for what one CSS class and the scene's lifetime already do.
+- **The style table**, every field optional but `font` and `size`:
+  - `font`: a font file in the game's `Fonts/` folder, as `createFont` names it;
+  - `size`: the font size;
+  - `color`: the text's color, black by default;
+  - `align`: `"left"` (the default), `"center"` or `"right"`; it aligns the lines, and says which point of the block's top edge sits on the object;
+  - `width`: where lines wrap; no width, no wrapping;
+  - `rotation`: in degrees, about that same point, negative counter-clockwise as `imageRotate`.
+- **Units are the scene's pixels**, as the object's position is. The engine scales them by the scene's `pixelScale`. DeloresDev's screen numbers halve in our 640×360 close-ups: the Note's 48 px font becomes `size = 24`, its 800 px width `width = 400`. The Newspaper's wrap width is just `marginRight.x − marginLeft.x`, and its `size = 24` stands for DeloresDev's 16 px font scaled ×3.
+- **Shared styles are plain Zak values:** the Book's two pages share one `const` table. There's no style registry in the engine.
+- **The text is a string with DeloresDev's markup:** `⏎` and `#{rrggbb}…#{}`, so ported text needs no rewriting. A real line break in a multi-line Zak string works too.
+- **`Actor.set_text(object, nil)`** takes the text away. The rest is the existing `Actor` natives: a hidden object hides its text.
+- **Position:** the object's. The Newspaper already has `textSpot`; for the Note and the Book we add marker objects to their data at DeloresDev's points (one per page for the Book), since we're free to reshape data files.
+- **Lifetime:** the scene's. The text goes when the scene does, so there's no cleanup, and the Book's pages need no parent image.
+
+DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `deleteImage`) aren't ported: they'd need a native per transform and a delete on every exit, for what one style table and the scene's lifetime already do.
+
+### The engine side
+
+- **State:** `Actor.set_text` checks the table (an unknown field or a bad value is an error, as other natives' are), parses the markup once into lines of colored runs, and keeps the result on the object as typed Elm state.
+- **View:** a small `Engine.Ui.SceneText` module, next to `SayLine`, draws one element per visible object with text in the scene on screen:
+  - the object's position mapped to the screen, as the say line's is;
+  - the style as inline CSS: `font-size`, `width`, `color`, `text-align`, `rotate`, the `transform-origin` at the anchor point, a `<span>` per colored run;
+  - `opacity` from the object's alpha and `1 − SceneFx.coverAmount`, so a `"fade_out"` takes the text with it (`SceneFx` draws under the overlay).
+- **One generic CSS rule** in `Misc/app.css`, `.scene-text`: absolute, `white-space: pre-line`, no pointer events, no font smoothing. It's the engine's, written once.
+- **Fonts:** Elm renders a `<style>` with one `@font-face` per font file a text uses, served from the game's `Fonts/` folder. The makefile copies that folder as it copies the rest of the game. No conversion: browsers read `.ttf`.
+
+### What a mock-up shows
+
+A Chromium mock-up (2026-10-30, not in the repo) drew the three texts as the overlay would, inline-styled over DeloresDev's own art, with DeloresDev's own font files:
+
+- **The Note fits its paper,** with the block's top-left corner on DeloresDev's point and the tilt matching the art. So `imageAt` places a left-aligned text image by its top-left corner, as the interface above assumes.
+- **The Newspaper's headline** wraps into three centered lines below the masthead, with its top center on `textSpot`.
+- **The Book's first page runs off the bottom of the screen.** Savior1's normal line height at 48 px is 39 px; at 32 px a line, the page would just fit. So either DeloresDev spaces lines tighter than the browser, or it wraps differently. Comparing with the real game settles it; if it's the spacing, the style table gets a `line_height`.
+- **Pixel text stays sharp** with font smoothing off, rotation included. SpecialElite comes out smooth, as expected, instead of DeloresDev's chunky ×3.
+- **`✓` from the fallback font** looks thinner than the rest of the line, but readable.
+
+### What we give up
+
+- **Smooth SpecialElite:** the browser draws its outline at the final size.
+- **No sorting with the scene:** the text always sits over the art. Nothing in the Note, Book or Newspaper draws over their text, so it doesn't show.
+- **Font loading:** a font the browser hasn't loaded yet draws with a fallback for a moment. A text drawn the instant its scene appears could flash. Loading the game's fonts at boot avoids it.
 
 ## Proposal
 
 1. **Problem 1 first:** the `closeup` flag, the way back, and the exit button and back key. It's a small native set, independent of text. Showing a scene and the fades are done, for TitleCards.
-2. **Text:** `Actor.set_text` and its overlay, with the Note first. Its real close-up then replaces the read-aloud stand-in. Then the Book and the Newspaper, which only add a CSS class each, and SpecialElite.
-3. **The two losses go in `design/Unimplemented.md`,** under "Won't do": smooth SpecialElite, and no sorting with the scene.
+2. **Text:** `Actor.set_text`, the markup parser and `Engine.Ui.SceneText`, with the Note first. Its real close-up then replaces the read-aloud stand-in. Then the Book and the Newspaper, which only add marker objects and their `set_text` calls.
+   - Tests: the markup parser, the style table's checks, and a placement in a scale-2 scene.
+   - Checked live in Chromium against the mock-up.
+3. **The losses go in `design/Unimplemented.md`,** under "Won't do": smooth SpecialElite, and no sorting with the scene.
 4. **The Ending last:** it needs no text, but it needs cutscenes and the camera and tween natives listed above.
 
 ## Open questions
@@ -160,4 +185,5 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 - How to go back: a general `Scene.show(scene)` plus the actor's scene, or a dedicated `Scene.back()`?
 - The exit button: one actor, defined once and placed in each close-up as it's entered, or an object in each close-up's data?
 - The exit button's hover: DeloresDev colors it and wiggles it (`imageWiggle`), but our objects have no hover hook. Leave it out, or add one?
-- ✓ and ●: are the fallback font's glyphs good enough?
+- The Book's line spacing: does DeloresDev space Savior1's lines tighter than the browser? A screenshot of the real game's Book would settle it.
+- `✓`: is the fallback font's glyph good enough, or should it be the `text_checkmark_big` sprite, drawn inline?

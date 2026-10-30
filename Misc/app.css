@@ -289,10 +289,10 @@ main {
 /* The options dialog (`Engine.Ui.Options`), a modal: one row per slider,
    Done at the bottom right. */
 .options {
-    border: 0;
+    border: 3px solid white;
     border-radius: .5rem;
-    padding: 1.5rem;
-    background: var(--color-gray-dark);
+    padding: 3rem;
+    background: var(--color-blue-dark);
     color: white;
 }
 
@@ -305,7 +305,7 @@ main {
     grid-template-columns: 10rem 12rem 4rem;
     align-items: center;
     gap: 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: 2rem;
 }
 
 .options__slider output {
@@ -319,23 +319,19 @@ main {
 }
 
 .options .btn {
-    color: var(--color-gray-dark);
+    line-height: 1;
+    border: 0;
+    border-radius: .25rem;
+    cursor: pointer;
+    color: white;
+    background: var(--color-yellow-dark);
+    box-shadow: 4px 4px 0 var(--color-blue);
     padding: .5rem 1rem;
 }
 
-.btn {
-    background: var(--color-silver);   
-    border: 0;
-    padding: .5rem;
-    border-radius: .25rem;
-    color: inherit;
-    line-height: 1;
-    /* cursor: pointer; */
-}
-
-.btn:hover {
-    background: white
-}
+/* .options .btn:active {
+    box-shadow: 0 0 0 var(--color-blue);
+} */
 
 /* The line an actor is saying. Its box (`Engine.Ui.SayLine.placement`) runs
    from the top of the screen down to the middle of the actor's hotspot top

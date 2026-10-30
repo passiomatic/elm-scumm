@@ -1,13 +1,13 @@
 # Close-ups
 
-DeloresDev's close-ups are full-screen scenes the player looks at instead of playing in: the assignment sheet, a book, a newspaper headline, the title cards, the start screen and the ending. None is ported yet. This doc says what they need from the engine and weighs the options. Nothing here is decided.
+DeloresDev's close-ups are full-screen scenes the player looks at instead of playing in: the assignment sheet, a book, a newspaper headline, the title cards, the start screen and the ending. None is ported yet. This doc says what they need from the engine and proposes how to do it.
 
 Two separate problems hide in them:
 
 1. **Showing a scene Delores isn't in.** Every close-up needs it, and it's the smaller job.
-2. **Drawing text with a custom font into the scene.** Three of the six need it, and there's no clear design yet.
+2. **Drawing text with a custom font over the scene.** Three of the six need it.
 
-The scripting interface for text and the way it's drawn are separate choices too: the same interface can sit on either renderer, and the renderer can change later.
+**One constraint (decided 2026-10-30):** whatever a close-up draws besides its art, the text and the exit button, is an HTML overlay, as the say lines, hover text and verb menu already are. The browser does the fonts, the layout and the hit-testing, so we write little code and need no new toolchain: no glyph atlas, no font rasterizing script.
 
 ## What each close-up does
 
@@ -87,8 +87,9 @@ TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_t
 - **A native to show a scene without moving anyone**: done, `Scene.show(scene)`. Still to do: a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
 - **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
 - **The exit button and the back key.**
-  - The button could be an engine UI element, drawn like the inventory row, or a scene object in each close-up's data.
+  - The button is an HTML `<button>` over the scene, shown while a close-up is on screen. Like the verb menu's rows (`Engine.Ui.VerbMenu`), it keeps its press from the scene, and CSS does its hover color and wiggle.
   - The back key: Esc, and maybe a right-click.
+  - Both run the same Zak handler, which shows the actor's scene again.
 - **Full-screen fades** are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
 This part is independent of text. TitleCards is ported.
@@ -100,73 +101,59 @@ This part is independent of text. TitleCards is ported.
 From the three uses above:
 
 - **Fonts:**
-  - Savior1 at 48 px;
-  - SpecialElite at 16 px. It's Apache 2.0, so we can take it from Google Fonts.
-  - Savior1 is already a web font (`Misc/app.css`).
+  - Savior1 at 48 px. It's already a web font (`Misc/app.css`).
+  - SpecialElite at 16 px, scaled ×3. It's Apache 2.0, so its `.woff2` can go in `Misc/` from Google Fonts.
 - **Layout:**
   - left- or center-aligned;
   - wrapped at a width;
   - explicit line breaks.
 - **Inline color:** the Note's green photographed stories.
-- **Glyphs from sprites:** ✓ and ●. Or just pick fonts that have them, or use `Note.zak`'s own markup.
+- **Glyphs from sprites:** ✓ and ●.
 - **Transforms:** position, color, scale (×3), rotation (−3.5°, −5°).
 - **Lifetime:** created on entry, gone on exit.
 
-### Renderer options
+### How the overlay covers them
 
-**A. HTML overlay.** This is how say lines, hover text and the verb menu already work (`Engine.Ui.SayLine`, `HoverText`, `VerbMenu`): an Elm-owned element positioned over the WebGL canvas, mapped from scene coordinates to the screen.
+Most of the list is plain CSS, so it goes in `Misc/app.css`, not in natives:
 
-- **For:**
-  - It's the least work.
-  - Wrapping, alignment and inline color (`<span>`) come for free.
-  - Rotation, scale and opacity are plain CSS.
-  - It looks like the rest of our text.
-- **Against:**
-  - The text always sits on top of the canvas: it can't sort between scene layers, and `SceneFx` fades and transitions draw *under* it.
-  - The browser renders the font at each final size, so SpecialElite ×3 comes out smooth instead of chunky, and rotated pixel text gets antialiased. That's a small loss of fidelity.
+- **Fonts, size, color, alignment, wrap width and rotation** are one CSS class per text style: `.closeup-text--note`, `--book`, `--newspaper`. DeloresDev's numbers go in as they are, since `createTextImage` works in screen pixels as the overlay does.
+- **Line breaks:** `white-space: pre-line`, so a line break in the text breaks the line. Zak has no `\n` escape, but a string can span lines.
+- **Inline color:** Elm turns DeloresDev's `#{008000}…#{}` markup into `<span>`s with an inline color. That's the only markup the Note uses.
+- **✓ and ●:** the browser draws a glyph Savior1 lacks from a fallback font. If that looks wrong, the two sprites can be cut out of DeloresDev's `GameSheet` as small images and drawn inline.
+- **Position:** the text's scene point mapped to the screen, as the say line's is (`Engine.Ui.Placement`).
+- **Fades:** `SceneFx` draws under the overlay, so the overlay takes `opacity: 1 − SceneFx.coverAmount`, and a `"fade_out"` takes the text with it.
 
-**B. Bitmap font atlas in WebGL.** A script rasterizes each font once into a glyph sheet at its base size. Elm lays out the text (word wrap by glyph advances, a color per glyph), and each glyph is a quad drawn with the existing sprite shader.
+What we give up, against DeloresDev:
 
-- **For:**
-  - It looks exactly like DeloresDev: pixel fonts scaled by whole numbers with nearest-neighbor filtering, chunky SpecialElite, rotation like `imageFilter`.
-  - Text sorts with the scene, and fades cover it.
-  - Sprite glyphs (✓, ●) are just more atlas entries.
-  - It's pure Elm, with no ports.
-  - It's a route to drawing the say lines and hover text in WebGL too, as DeloresDev does.
-- **Against:**
-  - It's the most work: the atlas script (fontTools isn't installed yet), a layout module, a text entity, and tests.
-  - Glyph coverage needs checking (•, “ ”, ö).
+- **Smooth text:** the browser draws the font's outline at its final size. SpecialElite ×3 comes out smooth instead of chunky, and the rotated pixel text gets antialiased.
+- **No sorting with the scene:** the text always sits over the art. Nothing in Note, Book or Newspaper draws over the text, so it doesn't show.
 
-**C. A 2D canvas in JavaScript, uploaded as a texture.** It looks right and sorts with the scene, but it needs a port, asynchronous texture loading, and image handles Elm doesn't own. Ruled out.
+### Natives: text on a scene object
 
-### Interface options
+A scene object shows text over its art. Text needs one new native:
 
-**1. Image handles, like DeloresDev.**
-- A family such as `Text.create(font, text, options)`, `Text.at`, `Text.color`, `Text.rotate`, `Text.delete`.
-- It's a direct port of the scripts, but it adds many natives, and every script must delete its images on exit.
+- **`Actor.set_text(object, text, style)`** shows `text` at the object, styled by the CSS class for `style`; `Actor.set_text(object, nil)` takes it away. The engine keeps the text and style on the object, as typed Elm state.
+- **Position:** from the object. The Newspaper already has `textSpot`; for Note and Book we add marker objects to their data (one per page for the Book), since we're free to reshape data files.
+- **Lifetime:** the scene's. The text goes when the scene does, so there's no cleanup, and the Book's two pages need no parent image.
+- **The rest:** the existing `Actor` natives. A hidden object hides its text.
 
-**2. Text as an object property.**
-- A scene object shows text instead of art, either declared (`define_object("noteText", { text = ..., font = "note", width = 400, rotation = -3.5 })`) or set at runtime (`Actor.set_text(object, text)`).
-- **Position:** from the object. The Newspaper already has `textSpot`; for Note and Book we'd add marker objects to their data, since we're free to reshape data files.
-- **Lifetime:** the scene's, so there's no cleanup.
-- **The rest:** visibility, offset and alpha use the existing `Actor` natives.
-- **Sorting** with the scene happens only with renderer B; with A the text still sits on top.
-- **Fonts:** a small table of named styles (font, size, color), like DeloresDev's boot-time `createFont` calls.
+The script side stays short. The Note's `enter`, for example, with a new `Note.sheet_text()` that builds the sheet from the stories (`Note.dinky:169-181`):
 
+```
+Actor.set_text(self.note_text, Note.sheet_text(), "note")
+```
+
+DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `deleteImage`) aren't ported: they'd need a native per transform and a delete on every exit, for what one CSS class and the scene's lifetime already do.
 
 ## Proposal
 
-1. **Problem 1 first:** showing a scene without the actor, the `closeup` flag, and the exit button and back key. It's a small native set, independent of text. The part TitleCards needed, showing a scene, and the fades are done.
-2. **Text: interface 2, rendered with A (HTML) first.**
-   - It's enough for Note, Book and Newspaper, where nothing draws over the text, and it matches how we already draw text.
-   - Its two losses go in `design/Unimplemented.md`: smooth SpecialElite, and no sorting with the scene.
-   - The Note's real close-up then replaces the read-aloud stand-in.
-3. **Renderer B (the atlas) as a later upgrade,** behind the same interface. Worth doing if the chunky newspaper look ends up mattering. It's also the route to pixel-perfect say lines.
+1. **Problem 1 first:** the `closeup` flag, the way back, and the exit button and back key. It's a small native set, independent of text. Showing a scene and the fades are done, for TitleCards.
+2. **Text:** `Actor.set_text` and its overlay, with the Note first. Its real close-up then replaces the read-aloud stand-in. Then the Book and the Newspaper, which only add a CSS class each, and SpecialElite.
+3. **The two losses go in `design/Unimplemented.md`,** under "Won't do": smooth SpecialElite, and no sorting with the scene.
 4. **The Ending last:** it needs no text, but it needs cutscenes and the camera and tween natives listed above.
 
 ## Open questions
 
-- How much does the chunky pixel-font look matter, against having text sooner?
-- Text as an object property (interface 2), or DeloresDev's image handles (interface 1)?
-- The exit button: an engine UI element, or an object in each close-up's data?
 - How to go back: a general `Scene.show(scene)` plus the actor's scene, or a dedicated `Scene.back()`?
+- The exit button's art: DeloresDev's `exit_cu` sprite, cut out of its `GameSheet`, or a CSS-only button?
+- ✓ and ●: are the fallback font's glyphs good enough?

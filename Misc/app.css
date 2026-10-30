@@ -98,12 +98,22 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         url("./savior1.woff") format("woff");
 }
 
+/* https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=6182 */
 @font-face {
     font-family: "NokiaSmallBold";
     src:
         local("NokiaSmallBold"),
         url("./nokia-small-bold.woff2") format("woff2"),
         url("./nokia-small-bold.woff") format("woff");
+}
+
+/* https://fonts.google.com/specimen/Special+Elite?preview.script=Latn */
+@font-face {
+    font-family: "SpecialElite";
+    src:
+        local("SpecialElite"),
+        url("./special-elite.woff2") format("woff2"),
+        url("./special-elite.woff") format("woff");
 }
 
 html,

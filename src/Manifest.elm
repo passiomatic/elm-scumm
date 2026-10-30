@@ -35,6 +35,7 @@ sources =
     , ( "Note.zak", "Delores/Note.zak" )
     , ( "Scenes/AStreet.zak", "Delores/Scenes/AStreet.zak" )
     , ( "Scenes/Alleyway.zak", "Delores/Scenes/Alleyway.zak" )
+    , ( "Scenes/Assignment.zak", "Delores/Scenes/Assignment.zak" )
     , ( "Scenes/Bank.zak", "Delores/Scenes/Bank.zak" )
     , ( "Scenes/Bathroom.zak", "Delores/Scenes/Bathroom.zak" )
     , ( "Scenes/BookStore.zak", "Delores/Scenes/BookStore.zak" )
@@ -67,6 +68,7 @@ scenes : List ( String, String )
 scenes =
     [ ( "AStreet", "Delores/Scenes/AStreet.json" )
     , ( "Alleyway", "Delores/Scenes/Alleyway.json" )
+    , ( "Assignment", "Delores/Scenes/Assignment.json" )
     , ( "Bank", "Delores/Scenes/Bank.json" )
     , ( "Bathroom", "Delores/Scenes/Bathroom.json" )
     , ( "BookStore", "Delores/Scenes/BookStore.json" )
@@ -88,6 +90,7 @@ spriteSheetData : List ( String, String )
 spriteSheetData =
     [ ( "AStreet", "Delores/SpriteSheets/AStreet.json" )
     , ( "Alleyway", "Delores/SpriteSheets/Alleyway.json" )
+    , ( "Assignment", "Delores/SpriteSheets/Assignment.json" )
     , ( "Bank", "Delores/SpriteSheets/Bank.json" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.json" )
     , ( "BookStore", "Delores/SpriteSheets/BookStore.json" )
@@ -127,6 +130,7 @@ textures : List ( String, String )
 textures =
     [ ( "AStreet", "Delores/SpriteSheets/AStreet.png" )
     , ( "Alleyway", "Delores/SpriteSheets/Alleyway.png" )
+    , ( "Assignment", "Delores/SpriteSheets/Assignment.png" )
     , ( "Bank", "Delores/SpriteSheets/Bank.png" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.png" )
     , ( "BookStore", "Delores/SpriteSheets/BookStore.png" )
@@ -406,4 +410,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    143
+    147

@@ -43,8 +43,8 @@ const Items = {
 
         # Stand-in: the real one opens the `Note` close-up, the assignment
         # sheet listing this session's stories with a check mark on the
-        # photographed ones. There are no close-ups yet, so Delores reads
-        # the list out; "Got it." stands in for the check mark (our text,
+        # photographed ones (here the `Assignment` scene). It has no way
+        # back yet, so Delores reads the list out; "Got it." stands in for the check mark (our text,
         # not DeloresDev's). Not ported: "It's too dark to read in here."
         # in the dark Bathroom.
         verb_read = function(self):

@@ -1,0 +1,39 @@
+# ----------------------------------------------------------------------------
+#
+#  Assignment: the close-up of Delores's assignment sheet, the stories
+#  Natalie wants photos for. DeloresDev's Note room
+#  (`Scripts/Rooms/Note.dinky`, kept here as `Assignment.dinky`), renamed:
+#  its story state is the `Note` table (`Note.zak`). Nobody walks into it:
+#  it's shown (`Scene.show`).
+#
+#  Ported: `buildText`, as `Note.sheet_text()` drawn on entry.
+#
+#  Not ported yet:
+#    - the exit button and the back key (`createExitButton`, `keyDown`),
+#      so nothing leads back to Delores's scene, and the assignment's
+#      `verb_read` doesn't show it yet;
+#    - `closeup = YES`, which hides the inventory;
+#    - the check mark's sprite (`text_checkmark_big`, `fontAddImage` in
+#      `Boot.dinky`): the browser draws `✓` from a fallback font.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `Assignment` as a
+# global itself.
+let defineAssignment = function():
+    define_scene("Assignment", {
+        # Real `buildText`: `imageAt(point(290,580))`, `ALIGN_LEFT|800`
+        # and the 48px `NOTE_FONT`, on DeloresDev's 1280x720 screen with y
+        # up, are this 640x360 scene's (145, 70), 400 and 24.
+        enter = function(self, from_door):
+            Scene.draw_text({ x = 145, y = 70 }, Note.sheet_text(), {
+                font = "Savior1",
+                size = 24,
+                width = 400,
+                rotation = -3.5
+            })
+            return nil
+        end
+    })
+end

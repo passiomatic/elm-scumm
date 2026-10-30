@@ -258,6 +258,7 @@ type Msg
     | PickedObjectName String
     | AddObject
     | ChangedObjectFilter String
+    | ChangedObjectId String
     | ChangedZOrder String
     | ChangedAmbientLight String
     | ToggledAmbientLight Bool
@@ -545,6 +546,13 @@ update msg model =
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
+
+        ChangedObjectId objectId ->
+            let
+                updatedModel =
+                    updateSelectedObject model (\object -> { object | name = objectId })
+            in
+            ( { updatedModel | selectedObjectName = Just objectId }, Cmd.none )
 
         ChangedZOrder raw ->
             case raw of
@@ -1592,7 +1600,20 @@ nextAvailableObjectName index scene =
 
 objectInspectorRows : ObjectEntry -> List ( String, Html Msg )
 objectInspectorRows object =
-    [ ( "Id", text object.name )
+    [ ( "Id"
+      , Html.input
+            [ type_ "text"
+            , value object.name
+            , onInput ChangedObjectId
+            , style "width" "100%"
+            , style "box-sizing" "border-box"
+            , style "font-size" "var(--text-sm)"
+            , style "padding" "0.25rem"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            ]
+            []
+      )
     , ( "Kind", text (objectKindLabel object.kind) )
     , ( "Position", viewPositionFields object.position )
     , ( "zOrder", viewZOrderField object.zOrder )

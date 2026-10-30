@@ -5,7 +5,7 @@ DeloresDev's close-ups are full-screen scenes the player looks at instead of pla
 Two separate problems hide in them:
 
 1. **Showing a scene Delores isn't in.** Every close-up needs it, and it's the smaller job.
-2. **Drawing text with a custom font into the scene.** Four of the six need it, and there's no clear design yet.
+2. **Drawing text with a custom font into the scene.** Three of the six need it, and there's no clear design yet.
 
 The scripting interface for text and the way it's drawn are separate choices too: the same interface can sit on either renderer, and the renderer can change later.
 
@@ -18,7 +18,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 | **Note** | 640×360 | yes | The assignment sheet. | the assignment's "read" (`Inventory.dinky:300`) |
 | **Book** | 640×360 | yes | Two fixed pages of the FORTRAN book. | the book's "read" (`Inventory.dinky:424`) |
 | **Newspaper** | 640×360 | yes | A headline. | the Nickel's headlines (`Nickel.dinky:114`, `genericNewspaper`) |
-| **Ending** | 320×180 | yes | The credits, after the ending cutscene. | Natalie's final turn-in (`Natalie.yack:176`, `startEnding`) |
+| Ending | 320×180 | **no** | The second half of the ending cutscene. Its credits won't be done (`design/Unimplemented.md`). | Natalie's final turn-in (`Natalie.yack:176`, `startEnding`) |
 | TitleCards | 640×360 | **no** | The opening cards. | the opening (`StartScreen.dinky:21`) |
 | StartScreen | 1280×720 | **no** | The reference card and "click to continue". Won't do (`design/Unimplemented.md`). | boot (`Boot.dinky:197`) |
 
@@ -51,14 +51,10 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
 - **The look:** SpecialElite is a vector typewriter font, but drawn at 16 px and scaled ×3 it comes out in chunky pixels.
 - The scene's data already has the markers: `textSpot`, `marginLeft` and `marginRight`.
 
-### Ending (`Ending.dinky:11-64`)
+### Ending (`Ending.dinky:67-191`)
 
-- **The cutscene first** (`startEnding`, `Ending.dinky:67-191`): glitch flashes, Delores collapses on AStreet, Ransome walks in from afar, the two talk and walk away. It uses `cameraAt`, `overlayColorTo`, `actorScaleTo`, `actorAlphaTo` and `actorOffsetTo`, none of which we have.
-- **Then the credits** (`rollCredits`): the 403 lines of `Data/Credits.txt`, one `scrollLine` thread started every second (`WAIT_TIME`).
-  - **Each line** is Savior1 at 16 px, centered, color `#bd8cbf`, scaled ×3.
-  - **Scrolling:** it moves linearly from the bottom of the screen to the top in 20 s (`SCROLL_TIME`), fading in over the first second and out over the last 1.5 s.
-  - **Line prefixes:** `+` scales it ×4 and `-` ×2.
-  - **Special lines:** `@floppy` and `@flush` play a sound, `@fmod` shows the FMOD logo from the UI sheet, and `$` quits the game.
+- **The cutscene** (`startEnding`): glitch flashes, Delores collapses on AStreet, then in the Ending scene Ransome walks in from afar, the two talk and walk away. It uses `cameraAt`, `overlayColorTo`, `actorScaleTo`, `actorAlphaTo` and `actorOffsetTo`, none of which we have.
+- **The credits won't be done** (`rollCredits`, `Ending.dinky:11-64`): they don't matter in the game, and scrolling 403 lines of text would add complexity for nothing (`design/Unimplemented.md`, "Won't do"). So the Ending draws no text.
 
 ### TitleCards and StartScreen
 
@@ -101,10 +97,10 @@ This part is independent of text. TitleCards is ported.
 
 ### Requirements
 
-From the four uses above:
+From the three uses above:
 
 - **Fonts:**
-  - Savior1 at 16 and 48 px;
+  - Savior1 at 48 px;
   - SpecialElite at 16 px. It's Apache 2.0, so we can take it from Google Fonts.
   - Savior1 is already a web font (`Misc/app.css`).
 - **Layout:**
@@ -113,8 +109,7 @@ From the four uses above:
   - explicit line breaks.
 - **Inline color:** the Note's green photographed stories.
 - **Glyphs from sprites:** ✓ and ●. Or just pick fonts that have them, or use `Note.zak`'s own markup.
-- **Transforms:** position, color, scale (×2, ×3, ×4), rotation (−3.5°, −5°), alpha.
-- **Movement over time** (the credits only): position and alpha tweens.
+- **Transforms:** position, color, scale (×3), rotation (−3.5°, −5°).
 - **Lifetime:** created on entry, gone on exit.
 
 ### Renderer options
@@ -158,12 +153,6 @@ From the four uses above:
 - **Sorting** with the scene happens only with renderer B; with A the text still sits on top.
 - **Fonts:** a small table of named styles (font, size, color), like DeloresDev's boot-time `createFont` calls.
 
-**The credits fit option 2 better than they look.** Every line starts one second after the last and moves at the same constant speed, so the lines are evenly spaced. That's one tall text block scrolling at a steady pace.
-- **Line scale:** a `+` or `-` line is just a bigger or smaller line in the block.
-- **The fade** at the top and bottom becomes a gradient mask on the block.
-- **Special lines:** a script thread waits `i` seconds and then plays line `i`'s sound or quits.
-
-So the credits need one text object, not 403 images.
 
 ## Proposal
 
@@ -172,8 +161,8 @@ So the credits need one text object, not 403 images.
    - It's enough for Note, Book and Newspaper, where nothing draws over the text, and it matches how we already draw text.
    - Its two losses go in `design/Unimplemented.md`: smooth SpecialElite, and no sorting with the scene.
    - The Note's real close-up then replaces the read-aloud stand-in.
-3. **Renderer B (the atlas) as a later upgrade,** behind the same interface. Worth doing if the credits under fades or the chunky newspaper look end up mattering. It's also the route to pixel-perfect say lines.
-4. **The Ending last:** it also needs cutscenes and the camera and tween natives listed above.
+3. **Renderer B (the atlas) as a later upgrade,** behind the same interface. Worth doing if the chunky newspaper look ends up mattering. It's also the route to pixel-perfect say lines.
+4. **The Ending last:** it needs no text, but it needs cutscenes and the camera and tween natives listed above.
 
 ## Open questions
 

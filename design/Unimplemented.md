@@ -217,3 +217,9 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 **What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.
 
 **Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `Delores/`.
+
+### The credits (`rollCredits`)
+
+**What it is.** After the ending cutscene, DeloresDev scrolls the 403 lines of `Data/Credits.txt` up the Ending scene (`rollCredits`, `Ending.dinky:11-64`): one line a second, each one a Savior1 text image that rises for 20 s and fades in and out, some scaled up or down, a few playing a sound or showing the FMOD logo. The last line quits the game.
+
+**Why not.** The credits don't matter in the game, and they'd need text drawing, image tweens and the credits file for nothing else (`design/Close-ups.md`).

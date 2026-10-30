@@ -118,6 +118,28 @@ Fills the screen with `color`, fading back to the scene over `time` seconds. `ti
 Scene.flash("#ffffff", 0.25)   # a camera flash
 ```
 
+## Scene.draw_text(at, text, options)
+
+Draws `text` over the scene on screen, until the player leaves it. `at` is an actor or an object, where it is when called, or a `{ x, y }` point. The text hangs from it by its top left corner, its top center or its top right corner, as `align` says.
+
+`text` can break lines with `⏎`, and color part of itself with `#{rrggbb}`, up to `#{}`.
+
+`options` sets the look, in scene pixels:
+
+- `font`: a font family the page has, required;
+- `size`: the font size, required;
+- `color`: a `"#rrggbb"` color, black by default;
+- `align`: `"left"` (the default), `"center"` or `"right"`;
+- `width`: where lines wrap; with none, they don't;
+- `rotation`: in degrees, negative counter-clockwise, 0 by default.
+
+```
+Scene.draw_text({ x = 145, y = 70 }, "Photos to take:⏎#{008000}  • The editor. ✓#{}", {
+    font = "Savior1", size = 24, width = 400, rotation = -3.5
+})
+Scene.draw_text(self.textSpot, headline, { font = "SpecialElite", size = 24, align = "center", width = 364 })
+```
+
 ## Scene.set_ambient_light(scene, color)
 
 Sets `scene`'s ambient light: the color its lit actors are tinted with wherever none of the scene's lights reach them. Works on any scene, not only the current one.

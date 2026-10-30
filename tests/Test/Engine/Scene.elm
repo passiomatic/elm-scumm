@@ -19,6 +19,7 @@ import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SceneFx as SceneFx
+import Engine.SceneText as SceneText
 import Engine.Sound as Sound
 import Engine.Walkbox exposing (Walkbox)
 import Expect
@@ -1701,6 +1702,139 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.flash(\"#ffffff\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Scene.draw_text(at, text, options) -- draws a text over the scene on screen" <|
+            let
+                textsAfter source =
+                    runPrepared (DefineHelpersFixture.inScene 3) source
+                        |> Result.map (\( _, state ) -> (Zipper.current (Zak.game state).scenes).texts)
+
+                problemFrom source =
+                    case runPrepared (DefineHelpersFixture.inScene 3) source of
+                        Err (Problem message) ->
+                            message
+
+                        other ->
+                            "expected a Problem, got: " ++ Debug.toString other
+            in
+            [ test "at a point, with only the required options: black, left-aligned, unwrapped, unturned" <|
+                \_ ->
+                    textsAfter "Scene.draw_text({ x = 10, y = 20 }, \"Hi\", { font = \"Savior1\", size = 24 })\nreturn nil"
+                        |> Expect.equal
+                            (Ok
+                                [ { at = vec2 10 20
+                                  , pieces = [ { text = "Hi", color = Nothing } ]
+                                  , font = "Savior1"
+                                  , size = 24
+                                  , color = Color.black
+                                  , align = SceneText.Left
+                                  , width = Nothing
+                                  , rotation = 0
+                                  }
+                                ]
+                            )
+            , test "every option, and the markup parsed" <|
+                \_ ->
+                    textsAfter "Scene.draw_text({ x = 145, y = 70 }, \"a#{008000}b\", { font = \"Savior1\", size = 24, color = \"#ff0000\", align = \"center\", width = 400, rotation = -3.5 })\nreturn nil"
+                        |> Result.map (List.map (\text -> ( text.pieces, ( text.color, text.align ), ( text.width, text.rotation ) )))
+                        |> Expect.equal
+                            (Ok
+                                [ ( [ { text = "a", color = Nothing }, { text = "b", color = Just (Color.rgb255 0 128 0) } ]
+                                  , ( Color.rgb255 255 0 0, SceneText.Center )
+                                  , ( Just 400, -3.5 )
+                                  )
+                                ]
+                            )
+            , test "at an actor, where it is when called (with no costume, its position)" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {})
+                        let hero = define_actor("Delores", {})
+                        Actor.place_at(hero, diner, { x = 30, y = 40 })
+                        Scene.draw_text(hero, "Hi", { font = "Savior1", size = 24 })
+                        Actor.place_at(hero, diner, { x = 90, y = 90 })
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> List.map .at (Zipper.current (Zak.game state).scenes).texts)
+                        |> Expect.equal (Ok [ vec2 30 40 ])
+            , test "texts stack in the order they're drawn" <|
+                \_ ->
+                    textsAfter "Scene.draw_text({ x = 0, y = 0 }, \"one\", { font = \"F\", size = 8 })\nScene.draw_text({ x = 0, y = 0 }, \"two\", { font = \"F\", size = 8 })\nreturn nil"
+                        |> Result.map (List.concatMap (.pieces >> List.map .text))
+                        |> Expect.equal (Ok [ "one", "two" ])
+            , test "leaving the scene clears its texts" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {})
+                        let bank = define_scene("Bank", {})
+                        Scene.draw_text({ x = 0, y = 0 }, "Hi", { font = "F", size = 8 })
+                        Scene.show(bank)
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> Zipper.toList (Zak.game state).scenes |> List.concatMap .texts)
+                        |> Expect.equal (Ok [])
+            , test "before any scene is entered, it's a Problem" <|
+                \_ ->
+                    case runPrepared beforeAnyScene "return Scene.draw_text({ x = 0, y = 0 }, \"Hi\", { font = \"F\", size = 8 })" of
+                        Err (Problem message) ->
+                            String.contains "no scene" message |> Expect.equal True
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a missing required option is a Problem naming it" <|
+                \_ ->
+                    problemFrom "return Scene.draw_text({ x = 0, y = 0 }, \"Hi\", { size = 8 })"
+                        |> Expect.equal "Scene.draw_text: the font option is required"
+            , test "an option it doesn't know is a Problem naming it" <|
+                \_ ->
+                    problemFrom "return Scene.draw_text({ x = 0, y = 0 }, \"Hi\", { font = \"F\", size = 8, colour = \"#000000\" })"
+                        |> String.contains "unknown option colour"
+                        |> Expect.equal True
+            , test "bad markup is a Problem" <|
+                \_ ->
+                    problemFrom "return Scene.draw_text({ x = 0, y = 0 }, \"#{red}Hi\", { font = \"F\", size = 8 })"
+                        |> Expect.equal "Scene.draw_text: not a #{rrggbb} color: #{red}"
+            , test "bad option values are TypeErrors" <|
+                \_ ->
+                    [ "{ font = \"\", size = 8 }"
+                    , "{ font = \"F\", size = 0 }"
+                    , "{ font = \"F\", size = 8, color = \"black\" }"
+                    , "{ font = \"F\", size = 8, align = \"middle\" }"
+                    , "{ font = \"F\", size = 8, width = -1 }"
+                    , "{ font = \"F\", size = 8, rotation = \"left\" }"
+                    ]
+                        |> List.map
+                            (\options ->
+                                case runPrepared (DefineHelpersFixture.inScene 3) ("return Scene.draw_text({ x = 0, y = 0 }, \"Hi\", " ++ options ++ ")") of
+                                    Err (TypeError _) ->
+                                        True
+
+                                    _ ->
+                                        False
+                            )
+                        |> Expect.equal (List.repeat 6 True)
+            , test "at that's neither an actor nor a point is a TypeError" <|
+                \_ ->
+                    case runPrepared (DefineHelpersFixture.inScene 3) "return Scene.draw_text({ x = 0 }, \"Hi\", { font = \"F\", size = 8 })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor, an object or a { x, y } point" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a text that isn't a string is a TypeError" <|
+                \_ ->
+                    case runPrepared (DefineHelpersFixture.inScene 3) "return Scene.draw_text({ x = 0, y = 0 }, 42, { font = \"F\", size = 8 })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a text string" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3) "return Scene.draw_text({ x = 0, y = 0 }, \"Hi\")"
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
         , describe "Scene.set_ambient_light(scene, color) -- changes the scene's ambient light in the game" <|
             [ test "the scene's ambient light becomes the color" <|

@@ -333,6 +333,19 @@ main {
     box-shadow: 0 0 0 var(--color-blue);
 } */
 
+/* A text a scene draws over itself (`Engine.Ui.SceneText`,
+   `Scene.draw_text`): its font, size, color, width, alignment and
+   rotation come inline from the script. Spaces and line breaks stay as
+   written, as in DeloresDev's text images, and lines wrap at the width. */
+.scene-text {
+    position: absolute;
+    margin: 0;
+    white-space: pre-wrap;
+    line-height: normal;
+    pointer-events: none;
+    -webkit-font-smoothing: none;
+}
+
 /* The line an actor is saying. Its box (`Engine.Ui.SayLine.placement`) runs
    from the top of the screen down to the middle of the actor's hotspot top
    edge, centered on it. The text's auto margins center the line on that

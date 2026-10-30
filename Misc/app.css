@@ -251,7 +251,6 @@ main {
 
 .verb-menu__row {
     all: unset;
-    height: 33px;
     line-height: 33px;
     text-align: center;
     white-space: nowrap;

@@ -1,7 +1,6 @@
-module Engine.Ui.VerbMenu exposing (Entry, VerbMenu, hitTest, hover, open, view)
+module Engine.Ui.VerbMenu exposing (Entry, VerbMenu, open, view)
 
-{-| The right-click verb pop-up: where its rows go (`open`), which one is
-under the mouse (`hitTest`), and how to draw it (`view`).
+{-| The right-click verb pop-up: its rows, and how to draw them (`view`).
 
 Which verbs it lists isn't decided here -- that's Zak's `_verbs_for`
 (`Shared/VerbHelpers.zak`), asked once when the menu opens, as real
@@ -9,20 +8,18 @@ Which verbs it lists isn't decided here -- that's Zak's `_verbs_for`
 Choosing a row is Zak's too (`_on_verb_chosen`); `Main.elm` only wires the
 two together.
 
-Everything here is in **screen pixels** (the scene wrapper's own physical
-pixels, the space `Mouse.Event.offsetPos` reports), like
-`Engine.Ui.Inventory`. The physical canvas is 1280 × 720, DeloresDev's own UI
-space, so its menu settings (`Settings.dinky:41-52`) apply as they are.
-
-The rows are HTML text, which Elm can't measure, so every row is hit-tested
-across one fixed `width` rather than its own label's width.
+The browser does the rest, as `.verb-menu`'s CSS: it stacks the rows,
+highlights the one under the mouse, keeps the menu on screen, and tells
+which row was clicked. DeloresDev's menu settings (`Settings.dinky:41-52`)
+are in that CSS.
 
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Engine.Rect as Rect exposing (Rect)
+import AltMath.Vector2 exposing (Vec2)
 import Html as H exposing (Html)
 import Html.Attributes as A
+import Html.Events as Events
+import Json.Decode as Decode
 import Zak exposing (Value)
 
 
@@ -35,153 +32,64 @@ type alias Entry =
     }
 
 
-{-| One laid-out row: `center` in screen pixels.
--}
-type alias Row =
-    { verb : String
-    , label : String
-    , center : Vec2
-    }
-
-
 {-| An open pop-up: the object's own Zak table (a scene object's or an
-inventory item's), its rows, and the verb under the mouse, if any.
+inventory item's), its rows, and where it was right-clicked, in screen
+pixels (the space `Mouse.Event.offsetPos` reports).
 -}
 type alias VerbMenu =
     { target : Value
-    , rows : List Row
-    , hovered : Maybe String
+    , entries : List Entry
+    , at : Vec2
     }
 
 
-{-| `SETTING(verbmenu_spacing)`: the distance between two rows.
+{-| The menu for a right click at `at`. `Nothing` for no rows: real
+`openVerbsFor` opens nothing when an object has no verbs.
 -}
-spacing : Float
-spacing =
-    33
-
-
-{-| `SETTING(verbmenu_offset)`: the first row sits this far below the
-click.
--}
-offset : Float
-offset =
-    25
-
-
-{-| `SETTING(verb_menu_margin)`: the closest the menu gets to a screen
-edge.
--}
-margin : Float
-margin =
-    10
-
-
-{-| Every row's hit-test (and backing) width -- wide enough for the
-longest single-noun label ("Push right") in the `.hover-text` font.
--}
-width : Float
-width =
-    200
-
-
-{-| Lays the menu out for a right click at `clickPoint`: the first row
-`offset` below the click, one row every `spacing` downward, the whole
-menu then moved back inside the screen, `margin` from every edge (real
-`openVerbsFor`'s own clamping). `Nothing` for no rows: real `openVerbsFor`
-opens nothing when an object has no verbs.
-
-One deliberate fix: the real clamp treats the first row as the menu's
-center, so a long menu can still run off the bottom; this clamps the
-rows' own box.
-
--}
-open : Float -> Float -> Value -> List Entry -> Vec2 -> Maybe VerbMenu
-open screenWidth screenHeight target entries clickPoint =
+open : Value -> List Entry -> Vec2 -> Maybe VerbMenu
+open target entries at =
     if List.isEmpty entries then
         Nothing
 
     else
-        let
-            height =
-                toFloat (List.length entries) * spacing
-
-            left =
-                (clickPoint.x - width / 2)
-                    |> clamp margin (screenWidth - margin - width)
-
-            top =
-                (clickPoint.y + offset - spacing / 2)
-                    |> clamp margin (screenHeight - margin - height)
-
-            row index entry =
-                { verb = entry.verb
-                , label = entry.label
-                , center = vec2 (left + width / 2) (top + spacing / 2 + toFloat index * spacing)
-                }
-        in
-        Just { target = target, rows = List.indexedMap row entries, hovered = Nothing }
+        Just { target = target, entries = entries, at = at }
 
 
-{-| The row under `point` (screen pixels), if any.
+{-| The menu as an HTML overlay: a box of rows below the click, one
+button per row. A click on a row sends `choose` its verb, and so does a
+right click, as any press on a row runs it. A row keeps its press from
+the scene (`ignore`), which would otherwise close the menu before the
+click.
+
+The box hangs from an anchor at the click, and the browser shifts it to
+stay inside `.verb-menu-layer`, the screen less DeloresDev's margin. The
+anchor itself is kept inside the layer, for a click closer to an edge
+than the margin.
+
 -}
-hitTest : Vec2 -> VerbMenu -> Maybe Row
-hitTest point menu =
-    menu.rows
-        |> List.filter (\row -> Rect.isPointInside point (rowRect row))
-        |> List.head
+view : { choose : String -> msg, ignore : msg } -> VerbMenu -> Html msg
+view config menu =
+    let
+        insideLayer value =
+            "clamp(0px, " ++ String.fromFloat value ++ "px - var(--verb-menu-margin), 100%)"
 
-
-{-| Records the row under `point`, drawn highlighted.
--}
-hover : Vec2 -> VerbMenu -> VerbMenu
-hover point menu =
-    { menu | hovered = hitTest point menu |> Maybe.map .verb }
-
-
-rowRect : Row -> Rect
-rowRect row =
-    Rect (row.center.x - width / 2) (row.center.y - spacing / 2) width spacing
-
-
-{-| The menu as an HTML overlay: a 75% black backing (real `openVerbsFor`'s
-`verb_backing`) and one centered label per row, the hovered one yellow
-(its `BUTTON_EVENT_ENTER` color). `pointer-events: none` throughout, so
-the scene wrapper keeps receiving every mouse event with the same
-`offsetPos` -- `hitTest` does the rest.
--}
-view : VerbMenu -> Html msg
-view menu =
-    case ( List.head menu.rows, List.head (List.reverse menu.rows) ) of
-        ( Just first, Just last ) ->
-            let
-                top =
-                    first.center.y - spacing / 2
-
-                height =
-                    last.center.y + spacing / 2 - top
-
-                px value =
-                    String.fromFloat value ++ "px"
-
-                viewRow row =
-                    H.div
-                        [ A.class "verb-menu__row"
-                        , A.classList [ ( "verb-menu__row--hovered", menu.hovered == Just row.verb ) ]
-                        , A.style "top" (px (row.center.y - spacing / 2 - top))
-                        , A.style "height" (px spacing)
-                        , A.style "line-height" (px spacing)
-                        ]
-                        [ H.text row.label ]
-            in
-            H.div
-                [ A.class "verb-menu"
-                , A.style "left" (px (first.center.x - width / 2))
-                , A.style "top" (px top)
-                , A.style "width" (px width)
-                , A.style "height" (px height)
+        row entry =
+            H.button
+                [ A.class "verb-menu__row"
+                , A.tabindex -1
+                , Events.stopPropagationOn "mousedown" (Decode.succeed ( config.ignore, True ))
+                , Events.onClick (config.choose entry.verb)
+                , Events.custom "contextmenu"
+                    (Decode.succeed { message = config.choose entry.verb, stopPropagation = True, preventDefault = True })
                 ]
-                (List.map viewRow menu.rows)
-
-        _ ->
-            H.text ""
+                [ H.text entry.label ]
+    in
+    H.div [ A.class "verb-menu-layer" ]
+        [ H.div
+            [ A.class "verb-menu-anchor"
+            , A.style "left" (insideLayer menu.at.x)
+            , A.style "top" (insideLayer menu.at.y)
+            ]
+            []
+        , H.div [ A.class "verb-menu" ] (List.map row menu.entries)
+        ]

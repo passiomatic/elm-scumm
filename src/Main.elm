@@ -533,6 +533,11 @@ type Msg
       -- A conversation's choice, by slot: a click on the menu or its
       -- number key.
     | ChoicePicked Int
+      -- A verb pop-up row clicked, by its verb (`Engine.Ui.VerbMenu`).
+    | VerbChosen String
+      -- A press on a verb pop-up row, kept from the scene, which would
+      -- close the pop-up before the row's click.
+    | VerbRowPressed
       -- ESC: skips the cutscene that's running, if the player may.
     | CutsceneSkipped
       -- `.`: skips the lines on screen, one each.
@@ -1577,12 +1582,10 @@ playingUpdate msg model =
                         , Cmd.none
                         )
 
-                    ( Nothing, Just menu ) ->
-                        -- An open pop-up highlights the row under the mouse;
-                        -- the hover text stays hidden until it closes.
-                        ( { moved | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
-                        , Cmd.none
-                        )
+                    ( Nothing, Just _ ) ->
+                        -- The hover text stays hidden until the pop-up
+                        -- closes; the pop-up highlights its own rows.
+                        ( moved, Cmd.none )
 
                     ( Nothing, Nothing ) ->
                         -- The hover text previews what a left-click would do -- built
@@ -1612,6 +1615,29 @@ playingUpdate msg model =
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
+
+        VerbChosen verb ->
+            case model.verbMenu of
+                Just menu ->
+                    if isInputOff model then
+                        ( model, Cmd.none )
+
+                    else
+                        let
+                            chosen =
+                                cancelAction { model | verbMenu = Nothing }
+                        in
+                        ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String verb ] chosen
+                        , Cmd.none
+                        )
+
+                Nothing ->
+                    -- A Mac's Ctrl-click can send a row's click after its
+                    -- `contextmenu` has chosen it.
+                    ( model, Cmd.none )
+
+        VerbRowPressed ->
+            ( model, Cmd.none )
 
         CutsceneSkipped ->
             ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
@@ -1699,10 +1725,11 @@ playingUpdate msg model =
 
 
 {-| A press that acts at once: a right click (`secondary`, the browser's
-`contextmenu`) anywhere, or a left one anywhere but on an inventory item. Any press while the verb pop-up is open
-is the pop-up's, as real `_clickedDownAt` returns `HANDLED` once it has
-closed it: a row runs its verb, anywhere else only closes it. Otherwise
-it's an item, a scene object or the floor (`clickedOutsideMenu`).
+`contextmenu`) anywhere, or a left one anywhere but on an inventory item.
+While the verb pop-up is open, a press only closes it, as real
+`_clickedDownAt` returns `HANDLED` once it has closed it; a press on one of
+its rows never gets here (`VerbChosen`). Otherwise it's an item, a scene
+object or the floor (`clickedOutsideMenu`).
 -}
 pressed : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
 pressed secondary event model =
@@ -1713,23 +1740,8 @@ pressed secondary event model =
 
     else
         case model.verbMenu of
-            Just menu ->
-                let
-                    closed =
-                        { model | verbMenu = Nothing }
-                in
-                case VerbMenu.hitTest (screenPoint event) menu of
-                    Just row ->
-                        let
-                            chosen =
-                                cancelAction closed
-                        in
-                        ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
-                        , Cmd.none
-                        )
-
-                    Nothing ->
-                        ( closed, Cmd.none )
+            Just _ ->
+                ( { model | verbMenu = Nothing }, Cmd.none )
 
             Nothing ->
                 clickedOutsideMenu secondary event model
@@ -1827,8 +1839,8 @@ nothingHappens model =
 
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
-Zak's `_verbs_for` for the rows (read-only, like the hover text) and lays
-them out (`VerbMenu.open`), with its beep (`verbMenuSound`). No verbs
+Zak's `_verbs_for` for the rows (read-only, like the hover text), with its
+beep (`verbMenuSound`). No verbs
 opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
 it.
 -}
@@ -1850,7 +1862,7 @@ openVerbMenu table clickPoint model =
                         |> Maybe.withDefault []
                         |> List.filterMap entry
             in
-            case VerbMenu.open Settings.screenWidth Settings.screenHeight table entries clickPoint of
+            case VerbMenu.open table entries clickPoint of
                 Just menu ->
                     { model | verbMenu = Just menu, hoverText = Nothing }
                         |> keepLogs state
@@ -2301,7 +2313,7 @@ sceneView model =
                 Nothing ->
                     []
             , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
-            , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
+            , model.verbMenu |> Maybe.map (VerbMenu.view { choose = VerbChosen, ignore = VerbRowPressed }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
             , viewChoiceMenu model
             , if model.showDebugOverlay then

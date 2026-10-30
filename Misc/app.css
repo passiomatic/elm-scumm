@@ -217,19 +217,42 @@ main {
     }
 }
 
-/* The right-click verb pop-up (`Engine.Ui.VerbMenu`). No pointer events: the
-   scene wrapper hit-tests it, so `offsetPos` stays relative to the scene. */
-.verb-menu {
+/* The verb pop-up (`Engine.Ui.VerbMenu`): a box of rows hanging below
+   the right click, kept `--verb-menu-margin` inside the screen by the
+   browser (a `position-area` box shifts to stay inside its containing
+   block, the layer). DeloresDev's settings (`Settings.dinky:41-52`):
+   `verb_menu_margin` is the margin, `verbmenu_spacing` a row's height,
+   and the first row's center sits `verbmenu_offset` (25px) below the
+   click. Its backing is the rows' size, 1.1 times. */
+.verb-menu-layer {
+    --verb-menu-margin: 10px;
     position: absolute;
+    inset: var(--verb-menu-margin);
     z-index: 20;
-    background: rgba(0, 0, 0, 0.75);
     pointer-events: none;
 }
 
-.verb-menu__row {
+.verb-menu-anchor {
     position: absolute;
-    left: 0;
-    right: 0;
+    anchor-name: --verb-menu;
+}
+
+.verb-menu {
+    position: absolute;
+    position-anchor: --verb-menu;
+    position-area: bottom;
+    margin-top: calc(25px - 33px / 2);
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0, 0, 0, 0.75);
+    pointer-events: auto;
+}
+
+.verb-menu__row {
+    all: unset;
+    height: 33px;
+    line-height: 33px;
     text-align: center;
     white-space: nowrap;
     font-family: Savior1, sans-serif;
@@ -237,7 +260,8 @@ main {
     color: white;
 }
 
-.verb-menu__row--hovered {
+/* DeloresDev's `BUTTON_EVENT_ENTER` color; its wiggle isn't ported. */
+.verb-menu__row:hover {
     color: var(--color-yellow-light);
 }
 
@@ -319,7 +343,7 @@ main {
    edge, centered on it. The text's auto margins center the line on that
    point and sit it on it; when it doesn't fit, they become 0, and the line
    starts from the box's edge instead, so it stays on screen. No pointer
-   events: the scene wrapper hit-tests the mouse, as for `.verb-menu`. */
+   events: the scene wrapper hit-tests the mouse. */
 .say-line {
     position: absolute;
     z-index: 10;

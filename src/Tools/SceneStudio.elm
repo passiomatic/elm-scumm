@@ -259,6 +259,7 @@ type Msg
     | AddObject
     | ChangedObjectFilter String
     | ChangedObjectId String
+    | ChangedObjectKind String
     | ChangedZOrder String
     | ChangedAmbientLight String
     | ToggledAmbientLight Bool
@@ -553,6 +554,9 @@ update msg model =
                     updateSelectedObject model (\object -> { object | name = objectId })
             in
             ( { updatedModel | selectedObjectName = Just objectId }, Cmd.none )
+
+        ChangedObjectKind raw ->
+            ( updateSelectedObject model (\object -> { object | kind = objectKindFromLabel raw }), Cmd.none )
 
         ChangedZOrder raw ->
             case raw of
@@ -1614,7 +1618,7 @@ objectInspectorRows object =
             ]
             []
       )
-    , ( "Kind", text (objectKindLabel object.kind) )
+    , ( "Kind", viewObjectKindField object.kind )
     , ( "Position", viewPositionFields object.position )
     , ( "zOrder", viewZOrderField object.zOrder )
     , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
@@ -1709,6 +1713,27 @@ zebraBackground index =
 
     else
         "transparent"
+
+
+viewObjectKindField : ObjectKind -> Html Msg
+viewObjectKindField kind =
+    select
+        [ onInput ChangedObjectKind
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        ]
+        (List.map
+            (\objectKind ->
+                option
+                    [ value (objectKindLabel objectKind)
+                    , selected (objectKind == kind)
+                    ]
+                    [ text (objectKindLabel objectKind) ]
+            )
+            [ Default, Prop, Trigger, Spot ]
+        )
 
 
 {-| A `<select>` covering every real `Direction`, plus a "—" option for
@@ -1823,6 +1848,25 @@ objectKindLabel kind =
 
         Spot ->
             "Spot"
+
+
+objectKindFromLabel : String -> ObjectKind
+objectKindFromLabel label =
+    case label of
+        "Default" ->
+            Default
+
+        "Prop" ->
+            Prop
+
+        "Trigger" ->
+            Trigger
+
+        "Spot" ->
+            Spot
+
+        _ ->
+            Default
 
 
 maybeFieldText : (a -> String) -> Maybe a -> String

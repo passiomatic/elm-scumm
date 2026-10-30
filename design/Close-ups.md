@@ -7,7 +7,7 @@ Two separate problems hide in them:
 1. **Showing a scene Delores isn't in.** Every close-up needs it, and it's the smaller job.
 2. **Drawing text with a custom font over the scene.** Three of the six need it.
 
-**One constraint (decided 2026-10-30):** whatever a close-up draws besides its art, the text and the exit button, is an HTML overlay, as the say lines, hover text and verb menu already are. The browser does the fonts, the layout and the hit-testing, so we write little code and need no new toolchain: no glyph atlas, no font rasterizing script.
+**One constraint (decided 2026-10-30):** a close-up's text is an HTML overlay, as the say lines, hover text and verb menu already are. The browser does the fonts and the layout, so we write little code and need no new toolchain: no glyph atlas, no font rasterizing script. Everything else is drawn with the scene, the exit button included: it's art, not text, so it's an actor.
 
 ## What each close-up does
 
@@ -87,9 +87,12 @@ TitleCards is ported (2026-10-27): `Delores/Scenes/TitleCards.zak`, with `show_t
 - **A native to show a scene without moving anyone**: done, `Scene.show(scene)`. Still to do: a way back to the current actor's scene (`Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`). Going back runs the scene's `enter` again, as DeloresDev's does; our scenes must be fine with that.
 - **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
 - **The exit button and the back key.**
-  - The button is an HTML `<button>` over the scene, shown while a close-up is on screen. Like the verb menu's rows (`Engine.Ui.VerbMenu`), it keeps its press from the scene, and CSS does its hover color and wiggle.
-  - The back key: Esc, and maybe a right-click.
-  - Both run the same Zak handler, which shows the actor's scene again.
+  - **The button is an actor:** DeloresDev's `exit_cu` sprite at the top left, scaled ×3, drawn and hit-tested with the scene like any object. Clicking it runs its default verb.
+  - **Its art:** `exit_cu` is in DeloresDev's `GameSheet` (`UI_SHEET`), which we haven't copied. It goes into a sprite sheet of ours.
+  - **Input:** `Scene.show` turns input off while the selected actor is elsewhere, so a close-up must turn it back on, or nothing can be clicked.
+  - **No walk:** nobody is in the close-up to walk to the button, so its click runs at once, as an inventory item's does (`exec_sentence`).
+  - **The back key:** Esc, and maybe a right-click.
+  - The button and the key run the same Zak handler, which shows the actor's scene again.
 - **Full-screen fades** are there: since 2026-10-27, `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, and a time of 0 is instant, so it maps DeloresDev's `overlayColor(COLOR_BLACK/COLOR_NONE)` and `overlayColorTo`, the only overlay colors its scripts use.
 
 This part is independent of text. TitleCards is ported.
@@ -155,5 +158,6 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 ## Open questions
 
 - How to go back: a general `Scene.show(scene)` plus the actor's scene, or a dedicated `Scene.back()`?
-- The exit button's art: DeloresDev's `exit_cu` sprite, cut out of its `GameSheet`, or a CSS-only button?
+- The exit button: one actor, defined once and placed in each close-up as it's entered, or an object in each close-up's data?
+- The exit button's hover: DeloresDev colors it and wiggles it (`imageWiggle`), but our objects have no hover hook. Leave it out, or add one?
 - ✓ and ●: are the fallback font's glyphs good enough?

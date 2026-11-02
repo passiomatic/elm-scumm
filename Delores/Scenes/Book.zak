@@ -5,7 +5,9 @@
 #  it's shown (`Scene.show`). Ported from DeloresDev's
 #  `Scripts/Rooms/Book.dinky`.
 #
-#  Ported: `buildText`, drawn on entry.
+#  Ported: `buildText`, drawn on entry. The first page runs off the bottom
+#  of the screen, its last paragraph cut, as in DeloresDev (checked
+#  against a screenshot of the real game: same lines, same spacing).
 #
 #  Not ported yet:
 #    - the exit button and the back key (`createExitButton`, `keyDown`),

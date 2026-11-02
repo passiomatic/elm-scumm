@@ -345,12 +345,14 @@ main {
 
 /* A text a scene draws over itself (`Engine.Ui.SceneText`,
    `Scene.draw_text`): its font, size, color, width, alignment and
-   rotation come inline from the script. Spaces and line breaks stay as
-   written, as in DeloresDev's text images, and lines wrap at the width. */
+   rotation come inline from the script. Spaces, tabs and line breaks
+   stay as written, as in DeloresDev's text images, and lines wrap at the
+   width. */
 .scene-text {
     position: absolute;
     margin: 0;
     white-space: pre-wrap;
+    tab-size: 4;
     line-height: normal;
     pointer-events: none;
     -webkit-font-smoothing: none;

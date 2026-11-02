@@ -18,13 +18,13 @@ suite =
             \_ ->
                 SceneText.parse "Delores: Thanks"
                     |> Expect.equal (Ok [ { text = "Delores: Thanks", color = Nothing } ])
-        , test "⏎ breaks the line, as a real line break does" <|
+        , test "line breaks and tabs are plain text" <|
             \_ ->
-                SceneText.parse "FORTRAN⏎An introduction\nby"
-                    |> Expect.equal (Ok [ { text = "FORTRAN\nAn introduction\nby", color = Nothing } ])
+                SceneText.parse "FORTRAN\nAn introduction\n\tby"
+                    |> Expect.equal (Ok [ { text = "FORTRAN\nAn introduction\n\tby", color = Nothing } ])
         , test "#{rrggbb} colors what follows, up to #{}" <|
             \_ ->
-                SceneText.parse "  • Story.⏎#{008000}  • Photo. ✓#{}⏎P.S."
+                SceneText.parse "  • Story.\n#{008000}  • Photo. ✓#{}\nP.S."
                     |> Expect.equal
                         (Ok
                             [ { text = "  • Story.\n", color = Nothing }
@@ -34,7 +34,7 @@ suite =
                         )
         , test "a color runs across line breaks" <|
             \_ ->
-                SceneText.parse "#{008000}one⏎two#{}"
+                SceneText.parse "#{008000}one\ntwo#{}"
                     |> Expect.equal (Ok [ { text = "one\ntwo", color = green } ])
         , test "the hex digits can be upper case" <|
             \_ ->

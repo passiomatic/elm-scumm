@@ -43,11 +43,13 @@ type alias Piece =
     }
 
 
-{-| DeloresDev's text markup, the only one its texts use: `⏎` breaks the
-line, `#{rrggbb}` colors what follows, and `#{}` goes back to the text's
-own color. A new color replaces the one before; they don't nest. A `#`
-not followed by `{` is plain text. An unclosed `#{` or a color that isn't
-six hex digits is an error, for the script to fix.
+{-| DeloresDev's color markup: `#{rrggbb}` colors what follows, and `#{}`
+goes back to the text's own color. A new color replaces the one before;
+they don't nest. A `#` not followed by `{` is plain text. An unclosed `#{`
+or a color that isn't six hex digits is an error, for the script to fix.
+
+Line breaks and tabs are plain text (Zak's `\n` and `\t`):
+`.scene-text`'s CSS keeps them.
 
 Neighboring text in the same color is one piece.
 
@@ -90,9 +92,6 @@ parseHelp chars color revText revPieces =
 
                         Nothing ->
                             Err ("not a #{rrggbb} color: #{" ++ hex ++ "}")
-
-        '⏎' :: rest ->
-            parseHelp rest color ('\n' :: revText) revPieces
 
         char :: rest ->
             parseHelp rest color (char :: revText) revPieces

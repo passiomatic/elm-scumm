@@ -102,10 +102,9 @@ const _story_data = {
 }
 
 # Real `note_text` and `note_text2`: the assignment sheet's lines before
-# and after the stories (`Note.dinky:9-12`), in DeloresDev's markup (`⏎`
-# breaks the line).
-const _sheet_opening = "Delores: Thanks for joining the Thimbleweed Nickel Photojournalism Team.⏎For your assignment, I'd like you to get the following photos for some upcoming stories:⏎⏎"
-const _sheet_postscript = "⏎P.S. Thanks for helping out while you're on vacation from MMucasFlem Games."
+# and after the stories (`Note.dinky:9-12`).
+const _sheet_opening = "Delores: Thanks for joining the Thimbleweed Nickel Photojournalism Team.\nFor your assignment, I'd like you to get the following photos for some upcoming stories:\n\n"
+const _sheet_postscript = "\nP.S. Thanks for helping out while you're on vacation from MMucasFlem Games."
 
 # Stories per session (DeloresDev's literal 5, in `createStories` and
 # `isDone`).
@@ -193,7 +192,7 @@ const Note = {
             if story in _active_photos_taken:
                 line = String.format("#{008000}%s ✓#{}", [line])
             end
-            return String.format("%s⏎", [line])
+            return String.format("%s\n", [line])
         end)
         return String.format("%s%s%s", [_sheet_opening, String.join(lines, ""), _sheet_postscript])
     end,

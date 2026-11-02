@@ -4,6 +4,8 @@ module Engine.Scene exposing
     , ObjectEntry
     , ObjectKind(..)
     , Scene
+    , addText
+    , clearTexts
     , codec
     , enableLight
     , enableWalkbox
@@ -156,6 +158,7 @@ import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SceneText exposing (SceneText)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
@@ -220,6 +223,12 @@ type alias Scene =
        every walkbox starts enabled.
     -}
     , disabledWalkboxes : Set String
+
+    {- The texts drawn over it (`Scene.draw_text`), in the order they were
+       drawn. Runtime state, not in the scene's file: leaving the scene
+       clears them (`clearTexts`), and its `enter` draws them again.
+    -}
+    , texts : List SceneText
     }
 
 
@@ -378,6 +387,7 @@ codec =
             , zakBehavior = Nothing
             , hiddenLayers = Set.empty
             , disabledWalkboxes = Set.empty
+            , texts = []
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
@@ -548,6 +558,7 @@ make name =
     , zakBehavior = Nothing
     , hiddenLayers = Set.empty
     , disabledWalkboxes = Set.empty
+    , texts = []
     }
 
 
@@ -775,6 +786,21 @@ walkboxWarning name scene =
 
     else
         Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
+
+
+{-| The scene `id` draws `text` over itself, on top of the texts it
+already has (`Scene.draw_text`).
+-}
+addText : SceneId -> SceneText -> Zipper Scene -> Zipper Scene
+addText id text =
+    updateScene id (\scene -> { scene | texts = scene.texts ++ [ text ] })
+
+
+{-| The scene `id` drops its texts, as it's left.
+-}
+clearTexts : SceneId -> Zipper Scene -> Zipper Scene
+clearTexts id =
+    updateScene id (\scene -> { scene | texts = [] })
 
 
 updateScene : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene

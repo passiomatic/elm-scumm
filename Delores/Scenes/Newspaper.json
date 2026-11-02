@@ -1,0 +1,62 @@
+{
+    "ambientLight": "#ffffffff",
+    "background": [
+        "background"
+    ],
+    "name": "Newspaper",
+    "pixelScale": 2,
+    "sheet": "Newspaper",
+    "layers": [],
+    "objects": [
+        {
+            "name": "masthead",
+            "kind": "Prop",
+            "zOrder": 106,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "generic_paper"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 322,
+                "y": 187
+            }
+        },
+        {
+            "name": "marginLeft",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 139,
+                "y": 124
+            }
+        },
+        {
+            "name": "marginRight",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 503,
+                "y": 108
+            }
+        },
+        {
+            "name": "textSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 319,
+                "y": 133
+            }
+        }
+    ],
+    "size": {
+        "x": 640,
+        "y": 360
+    },
+    "scaling": [],
+    "walkboxes": []
+}

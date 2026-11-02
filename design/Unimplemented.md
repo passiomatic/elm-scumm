@@ -223,3 +223,9 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 **What it is.** After the ending cutscene, DeloresDev scrolls the 403 lines of `Data/Credits.txt` up the Ending scene (`rollCredits`, `Ending.dinky:11-64`): one line a second, each one a Savior1 text image that rises for 20 s and fades in and out, some scaled up or down, a few playing a sound or showing the FMOD logo. The last line quits the game.
 
 **Why not.** The credits don't matter in the game, and they'd need text drawing, image tweens and the credits file for nothing else (`design/Close-ups.md`).
+
+### Sprite glyphs in fonts (`fontAddImage`)
+
+**What it is.** DeloresDev can draw a character of a font with a sprite: `fontAddImage(NOTE_FONT, "✓", UI_SHEET+":text_checkmark_big", …)` (`Boot.dinky:122-123`), so the assignment sheet's check mark is drawn art, not a glyph.
+
+**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font: on the `Assignment` sheet, `✓` comes out thinner than Savior1, and its line sits a little lower.

@@ -37,6 +37,7 @@ import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
+import Engine.Ui.SceneText as SceneText
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Engine.Yack.Compiler as Compiler
 import Html as H exposing (Html)
@@ -2312,6 +2313,7 @@ sceneView model =
 
                 Nothing ->
                     []
+            , viewSceneTexts model
             , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map (VerbMenu.view { choose = VerbChosen, ignore = VerbRowPressed }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
@@ -2372,6 +2374,22 @@ webglLayer physicalWidth physicalHeight entities =
         , A.style "display" "block"
         ]
         entities
+
+
+{-| The texts the scene on screen draws over itself (`Scene.draw_text`),
+under the hover text and the say lines.
+-}
+viewSceneTexts : PlayingModel -> List (Html Msg)
+viewSceneTexts model =
+    let
+        scene =
+            Zipper.current (game model).scenes
+    in
+    SceneText.view
+        (sceneScalingFor (loadedSceneAssets scene model))
+        (Camera.translation (game model).camera)
+        (SceneFx.coverAmount (game model).fx)
+        scene.texts
 
 
 viewSayLines : PlayingModel -> List (Html Msg)

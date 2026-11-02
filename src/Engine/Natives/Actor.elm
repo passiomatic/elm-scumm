@@ -9,7 +9,7 @@ game has (`Shared.gameActor`).
 
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict
 import Ease exposing (Easing)
@@ -481,7 +481,7 @@ setHotspot args world =
             actOn world
                 actorValue
                 (\actor ->
-                    case ( pointArg world topLeft, pointArg world bottomRight ) of
+                    case ( Shared.pointArg world topLeft, Shared.pointArg world bottomRight ) of
                         ( Just from, Just to ) ->
                             Ok (update actor (Actor.setHotspot { x = from.x, y = from.y, width = to.x - from.x, height = to.y - from.y }) world)
 
@@ -702,7 +702,7 @@ offsetBy world objectValue pointValue time ease =
     actOn world
         objectValue
         (\object ->
-            pointArg world pointValue
+            Shared.pointArg world pointValue
                 |> Result.fromMaybe (TypeError { expected = "an { x, y } offset", got = pointValue })
                 |> Result.map (\offset -> update object (Motor.slide offset time ease) world)
         )
@@ -719,23 +719,6 @@ select args world =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| A `{ x, y }` table's two numbers.
--}
-pointArg : World Game -> Value -> Maybe Vec2
-pointArg world value =
-    Maybe.map2 vec2 (numberField world value "x") (numberField world value "y")
-
-
-numberField : World Game -> Value -> String -> Maybe Float
-numberField world value name =
-    case Zak.getField name value world of
-        Just (Number n) ->
-            Just n
-
-        _ ->
-            Nothing
 
 
 
@@ -805,7 +788,7 @@ walkTo args world =
 -}
 positionArg : World Game -> Value -> Result Problem Vec2
 positionArg world value =
-    case ( Engine.actorId world value, pointArg world value ) of
+    case ( Engine.actorId world value, Shared.pointArg world value ) of
         ( Nothing, Just point ) ->
             Ok point
 
@@ -940,7 +923,7 @@ placeTarget : World Game -> SceneId -> Value -> Result Problem ( Vec2, Maybe Dir
 placeTarget world sceneId value =
     case Engine.actorId world value of
         Just _ ->
-            if (numberField world value "_scene_id" |> Maybe.map round |> Maybe.withDefault sceneId) /= sceneId then
+            if (Shared.numberField world value "_scene_id" |> Maybe.map round |> Maybe.withDefault sceneId) /= sceneId then
                 Err (TypeError { expected = "an object or spot of that same scene", got = value })
 
             else
@@ -955,7 +938,7 @@ placeTarget world sceneId value =
                         )
 
         Nothing ->
-            pointArg world value
+            Shared.pointArg world value
                 |> Maybe.map (\point -> ( point, Nothing ))
                 |> Result.fromMaybe (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = value })
 

@@ -10,8 +10,10 @@
 #  DeloresDev's Note is a close-up room (the assignment sheet) that also
 #  owns this state. Here it's a plain `Note` table, like `Items`, so
 #  every call keeps the real shape: `Note.is_active_story(...)`. The
-#  close-up itself isn't ported: reading the assignment says the stories
-#  instead (`Items.assignment`'s `verb_read`).
+#  close-up is its own scene, `Assignment` (`Scenes/Assignment.zak`),
+#  drawing `Note.sheet_text()`; it has no way back yet, so reading the
+#  assignment still says the stories instead (`Items.assignment`'s
+#  `verb_read`).
 #
 #  Not ported yet:
 #    - persistence: `completed_stories` is a private pref in DeloresDev,
@@ -99,6 +101,11 @@ const _story_data = {
     cleaning_up = "Story about allergies"
 }
 
+# Real `note_text` and `note_text2`: the assignment sheet's lines before
+# and after the stories (`Note.dinky:9-12`).
+const _sheet_opening = "Delores: Thanks for joining the Thimbleweed Nickel Photojournalism Team.\nFor your assignment, I'd like you to get the following photos for some upcoming stories:\n\n"
+const _sheet_postscript = "\nP.S. Thanks for helping out while you're on vacation from MMucasFlem Games."
+
 # Stories per session (DeloresDev's literal 5, in `createStories` and
 # `isDone`).
 const _stories_per_session = 5
@@ -171,6 +178,23 @@ const Note = {
     # The story's line on the assignment.
     story_text = function(story):
         return Table.get(_story_data, story)
+    end,
+
+    # Real `buildText`'s text and `add_story` (`Note.dinky:162-182`): the
+    # assignment sheet, one line per story, a photographed one green with
+    # a check mark, in `Scene.draw_text`'s markup.
+    sheet_text = function():
+        let stories = Array.filter(_active_stories, function(story):
+            return Table.contains(_story_data, story)
+        end)
+        let lines = Array.map(stories, function(story):
+            let line = String.format("  • %s.", [Table.get(_story_data, story)])
+            if story in _active_photos_taken:
+                line = String.format("#{008000}%s ✓#{}", [line])
+            end
+            return String.format("%s\n", [line])
+        end)
+        return String.format("%s%s%s", [_sheet_opening, String.join(lines, ""), _sheet_postscript])
     end,
 
     # Real `isActiveStory(story_list)`: whether any story in a

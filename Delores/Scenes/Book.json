@@ -1,0 +1,17 @@
+{
+    "ambientLight": "#ffffffff",
+    "background": [
+        "background"
+    ],
+    "name": "Book",
+    "pixelScale": 2,
+    "sheet": "Book",
+    "layers": [],
+    "objects": [],
+    "size": {
+        "x": 640,
+        "y": 360
+    },
+    "scaling": [],
+    "walkboxes": []
+}

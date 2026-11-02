@@ -38,7 +38,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --size-small: .875rem;
     --size-xsmall: .75rem;
 
-    --base-font: system-ui, sans-serif;
+    --base-font: -apple-system, sans-serif;
 }
 
 .text-yellow { color: var(--color-yellow); }
@@ -96,14 +96,27 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         local("Savior1"),
         url("./savior1.woff2") format("woff2"),
         url("./savior1.woff") format("woff");
+    font-display: swap;        
 }
 
+/* https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=6182 */
 @font-face {
     font-family: "NokiaSmallBold";
     src:
         local("NokiaSmallBold"),
         url("./nokia-small-bold.woff2") format("woff2"),
         url("./nokia-small-bold.woff") format("woff");
+    font-display: swap;
+}
+
+/* https://fonts.google.com/specimen/Special+Elite?preview.script=Latn */
+@font-face {
+    font-family: "SpecialElite";
+    src:
+        local("SpecialElite"),
+        url("./special-elite.woff2") format("woff2"),
+        url("./special-elite.woff") format("woff");
+    font-display: swap;        
 }
 
 html,
@@ -332,6 +345,21 @@ main {
 /* .options .btn:active {
     box-shadow: 0 0 0 var(--color-blue);
 } */
+
+/* A text a scene draws over itself (`Engine.Ui.SceneText`,
+   `Scene.draw_text`): its font, size, color, width, alignment and
+   rotation come inline from the script. Spaces, tabs and line breaks
+   stay as written, as in DeloresDev's text images, and lines wrap at the
+   width. */
+.scene-text {
+    position: absolute;
+    margin: 0;
+    white-space: pre-wrap;
+    tab-size: 4;
+    line-height: normal;
+    pointer-events: none;
+    -webkit-font-smoothing: none;
+}
 
 /* The line an actor is saying. Its box (`Engine.Ui.SayLine.placement`) runs
    from the top of the screen down to the middle of the actor's hotspot top

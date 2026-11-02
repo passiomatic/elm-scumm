@@ -8,6 +8,8 @@ A scene argument must be a scene the game has (`Shared.gameScene`).
 
 -}
 
+import AltMath.Vector2 exposing (Vec2)
+import Color exposing (Color)
 import Color.Extra
 import Dict
 import Engine exposing (ActorId, SceneId)
@@ -19,6 +21,7 @@ import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
+import Engine.SceneText as SceneText exposing (SceneText)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
@@ -35,6 +38,7 @@ natives =
             , ( "current", Zak.nativeFunction current )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
+            , ( "draw_text", Zak.nativeFunction drawText )
             , ( "set_trigger_enabled", Zak.nativeFunction setTriggerEnabled )
             , ( "enable_trigger", Zak.nativeFunction (withValue 1 True setTriggerEnabled) )
             , ( "disable_trigger", Zak.nativeFunction (withValue 1 False setTriggerEnabled) )
@@ -361,13 +365,19 @@ changeScene actorId door sceneId world =
 
 
 {-| The first half of a scene change: every sound not started as global
-stops, then the current scene's `exit` runs (`Scene.runExit`).
+stops, the current scene's texts go (`Scene.clearTexts`), then its `exit`
+runs (`Scene.runExit`).
 -}
 leaveScene : World Game -> World Game
 leaveScene world =
+    let
+        scene =
+            Zipper.current (Zak.game world).scenes
+    in
     world
         |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
-        |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+        |> updateScenes (Scene.clearTexts scene.id)
+        |> Scene.runExit scene
 
 
 {-| The second half: the scene `sceneId` becomes the current one, with
@@ -538,6 +548,154 @@ flash args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.draw_text(at, text, options)`: draws `text` over the scene on
+screen until it's left, as DeloresDev's close-ups draw theirs with
+`createTextImage` (`Engine.SceneText`).
+
+  - `at` is an actor or an object, where it is when called, or a
+    `{ x, y }` point.
+  - `text` takes DeloresDev's markup (`SceneText.parse`).
+  - `options` is its look. `font` (a font family the page knows) and
+    `size` are required; `color` (`"#rrggbb"`, black by default), `align`
+    (`"left"`, the default, `"center"` or `"right"`), `width` (where lines
+    wrap; with none they don't) and `rotation` (degrees, 0 by default) are
+    optional.
+
+Positions and sizes are in scene pixels. An option it doesn't know is an
+error, as a bad value is.
+
+-}
+drawText : List Value -> World Game -> Result Problem ( Value, World Game )
+drawText args world =
+    case args of
+        [ atValue, String markup, options ] ->
+            Result.map3
+                (\scene at pieces -> ( scene, at, pieces ))
+                (currentScene "Scene.draw_text" world)
+                (textAt world atValue)
+                (SceneText.parse markup |> Result.mapError (\message -> Problem ("Scene.draw_text: " ++ message)))
+                |> Result.andThen
+                    (\( scene, at, pieces ) ->
+                        textLook world options (SceneText at pieces)
+                            |> Result.map (\text -> ( Nil, updateScenes (Scene.addText scene.id text) world ))
+                    )
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a text string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `draw_text`'s `at`: an actor's or object's position (`Actor.absAnchor`,
+as `Actor.position` gives it), or a point.
+-}
+textAt : World Game -> Value -> Result Problem Vec2
+textAt world value =
+    case Engine.actorId world value of
+        Just _ ->
+            Shared.gameActor world value
+                |> Result.map (\actor -> Actor.absAnchor (Game.actorSize world actor) actor)
+
+        Nothing ->
+            Shared.pointArg world value
+                |> Result.fromMaybe (TypeError { expected = "an actor, an object or a { x, y } point", got = value })
+
+
+{-| `draw_text`'s `options`, given to `toText`.
+-}
+textLook : World Game -> Value -> (String -> Float -> Color -> SceneText.Align -> Maybe Float -> Float -> SceneText) -> Result Problem SceneText
+textLook world options toText =
+    case Zak.fields options world of
+        Nothing ->
+            Err (TypeError { expected = "an options table", got = options })
+
+        Just fields ->
+            let
+                option name expected default read =
+                    case Dict.get name fields of
+                        Just value ->
+                            read value |> Result.fromMaybe (TypeError { expected = expected ++ " (option " ++ name ++ ")", got = value })
+
+                        Nothing ->
+                            default |> Result.fromMaybe (Problem ("Scene.draw_text: the " ++ name ++ " option is required"))
+
+                andMap =
+                    Result.map2 (|>)
+            in
+            case List.filter (\name -> not (List.member name textOptions)) (Dict.keys fields) of
+                unknown :: _ ->
+                    Err (Problem ("Scene.draw_text: unknown option " ++ unknown ++ " (its options: " ++ String.join ", " textOptions ++ ")"))
+
+                [] ->
+                    Ok toText
+                        |> andMap (option "font" "a font family" Nothing (stringValue >> Maybe.andThen nonEmpty))
+                        |> andMap (option "size" "a number above 0" Nothing (numberValue >> Maybe.andThen positive))
+                        |> andMap (option "color" "a #rrggbb color" (Just Color.black) (stringValue >> Maybe.andThen Color.Extra.parse))
+                        |> andMap (option "align" "\"left\", \"center\" or \"right\"" (Just SceneText.Left) (stringValue >> Maybe.andThen alignment))
+                        |> andMap (option "width" "a number above 0" (Just Nothing) (numberValue >> Maybe.andThen positive >> Maybe.map Just))
+                        |> andMap (option "rotation" "a number (degrees)" (Just 0) numberValue)
+
+
+textOptions : List String
+textOptions =
+    [ "font", "size", "color", "align", "width", "rotation" ]
+
+
+stringValue : Value -> Maybe String
+stringValue value =
+    case value of
+        String string ->
+            Just string
+
+        _ ->
+            Nothing
+
+
+numberValue : Value -> Maybe Float
+numberValue value =
+    case value of
+        Number number ->
+            Just number
+
+        _ ->
+            Nothing
+
+
+nonEmpty : String -> Maybe String
+nonEmpty string =
+    if String.isEmpty string then
+        Nothing
+
+    else
+        Just string
+
+
+positive : Float -> Maybe Float
+positive number =
+    if number > 0 then
+        Just number
+
+    else
+        Nothing
+
+
+alignment : String -> Maybe SceneText.Align
+alignment name =
+    case name of
+        "left" ->
+            Just SceneText.Left
+
+        "center" ->
+            Just SceneText.Center
+
+        "right" ->
+            Just SceneText.Right
+
+        _ ->
+            Nothing
 
 
 {-| `Scene.set_trigger_enabled(trigger, enabled)`, and

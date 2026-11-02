@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-29.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-11-02.
 
 ## How the game is won
 
@@ -104,7 +104,7 @@ flowchart TB
 
     %% ---------- BookStore ----------
     LADDER["Climb and push the library ladders<br/><i>BookStore</i>"]:::done
-    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i><br/>missing: reading it (the Book close-up)"]:::partial
+    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i>"]:::done
     LADDER --> BOOK
 
     %% ---------- Seeing double ----------
@@ -231,17 +231,17 @@ These need the subject's scene and the story to be active, nothing else.
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
-- in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem;
+- in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem, taking the Fortran book from the top shelf;
+- reading the assignment, the Fortran book and the Nickel's headlines: their close-ups, left with ESC or the back button;
 - in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
 - the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- the Fortran book can be taken from the top shelf, but not read: DeloresDev opens the Book close-up;
 - 26 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Close-ups: Assignment (DeloresDev's Note), Book and Newspaper ported, the Ending not started (see `design/Close-ups.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

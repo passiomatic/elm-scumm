@@ -11,9 +11,8 @@
 #  owns this state. Here it's a plain `Note` table, like `Items`, so
 #  every call keeps the real shape: `Note.is_active_story(...)`. The
 #  close-up is its own scene, `Assignment` (`Scenes/Assignment.zak`),
-#  drawing `Note.sheet_text()`; it has no way back yet, so reading the
-#  assignment still says the stories instead (`Items.assignment`'s
-#  `verb_read`).
+#  drawing `Note.sheet_text()`, which reading the assignment shows
+#  (`Items.assignment`'s `verb_read`).
 #
 #  Not ported yet:
 #    - persistence: `completed_stories` is a private pref in DeloresDev,
@@ -173,11 +172,6 @@ const Note = {
     # This session's stories, in assignment order (a copy).
     active_stories = function():
         return Array.clone(_active_stories)
-    end,
-
-    # The story's line on the assignment.
-    story_text = function(story):
-        return Table.get(_story_data, story)
     end,
 
     # Real `buildText`'s text and `add_story` (`Note.dinky:162-182`): the

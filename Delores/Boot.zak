@@ -246,9 +246,10 @@ let start_opening = function():
         Scene.transition("fade_out", 0)
         TitleCards.show_titles()
         # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
-        # `cameraFollow`: entering a scene goes through a door here.
-        Scene.enter_from(AStreet.nickelDoor)
+        # `cameraFollow(delores)`: showing her scene starts the camera on
+        # her.
         Actor.place_at(Delores, AStreet, AStreet.startSpot)
+        Scene.show(AStreet)
         Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
         Thread.wait_while_yacking()
         pickup_object(Items.assignment, Delores)

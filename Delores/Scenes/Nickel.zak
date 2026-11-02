@@ -13,9 +13,6 @@
 #  and the ambience.
 #
 #  Not ported, and why:
-#    - showing the newspaper close-up (`Newspaper.show_article`) on
-#      reading a headline: the close-up has no way back yet. Reading one
-#      has Delores say the article instead, as AStreet's notes do.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #    - Natalie's opening and turn-in, in her yack
 #      (`Yacks/Natalie.yack`). Its "see work" and film run
@@ -71,8 +68,10 @@ let defineNickel = function():
 
     # Real `assignHeadline(obj, headline)`, which each newspaper's `enter`
     # calls; here each is defined with its headline, which never changes.
-    # `headline` counts from 1. Reading Franklin's ghost (15) makes Delores
-    # react the next time she comes in (`enter`).
+    # `headline` counts from 1. Reading one shows its article in the
+    # `Newspaper` close-up. Reading Franklin's ghost (15) makes Delores
+    # react the next time the Nickel's `enter` runs: as she closes the
+    # newspaper, which shows the Nickel again.
     let newspaper = function(headline):
         let note = Array.get(headlines, headline - 1)
         return define_object(String.format("newspaper%d", [headline]), {
@@ -84,9 +83,7 @@ let defineNickel = function():
                 if headline == 15:
                     Nickel.seen_story = 1
                 end
-                # Real `Newspaper.genericNewspaper(strupper(this.note[1]))`:
-                # `Newspaper.show_article`, once the close-up has a way back.
-                Actor.say_line(Actor.current(), self.note[1])
+                Newspaper.show_article(String.upper(self.note[1]))
                 return nil
             end
         })

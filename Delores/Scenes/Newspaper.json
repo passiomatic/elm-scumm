@@ -4,6 +4,7 @@
         "background"
     ],
     "name": "Newspaper",
+    "closeUp": true,
     "pixelScale": 2,
     "sheet": "Newspaper",
     "layers": [],

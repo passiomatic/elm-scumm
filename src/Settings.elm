@@ -2,7 +2,7 @@
 -- Run `make manifest GAME=Delores` after changing it.
 
 
-module Settings exposing (screenHeight, screenWidth)
+module Settings exposing (closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, screenHeight, screenWidth)
 
 {-| The settings of the game in `Delores/`: the values the engine
 reads that each game sets for itself, in its `Settings.toml`.
@@ -23,3 +23,32 @@ authored so that its full height fits: `size.y * pixelScale` is this.
 screenHeight : Float
 screenHeight =
     720
+
+
+{-| The sprite sheet the close-ups' back button is drawn from
+(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.
+-}
+closeUpBackButtonSheet : String
+closeUpBackButtonSheet =
+    "GameSheet"
+
+
+{-| The back button's frame in `closeUpBackButtonSheet`.
+-}
+closeUpBackButtonFrame : String
+closeUpBackButtonFrame =
+    "exit_cu"
+
+
+{-| The back button's tint, a `#rrggbb` color its art is multiplied by.
+-}
+closeUpBackButtonColor : String
+closeUpBackButtonColor =
+    "#e492ff"
+
+
+{-| The back button's tint while the mouse is over it.
+-}
+closeUpBackButtonHoverColor : String
+closeUpBackButtonHoverColor =
+    "#db6cff"

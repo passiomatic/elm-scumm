@@ -4,6 +4,7 @@
         "background"
     ],
     "name": "Book",
+    "closeUp": true,
     "pixelScale": 2,
     "sheet": "Book",
     "layers": [],

@@ -4,6 +4,7 @@
         "background"
     ],
     "name": "Assignment",
+    "closeUp": true,
     "pixelScale": 2,
     "sheet": "Assignment",
     "layers": [],

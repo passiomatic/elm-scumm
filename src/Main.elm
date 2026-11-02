@@ -30,6 +30,7 @@ import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Trigger as Trigger exposing (Triggers)
+import Engine.Ui.Button as Button
 import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
@@ -503,8 +504,12 @@ type Msg
       -- A press on a verb pop-up row, kept from the scene, which would
       -- close the pop-up before the row's click.
     | VerbRowPressed
-      -- ESC: skips the cutscene that's running, if the player may.
-    | CutsceneSkipped
+      -- ESC: skips the cutscene that's running, if the player may, or
+      -- leaves the close-up on screen.
+    | EscapePressed
+      -- A press on the close-up's back button, by its mouse button
+      -- (`viewBackButton`).
+    | BackButtonPressed Int
       -- `.`: skips the lines on screen, one each.
     | LinesSkipped
 
@@ -1010,7 +1015,7 @@ failure is logged every frame, deliberately (see `createHoverText`).
 -}
 refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
-    case ( inventoryAssets model, currentActorValue model, inventoryShown (Game.input model.world) ) of
+    case ( inventoryAssets model, currentActorValue model, inventoryShown model ) of
         ( Just ( sheet, _ ), Just actorValue, True ) ->
             case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
                 Just (Ok ( value, state )) ->
@@ -1039,31 +1044,37 @@ refreshInventory model =
 
         -- Nothing to show: the sheet hasn't loaded, nobody is selected
         -- (`Actor.select`), so there's no actor to ask about, or the
-        -- input hides it (`inventoryShown`).
+        -- input or a close-up hides it (`inventoryShown`).
         _ ->
             { model | inventory = [] }
 
 
-{-| Whether the inventory row shows with this input (`Engine.Game.Input`):
-a conversation hides it, as DeloresDev's `_startYack` does
-(`hideInventory`), and so does a cutscene, as TWP hides its HUD; a
+{-| Whether the inventory row shows. A close-up on screen
+(`Scene.isCloseUp`) hides it, as DeloresDev's `startCloseup` does
+(`hideInventory`). Otherwise it depends on the input
+(`Engine.Game.Input`): a conversation hides it, as DeloresDev's
+`_startYack` does, and so does a cutscene, as TWP hides its HUD; a
 `Thread.with_input_off` block leaves it on screen, though clicks on it do
 nothing.
 -}
-inventoryShown : Input -> Bool
-inventoryShown input =
-    case input of
-        InputOn ->
-            True
+inventoryShown : PlayingModel -> Bool
+inventoryShown model =
+    if (Zipper.current (game model).scenes).isCloseUp then
+        False
 
-        Yacking ->
-            False
+    else
+        case Game.input model.world of
+            InputOn ->
+                True
 
-        Cutscene _ ->
-            False
+            Yacking ->
+                False
 
-        InputOff ->
-            True
+            Cutscene _ ->
+                False
+
+            InputOff ->
+                True
 
 
 {-| A thread's own error (from `Zak.tick`). No source line snippet: a
@@ -1599,8 +1610,22 @@ playingUpdate msg model =
         VerbRowPressed ->
             ( model, Cmd.none )
 
-        CutsceneSkipped ->
-            ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
+        EscapePressed ->
+            case Game.input model.world of
+                Cutscene _ ->
+                    ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
+
+                _ ->
+                    ( { model | world = SceneNatives.leaveCloseUp model.world }, Cmd.none )
+
+        BackButtonPressed button ->
+            -- The main button only, as ESC does; any other press stops
+            -- at the button.
+            if button == 0 then
+                ( { model | world = SceneNatives.leaveCloseUp model.world }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         LinesSkipped ->
             ( { model | world = Zak.updateGame Game.skipLines model.world }, Cmd.none )
@@ -2269,6 +2294,7 @@ sceneView model =
                 Nothing ->
                     []
             , viewSceneTexts model
+            , viewBackButton model
             , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map (VerbMenu.view { choose = VerbChosen, ignore = VerbRowPressed }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
@@ -2347,6 +2373,48 @@ viewSceneTexts model =
         scene.texts
 
 
+{-| The close-ups' back button, DeloresDev's `createExitButton`
+(`Helpers.dinky:19-45`), while the player can leave the close-up on screen
+(`SceneNatives.canLeaveCloseUp`), with the game's art and tints
+(`Settings.closeUpBackButton*`). At DeloresDev's
+`point(SCREEN_LEFT+60, SCREEN_TOP-60)`, its y up, scaled by 3, with its
+`imageWiggle(image, 0.25, 2, 1)`.
+-}
+viewBackButton : PlayingModel -> List (Html Msg)
+viewBackButton model =
+    case buttonArt Settings.closeUpBackButtonSheet Settings.closeUpBackButtonFrame model of
+        Just art ->
+            if SceneNatives.canLeaveCloseUp model.world then
+                [ Button.view
+                    { art = art
+                    , center = vec2 60 60
+                    , scale = 3
+                    , color = Settings.closeUpBackButtonColor
+                    , hoverColor = Settings.closeUpBackButtonHoverColor
+                    , wiggle = 2
+                    , press = BackButtonPressed
+                    }
+                ]
+
+            else
+                []
+
+        Nothing ->
+            []
+
+
+{-| The art for a button (`Engine.Ui.Button`): the frame named `frame` of
+the sprite sheet named `sheet`, with the URL the browser loads it from, if
+the game has both.
+-}
+buttonArt : String -> String -> PlayingModel -> Maybe Button.Art
+buttonArt sheet frame model =
+    Maybe.map2 (\url spriteSheet -> Button.art url spriteSheet frame)
+        (List.find (Tuple.first >> (==) sheet) Manifest.textures |> Maybe.map Tuple.second)
+        (Dict.get sheet model.spriteSheets)
+        |> Maybe.andThen identity
+
+
 viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
@@ -2374,7 +2442,8 @@ it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
 toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
-DeloresDev's `_keyDown` does, and `.` skips the line on screen, as in
+DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's
+close-ups' `keyDown` does (`SceneNatives.leaveCloseUp`), and `.` skips the line on screen, as in
 DeloresDev and TWP (`Game.skipLines`), whatever the input, cutscenes and
 conversations included.
 -}
@@ -2394,7 +2463,7 @@ shortcutKey =
                         Just OptionsOpened
 
                     "Escape" ->
-                        Just CutsceneSkipped
+                        Just EscapePressed
 
                     "." ->
                         Just LinesSkipped

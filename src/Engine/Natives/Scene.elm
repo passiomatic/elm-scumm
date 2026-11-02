@@ -1,4 +1,4 @@
-module Engine.Natives.Scene exposing (natives)
+module Engine.Natives.Scene exposing (canLeaveCloseUp, leaveCloseUp, natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
@@ -417,17 +417,23 @@ enterScene sceneId aim world =
 
 
 {-| `Scene.show(scene)`, DeloresDev's `enterRoom(room)` with no door:
-`scene` becomes the one on screen, and nobody moves. The selected actor
-stays in her own scene, so she isn't drawn, and the player's input is off
-until she's in the one on screen again (`Game.input`), as `enter_from`
-brings her. For a scene nobody walks into, such as the opening's title
-cards.
+`scene` becomes the one on screen, and nobody moves. For a scene nobody
+walks into, such as the opening's title cards and the close-ups, and to
+come back from one to the selected actor's own scene, as DeloresDev's
+`cameraFollow(selectedActor)` does.
 
 It's `enter_from`'s scene change without the actor: the old scene's
 `exit`, then the new one's `enter` and its characters' (see
-`enter_from`), the camera parked at its center, following nobody. A cover
-`Scene.transition` left holds across it. Not a scene the game has is an
-error.
+`enter_from`). Where the camera goes depends on the selected actor:
+
+  - in `scene`: it snaps onto her and follows her, as TWP's `follow`
+    does when the actor is in another scene (`twp.cpp:1796`);
+  - elsewhere: it's parked at the scene's center, following nobody. She
+    isn't drawn, and the player's input is off until she's in the scene
+    on screen again (`Game.input`).
+
+A cover `Scene.transition` left holds across it. Not a scene the game has
+is an error.
 
 -}
 show : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -435,10 +441,96 @@ show args world =
     case args of
         [ sceneValue ] ->
             Shared.gameScene world sceneValue
-                |> Result.map (\scene -> ( Nil, world |> leaveScene |> enterScene scene.id identity ))
+                |> Result.map (\scene -> ( Nil, showScene scene.id world ))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `show`'s scene change. After `exit`, the selected actor is read from
+the game as `exit` left it.
+-}
+showScene : SceneId -> World Game -> World Game
+showScene sceneId world =
+    let
+        exited =
+            leaveScene world
+
+        aim =
+            case selectedActor (Zak.game exited) of
+                Just selected ->
+                    if selected.sceneId == Just sceneId then
+                        Camera.at selected.position >> Camera.follow selected.id
+
+                    else
+                        identity
+
+                Nothing ->
+                    identity
+    in
+    enterScene sceneId aim exited
+
+
+{-| ESC, or the back button, on a close-up (`Scene.isCloseUp`): `Scene.show`
+of the selected actor's own scene, as DeloresDev's close-ups do on
+`IS_BACK_BUTTON` and from their exit button (`Book.dinky:66-81`). Only
+when `canLeaveCloseUp`; anything else leaves the game as it is.
+-}
+leaveCloseUp : World Game -> World Game
+leaveCloseUp world =
+    case closeUpWayBack world of
+        Just sceneId ->
+            showScene sceneId world
+
+        Nothing ->
+            world
+
+
+{-| Whether the scene on screen is a close-up the player can leave: the
+selected actor is in another scene, and nothing but her being away holds
+the player's input (`Game.input`). Not during a cutscene, which ESC skips
+instead, a conversation or a `Thread.with_input_off` block. The back
+button shows only while this holds.
+-}
+canLeaveCloseUp : World Game -> Bool
+canLeaveCloseUp world =
+    closeUpWayBack world /= Nothing
+
+
+{-| The selected actor's scene, when `canLeaveCloseUp`.
+-}
+closeUpWayBack : World Game -> Maybe SceneId
+closeUpWayBack world =
+    let
+        game =
+            Zak.game world
+
+        shown =
+            Zipper.current game.scenes
+
+        onlyAway =
+            case Game.input world of
+                Game.InputOff ->
+                    not (Game.hasInputOffThreads world)
+
+                _ ->
+                    False
+    in
+    selectedActor game
+        |> Maybe.andThen .sceneId
+        |> Maybe.andThen
+            (\sceneId ->
+                if shown.isCloseUp && sceneId /= shown.id && onlyAway then
+                    Just sceneId
+
+                else
+                    Nothing
+            )
+
+
+selectedActor : Game -> Maybe Actor
+selectedActor game =
+    game.currentActorId |> Maybe.andThen (\id -> Game.actor id game)
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the

@@ -212,6 +212,12 @@ type alias Scene =
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
 
+    {- Whether it's a close-up (`"closeUp": true` in its file, absent when
+       false): a scene the player only looks at, which ESC leaves for the
+       selected actor's own, as DeloresDev's rooms with `closeup = YES`.
+    -}
+    , isCloseUp : Bool
+
     {- The layers a script has hidden (`Scene.set_layer_visible`), by their
        number (`LayerEntry.zOrder`). Runtime state, not in the scene's
        file: every layer starts shown.
@@ -370,7 +376,7 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 codec : Codec Scene
 codec =
     Codec.object
-        (\ambient background name pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
+        (\ambient background name closeUp pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
             { id = 0
             , name = name
             , background = background
@@ -385,6 +391,7 @@ codec =
             , walkboxes = walkboxes
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
+            , isCloseUp = Maybe.withDefault False closeUp
             , hiddenLayers = Set.empty
             , disabledWalkboxes = Set.empty
             , texts = []
@@ -393,6 +400,17 @@ codec =
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
         |> Codec.field "background" .background (Codec.list Codec.string)
         |> Codec.field "name" .name Codec.string
+        -- Optional: only a close-up has the key, so every other scene's
+        -- file stays as it is.
+        |> Codec.optionalField "closeUp"
+            (\scene ->
+                if scene.isCloseUp then
+                    Just True
+
+                else
+                    Nothing
+            )
+            Codec.bool
         |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
@@ -556,6 +574,7 @@ make name =
     , walkboxes = []
     , walkRegions = []
     , zakBehavior = Nothing
+    , isCloseUp = False
     , hiddenLayers = Set.empty
     , disabledWalkboxes = Set.empty
     , texts = []

@@ -277,6 +277,73 @@ main {
     color: var(--color-yellow-light);
 }
 
+/* A graphical button (`Engine.Ui.Button`), DeloresDev's `createButton`:
+   a sprite sheet's frame, placed, sized and picked inline. The sheet is
+   its background, multiplied by `--color`, and its mask, which cuts that
+   to the frame's own alpha: DeloresDev's `imageColor`. White leaves the
+   art as it is. Over the close-up's texts. */
+.ui-button {
+    all: unset;
+    position: absolute;
+    z-index: 15;
+    background-color: var(--color);
+    background-repeat: no-repeat;
+    background-blend-mode: multiply;
+    mask-repeat: no-repeat;
+    image-rendering: pixelated;
+}
+
+/* DeloresDev's `BUTTON_EVENT_ENTER`: the hover color, and
+   `imageWiggle(image, 0.25, amount, …)`, `--wiggle` screen pixels.
+   Measured on a recording of the real game's exit button: a shake, not a
+   turn, of about 2 px each way for 0.25 s, then still. Run here as TWP's
+   `Shake` motor moves an object (`motor.cpp`), round a small circle at 40
+   radians a second. */
+.ui-button:hover {
+    background-color: var(--hover-color);
+    animation: ui-button-wiggle 0.25s linear;
+}
+
+/* The `Shake` circle, `cos(40t + 0.3)` and `sin(40t)`, every 1/40 s, for
+   a wiggle of 1. */
+@keyframes ui-button-wiggle {
+    10% {
+        translate: calc(0.27px * var(--wiggle)) calc(0.84px * var(--wiggle));
+    }
+
+    20% {
+        translate: calc(-0.67px * var(--wiggle)) calc(0.91px * var(--wiggle));
+    }
+
+    30% {
+        translate: calc(-0.99px * var(--wiggle)) calc(0.14px * var(--wiggle));
+    }
+
+    40% {
+        translate: calc(-0.4px * var(--wiggle)) calc(-0.76px * var(--wiggle));
+    }
+
+    50% {
+        translate: calc(0.55px * var(--wiggle)) calc(-0.96px * var(--wiggle));
+    }
+
+    60% {
+        translate: calc(1px * var(--wiggle)) calc(-0.28px * var(--wiggle));
+    }
+
+    70% {
+        translate: calc(0.53px * var(--wiggle)) calc(0.66px * var(--wiggle));
+    }
+
+    80% {
+        translate: calc(-0.43px * var(--wiggle)) calc(0.99px * var(--wiggle));
+    }
+
+    90% {
+        translate: calc(-0.99px * var(--wiggle)) calc(0.41px * var(--wiggle));
+    }
+}
+
 /* A conversation's choices (`Engine.Ui.ChoiceMenu`): at the bottom left
    of the scene, growing upward, as DeloresDev's `_showYackChoices` stacks
    them. The color is the player's talk color, set inline. */

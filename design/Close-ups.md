@@ -4,21 +4,21 @@ DeloresDev's close-ups are full-screen scenes the player looks at instead of pla
 
 Two separate problems hide in them:
 
-1. **Showing a scene Delores isn't in, and going back.** Every close-up needs it. Showing is done; going back is still to do.
+1. **Showing a scene Delores isn't in, and going back.** Every close-up needs it. Done: showing, and going back with ESC or the back button.
 2. **Drawing text with a custom font over the scene.** Three of the six need it. Done, merged into `rework` on 2026-11-02: `Scene.draw_text`.
 
 ## Status
 
 | Close-up | Ours | Size | Text? | Status | Opened by |
 |---|---|---|---|---|---|
-| Note | `Assignment` | 640×360 | yes | Ported, shown only by the `"Read Note"` debug scenario: no way back yet. | the assignment's "read" (`Inventory.dinky:300`) |
-| Book | `Book` | 640×360 | yes | Ported, shown only by the `"Read Book"` debug scenario. | the Fortran book's "read" (`Inventory.dinky:424`) |
-| Newspaper | `Newspaper` | 640×360 | yes | Ported (`Newspaper.show_article`), shown only by the `"Read Newspaper"` debug scenario. | the Nickel's headlines (`Nickel.dinky:114`, `genericNewspaper`) |
+| Note | `Assignment` | 640×360 | yes | Ported: reading the assignment shows it, ESC or the back button leaves it. | the assignment's "read" (`Inventory.dinky:300`) |
+| Book | `Book` | 640×360 | yes | Ported: reading the Fortran book shows it, ESC or the back button leaves it. | the Fortran book's "read" (`Inventory.dinky:424`) |
+| Newspaper | `Newspaper` | 640×360 | yes | Ported (`Newspaper.show_article`): reading a headline shows it, ESC or the back button leaves it. | the Nickel's headlines (`Nickel.dinky:114`, `genericNewspaper`) |
 | TitleCards | `TitleCards` | 640×360 | no | Done: the opening plays it. | the opening (`StartScreen.dinky:21`) |
 | Ending | | 320×180 | no | Not ported: it needs cutscenes and camera and tween natives. Its credits won't be done. | Natalie's final turn-in (`Natalie.yack:176`, `startEnding`) |
 | StartScreen | | 1280×720 | no | Won't do: the game starts with the opening. | boot (`Boot.dinky:197`) |
 
-Until there's a way back, the read verbs keep their stand-ins: Delores reads the assignment's stories and the headlines' articles out, and the Fortran book has no `verb_read`.
+The three have `"closeUp": true` in their scene files. In the dark Bathroom, the assignment and the book say "It's too dark to read in here." instead. The inventory is hidden while they're on screen, and the back button shows at the top left. The `"Read Note"`, `"Read Newspaper"` and `"Read Book"` debug scenarios still show them, without the setup they need in play.
 
 ## What each close-up does
 
@@ -63,21 +63,20 @@ StartScreen won't be ported: the game starts with the opening (`design/Unimpleme
 - **The exit button** (`createExitButton`, `Helpers.dinky:19-45`): the `exit_cu` sprite at the top left, scaled ×3, tinted `EXIT_BUTTON_COLOR` (`#e492ff`), `EXIT_BUTTON_HICOLOR` (`#db6cff`) and a wiggle on hover. A click runs the given code.
 
 **What we have.**
-- `Scene.show(scene)` (2026-10-27) shows a scene without moving anyone: the camera parks at its center, and input is off while the selected actor is elsewhere.
+- `Scene.show(scene)` (2026-10-27) shows a scene without moving anyone. With the selected actor elsewhere, the camera parks at its center and input is off. With her in it, the camera starts on her and follows her (2026-11-02): that's going back, DeloresDev's `cameraFollow(selectedActor)`. The opening uses it too, as the real `actorAt` then `cameraFollow`, which removed a camera slide onto Delores after the title cards.
+- **`"closeUp": true`** in a scene's file makes it a close-up (`Scene.isCloseUp`), DeloresDev's `closeup = YES`. It's what the scene is, not what it does, so it sits with the rest of the scene's data, not in its script. The inventory row is hidden while one is on screen (`Main.inventoryShown`), as DeloresDev's `startCloseup` hides it.
+- **ESC on a close-up** shows the selected actor's scene again, as DeloresDev's close-ups' `keyDown` does. During a cutscene ESC skips it instead, and it does nothing during a conversation or a `Thread.with_input_off` block. Her scene's `enter` runs again, as in DeloresDev: it restarts the scene's threads, which leaving it stopped, and it's where Delores reacts to Franklin's headline, as she closes the newspaper. ESC only, not DeloresDev's Backspace, Delete and gamepad B.
 - A 640×360 close-up at scale 2 fills the 1280×720 screen: checked live with the Assignment, Book and Newspaper.
 - Full-screen fades: `Scene.transition("fade_out")` holds the screen black until a `"fade_in"`, DeloresDev's `overlayColor` and `overlayColorTo`.
-- **The exit button's art:** DeloresDev's UI sheet, `GameSheet`, is copied as is into `Delores/SpriteSheets/` (2026-11-02). It has `exit_cu`, the options gear `icon_gear` and the cursors. Nothing draws from it yet.
+- **The back button** (2026-11-02), DeloresDev's exit button, is the engine's own UI, not an actor: an HTML `<button>` over the scene (`Main.viewBackButton`), shown while ESC would leave the close-up (`SceneNatives.canLeaveCloseUp`), so not during a cutscene, a conversation or a `with_input_off` block. A main-button press on it does what ESC does; any other press stops at it.
+  - **Its art and tints are the game's settings,** a required `[close_up]` table in its `Settings.toml`: the sheet, the frame, the color and the hover color. Delores's are DeloresDev's: `GameSheet`'s `exit_cu`, `#e492ff`, `#db6cff`. `make manifest` checks that the sheet has the frame. A game with no close-ups puts placeholder values there.
+  - **Drawn by CSS:** the sheet as the button's background, multiplied by the tint (`background-blend-mode: multiply`), and as its mask, which cuts that to the frame's alpha. That's DeloresDev's `imageColor` on the shaded gray art. Scaled ×3 and centered at (60, 60) from the top left, as DeloresDev places it: checked live.
+  - **Hover:** the hover color, and DeloresDev's `imageWiggle(image, 0.25, 2, 1)` as a CSS animation. A recording of the real game shows a shake, not a turn: the image moves about 2 px each way for 0.25 s, then stops, and doesn't rotate. Ours goes round a 2 px circle at 40 radians a second, as TWP's `Shake` motor does.
+  - `GameSheet`, DeloresDev's UI sheet, is copied as is into `Delores/SpriteSheets/`; the button is the only thing drawn from it.
+  - **Built on `Engine.Ui.Button`** (2026-11-02), the engine's graphical button, DeloresDev's `createButton`: a frame of a sheet (`Main.buttonArt` finds it and its URL), a center, a scale, the tints and a wiggle amount, drawn by the shared `.ui-button` CSS. The sheet's size comes from its JSON (`meta.size`), so nothing waits on its WebGL texture: the browser loads the image itself. DeloresDev's options gear (`showGearIcon`) and Maniac's character switcher are meant to be buttons too. The gear will need an opacity at rest and under the mouse, its `imageAlpha`; what `imageWiggle`'s last argument does (1 for the exit button, 2 for the gear) is unknown.
 
 **What's left.**
-- **A way back** to the current actor's scene: `Scene.show(Actor.scene(Actor.current()))`, or a dedicated `Scene.back()`. Going back runs the scene's `enter` again, as DeloresDev's does, so our scenes must be fine with that.
-- **A `closeup` field** that `Game.on_entered_scene` and `Game.on_exited_scene` read. The inventory row is Elm's, so hiding it needs an effect or a native (`design/Inventory.md` already lists hiding it during close-ups).
-- **The exit button**, an actor drawn and hit-tested with the scene:
-  - **Its art** is in `GameSheet`, not in the close-up's own sheet, so an actor must be able to draw from another sheet.
-  - **Its color:** the art is gray, so it needs a tint.
-  - **Input:** `Scene.show` turns input off while the selected actor is elsewhere, so a close-up must turn it back on, or nothing can be clicked.
-  - **No walk:** nobody is in the close-up to walk to the button, so its click runs at once, as an inventory item's does (`exec_sentence`).
-- **The back key:** Esc, and maybe a right-click. The button and the key run the same Zak handler.
-- **Then the read verbs** open their close-ups: the assignment, the Fortran book (with "It's too dark to read in here." in the dark Bathroom), and the Nickel's headlines (`Newspaper.show_article`).
+- **Triggers on the way back:** entering a scene arms every trigger as if Delores were outside it, so one she stands in fires its `trigger_enter` again when she comes back from a close-up (the BookStore's doll eyes). Arming them from where she stands, on the way back only, is undecided.
 
 ## Problem 2: drawing the text (done)
 
@@ -132,11 +131,11 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 - **Line breaks:** Zak's `\n`, not DeloresDev's `⏎`.
 - **Sprite glyphs (`fontAddImage`):** won't do (`design/Unimplemented.md`). A game picks fonts that have its characters. A Savior1 regenerated with a `✓` glyph would be a nice-to-have.
 - **The credits:** won't do.
-- **The exit button is an actor,** not an overlay: it's art, not text. Its art is DeloresDev's `exit_cu`, in `GameSheet`.
+- **The back button is engine UI,** an HTML button, not an actor (2026-11-02): as an actor it needed a sheet of its own, a tint, clicks while input is off and a hover hook. A game gives it its art and tints in `Settings.toml`, and marks its close-ups in their scene files.
+- **The way back is `Scene.show`** of the selected actor's scene, with the camera on her. There's no `Scene.back()`, and no scene history.
+- **Which scenes are close-ups** is the scene file's own `"closeUp": true`, read by the engine, which handles ESC itself. No per-scene key hook, and no `close_up` field in the scene's script.
+- **The back key:** ESC only, for now.
 
 ## Open questions
 
-- How to go back: `Scene.show` with the actor's scene, or a dedicated `Scene.back()`?
-- The exit button: one actor, defined once and placed in each close-up as it's entered, or an object in each close-up's data?
-- How an actor draws from `GameSheet`, and how it's tinted.
-- The exit button's hover: DeloresDev tints it and wiggles it (`imageWiggle`), but our objects have no hover hook. Leave it out, or add one?
+- Triggers on the way back: arm them from where Delores stands?

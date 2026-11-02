@@ -12,9 +12,11 @@ import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
@@ -263,7 +265,7 @@ runPrepared : (World Game -> World Game) -> String -> Result Problem ( Value, Wo
 runPrepared prepare source =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
+            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0 |> prepare
@@ -573,6 +575,22 @@ suite =
                     decode roundTripSample
                         |> Result.map (Codec.encodeToString 4 Scene.codec)
                         |> Expect.equal (Ok roundTripSample)
+            , test "a close-up keeps its closeUp key; any other scene gets none" <|
+                \_ ->
+                    let
+                        withCloseUp value =
+                            String.replace "\"name\": \"Sample\",\n" ("\"name\": \"Sample\",\n    \"closeUp\": " ++ value ++ ",\n") roundTripSample
+
+                        encoded =
+                            Result.map (Codec.encodeToString 4 Scene.codec)
+                    in
+                    ( decode (withCloseUp "true") |> Result.map .isCloseUp
+                    , decode (withCloseUp "true") |> encoded
+                    , ( decode roundTripSample |> Result.map .isCloseUp
+                      , decode (withCloseUp "false") |> encoded
+                      )
+                    )
+                        |> Expect.equal ( Ok True, Ok (withCloseUp "true"), ( Ok False, Ok roundTripSample ) )
             , test "a flat scaling list stays flat" <|
                 \_ ->
                     decode roundTripSample
@@ -1458,6 +1476,30 @@ suite =
                                 )
                             )
                         |> Expect.equal (Ok ( 2, True, Just ( Just 3, vec2 10 20 ) ))
+            , test "a scene the selected actor is in: the camera snaps onto her and follows her, and input is on" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {})
+                        let bank = define_scene("Bank", {})
+                        let hero = define_actor("Delores", {})
+                        Actor.place_at(hero, bank, { x = 300, y = 20 })
+                        Actor.select(hero)
+                        Scene.show(bank)
+                        return nil
+                        """
+                        |> Result.map
+                            (\( _, state ) ->
+                                let
+                                    bank =
+                                        Zipper.current (Zak.game state).scenes
+                                in
+                                ( bank.id
+                                , (Zak.game state).camera == (Camera.init bank |> Camera.at (vec2 300 20) |> Camera.follow 1000)
+                                , Game.input state == Game.InputOn
+                                )
+                            )
+                        |> Expect.equal (Ok ( 2, True, True ))
             , test "the old scene's exit runs, then the new one's enter, with no door, then its characters enter" <|
                 \_ ->
                     runPrepared (DefineHelpersFixture.inScene 3)
@@ -1532,6 +1574,71 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.show()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
+            ]
+        , describe "SceneNatives.leaveCloseUp -- ESC or the back button on a close-up" <|
+            let
+                -- Delores in the Diner (3), the Bank (2) on screen, a
+                -- close-up if `closeUp`, then `source`, then ESC: whether
+                -- the back button showed (`canLeaveCloseUp`), and the game
+                -- after.
+                escaped closeUp source =
+                    runPrepared (DefineHelpersFixture.inScene 3 >> Zak.updateGame (\game -> { game | scenes = Zipper.map (\scene -> { scene | isCloseUp = closeUp && scene.id == 2 }) game.scenes }))
+                        ("""
+                        let diner = define_scene("Diner", {
+                            enter = function(self, from_door):
+                                Debug.log(String.format("enter Diner %s", [String.from(from_door)]))
+                                return nil
+                            end
+                        })
+                        let bank = define_scene("Bank", {
+                            exit = function(self):
+                                Debug.log("exit Bank")
+                                return nil
+                            end
+                        })
+                        let hero = define_actor("Delores", {})
+                        Actor.place_at(hero, diner, { x = 300, y = 20 })
+                        Actor.select(hero)
+                        Scene.show(bank)
+                        """
+                            ++ source
+                            ++ "\nreturn nil"
+                        )
+                        |> Result.map (\( _, state ) -> ( SceneNatives.canLeaveCloseUp state, SceneNatives.leaveCloseUp state ))
+
+                shownId =
+                    Result.map (Tuple.mapSecond (\state -> (Zipper.current (Zak.game state).scenes).id))
+            in
+            [ test "shows the selected actor's scene: the close-up's exit, then her scene's enter with no door, the camera on her, input on" <|
+                \_ ->
+                    escaped True ""
+                        |> Result.map
+                            (\( canLeave, state ) ->
+                                let
+                                    diner =
+                                        Zipper.current (Zak.game state).scenes
+                                in
+                                ( ( canLeave, diner.id )
+                                , (Zak.game state).camera == (Camera.init diner |> Camera.at (vec2 300 20) |> Camera.follow 1000)
+                                , ( Game.input state == Game.InputOn, logged LogPrint state )
+                                )
+                            )
+                        |> Expect.equal (Ok ( ( True, 3 ), True, ( True, [ "exit Bank", "enter Diner nil" ] ) ))
+            , test "a scene that isn't a close-up stays" <|
+                \_ ->
+                    escaped False ""
+                        |> shownId
+                        |> Expect.equal (Ok ( False, 2 ))
+            , test "not during a cutscene" <|
+                \_ ->
+                    escaped True "Thread.start(function():\n    Cutscene.run(function():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
+                        |> shownId
+                        |> Expect.equal (Ok ( False, 2 ))
+            , test "not during a Thread.with_input_off block" <|
+                \_ ->
+                    escaped True "Thread.start(function():\n    Thread.with_input_off(function():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
+                        |> shownId
+                        |> Expect.equal (Ok ( False, 2 ))
             ]
         , describe "Scene.start_thread(fn) -- a thread owned by the current scene, whoever starts it" <|
             let

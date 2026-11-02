@@ -20,6 +20,7 @@ sheet =
             { frame = { x = 0, y = 0, width = w, height = h }, offset = vec2 0 0, sourceSize = vec2 w h }
     in
     { image = "Inventory.png"
+    , size = vec2 29 45
     , frames =
         Dict.fromList
             [ ( "tasks", frame 29 22 )

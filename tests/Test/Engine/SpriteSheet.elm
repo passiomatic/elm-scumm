@@ -61,6 +61,11 @@ suite =
                     decode sample
                         |> Result.map .image
                         |> Expect.equal (Ok "Bathroom.png")
+            , test "size comes from meta.size, the .png's own w/h" <|
+                \_ ->
+                    decode sample
+                        |> Result.map .size
+                        |> Expect.equal (Ok (Vec2 100 2000))
             , test "each frame's nested \"frame\" rect decodes into Rect, w/h renamed to width/height, for an untrimmed frame" <|
                 \_ ->
                     decode sample

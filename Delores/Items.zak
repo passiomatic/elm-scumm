@@ -41,19 +41,16 @@ const Items = {
         # No `default_verb`, as in the real one: `_default_verb` picks
         # `verb_read`, the first of its chain this item has.
 
-        # Stand-in: the real one opens the `Note` close-up, the assignment
-        # sheet listing this session's stories with a check mark on the
-        # photographed ones (here the `Assignment` scene). It has no way
-        # back yet, so Delores reads the list out; "Got it." stands in for the check mark (our text,
-        # not DeloresDev's). Not ported: "It's too dark to read in here."
-        # in the dark Bathroom.
+        # Real `verb_read` (`Inventory.dinky:296-302`): the `Note`
+        # close-up, here the `Assignment` scene, the assignment sheet
+        # listing this session's stories with a check mark on the
+        # photographed ones.
         verb_read = function(self):
-            Actor.say_line(Actor.current(), Array.map(Note.active_stories(), function(story):
-                if Note.is_story_photographed(story):
-                    return String.format("%s. Got it.", [Note.story_text(story)])
-                end
-                return String.format("%s.", [Note.story_text(story)])
-            end))
+            if Scene.current() == Bathroom and not Bathroom.lights_on:
+                Actor.say_line(Actor.current(), "It's too dark to read in here.")
+            else:
+                Scene.show(Assignment)
+            end
             return nil
         end
     }),
@@ -583,15 +580,20 @@ const Items = {
 
     # Real `fortranBook` (`Inventory.dinky:414-430`), from the BookStore's
     # top shelf.
-    #
-    # Not ported: `verb_read`, which opens the `Book` close-up (two pages
-    # of FORTRAN), or says "It's too dark to read in here." in the dark
-    # Bathroom. The close-up is ported, but has no way back yet.
     fortranBook = define_inventory("fortranBook", {
         icon = "fortran_book",
         name = "Fortran book",
         photo_name = "a Fortran book",
         for_story = "dead_languages",
+        # Real `verb_read`: the `Book` close-up, two pages of FORTRAN.
+        verb_read = function(self):
+            if Scene.current() == Bathroom and not Bathroom.lights_on:
+                Actor.say_line(Actor.current(), "It's too dark to read in here.")
+            else:
+                Scene.show(Book)
+            end
+            return nil
+        end,
         # So Morena doesn't mention the sale any more.
         done_taking_photo = function(self, photo):
             BookStore.fortranBook.seen = true

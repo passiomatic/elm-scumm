@@ -70,7 +70,7 @@ These three remember what the player has seen. They're the player's own, so a co
 
 A table with one field per yack, named after its file: `Yacks.Cook` is `Yacks/Cook.yack`. A name that isn't there is an error.
 
-## Yack.start(actor, other, yack, label)
+## Yack.start(actor, other, yack, label="start")
 
 Starts the conversation `yack` between `actor`, the player's side, and `other`, from `label`, or from `start` without one. It doesn't wait for the conversation to end: wait with `Thread.wait_while_yacking()`. While the conversation runs, the inventory is hidden and the player's clicks on the scene do nothing; only the menu takes them.
 

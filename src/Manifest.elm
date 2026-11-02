@@ -109,6 +109,7 @@ spriteSheetData =
     , ( "DeloresGetHit", "Delores/SpriteSheets/DeloresGetHit.json" )
     , ( "DeloresVomit", "Delores/SpriteSheets/DeloresVomit.json" )
     , ( "Diner", "Delores/SpriteSheets/Diner.json" )
+    , ( "GameSheet", "Delores/SpriteSheets/GameSheet.json" )
     , ( "Inventory", "Delores/SpriteSheets/Inventory.json" )
     , ( "Lenore", "Delores/SpriteSheets/Lenore.json" )
     , ( "Leonard", "Delores/SpriteSheets/Leonard.json" )
@@ -151,6 +152,7 @@ textures =
     , ( "DeloresGetHit", "Delores/SpriteSheets/DeloresGetHit.png" )
     , ( "DeloresVomit", "Delores/SpriteSheets/DeloresVomit.png" )
     , ( "Diner", "Delores/SpriteSheets/Diner.png" )
+    , ( "GameSheet", "Delores/SpriteSheets/GameSheet.png" )
     , ( "Inventory", "Delores/SpriteSheets/Inventory.png" )
     , ( "Lenore", "Delores/SpriteSheets/Lenore.png" )
     , ( "Leonard", "Delores/SpriteSheets/Leonard.png" )
@@ -418,4 +420,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    155
+    157

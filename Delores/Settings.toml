@@ -14,3 +14,9 @@ back_button_sheet = "GameSheet"
 back_button_frame = "exit_cu"
 back_button_color = "#e492ff"
 back_button_hover_color = "#db6cff"
+
+# The options button: DeloresDev's gear, `showGearIcon`
+# (`Options.dinky:63-79`), the `icon_gear` sprite of its UI sheet.
+[options]
+button_sheet = "GameSheet"
+button_frame = "icon_gear"

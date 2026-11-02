@@ -494,6 +494,9 @@ type Msg
     | ReadyToPlay Posix
     | DebugOverlayToggled
     | OptionsOpened
+      -- A press on the options button, by its mouse button
+      -- (`viewOptionsButton`).
+    | OptionsButtonPressed Int
     | OptionsClosed
     | OptionsChanged Options.Msg
       -- A conversation's choice, by slot: a click on the menu or its
@@ -1578,6 +1581,15 @@ playingUpdate msg model =
         OptionsOpened ->
             ( { model | optionsOpen = True }, showModal Options.dialogId )
 
+        OptionsButtonPressed button ->
+            -- The main button only, as the back button; any other press
+            -- stops at the button.
+            if button == 0 then
+                ( { model | optionsOpen = True }, showModal Options.dialogId )
+
+            else
+                ( model, Cmd.none )
+
         OptionsClosed ->
             ( { model | optionsOpen = False }, Cmd.none )
 
@@ -2295,6 +2307,7 @@ sceneView model =
                     []
             , viewSceneTexts model
             , viewBackButton model
+            , viewOptionsButton model
             , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map (VerbMenu.view { choose = VerbChosen, ignore = VerbRowPressed }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
@@ -2401,6 +2414,57 @@ viewBackButton model =
 
         Nothing ->
             []
+
+
+{-| The options button, DeloresDev's gear (`showGearIcon`,
+`Options.dinky:63-79`), with the game's art (`Settings.optionsButton*`):
+at DeloresDev's `point(SCREEN_RIGHT-60, SCREEN_TOP-60)`, its y up,
+scaled by 3, untinted, with its `imageWiggle(image, 0.25, 1, 2)`. A press
+opens the options dialog, as the "o" key does. It shows while
+`optionsButtonShown`.
+-}
+viewOptionsButton : PlayingModel -> List (Html Msg)
+viewOptionsButton model =
+    case buttonArt Settings.optionsButtonSheet Settings.optionsButtonFrame model of
+        Just art ->
+            if optionsButtonShown model then
+                [ Button.view
+                    { art = art
+                    , center = vec2 (Settings.screenWidth - 60) 60
+                    , scale = 3
+                    , color = "#ffffff"
+                    , hoverColor = "#ffffff"
+                    , wiggle = 1
+                    , press = OptionsButtonPressed
+                    }
+                ]
+
+            else
+                []
+
+        Nothing ->
+            []
+
+
+{-| Whether the options button shows: not during a cutscene, as
+DeloresDev's `_startCutscene` hides its gear, nor during a
+`Thread.with_input_off` block. It does show in a conversation and on a
+close-up.
+-}
+optionsButtonShown : PlayingModel -> Bool
+optionsButtonShown model =
+    case Game.input model.world of
+        InputOn ->
+            True
+
+        Yacking ->
+            True
+
+        Cutscene _ ->
+            False
+
+        InputOff ->
+            not (Game.hasInputOffThreads model.world)
 
 
 {-| The art for a button (`Engine.Ui.Button`): the frame named `frame` of

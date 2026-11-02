@@ -2,7 +2,7 @@
 -- Run `make manifest GAME=Delores` after changing it.
 
 
-module Settings exposing (closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, screenHeight, screenWidth)
+module Settings exposing (closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, optionsButtonFrame, optionsButtonSheet, screenHeight, screenWidth)
 
 {-| The settings of the game in `Delores/`: the values the engine
 reads that each game sets for itself, in its `Settings.toml`.
@@ -52,3 +52,18 @@ closeUpBackButtonColor =
 closeUpBackButtonHoverColor : String
 closeUpBackButtonHoverColor =
     "#db6cff"
+
+
+{-| The sprite sheet the options button is drawn from
+(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.
+-}
+optionsButtonSheet : String
+optionsButtonSheet =
+    "GameSheet"
+
+
+{-| The options button's frame in `optionsButtonSheet`.
+-}
+optionsButtonFrame : String
+optionsButtonFrame =
+    "icon_gear"

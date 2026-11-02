@@ -110,7 +110,23 @@ SETTINGS = [
         "Color",
         "The back button's tint while the mouse is over it.",
     ),
+    (
+        "options",
+        "button_sheet",
+        "String",
+        "The sprite sheet the options button is drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
+    ),
+    (
+        "options",
+        "button_frame",
+        "String",
+        "The options button's frame in `optionsButtonSheet`.",
+    ),
 ]
+
+# The buttons whose art is a frame of a sprite sheet: their table, and the
+# prefix of their `_sheet` and `_frame` keys.
+BUTTONS = [("close_up", "back_button"), ("options", "button")]
 
 # The Elm type each kind of setting becomes: a color is a `#rrggbb`
 # string, checked here.
@@ -269,7 +285,8 @@ def read_settings(game_dir):
                 problems.append(f"{table}.{key} is not a known setting")
 
     if not problems:
-        problems = check_back_button(game_dir, values["close_up"])
+        for table, prefix in BUTTONS:
+            problems += check_button(game_dir, table, prefix, values[table])
 
     if problems:
         for problem in problems:
@@ -279,16 +296,17 @@ def read_settings(game_dir):
     return settings
 
 
-def check_back_button(game_dir, close_up):
-    """The problems with `[close_up]`'s art: its sheet must be one of the
-    game's sprite sheets, with the frame in it."""
-    sheet = close_up["back_button_sheet"]
-    frame = close_up["back_button_frame"]
+def check_button(game_dir, table, prefix, entries):
+    """The problems with a button's art, `<prefix>_sheet` and
+    `<prefix>_frame` in `[table]`: its sheet must be one of the game's
+    sprite sheets, with the frame in it."""
+    sheet = entries[f"{prefix}_sheet"]
+    frame = entries[f"{prefix}_frame"]
     data = game_dir / "SpriteSheets" / f"{sheet}.json"
     if not data.is_file() or not data.with_suffix(".png").is_file():
-        return [f"close_up.back_button_sheet: no sprite sheet {sheet!r} in {game_dir.name}/SpriteSheets/"]
+        return [f"{table}.{prefix}_sheet: no sprite sheet {sheet!r} in {game_dir.name}/SpriteSheets/"]
     if frame not in json.loads(data.read_text()).get("frames", {}):
-        return [f"close_up.back_button_frame: no frame {frame!r} in {game_dir.name}/SpriteSheets/{sheet}.json"]
+        return [f"{table}.{prefix}_frame: no frame {frame!r} in {game_dir.name}/SpriteSheets/{sheet}.json"]
     return []
 
 

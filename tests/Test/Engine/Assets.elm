@@ -46,26 +46,6 @@ suite =
                         ]
                         ()
             ]
-        , describe "map2"
-            [ test "both Loaded combines them" <|
-                \_ ->
-                    Assets.map2 (\a b -> a ++ b) (Loaded "a") (Loaded "b")
-                        |> Expect.equal (Loaded "ab")
-            , test "either Failed wins, even if the other is still Loading" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> Assets.map2 (\a b -> a ++ b) (Failed "boom") Loading |> Expect.equal (Failed "boom")
-                        , \_ -> Assets.map2 (\a b -> a ++ b) Loading (Failed "boom") |> Expect.equal (Failed "boom")
-                        ]
-                        ()
-            , test "otherwise (still Loading/NotAsked on either side) collapses to Loading" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> Assets.map2 (\a b -> a ++ b) (Loaded "a") Loading |> Expect.equal Loading
-                        , \_ -> Assets.map2 (\a b -> a ++ b) NotAsked (Loaded "b") |> Expect.equal Loading
-                        ]
-                        ()
-            ]
         , describe "allLoaded"
             [ test "an empty list is trivially Just []" <|
                 \_ -> Assets.allLoaded [] |> Expect.equal (Just [])

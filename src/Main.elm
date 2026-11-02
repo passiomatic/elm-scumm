@@ -152,10 +152,12 @@ type alias PlayingModel =
     -- happens to reference it, and real sheet names never collide across
     -- the two uses (no scene named `"Delores"`, no costume sheet named
     -- `"Diner"`). `sceneAssetsFor`/`costumeAssetsFor` join them on
-    -- lookup (`Assets.map2`) instead of storing them pre-joined.
-    , costumes : Dict String (LoadStatus Costume)
-    , spriteSheets : Dict String (LoadStatus SpriteSheet)
-    , textures : Dict String (LoadStatus Texture.Texture)
+    -- lookup instead of storing them pre-joined. Plain values: `Playing`
+    -- starts only once every one of them has loaded, so a lookup fails
+    -- only on a name the game doesn't have.
+    , costumes : Dict String Costume
+    , spriteSheets : Dict String SpriteSheet
+    , textures : Dict String Texture.Texture
 
     -- Every scene's layer meshes, built once in `initPlaying` (see
     -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
@@ -192,70 +194,35 @@ type alias SceneAssets =
     }
 
 
-{-| `scene`'s `SceneAssets`: `Loaded` once the `SpriteSheet` and
-`Texture` its `sheet` names have, `Failed` if either has. Every scene is
+{-| `scene`'s `SceneAssets`: the `SpriteSheet` and `Texture` its `sheet`
+names. `Nothing` only for a sheet the game doesn't have. Every scene is
 itself already decoded by the time the game is `Playing` (it's one of
 `(game model).scenes`); only its sheet's assets are looked up.
 -}
-sceneAssetsFor : Scene -> PlayingModel -> LoadStatus SceneAssets
+sceneAssetsFor : Scene -> PlayingModel -> Maybe SceneAssets
 sceneAssetsFor scene model =
-    Assets.map2
+    Maybe.map2
         (\spriteSheet texture ->
             SceneAssets scene spriteSheet texture (Dict.get scene.name model.sceneLayerMeshes |> Maybe.withDefault [])
         )
-        (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-        (Dict.get scene.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
-
-
-{-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
-(a sheet still loading or failed becomes `Nothing`). What `sceneView`'s
-WebGL branch actually wants: "is there a scene to render/size against
-right now, yes or no."
--}
-loadedSceneAssets : Scene -> PlayingModel -> Maybe SceneAssets
-loadedSceneAssets scene model =
-    case sceneAssetsFor scene model of
-        Assets.Loaded assets ->
-            Just assets
-
-        _ ->
-            Nothing
+        (Dict.get scene.sheet model.spriteSheets)
+        (Dict.get scene.sheet model.textures)
 
 
 {-| Same shape as `sceneAssetsFor`, one level out: a costume names its
 `sheet`, looked up in the same sheet-keyed `spriteSheets`/`textures`
-dicts a `Scene` looks its own sheet up in, per this module's own "share
-the SpriteSheet/Texture dicts" design.
+dicts a `Scene` looks its own sheet up in. `Nothing` for a costume, or a
+sheet, the game doesn't have.
 -}
-costumeAssetsFor : String -> PlayingModel -> LoadStatus Actor.CostumeAssets
+costumeAssetsFor : String -> PlayingModel -> Maybe Actor.CostumeAssets
 costumeAssetsFor name model =
-    case Dict.get name model.costumes |> Maybe.withDefault Assets.NotAsked of
-        Assets.Loaded costume ->
-            Assets.map2 (Actor.CostumeAssets costume.animations)
-                (Dict.get costume.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-                (Dict.get costume.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
-
-        Assets.NotAsked ->
-            Assets.NotAsked
-
-        Assets.Loading ->
-            Assets.Loading
-
-        Assets.Failed message ->
-            Assets.Failed message
-
-
-{-| `costumeAssetsFor`, collapsed to a `Maybe` -- same reasoning as
-`loadedSceneAssets`.
--}
-loadedCostumeAssets : String -> PlayingModel -> Maybe Actor.CostumeAssets
-loadedCostumeAssets name model =
-    case costumeAssetsFor name model of
-        Assets.Loaded assets ->
-            Just assets
-
-        _ ->
-            Nothing
+    Dict.get name model.costumes
+        |> Maybe.andThen
+            (\costume ->
+                Maybe.map2 (Actor.CostumeAssets costume.animations)
+                    (Dict.get costume.sheet model.spriteSheets)
+                    (Dict.get costume.sheet model.textures)
+            )
 
 
 {-| Runs the Zak global `name` as a thread `owner` owns
@@ -337,7 +304,7 @@ updateActor id fn actors =
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
 -- here ever triggers a fetch mid-game any more.
 -- `sceneAssetsFor`/`costumeAssetsFor` (above) are plain lookups against
--- already-`Loaded` dicts.
+-- dicts of loaded assets.
 
 
 {-| The game's MP3s, by their path under `Sounds/`, as far as they've
@@ -486,15 +453,12 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , world = world
     , soundAssets = Dict.empty
 
-    -- Every scene/costume, not just the starting one, is already `Loaded`
+    -- Every scene/costume, not just the starting one, is already loaded
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
-    -- so there's nothing left to fetch lazily once `Playing` starts. Kept
-    -- as `LoadStatus`-wrapped dicts (rather than bare `Scene`/etc dicts)
-    -- purely so `sceneAssetsFor`/`costumeAssetsFor`'s existing `Dict.get`
-    -- + `Assets.map2` lookups don't need their own shape.
-    , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
-    , costumes = Dict.map (\_ costume -> Assets.Loaded costume) costumes
-    , textures = Dict.map (\_ texture -> Assets.Loaded texture) textures
+    -- so there's nothing left to fetch lazily once `Playing` starts.
+    , spriteSheets = spriteSheetData
+    , costumes = costumes
+    , textures = textures
     , sceneLayerMeshes =
         Dict.foldl
             (\sceneId scene meshes ->
@@ -913,7 +877,7 @@ sceneTableAt event model =
             Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
+            toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
     in
     Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors)
         |> Maybe.andThen .zakBehavior
@@ -1018,17 +982,12 @@ leftClick table model =
     callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
 
 
-{-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
-`Delores/SpriteSheets/Inventory.*`), once both have loaded.
+{-| The `"Inventory"` sprite sheet and texture (DeloresDev's own,
+`Delores/SpriteSheets/Inventory.*`), if the game has them.
 -}
 inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, Texture.Texture )
 inventoryAssets model =
-    case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.textures ) of
-        ( Just (Assets.Loaded sheet), Just (Assets.Loaded texture) ) ->
-            Just ( sheet, texture )
-
-        _ ->
-            Nothing
+    Maybe.map2 Tuple.pair (Dict.get "Inventory" model.spriteSheets) (Dict.get "Inventory" model.textures)
 
 
 {-| The selected actor's Zak table, once `Actor.select` has run.
@@ -1761,7 +1720,7 @@ clickedOutsideMenu rightClick event model =
             Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
+            toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
 
         clickTable table =
             if rightClick then
@@ -1934,7 +1893,7 @@ fireAnimationTriggers before now previousActors model =
             Zipper.current (game model).scenes
 
         fire actor accum =
-            case ( loadedSceneAssets scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
+            case ( sceneAssetsFor scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
                 ( Just assets, Just actorValue ) ->
                     Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
                         |> List.foldl
@@ -1966,7 +1925,7 @@ settleAnimations time model =
         settle _ actor =
             actor.sceneId
                 |> Maybe.andThen (\sceneId -> Dict.get sceneId scenesById)
-                |> Maybe.andThen (\scene -> loadedSceneAssets scene model)
+                |> Maybe.andThen (\scene -> sceneAssetsFor scene model)
                 |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets model sceneAssets actor)
                 |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
                 |> Maybe.withDefault actor
@@ -2121,7 +2080,7 @@ resolveCostumeAssets model sceneAssets actor =
                 )
 
     else
-        Actor.costumeName model.world actor |> Maybe.andThen (\name -> loadedCostumeAssets name model)
+        Actor.costumeName model.world actor |> Maybe.andThen (\name -> costumeAssetsFor name model)
 
 
 {-| An actor's own entities for this frame -- resolves its `CostumeAssets`
@@ -2199,16 +2158,12 @@ sceneView model =
         scene =
             Zipper.current (game model).scenes
 
-        -- A scene whose real `Scene`/`SpriteSheet`/`Texture` have all
-        -- loaded renders via one fully z-sorted WebGL canvas (`Engine
+        -- A scene renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
-        -- and `Fx`'s own entities). Every other scene (no matching
-        -- `Scene` at all) draws nothing here -- can't happen once
-        -- `Playing` (every scene in `Manifest.scenes` is `Loaded` before
-        -- boot even runs), kept as a total case only because `LoadStatus`
-        -- itself still has to be pattern-matched.
+        -- and `Fx`'s own entities). One whose sheet the game doesn't have
+        -- draws nothing here.
         maybeSceneAssets =
-            loadedSceneAssets scene model
+            sceneAssetsFor scene model
 
         -- The fixed screen (`Settings.screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
@@ -2386,7 +2341,7 @@ viewSceneTexts model =
             Zipper.current (game model).scenes
     in
     SceneText.view
-        (sceneScalingFor (loadedSceneAssets scene model))
+        (sceneScalingFor (sceneAssetsFor scene model))
         (Camera.translation (game model).camera)
         (SceneFx.coverAmount (game model).fx)
         scene.texts
@@ -2396,7 +2351,7 @@ viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
         { width = Settings.screenWidth, height = Settings.screenHeight }
-        (sceneScalingFor (loadedSceneAssets (Zipper.current (game model).scenes) model))
+        (sceneScalingFor (sceneAssetsFor (Zipper.current (game model).scenes) model))
         (Camera.translation (game model).camera)
         (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)
 

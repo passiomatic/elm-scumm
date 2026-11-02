@@ -38,6 +38,7 @@ sources =
     , ( "Scenes/Assignment.zak", "Delores/Scenes/Assignment.zak" )
     , ( "Scenes/Bank.zak", "Delores/Scenes/Bank.zak" )
     , ( "Scenes/Bathroom.zak", "Delores/Scenes/Bathroom.zak" )
+    , ( "Scenes/Book.zak", "Delores/Scenes/Book.zak" )
     , ( "Scenes/BookStore.zak", "Delores/Scenes/BookStore.zak" )
     , ( "Scenes/CityHall.zak", "Delores/Scenes/CityHall.zak" )
     , ( "Scenes/CoronersOffice.zak", "Delores/Scenes/CoronersOffice.zak" )
@@ -72,6 +73,7 @@ scenes =
     , ( "Assignment", "Delores/Scenes/Assignment.json" )
     , ( "Bank", "Delores/Scenes/Bank.json" )
     , ( "Bathroom", "Delores/Scenes/Bathroom.json" )
+    , ( "Book", "Delores/Scenes/Book.json" )
     , ( "BookStore", "Delores/Scenes/BookStore.json" )
     , ( "CityHall", "Delores/Scenes/CityHall.json" )
     , ( "CoronersOffice", "Delores/Scenes/CoronersOffice.json" )
@@ -95,6 +97,7 @@ spriteSheetData =
     , ( "Assignment", "Delores/SpriteSheets/Assignment.json" )
     , ( "Bank", "Delores/SpriteSheets/Bank.json" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.json" )
+    , ( "Book", "Delores/SpriteSheets/Book.json" )
     , ( "BookStore", "Delores/SpriteSheets/BookStore.json" )
     , ( "Chuckie", "Delores/SpriteSheets/Chuckie.json" )
     , ( "CityHall", "Delores/SpriteSheets/CityHall.json" )
@@ -136,6 +139,7 @@ textures =
     , ( "Assignment", "Delores/SpriteSheets/Assignment.png" )
     , ( "Bank", "Delores/SpriteSheets/Bank.png" )
     , ( "Bathroom", "Delores/SpriteSheets/Bathroom.png" )
+    , ( "Book", "Delores/SpriteSheets/Book.png" )
     , ( "BookStore", "Delores/SpriteSheets/BookStore.png" )
     , ( "Chuckie", "Delores/SpriteSheets/Chuckie.png" )
     , ( "CityHall", "Delores/SpriteSheets/CityHall.png" )
@@ -414,4 +418,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    151
+    155

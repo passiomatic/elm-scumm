@@ -1,0 +1,45 @@
+# ----------------------------------------------------------------------------
+#
+#  Book: the close-up of the Fortran book from the BookStore, open on two
+#  pages, an introduction and a FORTRAN listing. Nobody walks into it:
+#  it's shown (`Scene.show`). Ported from DeloresDev's
+#  `Scripts/Rooms/Book.dinky`.
+#
+#  Ported: `buildText`, drawn on entry.
+#
+#  Not ported yet:
+#    - the exit button and the back key (`createExitButton`, `keyDown`),
+#      so nothing leads back to Delores's scene, and the book's
+#      `verb_read` doesn't show it yet;
+#    - `closeup = YES`, which hides the inventory.
+#
+# ----------------------------------------------------------------------------
+
+# Real `page1` and `page2` (`Book.dinky:13-33`).
+const _book_page1 = "FORTRAN\nAn introduction\n\nWhile many programmers today consider FORTRAN to be a dead programming language, nothing could be further from the truth.\n\nThe authors have no doubt that well into the 2020's (and beyond) FORTRAN will be at the forefront of all computer languages.\n\nThis book is to serve as a tool for the modern programmer looking for an edge in the future of computer programing."
+const _book_page2 = "\nprogram circle\nreal r, area\n\nc Reads a number and prints\nc the area of a circle.\n\nwrite (*,*) 'Give radius r:'\nread  (*,*) r\narea = 3.14159*r*r\nwrite (*,*) 'Area = ', area\n\nstop\nend\n"
+
+# Real `buildText`'s look for both pages: the 48px `NOTE_FONT`,
+# `ALIGN_LEFT|550`, black, `imageRotate(image, -5)`, on DeloresDev's
+# 1280x720 screen; this 640x360 scene's 24 and 275.
+const _book_page_look = {
+    font = "Savior1",
+    size = 24,
+    width = 275,
+    rotation = -5
+}
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `Book` as a
+# global itself.
+let defineBook = function():
+    define_scene("Book", {
+        # Real `buildText`: the pages at `point(80,540)` and
+        # `point(670,580)`, y up, are this scene's (40, 90) and (335, 70).
+        enter = function(self, from_door):
+            Scene.draw_text({ x = 40, y = 90 }, _book_page1, _book_page_look)
+            Scene.draw_text({ x = 335, y = 70 }, _book_page2, _book_page_look)
+            return nil
+        end
+    })
+end

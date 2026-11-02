@@ -38,7 +38,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --size-small: .875rem;
     --size-xsmall: .75rem;
 
-    --base-font: system-ui, sans-serif;
+    --base-font: -apple-system, sans-serif;
 }
 
 .text-yellow { color: var(--color-yellow); }
@@ -96,6 +96,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         local("Savior1"),
         url("./savior1.woff2") format("woff2"),
         url("./savior1.woff") format("woff");
+    font-display: swap;        
 }
 
 /* https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=6182 */
@@ -105,6 +106,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         local("NokiaSmallBold"),
         url("./nokia-small-bold.woff2") format("woff2"),
         url("./nokia-small-bold.woff") format("woff");
+    font-display: swap;
 }
 
 /* https://fonts.google.com/specimen/Special+Elite?preview.script=Latn */
@@ -114,6 +116,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         local("SpecialElite"),
         url("./special-elite.woff2") format("woff2"),
         url("./special-elite.woff") format("woff");
+    font-display: swap;        
 }
 
 html,

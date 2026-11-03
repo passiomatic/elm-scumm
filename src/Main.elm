@@ -1628,13 +1628,13 @@ playingUpdate msg model =
                     ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
 
                 _ ->
-                    ( { model | world = SceneNatives.leaveCloseUp model.world }, Cmd.none )
+                    ( { model | world = Game.leaveCloseUp model.world }, Cmd.none )
 
         BackButtonPressed button ->
             -- The main button only, as ESC does; any other press stops
             -- at the button.
             if button == 0 then
-                ( { model | world = SceneNatives.leaveCloseUp model.world }, Cmd.none )
+                ( { model | world = Game.leaveCloseUp model.world }, Cmd.none )
 
             else
                 ( model, Cmd.none )
@@ -2388,7 +2388,7 @@ viewSceneTexts model =
 
 {-| The close-ups' back button, DeloresDev's `createExitButton`
 (`Helpers.dinky:19-45`), while the player can leave the close-up on screen
-(`SceneNatives.canLeaveCloseUp`), with the game's art and tints
+(`Game.canLeaveCloseUp`), with the game's art and tints
 (`Settings.closeUpBackButton*`). At DeloresDev's
 `point(SCREEN_LEFT+60, SCREEN_TOP-60)`, its y up, scaled by 3, with its
 `imageWiggle(image, 0.25, 2, 1)`.
@@ -2397,7 +2397,7 @@ viewBackButton : PlayingModel -> List (Html Msg)
 viewBackButton model =
     case buttonArt Settings.closeUpBackButtonSheet Settings.closeUpBackButtonFrame model of
         Just art ->
-            if SceneNatives.canLeaveCloseUp model.world then
+            if Game.canLeaveCloseUp model.world then
                 [ Button.view
                     { art = art
                     , center = vec2 60 60
@@ -2507,7 +2507,7 @@ toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
 DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's
-close-ups' `keyDown` does (`SceneNatives.leaveCloseUp`), and `.` skips the line on screen, as in
+close-ups' `keyDown` does (`Game.leaveCloseUp`), and `.` skips the line on screen, as in
 DeloresDev and TWP (`Game.skipLines`), whatever the input, cutscenes and
 conversations included.
 -}

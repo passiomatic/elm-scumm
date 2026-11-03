@@ -1575,7 +1575,7 @@ suite =
                     runWithStateResult "return Scene.show()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
-        , describe "SceneNatives.leaveCloseUp -- ESC or the back button on a close-up" <|
+        , describe "Game.leaveCloseUp -- ESC or the back button on a close-up" <|
             let
                 -- Delores in the Diner (3), the Bank (2) on screen, a
                 -- close-up if `closeUp`, then `source`, then ESC: whether
@@ -1604,7 +1604,7 @@ suite =
                             ++ source
                             ++ "\nreturn nil"
                         )
-                        |> Result.map (\( _, state ) -> ( SceneNatives.canLeaveCloseUp state, SceneNatives.leaveCloseUp state ))
+                        |> Result.map (\( _, state ) -> ( Game.canLeaveCloseUp state, Game.leaveCloseUp state ))
 
                 shownId =
                     Result.map (Tuple.mapSecond (\state -> (Zipper.current (Zak.game state).scenes).id))

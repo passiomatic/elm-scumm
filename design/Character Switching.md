@@ -78,7 +78,7 @@ Turning input off for the whole switch keeps a second click from starting a seco
 
 **`Actor.select(actor)` becomes TWP's `setActor` plus `follow`.** Today it only sets `Game.currentActorId` (`Engine.Natives.Actor.select`). It would also:
 
-- **when the character is in a scene that isn't on screen:** change the scene, as `Scene.enter_from` does but without moving anyone: `leaveScene`, then `enterScene sceneId (Camera.at position >> Camera.follow actorId)`;
+- **when the character is in a scene that isn't on screen:** change the scene without moving anyone: `Game.showScene sceneId`, which, once the character is selected, snaps the camera onto them and follows them;
 - **in the scene on screen:** make the camera follow the new character from where it is, easing over, as TWP's `follow`;
 - **when the character is in no scene:** only select them. Delores's boot does this, selecting her before any scene is entered, so the boot is unchanged.
 
@@ -100,7 +100,7 @@ These follow from what the engine does today. Each one is a bug if left out.
 
 ## Phases
 
-1. **Merge `rework` into `maniac`.** `maniac` doesn't have `leaveScene`/`enterScene`, `Scene.show`, holding transitions or `Game.isAway`.
+1. **Merge `rework` into `maniac`.** `maniac` doesn't have `Game.showScene`, `Scene.show`, holding transitions or `Game.isAway`.
 2. **The engine:** the list and its natives, `Actor.select` changing scene, what a switch resets, `Game.on_actor_picked`, SaveGame, tests and guide pages.
 3. **The row:** `Engine.Ui.ActorSwitcher`, hit-testing and the click.
 4. **Maniac:** the other two kids, their heads cut from Room50, and the handler with the blinds.

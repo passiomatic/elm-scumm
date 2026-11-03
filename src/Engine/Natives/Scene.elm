@@ -1,4 +1,4 @@
-module Engine.Natives.Scene exposing (canLeaveCloseUp, leaveCloseUp, natives)
+module Engine.Natives.Scene exposing (natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
@@ -12,17 +12,14 @@ import AltMath.Vector2 exposing (Vec2)
 import Color exposing (Color)
 import Color.Extra
 import Dict
-import Engine exposing (ActorId, SceneId)
+import Engine exposing (SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
-import Engine.Camera as Camera exposing (Camera)
-import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.SceneText as SceneText exposing (SceneText)
-import Engine.Sound as Sound
 import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
@@ -318,7 +315,7 @@ enterFrom args world =
                                             Err (Problem ("the game has no scene with id " ++ String.fromInt sceneId))
 
                                         else
-                                            Ok ( Nil, changeScene actorId door sceneId world )
+                                            Ok ( Nil, Game.enterSceneFrom actorId door sceneId world )
                             )
 
         _ ->
@@ -335,85 +332,6 @@ doorArg world value =
 
         Nothing ->
             Err (TypeError { expected = "a door table (with an id field)", got = value })
-
-
-{-| The scene change `enter_from` makes: `actorId` through `door` into the
-scene `sceneId`. After `exit`, everything is read from the game as `exit`
-left it.
--}
-changeScene : ActorId -> Actor -> Int -> World Game -> World Game
-changeScene actorId door sceneId world =
-    let
-        exited =
-            leaveScene world
-
-        game =
-            Zak.game exited
-
-        through =
-            Game.findActor door.id game |> Maybe.withDefault door
-
-        arrival =
-            Actor.resolveUsePlace (Game.actorSize exited through) through
-
-        place actor =
-            Actor.placeIntoScene (Game.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
-    in
-    exited
-        |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
-        |> enterScene sceneId (Camera.at arrival.position >> Camera.follow actorId)
-
-
-{-| The first half of a scene change: every sound not started as global
-stops, the current scene's texts go (`Scene.clearTexts`), then its `exit`
-runs (`Scene.runExit`).
--}
-leaveScene : World Game -> World Game
-leaveScene world =
-    let
-        scene =
-            Zipper.current (Zak.game world).scenes
-    in
-    world
-        |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
-        |> updateScenes (Scene.clearTexts scene.id)
-        |> Scene.runExit scene
-
-
-{-| The second half: the scene `sceneId` becomes the current one, with
-the camera `Camera.init` gives it, then `aim`ed, and its triggers armed,
-then its `enter` runs (`Scene.runEnter`), then each of its characters
-enters (`Actor.runEnter`).
--}
-enterScene : SceneId -> (Camera -> Camera) -> World Game -> World Game
-enterScene sceneId aim world =
-    let
-        game =
-            Zak.game world
-    in
-    case Scene.find sceneId game.scenes of
-        Just scenes ->
-            let
-                scene =
-                    Zipper.current scenes
-
-                entering =
-                    Zak.updateGame
-                        (\g ->
-                            { g
-                                | scenes = scenes
-                                , camera = aim (Camera.init scene)
-                                , triggers = Trigger.arm world scene g.actors
-                            }
-                        )
-                        world
-            in
-            List.foldl (Actor.runEnter sceneId)
-                (Scene.runEnter scene entering)
-                (Actor.actorsInScene (Just sceneId) game.actors)
-
-        Nothing ->
-            world
 
 
 {-| `Scene.show(scene)`, DeloresDev's `enterRoom(room)` with no door:
@@ -441,96 +359,10 @@ show args world =
     case args of
         [ sceneValue ] ->
             Shared.gameScene world sceneValue
-                |> Result.map (\scene -> ( Nil, showScene scene.id world ))
+                |> Result.map (\scene -> ( Nil, Game.showScene scene.id world ))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `show`'s scene change. After `exit`, the selected actor is read from
-the game as `exit` left it.
--}
-showScene : SceneId -> World Game -> World Game
-showScene sceneId world =
-    let
-        exited =
-            leaveScene world
-
-        aim =
-            case selectedActor (Zak.game exited) of
-                Just selected ->
-                    if selected.sceneId == Just sceneId then
-                        Camera.at selected.position >> Camera.follow selected.id
-
-                    else
-                        identity
-
-                Nothing ->
-                    identity
-    in
-    enterScene sceneId aim exited
-
-
-{-| ESC, or the back button, on a close-up (`Scene.isCloseUp`): `Scene.show`
-of the selected actor's own scene, as DeloresDev's close-ups do on
-`IS_BACK_BUTTON` and from their exit button (`Book.dinky:66-81`). Only
-when `canLeaveCloseUp`; anything else leaves the game as it is.
--}
-leaveCloseUp : World Game -> World Game
-leaveCloseUp world =
-    case closeUpWayBack world of
-        Just sceneId ->
-            showScene sceneId world
-
-        Nothing ->
-            world
-
-
-{-| Whether the scene on screen is a close-up the player can leave: the
-selected actor is in another scene, and nothing but her being away holds
-the player's input (`Game.input`). Not during a cutscene, which ESC skips
-instead, a conversation or a `Thread.with_input_off` block. The back
-button shows only while this holds.
--}
-canLeaveCloseUp : World Game -> Bool
-canLeaveCloseUp world =
-    closeUpWayBack world /= Nothing
-
-
-{-| The selected actor's scene, when `canLeaveCloseUp`.
--}
-closeUpWayBack : World Game -> Maybe SceneId
-closeUpWayBack world =
-    let
-        game =
-            Zak.game world
-
-        shown =
-            Zipper.current game.scenes
-
-        onlyAway =
-            case Game.input world of
-                Game.InputOff ->
-                    not (Game.hasInputOffThreads world)
-
-                _ ->
-                    False
-    in
-    selectedActor game
-        |> Maybe.andThen .sceneId
-        |> Maybe.andThen
-            (\sceneId ->
-                if shown.isCloseUp && sceneId /= shown.id && onlyAway then
-                    Just sceneId
-
-                else
-                    Nothing
-            )
-
-
-selectedActor : Game -> Maybe Actor
-selectedActor game =
-    game.currentActorId |> Maybe.andThen (\id -> Game.findActor id game)
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the

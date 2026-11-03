@@ -53,7 +53,7 @@ let _check_verbs = function(object, label):
     if Array.is_empty(verbs):
         return nil
     end
-    let default_verb = Table.get_default(object, "default_verb", nil)
+    let default_verb = Table.get_default(object, "default_verb")
     if default_verb == nil:
         let has_chain_verb = false
         for verb in default_verb_chain:
@@ -77,7 +77,7 @@ end
 # applies before a left click's `execSentence`, and `_checkVerbValid`
 # (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
 let _can = function(object, verb, other = nil):
-    if not is_function(Table.get_default(object, verb, nil)):
+    if not is_function(Table.get_default(object, verb)):
         return false
     end
     let ok = _can_function(object, verb)
@@ -87,7 +87,7 @@ end
 # `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
 # `nil`.
 let _can_function = function(object, verb):
-    return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]), nil)
+    return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
 end
 
 # The verb a left click on `object` runs, and the one its hover text
@@ -99,10 +99,10 @@ end
 # object at definition time as `registerVerbs` does -- so nothing has to
 # re-run it after verbs are added or removed.
 let _default_verb = function(object):
-    let verb = Table.get_default(object, "default_verb", nil)
+    let verb = Table.get_default(object, "default_verb")
     if verb == nil:
         for candidate in default_verb_chain:
-            if verb == nil and is_function(Table.get_default(object, candidate, nil)):
+            if verb == nil and is_function(Table.get_default(object, candidate)):
                 verb = candidate
             end
         end
@@ -144,7 +144,7 @@ let _verbs_for = function(object):
     let rows = []
     for verb in master_verb_list:
         if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
-            let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
+            let text = Table.get_default(object, String.format("%s_text", [verb]))
             let label = Table.get_default(master_verb_names, verb, "")
             if text != nil:
                 label = get_value(object, text)

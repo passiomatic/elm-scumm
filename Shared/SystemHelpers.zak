@@ -188,7 +188,7 @@ end
 #   - An empty label (`verb_instant`) gives just the name, not a leading
 #     space (a real-engine bug, see `design/Verb System.md`).
 let _create_hover_name = function(object):
-    let name = get_value(object, Table.get_default(object, "name", nil))
+    let name = get_value(object, Table.get_default(object, "name"))
     if name == nil:
         return nil
     end
@@ -196,7 +196,7 @@ let _create_hover_name = function(object):
     if verb == nil:
         return nil
     end
-    let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
+    let desc = Table.get_default(object, String.format("%s_desc", [verb]))
     if desc != nil:
         return get_value(object, desc)
     end
@@ -300,7 +300,7 @@ Game.on_actor_arrived = function(actor):
     # anything) has no `_exec` field at all yet, and a plain field access
     # on a missing field is a real `UndefinedField` error here, unlike
     # real Squirrel's own null-safe `actor?._exec`.
-    let exec = Table.get_default(actor, "_exec", nil)
+    let exec = Table.get_default(actor, "_exec")
     if exec == nil:
         return nil
     end
@@ -332,11 +332,11 @@ end
 # stops the current one. Delores has nothing to do on every exit, so it
 # sets no `Game.on_exited_scene`.
 Game.on_entered_scene = function(scene):
-    let pool = Table.get_default(scene, "music_pool", nil)
+    let pool = Table.get_default(scene, "music_pool")
     if pool != nil:
         start_music_pool(pool)
     end
-    let ambient = Table.get_default(scene, "ambient_sound", nil)
+    let ambient = Table.get_default(scene, "ambient_sound")
     if ambient != nil:
         start_ambient(ambient)
     else:
@@ -368,12 +368,12 @@ end
 # (`@1`, `@soundEyeDrop`: no script handles those either).
 Game.on_animation_triggered = function(actor, name):
     if name == "step":
-        let sound = Table.get_default(actor, "footstep_sound", nil)
+        let sound = Table.get_default(actor, "footstep_sound")
         if sound != nil:
             Sound.play_at(Random.pick(sound), actor)
         end
     else:
-        let handler = Table.get_default(actor, "trigger_sound", nil)
+        let handler = Table.get_default(actor, "trigger_sound")
         if handler != nil:
             handler(actor, name)
         end
@@ -405,7 +405,7 @@ let _call_verb = function(actor, noun1, verb, noun2):
         return nil
     end
     _reach_for(actor, verb, noun1, noun2)
-    let fn = Table.get_default(noun1, verb, nil)
+    let fn = Table.get_default(noun1, verb)
     if fn == nil:
         Actor.say_line(actor, "Nothing happens.")
         return nil

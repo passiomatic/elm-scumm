@@ -125,7 +125,7 @@ end
 # has to say which partners it takes, or an item with `verb_give_to`
 # would fit every target.
 let _can_use_with = function(owner, verb, other):
-    if not is_function(Table.get_default(owner, verb, nil)):
+    if not is_function(Table.get_default(owner, verb)):
         return false
     end
     let ok = _can_function(owner, verb)
@@ -163,7 +163,7 @@ let _drop_sentence = function(item, target):
             end
         end
         if sentence != nil:
-            if is_function(Table.get_default(target, verb, nil)):
+            if is_function(Table.get_default(target, verb)):
                 sentence.noun1 = target
                 sentence.noun2 = item
             end

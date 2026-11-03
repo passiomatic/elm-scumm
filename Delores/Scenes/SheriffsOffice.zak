@@ -361,7 +361,7 @@ let defineSheriffsOffice = function():
                 end
                 let found = false
                 for obj in Array.append([radio], self.drawers(self)):
-                    let check_again_at = Table.get_default(obj, "_check_again_at", nil)
+                    let check_again_at = Table.get_default(obj, "_check_again_at")
                     if check_again_at != nil and check_again_at > Game.time():
                         continue
                     end
@@ -403,7 +403,7 @@ let defineSheriffsOffice = function():
                         obj.verb_close(obj)
                     end
                     # The Sheriff doesn't have a high reach.
-                    let reach = Table.get_default(obj, "reach", nil)
+                    let reach = Table.get_default(obj, "reach")
                     if reach == REACH_HIGH:
                         reach = REACH_MED
                     end

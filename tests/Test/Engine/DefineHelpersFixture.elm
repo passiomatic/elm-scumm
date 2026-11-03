@@ -286,7 +286,7 @@ soundHelpersSource =
         end
         _music_sid = Sound.stop(_music_sid)
         _playing_pool = pool
-        let tracks = Table.get_default(MUSIC_POOLS, pool, nil)
+        let tracks = Table.get_default(MUSIC_POOLS, pool)
         if tracks == nil:
             Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
             return nil
@@ -320,7 +320,7 @@ soundHelpersSource =
     end
 
     let play_radio = function(radio):
-        radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid", nil))
+        radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid"))
         if Actor.state(radio) == ON:
             _music_sid = Sound.stop(_music_sid)
             radio._radio_sid = Sound.loop_at(Sounds.kscum_music, radio)
@@ -511,7 +511,7 @@ systemHelpersSource =
     end
 
     let _create_hover_name = function(object):
-        let name = get_value(object, Table.get_default(object, "name", nil))
+        let name = get_value(object, Table.get_default(object, "name"))
         if name == nil:
             return nil
         end
@@ -519,7 +519,7 @@ systemHelpersSource =
         if verb == nil:
             return nil
         end
-        let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
+        let desc = Table.get_default(object, String.format("%s_desc", [verb]))
         if desc != nil:
             return get_value(object, desc)
         end
@@ -575,7 +575,7 @@ systemHelpersSource =
 
     Game.on_actor_arrived = function(actor):
         actor._arrived_time = Game.time()
-        let exec = Table.get_default(actor, "_exec", nil)
+        let exec = Table.get_default(actor, "_exec")
         if exec == nil:
             return nil
         end
@@ -597,11 +597,11 @@ systemHelpersSource =
     end
 
     Game.on_entered_scene = function(scene):
-        let pool = Table.get_default(scene, "music_pool", nil)
+        let pool = Table.get_default(scene, "music_pool")
         if pool != nil:
             start_music_pool(pool)
         end
-        let ambient = Table.get_default(scene, "ambient_sound", nil)
+        let ambient = Table.get_default(scene, "ambient_sound")
         if ambient != nil:
             start_ambient(ambient)
         else:
@@ -619,12 +619,12 @@ systemHelpersSource =
 
     Game.on_animation_triggered = function(actor, name):
         if name == "step":
-            let sound = Table.get_default(actor, "footstep_sound", nil)
+            let sound = Table.get_default(actor, "footstep_sound")
             if sound != nil:
                 Sound.play_at(Random.pick(sound), actor)
             end
         else:
-            let handler = Table.get_default(actor, "trigger_sound", nil)
+            let handler = Table.get_default(actor, "trigger_sound")
             if handler != nil:
                 handler(actor, name)
             end
@@ -637,7 +637,7 @@ systemHelpersSource =
             return nil
         end
         _reach_for(actor, verb, noun1, noun2)
-        let fn = Table.get_default(noun1, verb, nil)
+        let fn = Table.get_default(noun1, verb)
         if fn == nil:
             Actor.say_line(actor, "Nothing happens.")
             return nil
@@ -782,7 +782,7 @@ verbHelpersSource =
         if Array.is_empty(verbs):
             return nil
         end
-        let default_verb = Table.get_default(object, "default_verb", nil)
+        let default_verb = Table.get_default(object, "default_verb")
         if default_verb == nil:
             let has_chain_verb = false
             for verb in default_verb_chain:
@@ -801,7 +801,7 @@ verbHelpersSource =
     end
 
     let _can = function(object, verb, other = nil):
-        if not is_function(Table.get_default(object, verb, nil)):
+        if not is_function(Table.get_default(object, verb)):
             return false
         end
         let ok = _can_function(object, verb)
@@ -809,14 +809,14 @@ verbHelpersSource =
     end
 
     let _can_function = function(object, verb):
-        return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]), nil)
+        return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
     end
 
     let _default_verb = function(object):
-        let verb = Table.get_default(object, "default_verb", nil)
+        let verb = Table.get_default(object, "default_verb")
         if verb == nil:
             for candidate in default_verb_chain:
-                if verb == nil and is_function(Table.get_default(object, candidate, nil)):
+                if verb == nil and is_function(Table.get_default(object, candidate)):
                     verb = candidate
                 end
             end
@@ -842,7 +842,7 @@ verbHelpersSource =
         let rows = []
         for verb in master_verb_list:
             if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
-                let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
+                let text = Table.get_default(object, String.format("%s_text", [verb]))
                 let label = Table.get_default(master_verb_names, verb, "")
                 if text != nil:
                     label = get_value(object, text)
@@ -923,7 +923,7 @@ doorHelpersSource =
     end
 
     let _door_sound = function(door, which, default):
-        let sounds = Table.get_default(door, "door_sound", nil)
+        let sounds = Table.get_default(door, "door_sound")
         if sounds == nil:
             return default
         end
@@ -931,7 +931,7 @@ doorHelpersSource =
     end
 
     let _to_door = function(door):
-        let to = Table.get_default(door, "to_door", nil)
+        let to = Table.get_default(door, "to_door")
         if is_function(to):
             return to()
         end
@@ -959,7 +959,7 @@ doorHelpersSource =
             _set_door_state(to, OPEN, true)
         end
         Scene.enter_from(to)
-        let entered = Table.get_default(to, "entered_using", nil)
+        let entered = Table.get_default(to, "entered_using")
         if entered != nil:
             entered(to)
         else:
@@ -1176,7 +1176,7 @@ inventoryHelpersSource =
     end
 
     let _can_use_with = function(owner, verb, other):
-        if not is_function(Table.get_default(owner, verb, nil)):
+        if not is_function(Table.get_default(owner, verb)):
             return false
         end
         let ok = _can_function(owner, verb)
@@ -1199,7 +1199,7 @@ inventoryHelpersSource =
                 end
             end
             if sentence != nil:
-                if is_function(Table.get_default(target, verb, nil)):
+                if is_function(Table.get_default(target, verb)):
                     sentence.noun1 = target
                     sentence.noun2 = item
                 end

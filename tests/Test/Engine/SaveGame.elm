@@ -103,7 +103,7 @@ played =
                             >> Actor.setCostume "DeloresWet"
                             >> Actor.setLayerVisible "blink" False
                             >> Motor.setOffset (vec2 3 -2)
-                            >> Actor.setIgnoresWalkboxes True
+                            >> Actor.ignoreWalkboxes
                         )
                     )
                 |> Dict.update 1001 (Maybe.map (Actor.setUsePlace (Fixed { position = vec2 60 40, facing = Front })))

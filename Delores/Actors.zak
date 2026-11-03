@@ -117,7 +117,7 @@ let define_all_actors = function():
         footstep_sound = Sounds.footstep_ransome,
 
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.hide_layer(self, "head_nm")
             Actor.hide_layer(self, "head_nm1")
             Actor.hide_layer(self, "head_nm2")
@@ -356,7 +356,7 @@ let define_all_actors = function():
         end,
 
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             return nil
         end,
 
@@ -389,7 +389,7 @@ let define_all_actors = function():
 
         # DeloresDev: `actorHotspot(peter, point(-20,0), point(13,70))`.
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
             return nil
         end,
@@ -424,7 +424,7 @@ let define_all_actors = function():
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
             return nil
         end,

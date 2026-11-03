@@ -64,7 +64,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.use_walkbox_set` turns them off.
+- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.ignore_walkboxes` turns them off.
 - Where a walk ends: a position, an object's use position, or a little short of another actor.
 - Arriving: `Game.on_actor_arrived`, and waiting with `Thread.wait_while_walking`.
 - The player's double click walks faster.
@@ -220,12 +220,12 @@ let spot = Actor.position(Kitchen.stove)
 let start = Actor.position(Hero)
 ```
 
-### Actor.use_walkbox_set(actor, use_walkboxes)
+### Actor.ignore_walkboxes(actor)
 
-With `false`, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent. `true` brings the walkboxes back.
+From now on, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent.
 
 ```
-Actor.use_walkbox_set(Ghost, false)
+Actor.ignore_walkboxes(Ghost)
 ```
 
 ### Actor.face(actor, direction)

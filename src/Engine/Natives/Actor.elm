@@ -49,7 +49,7 @@ natives =
             , ( "set_layer_visible", Zak.nativeFunction setLayerVisible )
             , ( "show_layer", Zak.nativeFunction (setLayerVisibleTo True) )
             , ( "hide_layer", Zak.nativeFunction (setLayerVisibleTo False) )
-            , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSet )
+            , ( "ignore_walkboxes", Zak.nativeFunction ignoreWalkboxes )
             , ( "set_interactive", Zak.nativeFunction setInteractive )
             , ( "set_visible", Zak.nativeFunction setVisible )
             , ( "show", Zak.nativeFunction (setVisibleTo True) )
@@ -530,23 +530,21 @@ setLayerVisibleTo visible args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.use_walkbox_set(actor, useWalkboxes)`, DeloresDev's
-`actorUseWalkboxSet(actor, set)` ("`0` disables walkboxes"): every real
-call (`DefineActors.dinky`) passes `NO`, so it's a plain boolean, not a
-named walkbox set. Without walkboxes the actor walks straight to where it
-goes (`Actor.walkTo`).
+{-| `Actor.ignore_walkboxes(actor)`: from now on `actor` walks straight
+to where it goes, through the scene's walkboxes (`Actor.ignoreWalkboxes`).
+DeloresDev's `actorUseWalkboxSet(actor, NO)`, TWP's
+`actorUseWalkboxes(actor, NO)`: every DeloresDev call
+(`DefineActors.dinky`) turns them off, in a character's `init`, and none
+turns them back on, so there's no way back.
 -}
-useWalkboxSet : List Value -> World Game -> Result Problem ( Value, World Game )
-useWalkboxSet args world =
+ignoreWalkboxes : List Value -> World Game -> Result Problem ( Value, World Game )
+ignoreWalkboxes args world =
     case args of
-        [ actorValue, Bool useWalkboxes ] ->
-            actOn world actorValue (\actor -> Ok (update actor (Actor.setIgnoresWalkboxes (not useWalkboxes)) world))
-
-        [ _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
+        [ actorValue ] ->
+            actOn world actorValue (\actor -> Ok (update actor Actor.ignoreWalkboxes world))
 
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Actor.set_interactive(object, interactive)`, DeloresDev's

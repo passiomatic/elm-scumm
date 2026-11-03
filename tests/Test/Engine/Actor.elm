@@ -478,6 +478,17 @@ suite =
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.show(door, true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
             ]
+        , describe "Actor.ignore_walkboxes(actor) -- DeloresDev's actorUseWalkboxSet(actor, NO)" <|
+            [ test "from then on the actor ignores the walkboxes" <|
+                \_ ->
+                    objectAfter 3002 "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.ignore_walkboxes(door)"
+                        |> Result.map (Maybe.map .ignoresWalkboxes)
+                        |> Expect.equal (Ok (Just True))
+            , test "it takes the actor only" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.ignore_walkboxes(door, false)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
+            ]
         , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
             [ test "makes the object untouchable at once" <|
                 \_ ->

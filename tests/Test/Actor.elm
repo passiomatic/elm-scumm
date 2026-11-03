@@ -1128,7 +1128,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.setIgnoresWalkboxes True
+                            |> Actor.ignoreWalkboxes
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Motor.walkRoute actor0

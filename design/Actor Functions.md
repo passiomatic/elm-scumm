@@ -38,7 +38,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `actorLockFacing(actor,ok_dirs)` | `Actor.lock_facing(actor, direction)` / `Actor.unlock_facing(actor)` | Restricts facing to a set of allowed directions. Ported for one direction, as every call uses: the actor is shown facing it while its real direction keeps changing underneath (TWP's `getFacing`). | 6 |
 | `isActorInTrigger(actor,trigger)` | `Actor.in_trigger(actor, trigger)` — `false` when the actor and the trigger are in different scenes, which TWP doesn't check | True if the actor's feet are inside the trigger's hotspot (TWP's `actorInTrigger`). All 5 uses are the SheriffsOffice's, about the Sheriff. | 5 |
 | `actorWalkForward(actor,dist)` | `Actor.walk_forward(actor, distance)` | Walks forward `dist` px — mainly used when entering rooms. | 5 |
-| `actorUseWalkboxSet(actor,set)` | `Actor.use_walkbox_set(actor, use_walkboxes)` | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |
+| `actorUseWalkboxSet(actor,set)` | `Actor.ignore_walkboxes(actor)`: every call passes `NO`, none turns them back on | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |
 | `actorStopWalking(actor)` | `Actor.stop_walking(actor)` | Stops a walking actor. | 3 |
 | `actorScaleTo(object,scale,time[,curve])` | — (automatic room-driven scaling shipped instead — see build order §5) | Animates scale to a target value over time. | 3 |
 | `actorRemapAnimation(actor,remap_table\|null)` | — | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |

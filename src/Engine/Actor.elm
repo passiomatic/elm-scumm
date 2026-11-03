@@ -12,6 +12,7 @@ module Engine.Actor exposing
     , costumeName
     , findAt
     , get
+    , ignoreWalkboxes
     , isAnimating
     , isCloseTo
     , make
@@ -30,7 +31,6 @@ module Engine.Actor exposing
     , setFacingLock
     , setFastWalk
     , setHotspot
-    , setIgnoresWalkboxes
     , setInteractive
     , setLayerVisible
     , setPosition
@@ -382,9 +382,12 @@ setLayerVisible layer visible actor =
         { actor | hiddenLayers = Set.insert layer actor.hiddenLayers }
 
 
-setIgnoresWalkboxes : Bool -> Actor -> Actor
-setIgnoresWalkboxes ignoresWalkboxes actor =
-    { actor | ignoresWalkboxes = ignoresWalkboxes }
+{-| From now on the actor walks straight to wherever it's sent, through
+the scene's walkboxes (`walkTo`): `Actor.ignore_walkboxes`.
+-}
+ignoreWalkboxes : Actor -> Actor
+ignoreWalkboxes actor =
+    { actor | ignoresWalkboxes = True }
 
 
 setScene : SceneId -> Actor -> Actor
@@ -1205,7 +1208,7 @@ the same "where should this actor's feet end up" point every caller
 already passes, e.g. a click position or `Actor.walk_to`'s own argument),
 routed through the scene's walk `regions` (`Engine.Scene`'s `walkRegions`)
 via `Engine.Pathfinding.findPath` rather than a raw straight line --
-unless `actor.ignoresWalkboxes` (`Actor.use_walkbox_set(actor, false)`),
+unless `actor.ignoresWalkboxes` (`Actor.ignore_walkboxes(actor)`),
 which skips pathfinding entirely and walks directly, matching every real
 DeloresDev call to `actorUseWalkboxSet` (100% "disable"). `regions` is
 empty for a scene with no walkboxes authored yet --

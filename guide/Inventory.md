@@ -7,21 +7,21 @@ To the engine, an inventory is a view: a function that, given an actor, says whi
 ## What the engine needs
 
 1. **A sprite sheet called `Inventory`**: `SpriteSheets/Inventory.json` and `SpriteSheets/Inventory.png` in the game folder, holding every item's icon as a named frame. The JSON is a [TexturePacker](https://www.codeandweb.com/texturepacker) sprite sheet, exported in its "JSON (Hash)" format: a `frames` table, keyed by frame name, each frame with its `frame`, `spriteSourceSize`, and `sourceSize`, plus a `meta` table naming the `image`.
-2. **The functions `Inventory.view`, `Inventory.on_drag` and `Inventory.on_drop`** (below). The engine gives the game an empty `Inventory` table, and the game sets these functions in it:
+2. **The functions `Inventory.items`, `Inventory.on_drag` and `Inventory.on_drop`** (below). The engine gives the game an empty `Inventory` table, and the game sets these functions in it:
 
 ```
-Inventory.view = function(actor):
+Inventory.items = function(actor):
     ...
 end
 ```
 
 Don't replace the table itself (`const Inventory = { ... }`): that compiles, but the engine then reads the game's table instead of its own, and finds whatever's in it.
 
-All of them are optional. A game without the sprite sheet or `Inventory.view` has no inventory row, and no error: the engine simply never asks. Without `on_drag`, no drop does anything.
+All of them are optional. A game without the sprite sheet or `Inventory.items` has no inventory row, and no error: the engine simply never asks. Without `on_drag`, no drop does anything.
 
 Pointing at and clicking items goes through the same `Input` functions as scene objects: see [Input](Input.md).
 
-## Inventory.view(actor)
+## Inventory.items(actor)
 
 Set by the game, called by the engine with the current actor's table (see `Actor.select`). Returns the items to show for that actor, as an array of `{ item, icon }` tables:
 
@@ -29,7 +29,7 @@ Set by the game, called by the engine with the current actor's table (see `Actor
 - `icon` is the name of the item's frame in the `Inventory` sprite sheet, as a string.
 
 ```
-Inventory.view = function(actor):
+Inventory.items = function(actor):
     return Array.map(carried, function(item):
         return { item = item, icon = item.icon }
     end)
@@ -44,7 +44,7 @@ It's a query: whatever it changes is thrown away once it returns, apart from wha
 
 Asked on every mouse move while the player drags `item` over `target`: another item, a scene object, or an actor (never `item` itself). Returns the text to show, such as `"Use key with door"`, or `nil` when dropping `item` on `target` would do nothing. While it returns `nil`, letting go does nothing.
 
-Like `view`, it's a query: whatever it changes is thrown away once it returns, apart from what it logs with `Debug.log`.
+Like `items`, it's a query: whatever it changes is thrown away once it returns, apart from what it logs with `Debug.log`.
 
 ## Inventory.on_drop(item, target)
 
@@ -66,7 +66,7 @@ Inventory.on_drop = function(item, target):
 end
 ```
 
-`Inventory` is an ordinary table: the engine only reads `view`, `on_drag` and `on_drop`, so the game is free to keep its own inventory functions on it too.
+`Inventory` is an ordinary table: the engine only reads `items`, `on_drag` and `on_drop`, so the game is free to keep its own inventory functions on it too.
 
 ## Items
 
@@ -92,7 +92,7 @@ The engine reads one field of an item itself: `_key`, which tells two items apar
 
 ## How the row is laid out
 
-The icons are drawn at three times their size in the sprite sheet, above the scene, in the order `Inventory.view` returns them: the first one at the bottom right of the screen, each next one to the left of it. When the next icon wouldn't fit on screen, a new row starts above. The row is always shown while it has something in it.
+The icons are drawn at three times their size in the sprite sheet, above the scene, in the order `Inventory.items` returns them: the first one at the bottom right of the screen, each next one to the left of it. When the next icon wouldn't fit on screen, a new row starts above. The row is always shown while it has something in it.
 
 Over an item, the item always comes first, even with a scene object beneath it. While the player's input is off, items can't be clicked or dragged.
 
@@ -119,7 +119,7 @@ let has = function(item):
     return Array.contains(carried, item)
 end
 
-Inventory.view = function(actor):
+Inventory.items = function(actor):
     return Array.map(carried, function(item):
         return { item = item, icon = item.icon }
     end)
@@ -136,4 +136,4 @@ verb_pick_up = function(self):
 end
 ```
 
-For a game where the player can switch between characters, keep one array per character instead, and have `view` return the one for the `actor` it's given.
+For a game where the player can switch between characters, keep one array per character instead, and have `items` return the one for the `actor` it's given.

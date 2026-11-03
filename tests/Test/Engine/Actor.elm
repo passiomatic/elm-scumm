@@ -1770,7 +1770,7 @@ suite =
 
                         other ->
                             Expect.fail ("expected a failed assertion, got: " ++ Debug.toString other)
-            , test "Inventory.view lists the actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
+            , test "Inventory.items lists the actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
                 \_ ->
                     run
                         (setup
@@ -1784,8 +1784,8 @@ suite =
                                 end })
                             pickup_object(key, hero)
                             pickup_object(glass, hero)
-                            let view = Inventory.view(hero)
-                            return String.format("%s %s", [view[0].icon, view[1].icon])
+                            let items = Inventory.items(hero)
+                            return String.format("%s %s", [items[0].icon, items[1].icon])
                             """
                         )
                         |> Expect.equal (Ok (String "jail_key glass_with_water"))

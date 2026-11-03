@@ -1209,7 +1209,7 @@ inventoryHelpersSource =
         return nil
     end
 
-    Inventory.view = function(actor):
+    Inventory.items = function(actor):
         return Array.map(get_inventory(actor), function(item):
             return { item = item, icon = get_value(item, item.icon) }
         end)

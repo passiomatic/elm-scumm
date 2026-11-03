@@ -5,7 +5,7 @@ one is under the mouse (`hitTest`), and how to draw them (`entities`).
 
 What's _in_ the inventory isn't decided here -- that lives in Zak
 (`Shared/InventoryHelpers.zak`); `Main.elm` asks for it every frame
-(`Inventory.view`) and hands the answer to `layout` as `Entry`s. Items
+(`Inventory.items`) and hands the answer to `layout` as `Entry`s. Items
 are plain Zak tables, not engine actors, matching DeloresDev.
 
 Everything here is in **screen pixels** (the scene wrapper's own physical

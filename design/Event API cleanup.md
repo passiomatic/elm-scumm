@@ -27,7 +27,7 @@ Plain calls, not threads. The engine keeps the answer and throws away every othe
 | `Input.on_hover` | on every mouse move over something | object | text, or `nil` |
 | `Input.verb_menu` | when the pop-up opens | object | a list of `{ verb, label }` |
 | `Inventory.on_drag` | on every move while dragging | item, target | text, or `nil` |
-| `Inventory.view` | every frame | actor | a list of `{ item, icon }`. Missing means no inventory row, and isn't an error |
+| `Inventory.items` | every frame | actor | a list of `{ item, icon }`. Missing means no inventory row, and isn't an error |
 
 ### 3. World events: something happened during play
 
@@ -154,13 +154,14 @@ That suggests two separate designs instead of one handler table:
 |---|---|---|
 | `_create_hover_name(object)` | `Input.on_hover(object)`, text or `nil` | query, like `Inventory.on_drag` |
 | `_on_object_clicked(object)` | `Input.on_click(object)` | event, like `Inventory.on_drop` |
-| `_verbs_for(object)` | `Input.verb_menu(object)`, a list of `{ verb, label }` | query, like `Inventory.view` |
+| `_verbs_for(object)` | `Input.verb_menu(object)`, a list of `{ verb, label }` | query, like `Inventory.items` |
 | `_on_verb_chosen(object, verb)` | `Input.on_verb_chosen(object, verb)` | event |
 
 - `Engine.Natives.Game` gives the game a third table, an empty `Input`, and Delores's `SystemHelpers.zak` and `VerbHelpers.zak` set the four fields.
 - `Main` looks them up with `Engine.queryField` and `callHandler`, as for `Inventory`, so every one is optional and silent when missing: no hover text, a click does nothing, no menu opens. Before, a missing global was logged. `Main.callZak` went with them.
 - What the engine does is unchanged: an event stops the selected actor's current action and runs as its new one, and a query's changes are thrown away.
 - `guide/Input.md` was rewritten around the table, as `guide/Inventory.md` is.
+- `Inventory.view(actor)` became `Inventory.items(actor)`, which names what it returns, the actor's items with their icons. "Item" is the word everywhere else (`Items`, `define_inventory`, `Engine.Ui.Inventory`'s `Entry`), and "object" would mean a scene object.
 
 ## Open
 

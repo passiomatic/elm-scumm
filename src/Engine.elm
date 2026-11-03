@@ -244,9 +244,9 @@ queryGlobal name args world =
             Err ("Undefined Zak global: " ++ name)
 
 
-{-| `queryGlobal` on one of the game's handlers, such as `Inventory.view`
+{-| `queryGlobal` on one of the game's handlers, such as `Inventory.items`
 (see `startHandler`). `Nothing` when the game didn't set it: it doesn't
-have that part (no `Inventory.view`, no inventory row), which isn't an
+have that part (no `Inventory.items`, no inventory row), which isn't an
 error. Something there that isn't a function is an `Err`, as an error
 inside the call is.
 -}

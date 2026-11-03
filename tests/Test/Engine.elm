@@ -128,12 +128,12 @@ suite =
                         |> Result.withDefault (Zak.init () [])
 
                 query world =
-                    Engine.queryField "Inventory" "view" [ Number 2 ] world
+                    Engine.queryField "Inventory" "items" [ Number 2 ] world
                         |> Maybe.map (Result.map Tuple.first)
             in
             [ test "calls the function in the global table's field, and gives back its value" <|
                 \_ ->
-                    worldWith "const Inventory = { view = function(n): return n * 10 end }"
+                    worldWith "const Inventory = { items = function(n): return n * 10 end }"
                         |> query
                         |> Expect.equal (Just (Ok (Number 20)))
             , test "without the table or the field, it's Nothing: the game doesn't have that part" <|
@@ -143,7 +143,7 @@ suite =
                         |> Expect.equal [ Nothing, Nothing ]
             , test "a field that isn't a function is an error" <|
                 \_ ->
-                    worldWith "const Inventory = { view = 3 }"
+                    worldWith "const Inventory = { items = 3 }"
                         |> query
                         |> Maybe.map (Result.toMaybe >> (==) Nothing)
                         |> Expect.equal (Just True)

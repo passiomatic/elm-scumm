@@ -6,7 +6,7 @@ the functions the engine calls when something happens:
   - `Game`, for what happens in the world (`Game.on_entered_scene`,
     `Game.on_actor_arrived`, ...). The engine puts `Game.time()` and
     `Game.is_input_off()` in it;
-  - `Inventory`, for the inventory row (`Inventory.view`,
+  - `Inventory`, for the inventory row (`Inventory.items`,
     `Inventory.on_drag`, `Inventory.on_drop`), empty;
   - `Input`, for the player pointing at things: the hover text, a click
     and the verb pop-up (`Input.on_hover`, `Input.on_click`,

@@ -1002,7 +1002,7 @@ currentActorValue model =
 
 
 {-| Re-reads what the current actor carries -- the game's
-`Inventory.view(actor)` (`Shared/InventoryHelpers.zak`), asked once per
+`Inventory.items(actor)` (`Shared/InventoryHelpers.zak`), asked once per
 frame (read-only, like hover text) -- and lays it out on screen
 (`Engine.Ui.Inventory.layout`). Asking every frame, instead of
 DeloresDev's own hand-called `refreshInventory()`, means a pickup, a
@@ -1014,7 +1014,7 @@ refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
     case ( inventoryAssets model, currentActorValue model, inventoryShown model ) of
         ( Just ( sheet, _ ), Just actorValue, True ) ->
-            case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
+            case Engine.queryField "Inventory" "items" [ actorValue ] model.world of
                 Just (Ok ( value, state )) ->
                     let
                         entry itemView =

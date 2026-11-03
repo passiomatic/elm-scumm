@@ -96,7 +96,7 @@ These follow from what the engine does today. Each one is a bug if left out.
 
 - **Characters in another scene freeze.** `Main.elm` updates the motors only of the actors in the scene on screen (`actorIds` in the frame update). A kid left mid-walk stops there, and a script waiting on them with `Thread.wait_while_walking` waits until the player goes back. That's fine for switching itself. It will matter when actors move between scenes on their own, such as Edna or Ed chasing a kid. That isn't part of this work.
 - **Picking two kids out of six** on Room50's title screen isn't part of this work either. Until it's ported, Maniac's boot puts Dave and two fixed kids on the list. Their costumes exist already.
-- **What carries over already:** the inventory, which is per character (`Inventory.view(actor)`), and kid-only state such as `trained`, a field on each kid.
+- **What carries over already:** the inventory, which is per character (`Inventory.items(actor)`), and kid-only state such as `trained`, a field on each kid.
 
 ## Phases
 

@@ -297,7 +297,7 @@ const Sounds = {
 # SoundHelpers.zak): each a list of tracks, as TWP's `townMusicPool` and
 # the rest (`MusicHelpers.nut`), of which a play picks one at random,
 # looping it (design/Sounds.md).
-const MUSIC_POOLS = {
+const music_pools = {
     town = Sounds.town_music,
     quickiepal = Sounds.quickiepal_music,
     bathroom = [Sounds.bathroom_music],

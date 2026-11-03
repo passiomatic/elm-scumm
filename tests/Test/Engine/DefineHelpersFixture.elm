@@ -510,7 +510,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _create_hover_name = function(object):
+    Input.on_hover = function(object):
         let name = get_value(object, Table.get_default(object, "name"))
         if name == nil:
             return nil
@@ -530,7 +530,7 @@ systemHelpersSource =
         return String.format("%s %s", [label, name])
     end
 
-    let _on_object_clicked = function(target):
+    Input.on_click = function(target):
         let verb = _default_verb(target)
         if verb != nil:
             exec_sentence(verb, target, nil)
@@ -538,7 +538,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_verb_chosen = function(target, verb):
+    Input.on_verb_chosen = function(target, verb):
         exec_sentence(verb, target, nil)
         return nil
     end
@@ -838,7 +838,7 @@ verbHelpersSource =
         return text
     end
 
-    let _verbs_for = function(object):
+    Input.verb_menu = function(object):
         let rows = []
         for verb in master_verb_list:
             if not Array.contains(verb_use_with_list, verb) and _can(object, verb):

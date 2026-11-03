@@ -2,11 +2,11 @@ module Engine.Ui.VerbMenu exposing (Entry, VerbMenu, open, view)
 
 {-| The right-click verb pop-up: its rows, and how to draw them (`view`).
 
-Which verbs it lists isn't decided here -- that's Zak's `_verbs_for`
-(`Shared/VerbHelpers.zak`), asked once when the menu opens, as real
+Which verbs it lists isn't decided here -- that's the game's
+`Input.verb_menu`, asked once when the menu opens, as real
 `openVerbsFor` (`VerbHelpers.dinky:300-376`) builds its buttons once.
-Choosing a row is Zak's too (`_on_verb_chosen`); `Main.elm` only wires the
-two together.
+Choosing a row is the game's too (`Input.on_verb_chosen`); `Main.elm`
+only wires the two together.
 
 The browser does the rest, as `.verb-menu`'s CSS: it stacks the rows,
 highlights the one under the mouse, keeps the menu on screen, and tells
@@ -23,7 +23,7 @@ import Json.Decode as Decode
 import Zak exposing (Value)
 
 
-{-| One row as Zak reports it: the verb id `_on_verb_chosen` receives, and
+{-| One row as Zak reports it: the verb id `Input.on_verb_chosen` receives, and
 its label.
 -}
 type alias Entry =

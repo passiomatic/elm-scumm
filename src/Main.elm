@@ -226,15 +226,6 @@ costumeAssetsFor name model =
             )
 
 
-{-| Runs the Zak global `name` as a thread `owner` owns
-(`Engine.startGlobalThread`), so it can wait: the player's input, the
-`_on_*` globals of `Shared/SystemHelpers.zak`.
--}
-callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> PlayingModel
-callZak owner name args model =
-    { model | world = Engine.startGlobalThread owner name args model.world }
-
-
 {-| Runs the game's handler `tableName.fieldName`, such as
 `Game.on_actor_arrived`, as a thread `owner` owns, if the game set one
 (`Engine.startHandler`).
@@ -724,12 +715,11 @@ logError =
 
 
 {-| Sets `hoverText` -- the text under the mouse ("Look at hot dog",
-"Enter Diner"), drawn at `position` (screen pixels) -- by asking Zak:
-`Shared/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
-DeloresDev's own function of that name, for the hovered object's Zak
-table (a scene object's or an inventory item's alike). A string answer is
-shown; `nil` (no `name`, or no such default verb) shows nothing, as does
-nothing hovered at all.
+"Enter Diner"), drawn at `position` (screen pixels) -- by asking the
+game's `Input.on_hover(object)`, for the hovered object's Zak table (a
+scene object's, an actor's or an inventory item's alike). A string answer
+is shown; anything else (`nil`) shows nothing, as does nothing hovered at
+all, or a game with no `Input.on_hover`.
 
 Asked again on every mouse move, where DeloresDev builds the text once on
 entering an object and only moves it after: same text, simpler state.
@@ -737,7 +727,7 @@ entering an object and only moves it after: same text, simpler state.
 Read-only by construction: the `World` the call returns is dropped, apart
 from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
 code still reaches the console. An error is logged on _every_ mouse move, deliberately not
-deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
+deduplicated -- a broken `Input.on_hover` is a bug to fix, not a
 state to live with quietly.
 
 -}
@@ -748,8 +738,8 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Engine.queryGlobal "_create_hover_name" [ table ] model.world of
-                Ok ( value, state ) ->
+            case Engine.queryField "Input" "on_hover" [ table ] model.world of
+                Just (Ok ( value, state )) ->
                     { model
                         | hoverText =
                             case value of
@@ -761,8 +751,11 @@ createHoverText hovered position model =
                     }
                         |> keepLogs state
 
-                Err message ->
+                Just (Err message) ->
                     logError message { model | hoverText = Nothing }
+
+                Nothing ->
+                    { model | hoverText = Nothing }
 
 
 {-| DeloresDev's hover beep (`SystemHelpers.dinky:930-933`,
@@ -978,8 +971,9 @@ dropItem item target model =
             model
 
 
-{-| A left click on `table`, a scene object or an inventory item: a new
-sentence, its default verb (`_on_object_clicked`).
+{-| A left click on `table`, a scene object, an actor or an inventory
+item: the game's `Input.on_click(table)` runs as the selected actor's new
+action.
 -}
 leftClick : Value -> PlayingModel -> PlayingModel
 leftClick table model =
@@ -987,7 +981,7 @@ leftClick table model =
         clicked =
             cancelAction model
     in
-    callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
+    callHandler (selectedAction clicked) "Input" "on_click" [ table ] clicked
 
 
 {-| The `"Inventory"` sprite sheet and texture (DeloresDev's own,
@@ -1610,7 +1604,7 @@ playingUpdate msg model =
                             chosen =
                                 cancelAction { model | verbMenu = Nothing }
                         in
-                        ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String verb ] chosen
+                        ( callHandler (selectedAction chosen) "Input" "on_verb_chosen" [ menu.target, String verb ] chosen
                         , Cmd.none
                         )
 
@@ -1747,7 +1741,7 @@ pressed secondary event model =
 {-| A press with no verb pop-up open: a right click on an item, or either
 button on a scene object or the floor. A right click on an item or an
 object opens the pop-up (`openVerbMenu`), a left one hands it to
-`_on_object_clicked`. A left press on an item waits for the release
+`Input.on_click`. A left press on an item waits for the release
 instead (`MousePressed`).
 -}
 clickedOutsideMenu : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -1822,7 +1816,7 @@ walkHero point model =
 
 
 {-| The reply to a left click on a JSON-only object (no `define_object`,
-so no Zak table to hand `_on_object_clicked`).
+so no Zak table to hand `Input.on_click`).
 -}
 nothingHappens : PlayingModel -> PlayingModel
 nothingHappens model =
@@ -1836,15 +1830,15 @@ nothingHappens model =
 
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
-Zak's `_verbs_for` for the rows (read-only, like the hover text), with its
-beep (`verbMenuSound`). No verbs
-opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
+the game's `Input.verb_menu` for the rows (read-only, like the hover
+text), with its beep (`verbMenuSound`). No rows, or no
+`Input.verb_menu`, opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
 it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
-    case Engine.queryGlobal "_verbs_for" [ table ] model.world of
-        Ok ( value, state ) ->
+    case Engine.queryField "Input" "verb_menu" [ table ] model.world of
+        Just (Ok ( value, state )) ->
             let
                 entry row =
                     case ( Zak.getField "verb" row state, Zak.getField "label" row state ) of
@@ -1869,8 +1863,11 @@ openVerbMenu table clickPoint model =
                     { model | verbMenu = Nothing, hoverText = Nothing }
                         |> keepLogs state
 
-        Err message ->
+        Just (Err message) ->
             logError message model
+
+        Nothing ->
+            model
 
 
 {-| Runs the current scene's triggers (`Engine.Trigger`) against the

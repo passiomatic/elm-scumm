@@ -15,4 +15,4 @@ The functions the engine gives game scripts, besides Zak's own standard library,
 - [Yack](Yack.md) — conversations: `.yack` files, and starting and stopping them
 - [Cutscene](Cutscene.md) — scripted moments the player watches, and can skip with ESC
 - [Inventory](Inventory.md) — what the engine needs from a game to show its items and drag them: `Inventory.view`, `on_drag` and `on_drop`
-- [Input](Input.md) — the hooks the engine calls when the player points at or clicks a scene object, an actor, or an item
+- [Input](Input.md) — what the engine calls when the player points at or clicks a scene object, an actor, or an item: `Input.on_hover`, `on_click`, `verb_menu` and `on_verb_chosen`

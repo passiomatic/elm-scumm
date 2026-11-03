@@ -725,11 +725,11 @@ suite =
                         |> Expect.equal (Ok ( Just 4, Just (vec2 -4 0) ))
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
-                    returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"
+                    returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn Input.on_hover(exit)"
                         |> Expect.equal (Ok (String "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
-                    returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\nActor.set_state(doors.street, \"open\", true)\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
+                    returns "let closed = Input.on_hover(doors.street)\ndoors.street.default_verb = \"verb_use\"\nActor.set_state(doors.street, \"open\", true)\nreturn String.format(\"%s / %s\", [closed, Input.on_hover(doors.street)])"
                         |> Expect.equal (Ok (String "Open door / Leave the Diner"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
@@ -1570,7 +1570,7 @@ suite =
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
-        , describe "_create_hover_name(object) (Shared/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+        , describe "Input.on_hover(object) (Shared/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
             let
                 hover body =
                     runWithState body |> Result.map Tuple.first
@@ -1579,35 +1579,35 @@ suite =
                 \_ ->
                     hover """
                         let hotDog = { name = "hot dog", verb_look_at = function(self): return nil end }
-                        return _create_hover_name(hotDog)
+                        return Input.on_hover(hotDog)
                         """
                         |> Expect.equal (Ok (String "Look at hot dog"))
             , test "an explicit default_verb picks its own label" <|
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use", verb_use = function(self): return nil end }
-                        return _create_hover_name(radio)
+                        return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok (String "Use radio"))
             , test "<verb>_desc replaces the whole sentence" <|
                 \_ ->
                     hover """
                         let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = function(self): return nil end }
-                        return _create_hover_name(door)
+                        return Input.on_hover(door)
                         """
                         |> Expect.equal (Ok (String "Enter Diner"))
             , test "no name -> nil (nothing shown)" <|
                 \_ ->
                     hover """
                         let thing = { verb_look_at = function(self): return nil end }
-                        return _create_hover_name(thing)
+                        return Input.on_hover(thing)
                         """
                         |> Expect.equal (Ok Nil)
             , test "a default verb the object doesn't have -> nil" <|
                 \_ ->
                     hover """
                         let dave = { name = "Dave", default_verb = "verb_talk_to" }
-                        return _create_hover_name(dave)
+                        return Input.on_hover(dave)
                         """
                         |> Expect.equal (Ok Nil)
             , test "can_<verb> saying no -> nil" <|
@@ -1616,7 +1616,7 @@ suite =
                         let radio = { name = "radio", default_verb = "verb_use",
                             verb_use = function(self): return nil end,
                             can_use = function(self, noun2): return false end }
-                        return _create_hover_name(radio)
+                        return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok Nil)
             , test "name can be a function of its object (real getValue)" <|
@@ -1629,21 +1629,21 @@ suite =
                                 end
                                 return "empty glass"
                             end }
-                        return _create_hover_name(glass)
+                        return Input.on_hover(glass)
                         """
                         |> Expect.equal (Ok (String "Look at glass of water"))
             , test "an object whose only verb is verb_walk_to hovers with it (registerVerbs' chain)" <|
                 \_ ->
                     hover """
                         let exit = { name = "Main Street", verb_walk_to = function(self): return nil end }
-                        return _create_hover_name(exit)
+                        return Input.on_hover(exit)
                         """
                         |> Expect.equal (Ok (String "Walk to Main Street"))
             , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
                 \_ ->
                     hover """
                         let sign = { name = "sign", default_verb = "verb_instant", verb_instant = function(self): return nil end }
-                        return _create_hover_name(sign)
+                        return Input.on_hover(sign)
                         """
                         |> Expect.equal (Ok (String "sign"))
             ]
@@ -1689,13 +1689,13 @@ suite =
                     defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
-        , describe "_verbs_for(object) (Shared/VerbHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
+        , describe "Input.verb_menu(object) (Shared/VerbHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
             let
                 -- Each row as "verb=label", joined with "|", so a whole
                 -- menu compares as one string.
                 rows fields =
                     runWithState
-                        ("let text = \"\"\nfor row in _verbs_for("
+                        ("let text = \"\"\nfor row in Input.verb_menu("
                             ++ fields
                             ++ "):\n    text = String.format(\"%s|%s=%s\", [text, row.verb, row.label])\nend\nreturn text"
                         )
@@ -1801,7 +1801,7 @@ suite =
                                 end })
                             Actor.select(hero)
                             pickup_object(camera)
-                            _on_object_clicked(camera)
+                            Input.on_click(camera)
                             return nil
                             """
                         )

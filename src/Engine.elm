@@ -149,10 +149,9 @@ call fnValue args world =
             logError (Zak.errorToString "" error) world
 
 
-{-| `call` on a global function, looked up by `name`: the engine-called
-`_on_*` entry points of `Shared/SystemHelpers.zak` (`_on_object_clicked`,
-`_on_verb_chosen`). A missing global is logged as an
-error (e.g. `SystemHelpers.zak` not included by `Boot.zak`), not a crash.
+{-| `call` on a global function, looked up by `name`. A missing global
+is logged as an error (e.g. `SystemHelpers.zak` not included by
+`Boot.zak`), not a crash.
 -}
 callGlobal : String -> List Value -> World game -> World game
 callGlobal name args world =
@@ -225,9 +224,9 @@ logError =
 
 
 {-| Calls a Zak global and hands back its **return value**, which `call`
-and `callGlobal` throw away: for queries like `Shared/SystemHelpers.zak`'s
-`_create_hover_name`, whose answer is a string. The caller decides what to keep of the returned world;
-for hover, only the logs it queued.
+and `callGlobal` throw away: for queries, whose answer is what matters.
+The caller decides what to keep of the returned world; for hover
+(`queryField`), only the logs it queued.
 
 Callers don't stamp live state first: queries like hover run on every
 mouse move and only read script-owned fields (`name`, `verb_*`,

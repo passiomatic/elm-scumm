@@ -1,13 +1,16 @@
 module Engine.Natives.Game exposing (natives)
 
-{-| The two tables the engine gives the game to fill in with its handlers,
+{-| The tables the engine gives the game to fill in with its handlers,
 the functions the engine calls when something happens:
 
   - `Game`, for what happens in the world (`Game.on_entered_scene`,
     `Game.on_actor_arrived`, ...). The engine puts `Game.time()` and
     `Game.is_input_off()` in it;
   - `Inventory`, for the inventory row (`Inventory.view`,
-    `Inventory.on_drag`, `Inventory.on_drop`), empty.
+    `Inventory.on_drag`, `Inventory.on_drop`), empty;
+  - `Input`, for the player pointing at things: the hover text, a click
+    and the verb pop-up (`Input.on_hover`, `Input.on_click`,
+    `Input.verb_menu`, `Input.on_verb_chosen`), empty.
 
 The game adds its handlers as fields (`Game.on_entered_scene = function(scene): ... end`).
 A handler it doesn't set isn't called (`Engine.startHandler`,
@@ -31,6 +34,7 @@ natives =
             ]
       )
     , ( "Inventory", Zak.nativeTable [] )
+    , ( "Input", Zak.nativeTable [] )
     ]
 
 

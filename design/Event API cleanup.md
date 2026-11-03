@@ -1,6 +1,6 @@
 # Event API cleanup: what the engine calls in the game
 
-The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Four steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, and calling a trigger's own methods.
+The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Five steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, calling a trigger's own methods, and moving the click, hover text and verb menu into an `Input` table.
 
 Natives were cleaned up before this (2026-10-22): defining a character or a scene is `Actor.define` and `Scene.define`, not underscored system functions.
 
@@ -14,8 +14,8 @@ The engine first stops the selected actor's current action (`cancelAction`), the
 
 | Function | Called when | Arguments | What Delores does |
 |---|---|---|---|
-| `_on_object_clicked` | left click on a scene object or inventory item | object | picks the default verb, walks there, runs it |
-| `_on_verb_chosen` | a verb picked in the pop-up | object, verb | the same, with the chosen verb |
+| `Input.on_click` | left click on a scene object, an actor or an inventory item | object | picks the default verb, walks there, runs it |
+| `Input.on_verb_chosen` | a verb picked in the pop-up | object, verb | the same, with the chosen verb |
 | `Inventory.on_drop` | an item dropped where `Inventory.on_drag` gave text | item, target | finds the two-object sentence again and runs it |
 
 ### 2. UI questions: fill in the engine's widgets
@@ -24,8 +24,8 @@ Plain calls, not threads. The engine keeps the answer and throws away every othe
 
 | Function | Asked | Arguments | Returns, as the engine reads it |
 |---|---|---|---|
-| `_create_hover_name` | on every mouse move over something | object | text, or `nil` |
-| `_verbs_for` | when the pop-up opens | object | a list of `{ verb, label }` |
+| `Input.on_hover` | on every mouse move over something | object | text, or `nil` |
+| `Input.verb_menu` | when the pop-up opens | object | a list of `{ verb, label }` |
 | `Inventory.on_drag` | on every move while dragging | item, target | text, or `nil` |
 | `Inventory.view` | every frame | actor | a list of `{ item, icon }`. Missing means no inventory row, and isn't an error |
 
@@ -38,6 +38,8 @@ Threads that return nothing. The engine fires them and doesn't care what the gam
 | `Game.on_actor_arrived` | any actor finishes a walk | that actor's action | actor | runs the verb waiting for the walk (`_exec`), if any |
 | `trigger.trigger_enter` / `trigger_leave` | the selected actor enters or leaves a trigger area | current scene | self, actor | per trigger: a sliding door opens, a line is said (step 4) |
 | `Game.on_animation_triggered` | an animation frame carries a trigger | current scene | actor, name | footsteps through `footstep_sound`, otherwise the actor's `trigger_sound` |
+| `Game.on_yack_started` | a conversation starts, before its first line | the conversation, which waits for it | actor, other | the two face each other |
+| `Game.on_yack_ended` | a conversation ends | current scene | actor, other | each actor's own `end_yack` |
 
 ### 4. Lifecycle: things start and end
 
@@ -94,7 +96,7 @@ That suggests two separate designs instead of one handler table:
 **What changed.**
 - Both moved into the `Inventory` table, next to `view`: every drag starts from an inventory slot, so the inventory row's whole contract is now one table.
 - They're named as events of the drag: `Inventory.on_drag(item, target)` while dragging, `Inventory.on_drop(item, target)` on release.
-- `on_drag` returns the text to show, or `nil`, like `_create_hover_name`. It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
+- `on_drag` returns the text to show, or `nil`, like `_create_hover_name` (now `Input.on_hover`, step 5). It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
 - The engine calls `on_drop` only when `on_drag` gave text, as the selected actor's new action, as before.
 - A game with no `Inventory` table has nothing to drag, so no error. (Step 3 made every missing handler silent.)
 - Delores keeps the sentence building as its own helper, `_drop_sentence` (`InventoryHelpers.zak`); both handlers use it (`InventoryHelpers.zak`).
@@ -117,7 +119,7 @@ That suggests two separate designs instead of one handler table:
 **Left out.**
 - `_on_trigger`: Delores only passes it on to the trigger's `trigger_enter`/`trigger_leave`, so it belongs on the trigger, as a method the engine calls (step 4).
 - `main()`: deferred as a language concept.
-- The click, hover text and verb menu calls (`_on_object_clicked`, `_on_verb_chosen`, `_create_hover_name`, `_verbs_for`): a widget's contract, as `Inventory` is the inventory row's, for a widget table of their own.
+- The click, hover text and verb menu calls (`_on_object_clicked`, `_on_verb_chosen`, `_create_hover_name`, `_verbs_for`): a widget's contract, as `Inventory` is the inventory row's, for a widget table of their own (step 5).
 
 **The engine provides the tables, the game fills them in.**
 - `Engine.Natives.System` became `Engine.Natives.Game`. It gives the game two tables: `Game`, holding `Game.time()` (the global `time()` before), and an empty `Inventory`.
@@ -140,10 +142,29 @@ That suggests two separate designs instead of one handler table:
 - The names stay DeloresDev's `trigger_enter`/`trigger_leave` (decided 2026-10-23): a trigger is an object, and objects have an `enter` of their own in DeloresDev, and the methods on things (`scene.enter`, `scene.exit`) have no `on_` prefix.
 - `guide/Scene.md` gained a "Triggers" section.
 
+## Step 5: the click, hover text and verb menu in an `Input` table (done, 2026-11-03)
+
+**The problem.** The last four engine-called globals were named four ways: `_on_object_clicked` and `_on_verb_chosen` as events, `_create_hover_name` after DeloresDev's own function, and `_verbs_for`, which named neither the widget nor what it returns. All four mean the player pointing at or clicking a thing: a scene object, an actor or an inventory item.
+
+**Why not `Game`.** `Game` is for what happens in the world (step 3). These four are the contract of one part of the UI, as `Inventory` is the inventory row's, and the part a game with other widgets (Maniac Mansion's verb grid and sentence line) would replace as a whole. The guide page was already called "Input".
+
+**What changed.**
+
+| Was | Now | Kind |
+|---|---|---|
+| `_create_hover_name(object)` | `Input.on_hover(object)`, text or `nil` | query, like `Inventory.on_drag` |
+| `_on_object_clicked(object)` | `Input.on_click(object)` | event, like `Inventory.on_drop` |
+| `_verbs_for(object)` | `Input.verb_menu(object)`, a list of `{ verb, label }` | query, like `Inventory.view` |
+| `_on_verb_chosen(object, verb)` | `Input.on_verb_chosen(object, verb)` | event |
+
+- `Engine.Natives.Game` gives the game a third table, an empty `Input`, and Delores's `SystemHelpers.zak` and `VerbHelpers.zak` set the four fields.
+- `Main` looks them up with `Engine.queryField` and `callHandler`, as for `Inventory`, so every one is optional and silent when missing: no hover text, a click does nothing, no menu opens. Before, a missing global was logged. `Main.callZak` went with them.
+- What the engine does is unchanged: an event stops the selected actor's current action and runs as its new one, and a query's changes are thrown away.
+- `guide/Input.md` was rewritten around the table, as `guide/Inventory.md` is.
+
 ## Open
 
 - **`exit` and `Game.on_exited_scene` end silently at their first wait** (`design/TWP-like Model.md`, "Open questions"). Steps 1 and 3 don't change this.
-- **A widget table for the click, hover text and verb menu** (groups 1 and 2).
 - **A per-scene `actor_enter`**, as TWP's `room.actorEnter(actor)` before its global `actorEnter`, if a scene needs one.
 - **The engine's calls into Zak** (`call`, `callGlobal`, `startThread`, `startGlobalThread`, `startHandler`, `queryGlobal`, `queryField`) grew a variant per step and need one design.
 - **A guide page, "what a new game must provide"**, once the shapes settle. Then ~~`SystemHelpers.zak` gets split~~ (done 2026-10-26: `VerbHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`, and a few helpers into the existing files), and Maniac Mansion is ported to the finished API.

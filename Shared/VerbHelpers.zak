@@ -7,7 +7,7 @@
 #  are: checked once when it's defined (`_check_verbs`),
 #  which ones it can run (`_can`), the one a left click runs
 #  (`_default_verb`), and the rows of the right-click pop-up
-#  (`_verbs_for`). The hover text and the sentence that runs a verb are in
+#  (`Input.verb_menu`). The hover text and the sentence that runs a verb are in
 #  SystemHelpers.zak. See `design/Verb System.md`.
 #
 # ----------------------------------------------------------------------------
@@ -15,7 +15,7 @@
 # The real `registerVerbs`' warnings (`VerbHelpers.dinky:219-266`), run
 # once when an object, actor or item is defined; `label` names it in the
 # warning ("AStreet.bottle"). Its other two jobs are resolved on every
-# call instead: `_known_verbs` (`_verbs_for`) and the default verb
+# call instead: `_known_verbs` (`Input.verb_menu`) and the default verb
 # (`_default_verb`).
 #
 # A verb is a `verb_*` key that isn't a `_text`/`_desc` label; a guard
@@ -126,10 +126,10 @@ let _replace_object_item = function(template, noun1, noun2):
     return text
 end
 
-# ENGINE-CALLED -- Main.elm asks for this on a right click on a scene object
-# or an inventory item (`Engine.queryGlobal "_verbs_for"`), and opens the
-# verb pop-up with the rows it returns; an empty array opens nothing.
-# Read-only, like `_create_hover_name`.
+# ENGINE-CALLED -- asked on a right click on a scene object, an actor or
+# an inventory item; the engine opens the verb pop-up with the rows it
+# returns, and an empty array opens nothing. Read-only, like
+# `Input.on_hover`.
 #
 # Real `openVerbsFor` (`VerbHelpers.dinky:300-376`), minus the drawing:
 # one `{ verb, label }` per verb the object can run (`_can`), in
@@ -140,7 +140,7 @@ end
 # Divergence, deliberate: real `_known_verbs` also lists `verb_*` fields
 # that aren't functions; one of those would only fail once chosen, so
 # it's left out here.
-let _verbs_for = function(object):
+Input.verb_menu = function(object):
     let rows = []
     for verb in master_verb_list:
         if not Array.contains(verb_use_with_list, verb) and _can(object, verb):

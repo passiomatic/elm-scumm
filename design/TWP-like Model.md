@@ -44,7 +44,7 @@ Already the same as TWP:
 
 - identity through `_id` on the script's table;
 - the table as the object's data (`name`, `default_verb`, `default_costume`), read by the engine;
-- the engine calling hooks by name (`_on_object_clicked`, a scene's `enter`);
+- the engine calling hooks by name (`Input.on_click`, a scene's `enter`);
 - waits answered by the engine (`Zak.nativeWaitingFunction`, `Engine.Actor.stillWaiting`), since 2026-10-20.
 
 The difference is in two places.

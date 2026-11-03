@@ -94,21 +94,21 @@ callGlobal name args ctx =
     ( logged LogError called, called )
 
 
-{-| `callGlobal` on the game's handler `Game.name`, such as
-`Game.on_actor_arrived`.
+{-| `callGlobal` on the game's handler `tableName.name`, such as
+`Game.on_actor_arrived` or `Input.on_click`.
 -}
-callGame : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
-callGame name args ctx =
+callHandler : String -> String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
+callHandler tableName name args ctx =
     let
         called =
-            case Zak.getGlobal "Game" ctx.world |> Maybe.andThen (\game -> Zak.getField name game ctx.world) of
+            case Engine.handler tableName name ctx.world of
                 Just fnValue ->
                     ctx.world
                         |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
                         |> Engine.call fnValue args
 
                 Nothing ->
-                    Debug.todo ("the game has no Game." ++ name)
+                    Debug.todo ("the game has no " ++ tableName ++ "." ++ name)
     in
     ( logged LogError called, called )
 
@@ -131,9 +131,9 @@ askAbout actors source world =
 
 
 {-| Delores, selected, acts on a target defined with `fields` (a Zak table
-literal) through the engine-called `entryPoint`, which gets the target
-followed by `extraArgs` (`_on_object_clicked` for a left click,
-`_on_verb_chosen` for a pop-up row). Returns her table, the changes the
+literal) through the engine-called `Input.entryPoint`, which gets the
+target followed by `extraArgs` (`on_click` for a left click,
+`on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
 clickTarget : String -> String -> List Value -> ( Value, List String, World Game )
@@ -159,7 +159,7 @@ clickTarget fields entryPoint extraArgs =
                 ]
 
         ( changes, world ) =
-            callGlobal entryPoint (targetValue :: extraArgs) (context state0 actors)
+            callHandler "Input" entryPoint (targetValue :: extraArgs) (context state0 actors)
     in
     ( heroValue, changes, world )
 
@@ -454,7 +454,7 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callHandler "Game" "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, ( directionOf 1000 arrived, animationOf 1000 arrived ), lines arrived )
                     |> Expect.equal ( [], ( Just Left, Just "reach_med" ), [ ( 1000, "Here." ) ] )
@@ -468,7 +468,7 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callGame "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callHandler "Game" "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, directionOf 1000 arrived, lines arrived )
                     |> Expect.equal ( [], Just Left, [] )
@@ -649,33 +649,33 @@ runScriptSuite =
                         walkTarget 1000 newWorld |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "_on_object_clicked, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
+        , test "Input.on_click, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end }" "_on_object_clicked" []
+                        clickTarget "{ verb_look_at = function(self): return nil end }" "on_click" []
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_look_at"))
                     , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "_on_object_clicked, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
+        , test "Input.on_click, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
-                        clickTarget "{ default_verb = \"verb_talk_to\" }" "_on_object_clicked" []
+                        clickTarget "{ default_verb = \"verb_talk_to\" }" "on_click" []
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal Nothing
                     , \_ -> walkTarget 1000 world |> Expect.equal Nothing
                     ]
                     ()
-        , test "_on_verb_chosen: runs the chosen verb through exec_sentence, whatever the default verb (a verb pop-up row)" <|
+        , test "Input.on_verb_chosen: runs the chosen verb through exec_sentence, whatever the default verb (a verb pop-up row)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "_on_verb_chosen" [ String "verb_pick_up" ]
+                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "on_verb_chosen" [ String "verb_pick_up" ]
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_pick_up"))
@@ -719,7 +719,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -764,7 +764,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -811,7 +811,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -855,7 +855,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callGame "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ -> ( changes, lines newWorld ) |> Expect.equal ( [], [] )
@@ -872,7 +872,7 @@ runScriptSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior value
 
                     ( changes, arrived ) =
-                        callGame "on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
+                        callHandler "Game" "on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 ( changes, lines arrived ) |> Expect.equal ( [], [] )
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|

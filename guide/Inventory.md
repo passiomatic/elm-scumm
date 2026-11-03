@@ -19,13 +19,13 @@ Don't replace the table itself (`const Inventory = { ... }`): that compiles, but
 
 All of them are optional. A game without the sprite sheet or `Inventory.view` has no inventory row, and no error: the engine simply never asks. Without `on_drag`, no drop does anything.
 
-Pointing at and clicking items goes through the same input hooks as scene objects: see [Input](Input.md).
+Pointing at and clicking items goes through the same `Input` functions as scene objects: see [Input](Input.md).
 
 ## Inventory.view(actor)
 
 Set by the game, called by the engine with the current actor's table (see `Actor.select`). Returns the items to show for that actor, as an array of `{ item, icon }` tables:
 
-- `item` is the item's table: whatever the game uses for an item. The engine hands this same table back to the [input hooks](Input.md) when the player points at, clicks, or drags the item.
+- `item` is the item's table: whatever the game uses for an item. The engine hands this same table back to the [`Input` functions](Input.md) when the player points at, clicks, or drags the item.
 - `icon` is the name of the item's frame in the `Inventory` sprite sheet, as a string.
 
 ```

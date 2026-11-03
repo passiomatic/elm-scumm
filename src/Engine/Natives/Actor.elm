@@ -170,7 +170,7 @@ sayLine args world =
                             Ok world
 
                         Ok (text :: queued) ->
-                            Ok (update actor (Motor.say (Actor.talkColor world actor) text queued) world)
+                            Ok (update actor (Motor.say (Actor.talkColor world actor) (Zak.game world).textSpeed text queued) world)
                 )
 
         _ ->

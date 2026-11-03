@@ -1231,7 +1231,7 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Motor.say Color.white "Hi" []
+                            |> Motor.say Color.white 1 "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
                             |> Actor.setDirection Back

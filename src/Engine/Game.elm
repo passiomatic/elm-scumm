@@ -48,7 +48,9 @@ the costumes' sizes in pixels, by name (`actorSize`), known once every
 costume has loaded, before the game starts. `conversations` are the
 game's yacks, compiled at boot, the conversation running, if any, and the
 flags they've set (`Engine.Conversation`). `cutscene` is the cutscene
-running, if any (`Engine.Cutscene`).
+running, if any (`Engine.Cutscene`). `textSpeed` multiplies the time a
+line stays up (`Engine.Motor.say`): 1 at normal, more is slower, set in
+the options dialog (`Engine.Ui.Options`), DeloresDev's `sayLineSpeed`.
 
 -}
 type alias Game =
@@ -65,13 +67,14 @@ type alias Game =
     , costumeSizes : Dict String Vec2
     , conversations : Conversations
     , cutscene : Maybe Cutscene
+    , textSpeed : Float
     }
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
 with these costume sizes: nothing selected, no trigger armed, no effect,
 no sound playing and none to play, the time at 0, no conversation, no
-cutscene.
+cutscene, the text at normal speed.
 -}
 init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
 init scenes camera costumeSizes =
@@ -88,12 +91,14 @@ init scenes camera costumeSizes =
     , costumeSizes = costumeSizes
     , conversations = Conversation.init Dict.empty
     , cutscene = Nothing
+    , textSpeed = 1
     }
 
 
 {-| How the game's conversations reach it (`Engine.Conversation.Host`):
-they live in `conversations`, the actors in `actors`, and the scene
-`Game.on_yack_ended` runs in is the current one.
+they live in `conversations`, the actors in `actors`, the scene
+`Game.on_yack_ended` runs in is the current one, and lines go at
+`textSpeed`.
 -}
 conversationHost : Conversation.Host Game
 conversationHost =
@@ -102,6 +107,7 @@ conversationHost =
     , actors = .actors
     , updateActor = updateActor
     , sceneId = \game -> (Zipper.current game.scenes).id
+    , textSpeed = .textSpeed
     }
 
 

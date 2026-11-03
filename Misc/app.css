@@ -382,7 +382,7 @@ main {
 
 .options__slider {
     display: grid;
-    grid-template-columns: 10rem 12rem 4rem;
+    grid-template-columns: 10rem 12rem 5rem;
     align-items: center;
     gap: 1rem;
     margin-bottom: 2rem;

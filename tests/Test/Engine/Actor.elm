@@ -1134,7 +1134,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.make id "Taylor" |> resting |> Motor.say Color.white "Hello there, how are you?" []
+                        Actor.make id "Taylor" |> resting |> Motor.say Color.white 1 "Hello there, how are you?" []
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList

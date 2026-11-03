@@ -146,8 +146,9 @@ type Waiting
 
 {-| What a conversation needs from the game it runs in: where its
 `Conversations` are (`get`, `set`), the actors, to hear who's talking and
-make one say a line (`actors`, `updateActor`), and the current scene,
-whose thread `Game.on_yack_ended` runs as (`sceneId`).
+make one say a line (`actors`, `updateActor`), at the game's text speed
+(`textSpeed`), and the current scene, whose thread `Game.on_yack_ended`
+runs as (`sceneId`).
 `Game.conversationHost` is the one for `Engine.Game`.
 -}
 type alias Host game =
@@ -156,6 +157,7 @@ type alias Host game =
     , actors : game -> Dict ActorId Actor
     , updateActor : ActorId -> (Actor -> Actor) -> game -> game
     , sceneId : game -> SceneId
+    , textSpeed : game -> Float
     }
 
 
@@ -753,7 +755,7 @@ say : Host game -> ActorId -> String -> World game -> World game
 say host id text world =
     case Dict.get id (host.actors (Zak.game world)) of
         Just actor ->
-            Zak.updateGame (host.updateActor id (Motor.say (Actor.talkColor world actor) text [])) world
+            Zak.updateGame (host.updateActor id (Motor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text [])) world
 
         Nothing ->
             world

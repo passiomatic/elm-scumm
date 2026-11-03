@@ -132,6 +132,11 @@ type alias Talking =
        started (`Engine.Actor.talkColor`).
     -}
     , color : Color
+
+    {- The text speed when the line started (`Game.textSpeed`), for the
+       queued lines' times too.
+    -}
+    , textSpeed : Float
     }
 
 
@@ -387,9 +392,9 @@ DeloresDev's own values for these (`sayLineBaseTime`, `sayLineCharTime`)
 are compiled into its engine, so these are measured: recordings of its
 opening and of a talk with Natalie, at the normal text speed, put 13
 lines of 13 to 62 characters within 0.06 s of this. The one exception is
-a line her yack builds with `format`, which ends 0.2 s early there. Its
-text speed setting (`sayLineSpeed`) multiplies the time, 1.0 at normal;
-the engine has no such setting.
+a line her yack builds with `format`, which ends 0.2 s early there.
+The text speed (`say`) multiplies this, as DeloresDev's `sayLineSpeed`
+does.
 
 TWP's `TalkingBase::setDuration` has another formula,
 `(1.5 + 0.025 * characters) / (0.2 + 0.5)`, which puts lines up to 0.35 s
@@ -411,10 +416,12 @@ lineDuration text =
 {-| Starts the actor saying `text`, then each of `queued` in turn, in
 `color` (`Engine.Actor.talkColor`), replacing whatever it was saying
 before, queued lines included (TWP's `Talking::disable` clears them too).
+`textSpeed` (`Game.textSpeed`) multiplies each line's time
+(`lineDuration`): 1 at normal, more is slower.
 -}
-say : Color -> String -> List String -> { a | motors : Motors } -> { a | motors : Motors }
-say color text queued actor =
-    setTalking (Just (talkingLine color text queued)) actor
+say : Color -> Float -> String -> List String -> { a | motors : Motors } -> { a | motors : Motors }
+say color textSpeed text queued actor =
+    setTalking (Just (talkingLine color textSpeed text queued)) actor
 
 
 {-| Stops the actor talking, queued lines included (`Actor.shut_up`).
@@ -436,7 +443,7 @@ skipLine actor =
         Just data ->
             case data.queued of
                 next :: rest ->
-                    setTalking (Just (talkingLine data.color next rest)) actor
+                    setTalking (Just (talkingLine data.color data.textSpeed next rest)) actor
 
                 [] ->
                     setTalking Nothing actor
@@ -469,7 +476,7 @@ updateTalking dt actor =
             else
                 case data.queued of
                     next :: rest ->
-                        setTalking (Just (talkingLine data.color next rest)) actor
+                        setTalking (Just (talkingLine data.color data.textSpeed next rest)) actor
 
                     [] ->
                         setTalking Nothing actor
@@ -478,12 +485,13 @@ updateTalking dt actor =
             actor
 
 
-talkingLine : Color -> String -> List String -> Talking
-talkingLine color text queued =
+talkingLine : Color -> Float -> String -> List String -> Talking
+talkingLine color textSpeed text queued =
     { text = text
-    , timeout = lineDuration text
+    , timeout = lineDuration text * textSpeed
     , queued = queued
     , color = color
+    , textSpeed = textSpeed
     }
 
 

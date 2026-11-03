@@ -62,7 +62,7 @@ motorsSuite =
         , test "sayLine is the line being said and its color, not the queued ones" <|
             \_ ->
                 Actor.make 1000 "Hero"
-                    |> Motor.say Color.red "One" [ "Two" ]
+                    |> Motor.say Color.red 1 "One" [ "Two" ]
                     |> Motor.sayLine
                     |> Expect.equal (Just { text = "One", color = Color.red })
         , test "sayLine is Nothing for an actor that isn't talking" <|
@@ -202,7 +202,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make 1000 "Hero" |> Motor.say Color.white "Hi" []
+                        Actor.make 1000 "Hero" |> Motor.say Color.white 1 "Hi" []
 
                     ( arrived1, actor1 ) =
                         Motor.update 2.5 actor0
@@ -222,7 +222,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make 1000 "Hero" |> Motor.say Color.white "One" [ "Two" ]
+                        Actor.make 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ]
 
                     actors =
                         List.foldl
@@ -247,20 +247,53 @@ motorsSuite =
                         Color.rgb 1 0 0
 
                     ( _, actor1 ) =
-                        Actor.make 1000 "Hero" |> Motor.say red "One" [ "Two" ] |> Motor.update 2.5
+                        Actor.make 1000 "Hero" |> Motor.say red 1 "One" [ "Two" ] |> Motor.update 2.5
 
                     ( _, actor2 ) =
                         Motor.update 2.5 actor1
                 in
                 Motor.sayLine actor2
                     |> Expect.equal (Just { text = "Two", color = red })
+        , test "the text speed multiplies a line's time" <|
+            \_ ->
+                let
+                    -- "Hi" takes 2.28 s at normal speed (1).
+                    talkingAfter seconds textSpeed =
+                        Actor.make 1000 "Hero"
+                            |> Motor.say Color.white textSpeed "Hi" []
+                            |> Motor.update seconds
+                            |> Tuple.second
+                            |> Motor.update 0
+                            |> Tuple.second
+                            |> Motor.isTalking
+                in
+                ( ( talkingAfter 1 0.25, talkingAfter 1 1 ), ( talkingAfter 4 1, talkingAfter 4 2 ) )
+                    |> Expect.equal ( ( False, True ), ( False, True ) )
+        , test "a queued line keeps the text speed its first line started with" <|
+            \_ ->
+                let
+                    -- "One" and "Two" take 2.32 s each at normal speed, 0.58 s at 0.25.
+                    ( _, actor1 ) =
+                        Actor.make 1000 "Hero" |> Motor.say Color.white 0.25 "One" [ "Two" ] |> Motor.update 1
+
+                    ( _, actor2 ) =
+                        Motor.update 0 actor1
+
+                    ( _, actor3 ) =
+                        Motor.update 1 actor2
+
+                    ( _, actor4 ) =
+                        Motor.update 0 actor3
+                in
+                List.map talkingText [ actor2, actor4 ]
+                    |> Expect.equal [ Just "Two", Nothing ]
         , test "a new say replaces the line showing and drops the queued ones" <|
             \_ ->
                 let
                     actor0 =
                         Actor.make 1000 "Hero"
-                            |> Motor.say Color.white "One" [ "Two" ]
-                            |> Motor.say Color.white "New" []
+                            |> Motor.say Color.white 1 "One" [ "Two" ]
+                            |> Motor.say Color.white 1 "New" []
 
                     ( _, actor1 ) =
                         Motor.update 2.5 actor0
@@ -275,7 +308,7 @@ motorsSuite =
                 let
                     actor0 =
                         -- Most of "One"'s time has run out: "Two" still gets all of its own.
-                        Actor.make 1000 "Hero" |> Motor.say Color.white "One" [ "Two" ] |> Motor.update 2 |> Tuple.second
+                        Actor.make 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ] |> Motor.update 2 |> Tuple.second
 
                     actor1 =
                         Motor.skipLine actor0
@@ -300,7 +333,7 @@ motorsSuite =
                         -- 50 px at 86 px/s: 43 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 50 0) Nothing
-                            |> Motor.say Color.white "Hi" []
+                            |> Motor.say Color.white 1 "Hi" []
 
                     ( arrived1, actor1 ) =
                         Motor.update 0.5 actor0

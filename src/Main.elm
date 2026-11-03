@@ -1588,7 +1588,7 @@ playingUpdate msg model =
             ( { model | optionsOpen = False }, Cmd.none )
 
         OptionsChanged optionsMsg ->
-            ( updateGame (\g -> { g | sounds = Options.update optionsMsg g.sounds }) model, Cmd.none )
+            ( updateGame (Options.update optionsMsg) model, Cmd.none )
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
@@ -1822,7 +1822,7 @@ nothingHappens : PlayingModel -> PlayingModel
 nothingHappens model =
     case (game model).currentActorId of
         Just actorId ->
-            updateGame (Game.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) "Nothing happens." [] actor)) model
+            updateGame (Game.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) (game model).textSpeed "Nothing happens." [] actor)) model
 
         Nothing ->
             model
@@ -2055,7 +2055,7 @@ playingView model =
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
-        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed } (game model).sounds
+        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed } (game model)
         ]
 
 

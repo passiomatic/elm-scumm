@@ -128,7 +128,7 @@ Counted over `Scripts/` in DeloresDev:
 - **`Scene.disable_trigger(trigger)`**, **`Scene.enable_trigger(trigger)`** and **`Scene.set_trigger_enabled(trigger, enabled)`** (`src/Engine/Natives/Scene.elm`) switch it in the game at once (`Trigger.disable`, `Trigger.enable`).
 - **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
-- **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
+- **Scaling zones are kept but unused:** `scalingCodec` (`src/Engine/Scene.elm`) reads them into `Scene.scalingTriggers`, so Scene Studio saves them back, and the game still scales with the base curve only (`design/Unimplemented.md`, "Scaling triggers").
 
 ## Proposal
 
@@ -172,7 +172,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 ### Scaling triggers (deferred)
 
-Not part of the first implementation. When it comes, it's built on the same containment test, with no Zak involved:
+Not part of the first implementation; tracked in `design/Unimplemented.md`. When it comes, it's built on the same containment test, with no Zak involved:
 - `Scene.scaling` becomes a base curve plus named zones, `{ base : Scale, zones : List ( String, Scale ) }`, and `scalingCodec` stops dropping the zones.
 - Each frame, the selected actor's feet pick the room's active curve:
   - the curve of the zone they're in;

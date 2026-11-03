@@ -138,6 +138,29 @@ Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one scr
 
 Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
 
+### Scaling triggers
+
+**Priority: medium.** On MainStreet, Delores is drawn at the wrong size on the Bank's steps, City Hall's steps and in the park.
+
+**What it is.** A scene's `scaling` can be a list of curves instead of one. The first is the scene's own; each of the others names a trigger object, `{ "trigger": "scalingBank", "scaling": [...] }` (TWP's `room.cpp:340-355`). On entering the scene, every trigger object named by a zone becomes a scaling trigger, with no script and no `trigger_enter`/`trigger_leave` (`twp.cpp:1636-1640`). Each frame, while the selected actor's feet are inside one, the scene's curve is that zone's; leaving it switches back to the scene's own (`twp.cpp:2022-2038`). The curve is the scene's, so it most likely scales every actor in the scene, not only the selected one: inferred from TWP's code, not tested (`design/Triggers.md`).
+
+**Where Delores uses it.** Only MainStreet, the only `.wimpy` file in DeloresDev with zones. Its own curve goes from 1.0 at the sidewalk (y 151) to 0.6 at y 130 and above; its walkboxes reach y 121 in all four zones.
+
+| Zone | Its curve | At y 122, against the scene's 0.6 | Why |
+|---|---|---|---|
+| `scalingBank` | `1.0@151`, `0.8@122` | 0.8 | the steps rise toward the door, not away from the viewer, so she stays near full size |
+| `scalingCityHall` | `1.0@151`, `0.7@140`, `0.65@125`, `0.50@122` | 0.5 | the door is further back, so she shrinks more as she climbs |
+| `scalingParkLeft`, `scalingParkRight` | `1.0@151`, `0.7@140`, `0.60@130` | 0.6 | she shrinks a little sooner going in: 0.7 at y 140 instead of 0.8 |
+
+**What we do.** `Scene.scalingCodec` reads the zones and keeps them as `Scene.scalingTriggers`, so Scene Studio saves them back unchanged, but the game never reads them. `Main.actorEntities` scales every actor with the scene's own curve (`Scene.scaleAt (Scene.parseScaling scene.scaling)`). On the Bank's steps Delores is drawn at 0.6 instead of about 0.8, 25% too small; at the top of City Hall's, at 0.6 instead of 0.5.
+
+**What it takes.**
+
+- The scene's active curve, picked each frame from where the selected actor's feet are: the zone of the scaling trigger they're inside (the same containment test as `Engine.Trigger`, against the trigger object's hotspot), else the scene's own. It isn't stored, so nothing has to be reset on a scene change.
+- `Main.actorEntities`, the only reader of the scale today, using that curve instead of `scene.scaling`.
+- Parsing each zone's curve once, as `parseScaling` does for the scene's own.
+- Checking it live on MainStreet's steps against the table above, and whether DeloresDev scales the other actors in the scene with the zone's curve too.
+
 ### Settings (`getSetting`, `setuserpref`)
 
 **Priority: medium.** The first opening can be skipped, the volumes are lost on reload, and the debug starts are edited by hand in `Boot.zak`.

@@ -202,6 +202,7 @@ let defineAStreet = function():
             door_sound = { open = Sounds.sliding_door_open, close = Sounds.sliding_door_close },
             photo_name = "the Post Office door",
             is_door = true,
+            verb_use_text = "Enter",
             verb_use_desc = "Enter Post Office",
             to_door = function(): return PostOffice.door end
         }),
@@ -210,6 +211,7 @@ let defineAStreet = function():
             name = "Nickel News door",
             photo_name = "the Nickel News door",
             is_door = true,
+            verb_use_text = "Enter",
             verb_use_desc = "Enter Nickel News",
             to_door = function(): return Nickel.door end
         }),

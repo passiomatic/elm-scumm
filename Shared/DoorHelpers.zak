@@ -38,8 +38,6 @@
 #  and is always used. Opening or closing the door on its other side
 #  doesn't change it either.
 #
-#  Not ported: `reach`.
-#
 # ----------------------------------------------------------------------------
 
 let _base_door = {

@@ -39,7 +39,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - `_call_verb` doesn't check `can_*` yet; left-click and hover do, through `_default_verb`. The name `can_<base>` was decided in `design/Engine Implementation.md`.
   - No `preverb`.
   - No per-actor `min_use_dist`/`min_talk_dist`, and no `cantReach` hook; the string "I can't reach that." is hard-coded.
-  - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `design/Doors.md`. Street exits (`verb_walk_to`) aren't yet.
+  - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `Shared/DoorHelpers.zak`. Street exits (`verb_walk_to`) go through the same `exit_scene_from_door`.
   - The hover text isn't cleared on a room change: the last sentence stays until the mouse moves again (DeloresDev clears it through `_cancleAllHovers`).
   - No hold-to-move (holding the button on the floor keeps steering the actor) and no double-click fast walk (`_clickedDownAt`). A press on the floor already starts the walk, which is where they'd hook in.
 - **Hit-testing:** `Actor.findAt` picks the frontmost hit by draw order (`zOrder`, then the higher id), and never the selected actor. That's TWP's `objsAt`/`GetByZOrder`, where a character's z-sort is its y.
@@ -138,7 +138,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **`can_*` checks** in `_call_verb` (left-click is done, through `_default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `can_<base>` is already the decided name; `preverb` still needs a name |
 | ~~**`verb_no_walkto`** (turn toward the object and act without walking)~~ | SH:680-712 | **Done** as `verb_no_walk_to` and `_face_toward` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
-| ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
+| ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`Shared/DoorHelpers.zak`), sounds included |
 | **`on_off_verbs`, `open_close_verbs`**, ~~`drawer_verbs`~~ | SH:225-335 | Same pattern. `drawer_verbs` is **done** as `is_drawer` / `_base_drawer` (the CoronersOffice's drawers); its own `sound` isn't ported, since no drawer sets one |
 | ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1**, and `verb_X_text` with the pop-up |
 
@@ -148,7 +148,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 |---|---|---|
 | ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Engine.queryGlobal` | |
 | ~~**Every verb runs in its own thread**, and a new click cancels the previous verb~~ | **Done**: a sentence runs as a thread of the actor's action, and a new one stops it (`design/Cutscene.md`) | |
-| ~~**`objectTouchable`** / **`objectHidden`**~~ done | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is done as `Actor.set_visible`, TWP's name for it | Small |
+| ~~**`objectTouchable`** / **`objectHidden`**~~ done | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive. `objectHidden` is done as `Actor.set_visible`, TWP's name for it | Small |
 | ~~**`findActorObjectAt` semantics**~~ (never the selected actor) | **Done** in `Actor.findAt`, following TWP: the frontmost hit by z-sort, not "actors first" | |
 | **A failing verb loses its logs and threads** | `Engine.call` rolls back to the pre-call state on error | Needs a decision |
 
@@ -175,7 +175,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 1. ~~**Hover text from Zak**~~ **Done:** `Engine.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. ~~**`registerVerbs` + `can_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `can_*` in `_call_verb`.
-3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `design/Doors.md`), and every verb now runs in its own thread.
+3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `Shared/DoorHelpers.zak`), and every verb now runs in its own thread.
 4. The rest of §1 (per-actor distances, `cantReach`). `verb_no_walk_to`, the `findAt` fix and the reach animation are done.
 5. ~~**Two-object verbs by drag-and-drop**~~ **Done** (2026-10-09), with the camera's take photo as the first use. Next candidates: hold-to-move and fast walk.
 

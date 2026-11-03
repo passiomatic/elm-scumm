@@ -265,6 +265,7 @@ let defineMainStreet = function():
             name = "door",
             photo_name = "the Diner door",
             is_door = true,
+            verb_use_text = "Enter",
             verb_use_desc = "Enter Diner",
             to_door = function(): return Diner.MainStreetDoor end,
             verb_look_at = function(self):

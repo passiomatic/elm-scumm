@@ -14,7 +14,6 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ## At Nickel News
 
-* Natalie typewriter never animates while she's typing like DeloresDev.
 * Walkboxes seems wrong, starting with Delores on the door click on the floor just after the pile of newspapers make her to cut thru them.
 
 ### Turning an actor mid-animation

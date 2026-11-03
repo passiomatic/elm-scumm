@@ -123,7 +123,20 @@ def convert_animation(anim):
     if "layer" in anim:
         out["layer"] = anim["layer"]
     out["name"] = anim["name"]
-    out["frames"] = list(anim.get("frames", []))
+    frames = list(anim.get("frames", []))
+    offsets = [point(o) for o in anim.get("offsets", [])]
+    if any(offset != (0, 0) for offset in offsets):
+        # Engine.Animation keeps frame offsets on layers only, so an
+        # animation that moves its frames (Nickel's typewriterPaper, the
+        # only one in DeloresDev) becomes one layer named after it, with
+        # y flipped top-down, as convert_animation.py flips a costume's.
+        out["layers"] = [OrderedDict([
+            ("name", anim["name"]),
+            ("frames", frames),
+            ("offsets", [vec2((x, -y)) for x, y in offsets]),
+        ])]
+    else:
+        out["frames"] = frames
     return out
 
 

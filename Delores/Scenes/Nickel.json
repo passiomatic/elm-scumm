@@ -429,38 +429,104 @@
                 },
                 {
                     "name": "paper2",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper2",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -0.33,
+                                    "y": -1
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper3",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper3",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -0.66,
+                                    "y": -2
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper4",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper4",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1,
+                                    "y": -3
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper5",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper5",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1.33,
+                                    "y": -4
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper6",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper6",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1.66,
+                                    "y": -5
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper7",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper7",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -2,
+                                    "y": -6
+                                }
+                            ]
+                        }
                     ]
                 }
             ],

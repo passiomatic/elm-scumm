@@ -1244,7 +1244,7 @@ suite =
                         """
                         |> Result.map
                             (\( value, state ) ->
-                                ( value, Game.actor 3002 (Zak.game state) |> Maybe.map .interactive )
+                                ( value, Game.findActor 3002 (Zak.game state) |> Maybe.map .interactive )
                             )
                         |> Expect.equal (Ok ( String "daveSpot1 3002 3", Just False ))
             , test "a scene the game has no file for, and an object its scene doesn't have, are warned about; the name is bound all the same" <|
@@ -1294,7 +1294,7 @@ suite =
                                     bank =
                                         Zipper.current game.scenes
                                 in
-                                ( Game.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
+                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
                                 , bank.id
                                 , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )
@@ -1472,7 +1472,7 @@ suite =
                                 in
                                 ( bank.id
                                 , game.camera == Camera.init bank
-                                , Game.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position ))
+                                , Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position ))
                                 )
                             )
                         |> Expect.equal (Ok ( 2, True, Just ( Just 3, vec2 10 20 ) ))

@@ -213,13 +213,13 @@ sayLineTexts values =
 
 {-| `Actor.shut_up()`, the reference engine's no-argument `sayLine()`:
 every actor stops talking, its queued lines dropped too
-(`Engine.Motor.silence`).
+(`Engine.Motor.shutUp`).
 -}
 shutUp : List Value -> World Game -> Result Problem ( Value, World Game )
 shutUp args world =
     case args of
         [] ->
-            Ok ( Nil, Zak.updateGame Game.silence world )
+            Ok ( Nil, Zak.updateGame Game.shutUpEveryone world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
@@ -727,7 +727,7 @@ select args world =
 
 {-| `Actor.walk_to(actor, target[, direction])`, DeloresDev's
 `actorWalkTo(actor, pos|object|actor[, dir])`, through the walkboxes of the
-walker's scene (`Actor.walkTo`, `Game.sceneOf`):
+walker's scene (`Actor.walkTo`, `Game.walkRegionsFor`):
 
   - `target` an object or another actor (any table with an `_id`, one the
     game has): to the object's use position, or just short of the actor,
@@ -801,7 +801,7 @@ up, then turning to `ending`, if any.
 -}
 walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
 walk walker destination ending world =
-    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Game.actorSize world walker) (Game.sceneOf (Zak.game world) walker).walkRegions destination ending) world
+    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Game.actorSize world walker) (Game.walkRegionsFor (Zak.game world) walker) destination ending) world
 
 
 {-| `Actor.walk_forward(actor, distance)`, DeloresDev's
@@ -969,7 +969,7 @@ current args world =
     case args of
         [] ->
             (Zak.game world).currentActorId
-                |> Maybe.andThen (\id -> Game.actor id (Zak.game world))
+                |> Maybe.andThen (\id -> Game.findActor id (Zak.game world))
                 |> Maybe.map (\actor -> ( Maybe.withDefault Nil actor.zakBehavior, world ))
                 |> Result.fromMaybe (Problem "Actor.current: no actor is selected yet (Actor.select)")
 

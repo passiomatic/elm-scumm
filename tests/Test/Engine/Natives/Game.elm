@@ -120,7 +120,7 @@ suite =
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
                         Ok ( a, state ) ->
-                            ( Game.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
+                            ( Game.findActor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
                             , hostEffects state
                             )
                                 |> Expect.equal ( Just ( "Taylor", True, { x = -18, y = -25, width = 36, height = 70 } ), [] )
@@ -151,13 +151,13 @@ suite =
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
                     runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
-                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "blink", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
             , test "start_blinking shows blink once in 3 to 4 seconds, for a quarter of a second; starting it again leaves one loop" <|
                 \_ ->
                     let
                         blinking world =
-                            Game.actor 1000 (Zak.game world)
+                            Game.findActor 1000 (Zak.game world)
                                 |> Maybe.map (\actor -> not (Set.member "blink" actor.hiddenLayers))
                                 |> Maybe.withDefault False
 
@@ -213,7 +213,7 @@ suite =
                         })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.singleton "only_this_one")))
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
@@ -386,7 +386,7 @@ suite =
                     let
                         saidAfter looks =
                             runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
-                                |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map spoken)
+                                |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.map spoken)
                     in
                     ( saidAfter 1, saidAfter 2 )
                         |> Expect.equal ( Ok (Just [ "A", "B" ]), Ok (Just [ "A" ]) )
@@ -412,7 +412,7 @@ suite =
                     defined
                         |> Result.map
                             (\( table, world ) ->
-                                Game.actor 3001 (Zak.game world)
+                                Game.findActor 3001 (Zak.game world)
                                     |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, radio.state ))
                             )
                         |> Expect.equal (Ok (Just ( True, Just "on" )))

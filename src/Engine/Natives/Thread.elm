@@ -52,7 +52,7 @@ waitWhileActor isBusy args world =
                 |> Result.map
                     (\id ->
                         ( \w ->
-                            Game.actor id (Zak.game w)
+                            Game.findActor id (Zak.game w)
                                 |> Maybe.map isBusy
                                 |> Maybe.withDefault False
                         , world

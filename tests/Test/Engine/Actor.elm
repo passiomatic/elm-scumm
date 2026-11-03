@@ -88,7 +88,7 @@ taylorAfter source =
 objectAfter : Int -> String -> Result Problem (Maybe Actor)
 objectAfter id source =
     runWithState (source ++ "\nreturn nil")
-        |> Result.map (\( _, world ) -> Game.actor id (Zak.game world))
+        |> Result.map (\( _, world ) -> Game.findActor id (Zak.game world))
 
 
 {-| Where Taylor (1000) walks to after `source`, and where she stands and
@@ -101,7 +101,7 @@ walkAfter source =
         |> Result.map
             (\( _, world ) ->
                 ( walkTarget 1000 world
-                , Game.actor 1000 (Zak.game world)
+                , Game.findActor 1000 (Zak.game world)
                     |> Maybe.map (Motor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, arrived.direction )))
                 )
             )
@@ -612,10 +612,10 @@ suite =
                     playing
 
                 sceneOf id state =
-                    Game.actor id (Zak.game state) |> Maybe.andThen .sceneId
+                    Game.findActor id (Zak.game state) |> Maybe.andThen .sceneId
 
                 stateOf id state =
-                    Game.actor id (Zak.game state) |> Maybe.andThen .state
+                    Game.findActor id (Zak.game state) |> Maybe.andThen .state
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -698,7 +698,7 @@ suite =
                         Ok ( value, state ) ->
                             -- The pair is at (0, 0), its use direction Right: she arrives
                             -- there facing Left, and steps 4 px that way.
-                            ( value, Game.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
+                            ( value, Game.findActor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
                                 |> Expect.equal
                                     ( String "verb_open"
                                     , Just { name = "open", playback = Settled }
@@ -1932,7 +1932,7 @@ placeAfter source =
         |> Result.map
             (\( value, world ) ->
                 ( value
-                , Game.actor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
+                , Game.findActor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
                 )
             )
 

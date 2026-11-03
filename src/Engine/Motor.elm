@@ -11,7 +11,7 @@ module Engine.Motor exposing
     , say
     , sayLine
     , setOffset
-    , silence
+    , shutUp
     , skipLine
     , slide
     , stopWalking
@@ -424,8 +424,8 @@ say color text queued actor =
 
 {-| Stops the actor talking, queued lines included (`Actor.shut_up`).
 -}
-silence : { a | motors : Motors } -> { a | motors : Motors }
-silence actor =
+shutUp : { a | motors : Motors } -> { a | motors : Motors }
+shutUp actor =
     setTalking Nothing actor
 
 

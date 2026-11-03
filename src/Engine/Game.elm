@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, Input(..), actor, actorSize, conversationHost, cutsceneHost, hasInputOffThreads, init, input, inputOffThreadsOwner, isInputOff, sceneOf, silence, skipLines, updateActor)
+module Engine.Game exposing (Game, Input(..), actorSize, conversationHost, cutsceneHost, findActor, hasInputOffThreads, init, input, inputOffThreadsOwner, isInputOff, shutUpEveryone, skipLines, updateActor, walkRegionsFor)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -20,6 +20,7 @@ import Engine.Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
 import Engine.Motor as Motor
+import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
@@ -105,8 +106,8 @@ conversationHost =
 
 {-| How the game's cutscene reaches it (`Engine.Cutscene.Host`): it
 lives in `cutscene`, and skipping it ends the conversation that's
-running, if one is (`Conversation.stop`), and silences everyone
-(`silence`).
+running, if one is (`Conversation.stop`), and everyone stops talking
+(`shutUpEveryone`).
 -}
 cutsceneHost : Cutscene.Host Game
 cutsceneHost =
@@ -114,16 +115,16 @@ cutsceneHost =
     , set = \cutscene game -> { game | cutscene = cutscene }
     , isYacking = .conversations >> Conversation.isRunning
     , stopYack = Conversation.stop conversationHost
-    , silence = silence
+    , shutUpEveryone = shutUpEveryone
     }
 
 
-{-| Everyone stops talking, queued lines included (`Motor.silence`):
+{-| Everyone stops talking, queued lines included (`Motor.shutUp`):
 `Actor.shut_up()`, and skipping a cutscene.
 -}
-silence : Game -> Game
-silence game =
-    { game | actors = Dict.map (\_ -> Motor.silence) game.actors }
+shutUpEveryone : Game -> Game
+shutUpEveryone game =
+    { game | actors = Dict.map (\_ -> Motor.shutUp) game.actors }
 
 
 {-| The player's skip of the lines on screen (the `.` key): each actor in
@@ -153,8 +154,8 @@ skipLines game =
 
 {-| The actor with this id, if the game has it.
 -}
-actor : ActorId -> Game -> Maybe Actor
-actor id game =
+findActor : ActorId -> Game -> Maybe Actor
+findActor id game =
     Dict.get id game.actors
 
 
@@ -165,16 +166,17 @@ updateActor id f game =
     { game | actors = Dict.update id (Maybe.map f) game.actors }
 
 
-{-| The scene `subject` is in, or the current one for an actor in none:
-whose walkboxes its walks go through. Dave walking in the Diner while the
+{-| The walk regions `walker`'s walks go through: its scene's, or the
+current scene's for an actor in none. Dave walking in the Diner while the
 player is elsewhere paths through the Diner's.
 -}
-sceneOf : Game -> Actor -> Scene
-sceneOf game subject =
-    subject.sceneId
+walkRegionsFor : Game -> Actor -> List Pathfinding.Region
+walkRegionsFor game walker =
+    walker.sceneId
         |> Maybe.andThen (\id -> Scene.find id game.scenes)
         |> Maybe.withDefault game.scenes
         |> Zipper.current
+        |> .walkRegions
 
 
 {-| An actor's size in pixels: its costume's (`Actor.costumeName`), or
@@ -262,7 +264,7 @@ input world =
 -}
 isAway : Game -> Bool
 isAway game =
-    case game.currentActorId |> Maybe.andThen (\id -> actor id game) of
+    case game.currentActorId |> Maybe.andThen (\id -> findActor id game) of
         Just selected ->
             selected.sceneId /= Just (Zipper.current game.scenes).id
 

@@ -93,8 +93,8 @@ lines world =
 
 {-| Everyone stops talking, as if their lines had ended.
 -}
-silence : World Game -> World Game
-silence =
+shutUp : World Game -> World Game
+shutUp =
     run "Actor.shut_up()"
 
 
@@ -181,7 +181,7 @@ said frames world =
                 updated =
                     frame w
             in
-            ( saidSoFar ++ lines updated, silence updated )
+            ( saidSoFar ++ lines updated, shutUp updated )
         )
         ( [], world )
         (List.range 1 frames)
@@ -191,7 +191,7 @@ said frames world =
 -}
 atMenu : World Game
 atMenu =
-    started |> frame |> silence |> frame
+    started |> frame |> shutUp |> frame
 
 
 {-| Willie's yack at its menu, started inside a cutscene, as DeloresDev's
@@ -214,7 +214,7 @@ atMenuInCutscene =
         """
         |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
         |> frame
-        |> silence
+        |> shutUp
         |> frame
 
 
@@ -281,7 +281,7 @@ suite =
                 \_ ->
                     started
                         |> frame
-                        |> silence
+                        |> shutUp
                         |> frame
                         |> lines
                         |> Expect.equal [ ( "Sandy", "Hello Delores." ) ]
@@ -297,17 +297,17 @@ suite =
                 \_ ->
                     let
                         picked =
-                            atMenu |> silence |> choose 1
+                            atMenu |> shutUp |> choose 1
                     in
-                    ( lines picked, picked |> frame |> silence |> frame |> lines )
+                    ( lines picked, picked |> frame |> shutUp |> frame |> lines )
                         |> Expect.equal ( [ ( "Delores", "You're closing up late." ) ], [ ( "Sandy", "Business is booming." ) ] )
             , test "with parrot off, the player doesn't say it" <|
                 \_ ->
                     atMenu
-                        |> silence
+                        |> shutUp
                         |> choose 2
                         |> frame
-                        |> silence
+                        |> shutUp
                         |> choose 1
                         |> lines
                         |> Expect.equal []
@@ -320,19 +320,19 @@ suite =
             , test "`-> exit` ends it, and the last line keeps playing" <|
                 \_ ->
                     atMenu
-                        |> silence
+                        |> shutUp
                         |> choose 1
-                        |> silence
+                        |> shutUp
                         |> frame
                         |> (\world -> ( isRunning world, lines world ))
                         |> Expect.equal ( False, [ ( "Sandy", "Business is booming." ) ] )
             , test "running off the end ends it" <|
                 \_ ->
                     atMenu
-                        |> silence
+                        |> shutUp
                         |> choose 2
                         |> frame
-                        |> silence
+                        |> shutUp
                         |> frame
                         |> isRunning
                         |> Expect.equal False
@@ -530,7 +530,7 @@ suite =
                             worldWith "=== start ===\nwaitfor Sandy\n{ log.value = \"done\" }\n" "let log = { value = \"\" }\nActor.say_line(Sandy, \"Blah blah.\")\nYack.start(Delores, Sandy, Yacks.Test)"
                                 |> frame
                     in
-                    ( logged waiting, waiting |> silence |> frame |> logged )
+                    ( logged waiting, waiting |> shutUp |> frame |> logged )
                         |> Expect.equal ( "", "done" )
             ]
         , describe "if"

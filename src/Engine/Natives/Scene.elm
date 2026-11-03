@@ -204,7 +204,7 @@ attach sceneId table world =
                 |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
 
         attachObject value w =
-            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.actor id (Zak.game w)) of
+            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.findActor id (Zak.game w)) of
                 Just actor ->
                     let
                         ( attached, warning ) =
@@ -351,7 +351,7 @@ changeScene actorId door sceneId world =
             Zak.game exited
 
         through =
-            Game.actor door.id game |> Maybe.withDefault door
+            Game.findActor door.id game |> Maybe.withDefault door
 
         arrival =
             Actor.resolveUsePlace (Game.actorSize exited through) through
@@ -530,7 +530,7 @@ closeUpWayBack world =
 
 selectedActor : Game -> Maybe Actor
 selectedActor game =
-    game.currentActorId |> Maybe.andThen (\id -> Game.actor id game)
+    game.currentActorId |> Maybe.andThen (\id -> Game.findActor id game)
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the

@@ -1800,7 +1800,7 @@ clickedOutsideMenu rightClick event model =
 
 
 {-| The selected actor walks to `point` on the floor, through the
-walkboxes of its scene (`Game.sceneOf`), unless it's already there.
+walkboxes of its scene (`Game.walkRegionsFor`), unless it's already there.
 Nobody selected yet, nobody walks.
 -}
 walkHero : Vec2 -> PlayingModel -> PlayingModel
@@ -1815,7 +1815,7 @@ walkHero point model =
                 model
 
             else
-                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.sceneOf (game model) hero).walkRegions point Nothing)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.walkRegionsFor (game model) hero) point Nothing)) model
 
         Nothing ->
             model
@@ -2493,7 +2493,7 @@ in the talk color of the player's side of the conversation.
 -}
 viewChoiceMenu : PlayingModel -> List (Html Msg)
 viewChoiceMenu model =
-    case Conversation.menu (game model).conversations |> Maybe.andThen (\shown -> Game.actor shown.actor (game model) |> Maybe.map (Tuple.pair shown.choices)) of
+    case Conversation.menu (game model).conversations |> Maybe.andThen (\shown -> Game.findActor shown.actor (game model) |> Maybe.map (Tuple.pair shown.choices)) of
         Just ( choices, actor ) ->
             [ ChoiceMenu.view { choose = ChoicePicked, color = Actor.talkColor model.world actor } choices ]
 

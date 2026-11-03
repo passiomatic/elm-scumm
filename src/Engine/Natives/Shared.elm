@@ -50,7 +50,7 @@ gameActor world value =
     actorArg world value
         |> Result.andThen
             (\id ->
-                Game.actor id (Zak.game world)
+                Game.findActor id (Zak.game world)
                     |> Result.fromMaybe (Problem ("the game has no actor with id " ++ String.fromInt id))
             )
 

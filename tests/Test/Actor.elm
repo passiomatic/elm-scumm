@@ -1528,7 +1528,7 @@ reachAnimations setup verb =
             Zak.tick 0.25 dispatched
 
         animation world =
-            Game.actor 1000 (Zak.game world) |> Maybe.andThen .animation
+            Game.findActor 1000 (Zak.game world) |> Maybe.andThen .animation
 
         changedTo before after =
             if animation after /= before then
@@ -1604,7 +1604,7 @@ reachSuite =
                 in
                 Expect.all
                     [ \_ ->
-                        Game.actor 1001 (Zak.game pickedUp)
+                        Game.findActor 1001 (Zak.game pickedUp)
                             |> Maybe.andThen .state
                             |> Expect.equal (Just "gone")
                     , \_ ->

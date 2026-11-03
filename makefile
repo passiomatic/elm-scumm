@@ -28,10 +28,10 @@ copy:
 	cp Misc/* build/
 
 build: clean copy manifest
-	elm make src/Main.elm --output build/app.js
+	npx elm make src/Main.elm --output build/app.js
 
 build-opt: clean copy manifest
-	elm make src/Main.elm --optimize --output build/app.js
+	npx elm make src/Main.elm --optimize --output build/app.js
 
 build-opt2: clean copy manifest
 	npx elm-optimize-level-2 src/Main.elm --output build/app.js

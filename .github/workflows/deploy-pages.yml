@@ -18,12 +18,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Elm 0.19.2
-        run: |
-          curl -L -o elm.gz https://github.com/elm/compiler/releases/download/0.19.2/binary-for-linux-64-bit.gz
-          gunzip elm.gz
-          chmod +x elm
-          sudo mv elm /usr/local/bin/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Elm comes from package.json's own `elm` package, as on a dev
+      # machine; the makefile calls it through npx.
+      - name: Install Elm
+        run: npm ci
 
       - name: Build game
         run: make build-opt

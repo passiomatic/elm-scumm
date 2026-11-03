@@ -43,7 +43,7 @@ const verb_use_with_list = [
 
 # The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
 # -> label, plain strings (no `TEXT(...)` -- no localization yet). The
-# two-noun entries are `_replace_object_item` templates, where `$NOUN1$` is
+# two-noun entries are `replace_object_item` templates, where `$NOUN1$` is
 # always whichever object *owns* the verb.
 const master_verb_names = {
     verb_default = "NEVER SEEN",

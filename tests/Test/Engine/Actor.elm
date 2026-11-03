@@ -600,7 +600,7 @@ suite =
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
                         |> Expect.equal (Err (WrongArgCount { expected = 4, got = 1 }))
             ]
-        , describe "Doors: define_object with is_door = true (Shared/DoorHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
+        , describe "Doors: define_object with is_door = true (Shared/DoorHelpers.zak's base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
                 -- Two paired doors and a selected actor. A test that
                 -- needs one open sets its state at once
@@ -1647,10 +1647,10 @@ suite =
                         """
                         |> Expect.equal (Ok (String "sign"))
             ]
-        , describe "_default_verb(object) (Shared/VerbHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
+        , describe "default_verb(object) (Shared/VerbHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
             let
                 defaultVerb fields =
-                    runWithState ("return _default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
+                    runWithState ("return default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
 
                 verb name =
                     name ++ " = function(self): return nil end"

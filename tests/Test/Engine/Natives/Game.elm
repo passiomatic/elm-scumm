@@ -358,7 +358,7 @@ suite =
             , test "a non-table second argument is an error -- nothing bespoke" <|
                 \_ ->
                     -- The first thing define_object does is look for
-                    -- `"is_door" in table` (doors start from `_base_door`),
+                    -- `"is_door" in table` (doors start from `base_door`),
                     -- before it stamps `_id`; `in` takes an array or a table.
                     run "return define_object(\"hotDog1\", 1)"
                         |> Expect.equal (Err (TypeError { expected = "Array or Table", got = Number 1 }))

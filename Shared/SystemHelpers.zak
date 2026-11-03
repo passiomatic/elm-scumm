@@ -30,12 +30,12 @@
 # each object the script didn't define (`Diner.daveSpot1`, not clickable),
 # and the scene's name as a global, so whatever the script does to them
 # next acts on the game. Then each object's verbs are checked
-# (`_check_verbs`, VerbHelpers.zak).
+# (`check_verbs`, VerbHelpers.zak).
 let define_scene = function(name, table):
     Scene.define(name, table)
     Table.each(table, function(_, value):
         if type(value) == "table" and "_key" in value:
-            _check_verbs(value, String.format("%s.%s", [name, value._key]))
+            check_verbs(value, String.format("%s.%s", [name, value._key]))
         end
         return nil
     end)
@@ -46,7 +46,7 @@ end
 # (`define_scene`); here it only gets its name.
 let define_object = function(name, table):
     if "is_door" in table:
-        let door = _with_base(_base_door, table)
+        let door = _with_base(base_door, table)
         # Real `_initObject`: a door with no open/closed art stays in its
         # `default` state and is used, never opened.
         if "no_animation" in table:
@@ -61,7 +61,7 @@ let define_object = function(name, table):
         return door
     end
     if "is_drawer" in table:
-        let drawer = _with_base(_base_drawer, table)
+        let drawer = _with_base(base_drawer, table)
         drawer._key = name
         return drawer
     end
@@ -174,7 +174,7 @@ end
 # apart from `Debug.log*` output.
 #
 # Same rule as the real one: no `name`, or no usable default verb
-# (`_default_verb`), means no text at all. `<verb>_desc` replaces the
+# (`default_verb`), means no text at all. `<verb>_desc` replaces the
 # whole sentence ("Enter Diner").
 #
 # Divergences, all deliberate:
@@ -186,7 +186,7 @@ Input.on_hover = function(object):
     if name == nil:
         return nil
     end
-    let verb = _default_verb(object)
+    let verb = default_verb(object)
     if verb == nil:
         return nil
     end
@@ -206,13 +206,13 @@ end
 # call it.
 #
 # Real `_clickedDownAt`'s left-click object branch
-# (`SystemHelpers.dinky:992-1001`): runs `_default_verb(target)` through
+# (`SystemHelpers.dinky:992-1001`): runs `default_verb(target)` through
 # the ordinary `exec_sentence`, or does nothing at all when there's no
 # usable one -- no walk, no line, matching the empty hover text. A right
 # click opens the verb pop-up instead (`Input.verb_menu`,
 # `Input.on_verb_chosen`). `Main.elm` owns only the hit-testing.
 Input.on_click = function(target):
-    let verb = _default_verb(target)
+    let verb = default_verb(target)
     if verb != nil:
         exec_sentence(verb, target, nil)
     end
@@ -251,7 +251,7 @@ let exec_sentence = function(verb, noun1, noun2):
     end
     if Array.contains(verb_no_walk_to, verb):
         if verb != "verb_instant":
-            _face_toward(actor, place)
+            face_toward(actor, place)
         end
         _call_verb(actor, noun1, verb, noun2)
         return nil
@@ -375,7 +375,7 @@ end
 # Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
 # minus the okverb/preverb gating this file's own header flags as
 # deferred. `noun1` owns the verb; with `noun2`, the pair is checked again
-# first (`_can`), since things can change during the walk, and
+# first (`can`), since things can change during the walk, and
 # nothing happens if it no longer fits. As in real `_callVerb`, `noun1`
 # runs a two-object verb when it has it and has no `can_*`, or one
 # that accepts `noun2`: looser than the drag's `_can_use_with`, since
@@ -392,7 +392,7 @@ end
 # (confirmed directly against `Zak.Interpreter`'s own `Call` handling,
 # which evaluates its callee as any expression, not just a bare name).
 let _call_verb = function(actor, noun1, verb, noun2):
-    if noun2 != nil and not _can(noun1, verb, noun2):
+    if noun2 != nil and not can(noun1, verb, noun2):
         return nil
     end
     _reach_for(actor, verb, noun1, noun2)

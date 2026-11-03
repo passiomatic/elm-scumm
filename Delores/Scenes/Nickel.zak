@@ -251,7 +251,7 @@ let defineNickel = function():
                     Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
                     return nil
                 end
-                _base_door.verb_open(self, noun2)
+                base_door.verb_open(self, noun2)
                 return nil
             end
         }),
@@ -339,7 +339,7 @@ let defineNickel = function():
                 return nil
             end,
             verb_open = function(self, noun2 = nil):
-                _base_drawer.verb_open(self, noun2)
+                base_drawer.verb_open(self, noun2)
                 let count = self.open_count
                 self.open_count = count + 1
                 if count % 4 == 0 and not in_inventory(Items.camera):

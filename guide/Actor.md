@@ -48,7 +48,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 - The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place_at`.
 - Locking: the direction shown against the real one (`Actor.lock_facing`, `Actor.unlock_facing`), for an actor behind a counter or seated.
 - Facing picks the animation (see [Animation](#animation)).
-- Turning toward something: a game helper (Delores's `_face_toward`, by TWP's rule).
+- Turning toward something: a game helper (Delores's `face_toward`, by TWP's rule).
 
 ## Placing actors in scenes
 

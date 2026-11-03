@@ -260,7 +260,7 @@ let defineMainStreet = function():
 
         # Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
         # (MainStreet.dinky:244-255): open, close and use come from
-        # `is_door` (Shared/SystemHelpers.zak's `_base_door`).
+        # `is_door` (Shared/SystemHelpers.zak's `base_door`).
         dinerDoor = define_object("dinerDoor", {
             name = "door",
             photo_name = "the Diner door",

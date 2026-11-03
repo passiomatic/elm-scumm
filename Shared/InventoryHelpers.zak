@@ -46,7 +46,7 @@ let define_inventory = function(name, table):
     Array.push(_inventory_names, name)
     table._key = name
     table._is_inventory = true
-    _check_verbs(table, String.format("Items.%s", [name]))
+    check_verbs(table, String.format("Items.%s", [name]))
     return table
 end
 
@@ -128,7 +128,7 @@ let _can_use_with = function(owner, verb, other):
     if not is_function(Table.get_default(owner, verb)):
         return false
     end
-    let ok = _can_function(owner, verb)
+    let ok = can_function(owner, verb)
     return ok != nil and ok(owner, other)
 end
 
@@ -136,7 +136,7 @@ end
 # label: the verb's `master_verb_names` template, `$NOUN1$` being the
 # owner ("Give to $NOUN2$").
 let _use_with_sentence = function(verb, noun1, noun2):
-    let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+    let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
 

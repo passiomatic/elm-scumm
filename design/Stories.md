@@ -78,7 +78,7 @@ Most puzzles exist to make a story's subject photographable.
 - **`Items.camera.verb_take_photo`** (`Delores/Items.zak`) is DeloresDev's `takePhoto`:
   - **refusals:** no film, or a subject already photographed (`_photos_taken`, keyed on the subject's `_key`, `_scene_id`, photo name and `for_story`), with "them" for an actor (`is_actor`);
   - **the new photo:** a `Table.clone` of `Items.photo`, with `photo_of` (the article and `_photo_name`: `photo_name`, else `name`), `photo_of_key`, `photo_good`, `keep_photo` and `photo_for_story`;
-  - **the shot, with input off:** an item turns her around; `photo_no_move` turns her to `photo_dir` (a direction) or towards the subject (`_face_toward`); otherwise she walks to the subject. Then the `take_photo_*` animations at `photo_reach`, the `start_taking_photo`/`done_taking_photo` hooks (called as `subject.hook(subject, photo)`), and the photo goes into the inventory;
+  - **the shot, with input off:** an item turns her around; `photo_no_move` turns her to `photo_dir` (a direction) or towards the subject (`face_toward`); otherwise she walks to the subject. Then the `take_photo_*` animations at `photo_reach`, the `start_taking_photo`/`done_taking_photo` hooks (called as `subject.hook(subject, photo)`), and the photo goes into the inventory;
   - **scoring:** each story of `for_story` goes to `Note.take_photo`. An active one says a "good shot" line. Otherwise she says the first `bad_story` hint (one pair or a list, told apart with `is_string`) whose story is active and not photographed yet;
   - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
 - **`Items.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.

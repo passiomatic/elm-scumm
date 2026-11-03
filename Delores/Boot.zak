@@ -41,7 +41,7 @@
 # `FX_*`, `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
 # equivalent of real `Defines.dinky`, which every real script sees (it's
 # included, ahead of every include). `DoorHelpers.zak` needs them at load
-# time -- `_base_door`'s `initial_state = CLOSED` is evaluated when the
+# time -- `base_door`'s `initial_state = CLOSED` is evaluated when the
 # table is built, not when a door is used.
 include("Shared/Helpers.zak")
 

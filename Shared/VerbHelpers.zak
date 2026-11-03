@@ -4,9 +4,9 @@
 #  lists, which are each game's own (Verbs.zak: every verb in pop-up
 #  order, their labels, the two-object verbs, and the ones that skip
 #  walking, reaching or the distance check). Here, what an object's verbs
-#  are: checked once when it's defined (`_check_verbs`),
-#  which ones it can run (`_can`), the one a left click runs
-#  (`_default_verb`), and the rows of the right-click pop-up
+#  are: checked once when it's defined (`check_verbs`),
+#  which ones it can run (`can`), the one a left click runs
+#  (`default_verb`), and the rows of the right-click pop-up
 #  (`Input.verb_menu`). The hover text and the sentence that runs a verb are in
 #  SystemHelpers.zak. See `design/Verb System.md`.
 #
@@ -16,7 +16,7 @@
 # once when an object, actor or item is defined; `label` names it in the
 # warning ("AStreet.bottle"). Its other two jobs are resolved on every
 # call instead: `_known_verbs` (`Input.verb_menu`) and the default verb
-# (`_default_verb`).
+# (`default_verb`).
 #
 # A verb is a `verb_*` key that isn't a `_text`/`_desc` label; a guard
 # is a `can_*` key (DeloresDev's `okverb_*`, which it never looks at).
@@ -31,7 +31,7 @@
 # Like the real one, an object with no verbs at all is never warned
 # about its default. Its "defined twice" warning has no counterpart: a
 # Zak table can't hold a key twice.
-let _check_verbs = function(object, label):
+let check_verbs = function(object, label):
     let verbs = []
     Table.each(object, function(key, value):
         if String.starts_with(key, "can_"):
@@ -76,29 +76,29 @@ end
 # given `other`. The check real `_clickedDownAt` (`SystemHelpers.dinky:963`)
 # applies before a left click's `execSentence`, and `_checkVerbValid`
 # (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
-let _can = function(object, verb, other = nil):
+let can = function(object, verb, other = nil):
     if not is_function(Table.get_default(object, verb)):
         return false
     end
-    let ok = _can_function(object, verb)
+    let ok = can_function(object, verb)
     return ok == nil or ok(object, other)
 end
 
 # `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
 # `nil`.
-let _can_function = function(object, verb):
+let can_function = function(object, verb):
     return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
 end
 
 # The verb a left click on `object` runs, and the one its hover text
 # names -- or `nil` when there's none it can run. `default_verb` if set,
 # else the first of `default_verb_chain` the object has, as long as
-# `_can` says yes.
+# `can` says yes.
 #
 # Divergence, deliberate: resolved on every call, not stamped onto the
 # object at definition time as `registerVerbs` does -- so nothing has to
 # re-run it after verbs are added or removed.
-let _default_verb = function(object):
+let default_verb = function(object):
     let verb = Table.get_default(object, "default_verb")
     if verb == nil:
         for candidate in default_verb_chain:
@@ -107,7 +107,7 @@ let _default_verb = function(object):
             end
         end
     end
-    if verb == nil or not _can(object, verb):
+    if verb == nil or not can(object, verb):
         return nil
     end
     return verb
@@ -115,7 +115,7 @@ end
 
 # Real `_replaceObjectItem` (`VerbHelpers.dinky:281-286`): fills a two-noun
 # label template with each noun's (possibly computed) `name`.
-let _replace_object_item = function(template, noun1, noun2):
+let replace_object_item = function(template, noun1, noun2):
     let text = template
     if noun1 != nil:
         text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
@@ -132,7 +132,7 @@ end
 # `Input.on_hover`.
 #
 # Real `openVerbsFor` (`VerbHelpers.dinky:300-376`), minus the drawing:
-# one `{ verb, label }` per verb the object can run (`_can`), in
+# one `{ verb, label }` per verb the object can run (`can`), in
 # `master_verb_list` order, never a two-noun verb (`verb_use_with_list`,
 # real `_checkVerbValid`). The label is the object's `<verb>_text` if it
 # has one ("Enter"), else the verb's own name ("Pick up").
@@ -143,7 +143,7 @@ end
 Input.verb_menu = function(object):
     let rows = []
     for verb in master_verb_list:
-        if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
+        if not Array.contains(verb_use_with_list, verb) and can(object, verb):
             let text = Table.get_default(object, String.format("%s_text", [verb]))
             let label = Table.get_default(master_verb_names, verb, "")
             if text != nil:

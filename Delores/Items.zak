@@ -38,7 +38,7 @@ const Items = {
     assignment = define_inventory("assignment", {
         icon = "tasks",
         name = "my assignment",
-        # No `default_verb`, as in the real one: `_default_verb` picks
+        # No `default_verb`, as in the real one: `default_verb` picks
         # `verb_read`, the first of its chain this item has.
 
         # Real `verb_read` (`Inventory.dinky:296-302`): the `Note`
@@ -149,7 +149,7 @@ const Items = {
                         if is_string(direction):
                             Actor.face(actor, direction)
                         else:
-                            _face_toward(actor, subject)
+                            face_toward(actor, subject)
                         end
                     else:
                         Actor.walk_to(actor, subject)

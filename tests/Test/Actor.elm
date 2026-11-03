@@ -185,7 +185,7 @@ suite =
     Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite, idleSuite ]
 
 
-{-| The warnings `_check_verbs` gives for a table built from `fields` (a
+{-| The warnings `check_verbs` gives for a table built from `fields` (a
 Zak table literal), labeled "Thing".
 -}
 checkVerbs : String -> List String
@@ -194,13 +194,13 @@ checkVerbs fields =
         ( value, world ) =
             runWithState ("return " ++ fields)
     in
-    Engine.callGlobal "_check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
+    Engine.callGlobal "check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
         |> logged LogWarning
 
 
 checkVerbsSuite : Test
 checkVerbsSuite =
-    describe "_check_verbs (Shared/VerbHelpers.zak: real registerVerbs' warnings)"
+    describe "check_verbs (Shared/VerbHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
@@ -472,7 +472,7 @@ useWithSuite =
                 in
                 ( changes, directionOf 1000 arrived, lines arrived )
                     |> Expect.equal ( [], Just Left, [] )
-        , test "_face_toward: the larger distance picks the axis (TWP's getFacingToFaceTo), y pointing down" <|
+        , test "face_toward: the larger distance picks the axis (TWP's getFacingToFaceTo), y pointing down" <|
             \_ ->
                 let
                     ctx =
@@ -483,7 +483,7 @@ useWithSuite =
                             actors =
                                 Dict.update 1001 (Maybe.map (Actor.setPosition taylorAt)) ctx.actors
                         in
-                        callGlobal "_face_toward" [ ctx.value "hero", ctx.value "taylor" ] (context ctx.world actors)
+                        callGlobal "face_toward" [ ctx.value "hero", ctx.value "taylor" ] (context ctx.world actors)
                             |> Tuple.second
                             |> directionOf 1000
                 in

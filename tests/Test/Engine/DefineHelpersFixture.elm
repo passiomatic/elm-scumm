@@ -161,7 +161,7 @@ actorHelpersSource =
             Table.set(actor, key, value)
             return nil
         end)
-        _check_verbs(actor, name)
+        check_verbs(actor, name)
         Actor.define(name, actor)
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
@@ -221,7 +221,7 @@ actorHelpersSource =
         return nil
     end
 
-    let _face_toward = function(actor, object):
+    let face_toward = function(actor, object):
         let from = Actor.position(actor)
         let to = Actor.position(object)
         let dx = to.x - from.x
@@ -451,7 +451,7 @@ systemHelpersSource =
         Scene.define(name, table)
         Table.each(table, function(_, value):
             if type(value) == "table" and "_key" in value:
-                _check_verbs(value, String.format("%s.%s", [name, value._key]))
+                check_verbs(value, String.format("%s.%s", [name, value._key]))
             end
             return nil
         end)
@@ -460,7 +460,7 @@ systemHelpersSource =
 
     let define_object = function(name, table):
         if "is_door" in table:
-            let door = _with_base(_base_door, table)
+            let door = _with_base(base_door, table)
             if "no_animation" in table:
                 if not ("default_verb" in table):
                     door.default_verb = "verb_use"
@@ -473,7 +473,7 @@ systemHelpersSource =
             return door
         end
         if "is_drawer" in table:
-            let drawer = _with_base(_base_drawer, table)
+            let drawer = _with_base(base_drawer, table)
             drawer._key = name
             return drawer
         end
@@ -515,7 +515,7 @@ systemHelpersSource =
         if name == nil:
             return nil
         end
-        let verb = _default_verb(object)
+        let verb = default_verb(object)
         if verb == nil:
             return nil
         end
@@ -531,7 +531,7 @@ systemHelpersSource =
     end
 
     Input.on_click = function(target):
-        let verb = _default_verb(target)
+        let verb = default_verb(target)
         if verb != nil:
             exec_sentence(verb, target, nil)
         end
@@ -552,7 +552,7 @@ systemHelpersSource =
         end
         if Array.contains(verb_no_walk_to, verb):
             if verb != "verb_instant":
-                _face_toward(actor, place)
+                face_toward(actor, place)
             end
             _call_verb(actor, noun1, verb, noun2)
             return nil
@@ -633,7 +633,7 @@ systemHelpersSource =
     end
 
     let _call_verb = function(actor, noun1, verb, noun2):
-        if noun2 != nil and not _can(noun1, verb, noun2):
+        if noun2 != nil and not can(noun1, verb, noun2):
             return nil
         end
         _reach_for(actor, verb, noun1, noun2)
@@ -760,7 +760,7 @@ verbsSource =
 verbHelpersSource : String
 verbHelpersSource =
     """
-    let _check_verbs = function(object, label):
+    let check_verbs = function(object, label):
         let verbs = []
         Table.each(object, function(key, value):
             if String.starts_with(key, "can_"):
@@ -800,19 +800,19 @@ verbHelpersSource =
         return nil
     end
 
-    let _can = function(object, verb, other = nil):
+    let can = function(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb)):
             return false
         end
-        let ok = _can_function(object, verb)
+        let ok = can_function(object, verb)
         return ok == nil or ok(object, other)
     end
 
-    let _can_function = function(object, verb):
+    let can_function = function(object, verb):
         return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
     end
 
-    let _default_verb = function(object):
+    let default_verb = function(object):
         let verb = Table.get_default(object, "default_verb")
         if verb == nil:
             for candidate in default_verb_chain:
@@ -821,13 +821,13 @@ verbHelpersSource =
                 end
             end
         end
-        if verb == nil or not _can(object, verb):
+        if verb == nil or not can(object, verb):
             return nil
         end
         return verb
     end
 
-    let _replace_object_item = function(template, noun1, noun2):
+    let replace_object_item = function(template, noun1, noun2):
         let text = template
         if noun1 != nil:
             text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
@@ -841,7 +841,7 @@ verbHelpersSource =
     Input.verb_menu = function(object):
         let rows = []
         for verb in master_verb_list:
-            if not Array.contains(verb_use_with_list, verb) and _can(object, verb):
+            if not Array.contains(verb_use_with_list, verb) and can(object, verb):
                 let text = Table.get_default(object, String.format("%s_text", [verb]))
                 let label = Table.get_default(master_verb_names, verb, "")
                 if text != nil:
@@ -858,19 +858,19 @@ verbHelpersSource =
 doorHelpersSource : String
 doorHelpersSource =
     """
-    let _base_door = {
+    let base_door = {
         initial_state = CLOSED,
         default_verb = "verb_open",
         autoclose = true,
         verb_open = function(self, noun2 = nil):
             if Actor.state(self) != OPEN:
                 if not ("no_animation" in self):
-                    _set_door_state(self, OPEN)
+                    set_door_state(self, OPEN)
                 end
                 let to = _to_door(self)
                 if to != nil:
                     if not ("no_animation" in to):
-                        _set_door_state(to, OPEN)
+                        set_door_state(to, OPEN)
                     end
                     to.default_verb = "verb_use"
                 end
@@ -882,14 +882,14 @@ doorHelpersSource =
         verb_close = function(self, noun2 = nil):
             if Actor.state(self) != CLOSED:
                 if not ("no_animation" in self):
-                    _set_door_state(self, CLOSED)
+                    set_door_state(self, CLOSED)
                 end
                 let to = _to_door(self)
                 if to != nil:
                     if "no_animation" in to:
                         to.default_verb = "verb_use"
                     else:
-                        _set_door_state(to, CLOSED)
+                        set_door_state(to, CLOSED)
                         to.default_verb = "verb_open"
                     end
                 end
@@ -914,7 +914,7 @@ doorHelpersSource =
         can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
 
-    let _set_door_state = function(door, state, instant = false):
+    let set_door_state = function(door, state, instant = false):
         Actor.set_state(door, state, instant)
         if "state_change" in door:
             door.state_change(door)
@@ -956,7 +956,7 @@ doorHelpersSource =
     let exit_scene_from_door = function(from, to):
         let no_animation = "no_animation" in to
         if "verb_open" in to and not no_animation:
-            _set_door_state(to, OPEN, true)
+            set_door_state(to, OPEN, true)
         end
         Scene.enter_from(to)
         let entered = Table.get_default(to, "entered_using")
@@ -979,7 +979,7 @@ doorHelpersSource =
         return nil
     end
 
-    let _base_drawer = {
+    let base_drawer = {
         name = "drawer",
         initial_state = CLOSED,
         default_verb = "verb_open",
@@ -1029,10 +1029,10 @@ yackHelpersSource =
         let scene = Scene.current()
         if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
             if not _no_yack_face(actor):
-                _face_toward(actor, other)
+                face_toward(actor, other)
             end
             if not _no_yack_face(other):
-                _face_toward(other, actor)
+                face_toward(other, actor)
             end
         end
         return nil
@@ -1127,7 +1127,7 @@ inventoryHelpersSource =
         Array.push(_inventory_names, name)
         table._key = name
         table._is_inventory = true
-        _check_verbs(table, String.format("Items.%s", [name]))
+        check_verbs(table, String.format("Items.%s", [name]))
         return table
     end
 
@@ -1179,12 +1179,12 @@ inventoryHelpersSource =
         if not is_function(Table.get_default(owner, verb)):
             return false
         end
-        let ok = _can_function(owner, verb)
+        let ok = can_function(owner, verb)
         return ok != nil and ok(owner, other)
     end
 
     let _use_with_sentence = function(verb, noun1, noun2):
-        let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+        let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
         return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
     end
 

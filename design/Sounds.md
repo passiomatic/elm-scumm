@@ -558,7 +558,7 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 - Checked in Chromium: the town music starts once its file has loaded on demand, and keeps playing from the Diner to MainStreet; the inside ambience stops there and the town one starts.
 
 **System sounds (done).**
-- **Doors:** `_base_door`'s open and close play the door's `door_sound` (`{ open = ..., close = ... }`), else `door_open`/`door_close`; DeloresDev's close falls back to the open sound, a bug not copied. The AStreet and PostOffice doors have sliding-door sounds.
+- **Doors:** `base_door`'s open and close play the door's `door_sound` (`{ open = ..., close = ... }`), else `door_open`/`door_close`; DeloresDev's close falls back to the open sound, a bug not copied. The AStreet and PostOffice doors have sliding-door sounds.
 - **Pickups:** `pickup_object(object, actor, silent)` plays `pickup` unless `silent`; the boot's pickups are silent, as `Boot.dinky:145-146`'s. `pickup_sound` isn't ported: no item sets one.
 - **Interface beeps** (DeloresDev's `hover_beep`, on by default): `hover_object` when the hover text moves to another object (hovering, or dragging an item over a target), or comes back after the mouse left one; `open_verb_menu` when the verb pop-up opens. The hover text and the pop-up are Elm's, so `Main` plays them itself (`playInterfaceSound`):
   - its handle comes from the scripts' counter (`Sound.nextHandle`), so the two never share one;

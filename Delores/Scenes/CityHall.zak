@@ -30,7 +30,7 @@ let defineCityHall = function():
             # behind him.
             if asked_for_coroner_time != 0 and Game.time() < told_coroner_time + 10:
                 let door = self.sheriffDoor
-                _set_door_state(door, OPEN, true)
+                set_door_state(door, OPEN, true)
                 Scene.start_thread(function():
                     Thread.wait_for(0.5)
                     door.verb_close(door)

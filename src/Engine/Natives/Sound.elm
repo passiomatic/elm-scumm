@@ -38,7 +38,7 @@ natives =
 
 {-| `Sound.define(path)` (TWP's `defineSound`): the path itself, after a
 warning if the game has no such sound. Only a warning, like
-`_check_verbs`: a mistyped sound is silent, it doesn't stop the boot.
+`check_verbs`: a mistyped sound is silent, it doesn't stop the boot.
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =

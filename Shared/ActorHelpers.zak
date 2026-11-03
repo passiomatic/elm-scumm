@@ -58,7 +58,7 @@ let define_actor = function(name, table):
         Table.set(actor, key, value)
         return nil
     end)
-    _check_verbs(actor, name)
+    check_verbs(actor, name)
     Actor.define(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
@@ -160,7 +160,7 @@ end
 # `engines/twp/util.cpp`): the axis with the larger distance picks the
 # direction. It reads the positions in the game, so it doesn't see an
 # object's `Actor.set_offset`, nor a move queued in the same call.
-let _face_toward = function(actor, object):
+let face_toward = function(actor, object):
     let from = Actor.position(actor)
     let to = Actor.position(object)
     let dx = to.x - from.x

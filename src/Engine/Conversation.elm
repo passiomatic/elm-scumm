@@ -124,8 +124,10 @@ type alias OnceKey =
 {-| What the runner waits for:
 
   - `Ready`: nothing; it runs statements this frame.
-  - `Silence`: a say whose conditions held, until no one is talking.
-    Its speaker and text are evaluated when it runs, not before.
+  - `Silence`: a statement whose conditions held, until no one is
+    talking (`waitsForSilence`): a say line, a pause, or the first
+    choice of a menu. It runs after the wait: a say's speaker and text
+    are evaluated then, not before.
   - `ThreadEnd`: a thread (`Zak.startThread`) until it ends: a code
     block, or `Game.on_yack_started`.
   - `Pause`: the seconds left of a `pause`.
@@ -437,16 +439,11 @@ step host dt conversation world =
                 Stop (save host conversation world)
 
             else
-                case Array.get conversation.next conversation.yack.statements |> Maybe.map (\statement -> ( statement, statement.command )) of
-                    Just ( statement, Script.Say line ) ->
-                        case speak host statement line world of
-                            Ok spoken ->
-                                Continue { conversation | next = conversation.next + 1, waiting = Ready } spoken
+                case Array.get conversation.next conversation.yack.statements of
+                    Just statement ->
+                        runPassed host { conversation | waiting = Ready } statement world
 
-                            Err message ->
-                                Stop (fail host conversation message world)
-
-                    _ ->
+                    Nothing ->
                         Continue { conversation | waiting = Ready } world
 
         Ready ->
@@ -463,10 +460,8 @@ step host dt conversation world =
                         Stop (showMenu host conversation world)
 
 
-{-| Runs the statement at `conversation.next`, if it passes (`passes`). A
-choice adds itself to the menu; an `if` or an `else` jumps or carries
-on, menu or not; anything else shows the menu if there is one, as a
-label does, instead of running.
+{-| Runs the statement at `conversation.next`, if it passes (`passes`),
+once no one is talking if it waits for that (`waitsForSilence`).
 -}
 runStatement : Host game -> Conversation -> Statement Value -> World game -> Step game
 runStatement host conversation statement world =
@@ -483,36 +478,71 @@ runStatement host conversation statement world =
                     Continue { conversation | next = conversation.next + 1 } checked
 
         Ok ( True, checked ) ->
-            case ( statement.command, conversation.menu ) of
-                ( Script.Choice choice, shown ) ->
-                    if List.any (\other -> other.slot == choice.slot) shown then
-                        -- Each slot shows its first choice.
-                        Continue { conversation | next = conversation.next + 1 } checked
+            if waitsForSilence conversation statement then
+                Continue { conversation | waiting = Silence } checked
 
-                    else
-                        case callForString statement choice.text checked of
-                            Ok ( text, called ) ->
-                                Continue
-                                    { conversation
-                                        | next = conversation.next + 1
-                                        , menu = shown ++ [ { slot = choice.slot, text = text, target = Script.labelIndex conversation.yack choice.target, statement = conversation.next } ]
-                                    }
-                                    called
+            else
+                runPassed host conversation statement checked
 
-                            Err message ->
-                                Stop (fail host conversation message checked)
 
-                ( Script.If _, _ ) ->
-                    runCommand host conversation statement statement.command (spendOnce host conversation statement checked)
+{-| Whether a statement that passed waits until no one is talking before
+it runs: a say line, a pause, and the first choice of a menu, so the
+line before them is over, as in DeloresDev. Code and jumps don't wait:
+DeloresDev starts code while a line is still playing (`design/Yack.md`,
+section 6).
+-}
+waitsForSilence : Conversation -> Statement Value -> Bool
+waitsForSilence conversation statement =
+    case statement.command of
+        Script.Say _ ->
+            True
 
-                ( Script.Else _, _ ) ->
-                    runCommand host conversation statement statement.command checked
+        Script.Pause _ ->
+            True
 
-                ( _, _ :: _ ) ->
-                    Stop (showMenu host conversation checked)
+        Script.Choice _ ->
+            List.isEmpty conversation.menu
 
-                ( command, [] ) ->
-                    runCommand host conversation statement command (spendOnce host conversation statement checked)
+        _ ->
+            False
+
+
+{-| Runs a statement that passed. A choice adds itself to the menu; an
+`if` or an `else` jumps or carries on, menu or not; anything else shows
+the menu if there is one, as a label does, instead of running.
+-}
+runPassed : Host game -> Conversation -> Statement Value -> World game -> Step game
+runPassed host conversation statement world =
+    case ( statement.command, conversation.menu ) of
+        ( Script.Choice choice, shown ) ->
+            if List.any (\other -> other.slot == choice.slot) shown then
+                -- Each slot shows its first choice.
+                Continue { conversation | next = conversation.next + 1 } world
+
+            else
+                case callForString statement choice.text world of
+                    Ok ( text, called ) ->
+                        Continue
+                            { conversation
+                                | next = conversation.next + 1
+                                , menu = shown ++ [ { slot = choice.slot, text = text, target = Script.labelIndex conversation.yack choice.target, statement = conversation.next } ]
+                            }
+                            called
+
+                    Err message ->
+                        Stop (fail host conversation message world)
+
+        ( Script.If _, _ ) ->
+            runCommand host conversation statement statement.command (spendOnce host conversation statement world)
+
+        ( Script.Else _, _ ) ->
+            runCommand host conversation statement statement.command world
+
+        ( _, _ :: _ ) ->
+            Stop (showMenu host conversation world)
+
+        ( command, [] ) ->
+            runCommand host conversation statement command (spendOnce host conversation statement world)
 
 
 {-| Runs a statement that isn't a choice, once it has passed: with no
@@ -528,8 +558,13 @@ runCommand host conversation statement command world =
         Script.Label _ ->
             Continue { conversation | next = next } world
 
-        Script.Say _ ->
-            Continue { conversation | waiting = Silence } world
+        Script.Say line ->
+            case speak host statement line world of
+                Ok spoken ->
+                    Continue { conversation | next = next } spoken
+
+                Err message ->
+                    Stop (fail host conversation message world)
 
         Script.Goto target ->
             Continue { conversation | next = Script.labelIndex conversation.yack target } world

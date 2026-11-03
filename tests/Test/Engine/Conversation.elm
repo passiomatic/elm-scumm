@@ -191,7 +191,7 @@ said frames world =
 -}
 atMenu : World Game
 atMenu =
-    started |> frame |> shutUp |> frame
+    started |> frame |> shutUp |> frame |> shutUp |> frame
 
 
 {-| Willie's yack at its menu, started inside a cutscene, as DeloresDev's
@@ -213,6 +213,8 @@ atMenuInCutscene =
         end
         """
         |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
+        |> frame
+        |> shutUp
         |> frame
         |> shutUp
         |> frame
@@ -289,10 +291,14 @@ suite =
                 \_ ->
                     menu atMenu
                         |> Expect.equal [ ( 1, "You're closing up late." ), ( 2, "How's business?" ) ]
-            , test "the menu shows while the line before it is still playing" <|
+            , test "the menu waits for the line before it" <|
                 \_ ->
-                    lines atMenu
-                        |> Expect.equal [ ( "Sandy", "Hello Delores." ) ]
+                    started
+                        |> frame
+                        |> shutUp
+                        |> frame
+                        |> (\world -> ( lines world, menu world ))
+                        |> Expect.equal ( [ ( "Sandy", "Hello Delores." ) ], [] )
             , test "picking a choice: the player says it, and the conversation jumps to its label" <|
                 \_ ->
                     let
@@ -442,16 +448,18 @@ suite =
                     worldWith onceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
                         |> frame
                         |> choose 2
+                        |> shutUp
                         |> frame
                         |> run "Yack.start(Delores, Sandy, Yacks.Test)"
                         |> frame
-                        |> (\world -> ( menu world, world |> choose 1 |> frame |> menu ))
+                        |> (\world -> ( menu world, world |> choose 1 |> shutUp |> frame |> menu ))
                         |> Expect.equal ( [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ], [ ( 2, "b" ), ( 3, "c" ) ] )
             , test "a [showonce] choice is spent once it's been shown" <|
                 \_ ->
                     worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
                         |> frame
                         |> choose 2
+                        |> shutUp
                         |> frame
                         |> run "Yack.start(Delores, Sandy, Yacks.Test)"
                         |> frame
@@ -464,9 +472,10 @@ suite =
                             worldWith "=== start ===\n1 \"a\" -> start [temponce]\n2 \"b\" -> start\n3 \"c\" -> exit\n" "Yack.start(Delores, Sandy, Yacks.Test)"
                                 |> frame
                                 |> choose 2
+                                |> shutUp
                                 |> frame
                     in
-                    ( menu shown, shown |> choose 3 |> frame |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> frame |> menu )
+                    ( menu shown, shown |> choose 3 |> shutUp |> frame |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> frame |> menu )
                         |> Expect.equal ( [ ( 2, "b" ), ( 3, "c" ) ], [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ] )
             , test "the flags are the player's: by yack, actor, label and position" <|
                 \_ ->
@@ -475,6 +484,7 @@ suite =
                             worldWith showOnceChoices "Yack.start(Delores, Sandy, Yacks.Test)"
                                 |> frame
                                 |> choose 2
+                                |> shutUp
                                 |> frame
                     in
                     ( Set.toList (Conversation.onceFlags (Zak.game spent).conversations)
@@ -523,6 +533,18 @@ suite =
                     in
                     ( lines (frames 2), lines (frames 3) )
                         |> Expect.equal ( [], [ ( "Delores", "after" ) ] )
+            , test "pause waits for the line before it, then its seconds" <|
+                \_ ->
+                    let
+                        frames n world =
+                            List.foldl (\_ w -> Conversation.update Game.conversationHost 0.5 w) world (List.range 1 n)
+
+                        talking =
+                            worldWith "=== start ===\nDelores: \"hi\"\npause 1\nSandy: \"after\"\n" "Yack.start(Delores, Sandy, Yacks.Test)"
+                                |> frames 4
+                    in
+                    ( lines talking, talking |> shutUp |> frames 2 |> lines, talking |> shutUp |> frames 3 |> lines )
+                        |> Expect.equal ( [ ( "Delores", "hi" ) ], [], [ ( "Sandy", "after" ) ] )
             , test "waitfor waits until the actor stops talking" <|
                 \_ ->
                     let

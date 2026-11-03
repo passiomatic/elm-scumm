@@ -234,6 +234,8 @@ for each statement s in the current label, in order:
 at the end of the label: if choices were collected, show the menu; otherwise fall through
 ```
 
+A say's blocking action is its own line: `EngineDialogTarget::say` returns the speaker's talking motor, which becomes the dialog's `_action`, and `running` does nothing else while it's enabled. So in TWP a say holds up everything after it, choices and menu included, until its line ends.
+
 What follows from this:
 
 * **A block of choices ends** at the first statement after it that isn't a choice and passes its conditions, or at the end of the label. In the Delores files, choice groups always end at a label header.
@@ -258,13 +260,13 @@ Each state is a record `{mode, actor, dialog, line}`. The key is the **source li
 
 1. It calls the script hook `onChoiceClick()`.
 2. It records the `once` and `onceever` states for the picked choice.
-3. If parrot is on, the dialog's actor says the choice text, then the dialog jumps to the choice's label. The first statement there waits for the parroted line to finish, because of the "someone is talking" rule. In Delores only a say line waits like this (section 6, question 1), so a code block right after the label starts while the parroted line is still playing.
+3. If parrot is on, the dialog's actor says the choice text, then the dialog jumps to the choice's label. The first statement there waits for the parroted line to finish, because of the "someone is talking" rule. In Delores only a say line, a pause and the menu wait like this (section 6, question 1), so a code block right after the label starts while the parroted line is still playing.
 4. If parrot is off, it jumps straight to the label.
 
 ## Statements
 
-* **say:** looks up the actor by global name (falling back to the current actor) and queues the line. In Delores it waits for earlier speech to end before it starts, but doesn't hold up the statements after it (section 6, question 1).
-* **pause:** a timed wait.
+* **say:** looks up the actor by global name (falling back to the current actor) and queues the line. In Delores it waits for earlier speech to end before it starts, and a code block after it doesn't wait for it (section 6, question 1).
+* **pause:** a timed wait. In Delores it starts once no one is talking.
 * **waitfor:** in TWP this is a no-op. Delores uses it after both walks and speech, so it presumably waits until that actor is idle.
 * **shutup:** stops everyone talking. It is the only statement that doesn't wait on talking.
 * **parrot, limit:** set the corresponding context field.
@@ -278,7 +280,7 @@ The state goes back to None. No callback fires in TWP; scripts poll with `indial
 
 * **`[once]` and the other markers only work on choices.** `run()` never records state, so `sandy: "..." [once]`, `-> x [once]` and `if [once]` always pass. Delores relies on all three.
 * **`pause` is truncated to an int.** `YPause::_time` is an `int`, so `pause 0.5` becomes 0. Delores uses fractional pauses.
-* **Every statement waits while anyone is talking** (main loop, line 4). In Delores only say lines wait for earlier speech; a code block starts while the last line is still playing (section 6, question 1). TWP's rule would play Morena's curse animation after her line instead of during it.
+* **Every statement waits while anyone is talking** (main loop, line 4, and a say's `_action`). In Delores only say lines, pauses and the menu wait for earlier speech; a code block starts while the last line is still playing (section 6, question 1). TWP's rule would play Morena's curse animation after her line instead of during it.
 * **`!code` runs synchronously**, so `break*` calls can't work inside it. Delores `{…}` blocks need a thread.
 * **`waitfor` and `override` are not implemented.**
 * **`temponce` is never cleared.** The line that would clear it is commented out, so it behaves like `showonce` for the whole session.
@@ -290,10 +292,11 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
 
 # 6. Open questions, answered
 
-1. **Does a say line block the next statement?** No. **A say line waits for earlier speech to end before it starts, but doesn't hold up what comes after it.** The evidence:
+1. **Does a say line block the next statement?** Not all of them. **A say line, a pause and the menu wait for earlier speech to end before they start; a code block doesn't.** The evidence:
    * **Say lines never overlap.** Files constantly alternate speakers with nothing in between (Sandy's `life`: sandy, dave, sandy, dave), and no file puts a `waitfor` between two says. `sayLine` itself doesn't wait ("Causes the actor to start talking", `HelpDocsHtml/actor_functions.html`), so the yack engine must hold each say until the previous speech is over.
    * **A code block starts while the last line is still playing.** Morena:66-78 says a line and then jumps to `morena_point`. That block plays `curse_start`, loops `curse_loop` until `breakwhiletalking(morena)` returns, then plays `curse_end`, so the curse plays *during* the line. The other files agree: Sandy:122 starts its block with `breakwhiletalking(delores)`; `waitfor natalie` comes before `{ quitGame() }` and `{ startEnding() }` (Natalie:165, 174); and Natalie:143 has a commented-out `##waitfor natalie` before `{ Note.saveGame() }`, so the save deliberately runs during the line.
-   * **The minor parts, as built:** `pause` doesn't wait for speech (weak evidence: Natalie:170 puts a `waitfor` before its `pause 1.0`); the menu shows while the last line is still playing, as in TWP (`Dialog::running` checks `choicesReady()` before `isSomeoneTalking()`, `engines/twp/dialog.cpp`); `-> exit` doesn't cut off a line still playing (`meetWillie` waits for Willie's last line after `breakwhileyacking()`).
+   * **A pause and the menu wait for the line before them.** A recording of DeloresDev's opening (2026-11-03) shows both. After "I can't wait to get started!" (Natalie:22), Delores stands still until the line ends and walks to the door 0.5 s later, so the `pause 0.50` before the walk waited for the line. The menu after "My, aren't we the eager beaver this morning." appears about 0.3 s after the line ends. The same recording backs the code-block rule: Delores turns to the front (`{ actorTurnTo(delores, DIR_FRONT) }`, Natalie:60) as soon as "Photojournalist! That makes it sound important!" starts. TWP holds its menu too, through the say's `_action` (section 4, "The main loop"). The waits were first built the other way, from a misreading of TWP's `Dialog::running` that looked only at its `isSomeoneTalking()` check, and from Natalie:170's `waitfor` before its `pause 1.0`, which turned out to be redundant.
+   * **`-> exit` doesn't cut off a line still playing:** `meetWillie` waits for Willie's last line after `breakwhileyacking()`.
 2. **Choice index base.** 1-based: slots 1 to 9, the keys that pick them, as the `_addYackChoice` doc says. We build both ends, so DeloresDev's 0-based `onKeyYack` doesn't matter.
 3. **`temponce` and `showonceever`.** `temponce` is once per conversation: spent when the menu shows, cleared by each start. `showonceever` is in no file and isn't supported.
 4. **Missing `start` label.** `Yack.start` starts at `start` unless given a label. Natalie's and Sandy's files have none, and every call to them gives one. A label the yack doesn't have is `Yack.start`'s error.
@@ -432,7 +435,7 @@ type alias Choice =
 
 type Waiting
     = Ready -- run statements this frame
-    | Silence -- a say whose conditions held, until no one is talking
+    | Silence -- a say, a pause or a menu's first choice whose conditions held, until no one is talking
     | ThreadEnd Value -- a code block's thread, or Game.on_yack_started's
     | Pause Float -- `pause`: the seconds left
     | ActorIdle ActorId -- `waitfor`: until the actor stops walking and talking
@@ -446,16 +449,16 @@ type Waiting
 | Statement | What the runner does |
 |---|---|
 | Say | Waits for `Silence`, then evaluates speaker and text and calls `Motor.say` directly, in the speaker's talk color, as `Actor.say_line` does. Doesn't wait for its own line (section 6, question 1). Any actor can speak, in the conversation or not. |
-| Choice | If its conditions hold and its slot is free, adds it to `menu`: each slot shows its first passing choice (section 4). |
-| Label, end of file, any other statement after choices | With a `menu`, shows it and waits for `Pick`; otherwise carries on (a label) or ends (the end). The menu shows while the last line is still playing. |
+| Choice | If its conditions hold and its slot is free, adds it to `menu`: each slot shows its first passing choice (section 4). The first choice of a menu waits for `Silence` first. |
+| Label, end of file, any other statement after choices | With a `menu`, shows it and waits for `Pick`; otherwise carries on (a label) or ends (the end). The menu shows once the last line is over, since its first choice waited for `Silence`. |
 | Code `{ }` | Starts it as a thread of `Engine.Conversation.yackThreadsOwner` and waits for `ThreadEnd`, so `Thread.wait_for` and the other waits work inside it. It doesn't wait for earlier speech. |
-| `pause` | `Pause`, counted down by the frame's `dt` from the frame after it starts, as `Thread.wait_for` is. It doesn't wait for speech. |
+| `pause` | Waits for `Silence`, then `Pause`, counted down by the frame's `dt` from the frame after it starts, as `Thread.wait_for` is. |
 | `waitfor` | Evaluates its actor and waits while it walks or talks (`ActorIdle`); an actor the game doesn't have ends the wait. |
 | `if`, `else` | A failed `if` jumps to `otherwise`, an `else` to `endif`. Neither ends a menu being built, so an `if` can sit among choices. |
 | `parrot`, goto | Handled on the spot. |
 
 * **Conditions** are called left to right and ANDed, stopping at the first `false`, as TWP's `acceptConditions` does. One giving anything but `true` or `false` is an error: Zak has no truthiness.
-* **Picking** (`choose`, keys 1–9 or a click) spends the choice's `[once]`, has the player say its text if parrot is on, and jumps to its target. The next say waits for the parroted line. A slot the menu doesn't have does nothing.
+* **Picking** (`choose`, keys 1–9 or a click) spends the choice's `[once]`, has the player say its text if parrot is on, and jumps to its target. The next say, pause or menu waits for the parroted line. A slot the menu doesn't have does nothing.
 * **Once flags:** `once` is spent when the statement runs (a choice's when it's picked), `showonce` and `temponce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`; `temponce` ones live in it.
 * **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending clears it, stops `Engine.Conversation.yackThreadsOwner`'s threads (so a thread a code block started stops too: one that must outlive the conversation is started with `Scene.start_thread`), and starts `Game.on_yack_ended` as a thread of the current scene.
 * **A runtime error** in a condition, text, speaker or code block before its first wait is logged with the yack's name and the statement's line, and ends the conversation.
@@ -537,6 +540,7 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-26:** the runtime and its state in `Engine.Conversation`, generic over `World game` through a `Host`; the earlier types-only `Engine.Conversation`, with the runner in `Engine.Natives.Yack`, was the wrong partition.
 * **2026-10-27:** Natalie's opening (`start_assignment`, `games`, `excited`), started by `Boot.zak`'s `start_opening` inside its cutscene. It changes scene partway, through the AStreet door's `verb_use`: the conversation's threads and the cutscene's survive the change, as only the scene's own stop. Its camera zoom isn't ported (`design/Unimplemented.md`).
 * **2026-10-27:** Morena's yack, with the BookStore. Its `[showonce]` see-loop choices drop out once the menu has shown them, so picking anything else ends the loop, as in DeloresDev.
+* **2026-11-03:** a pause and the menu wait for the line before them, as a say does (section 6, question 1). The menu showed during Natalie's first line of the opening, and picking a choice put the player's line on screen next to hers.
 
 # 11. What's still waiting
 

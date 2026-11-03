@@ -136,7 +136,7 @@ Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one scr
 - Hit-testing, the hover text and the say line use the same translation, so a building in Vista is clicked where it is drawn.
 - A native for `objectAttachToLayer`, only if ported content needs one.
 
-Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
+Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (DeloresDev's `roomLayer`).
 
 ### Scaling triggers
 

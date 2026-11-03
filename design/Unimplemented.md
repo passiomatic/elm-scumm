@@ -81,6 +81,37 @@ To settle with `createObject`: what becomes of a created object when its scene i
 
 DeloresDev's own code has a slip: when all 10 tries land on an object, `createSpeckOfDust` hides `dust` (`DustHelpers.dinky:63`), a local of `_create_dust` that doesn't exist there. The port just makes no speck for that visit.
 
+### The ending (`startEnding`)
+
+**Priority: high.** The game has no ending without it.
+
+**What it is.** DeloresDev's ending cutscene (`Ending.dinky:67-191`), which Natalie starts once every story is turned in (`Natalie.yack:168-176`, `end_game`). Delores feels the glitches in the Nickel, collapses on AStreet, and wakes in the Ending scene, where Ransome walks in from afar, the two talk across fades, then walk away into the distance. Then the credits, which won't be done.
+
+**Where Delores uses it.** Only there. Ransome grows from far away as he walks in, `actorScale(ransome, 0.05)` then `actorScaleTo(ransome, 1.0, 15.0, EASE_IN)`, and fades in, `actorAlpha(ransome, 0.0)` then `actorAlphaTo(ransome, 1.0, 11.0, EASE_IN)`. At the end both shrink to nothing (`actorScaleTo(…, 0.0, 15.0, EASE_OUT)`) and fade out (`actorAlphaTo(…, 0.0, 4.0, EASE_OUT)`).
+
+**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` and `Scene.transition` for `enterRoom` and the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
+
+| DeloresDev | What it does | What we have |
+|---|---|---|
+| `actorScale(actor, scale)` | the actor's own scale, times the scene's | nothing: actors are drawn at the scene's scale at their feet (`Actor.renderScale`) |
+| `actorScaleTo(actor, scale, time, curve)` | the same, over `time` seconds, along `curve` | nothing; `Actor.set_offset` already slides along the same curves (`Engine.Motor`) |
+| `actorAlpha(actor, alpha)` | the actor's opacity | nothing: actors have no alpha (as `objectAlpha`, in the specks of dust above) |
+| `actorAlphaTo(actor, alpha, time, curve)` | the same, over `time` seconds, along `curve` | nothing |
+
+Not natives, but missing too:
+
+- **`stopMusic`, `suspendMusic`, `suspendAmbients`:** Zak helpers in DeloresDev's `SoundHelpers.dinky`, not ported yet (`Shared/SoundHelpers.zak`'s header). The suspend flags keep a scene's entry from starting its music pool or ambience again.
+- **`setprivatepref` and `syncprefs`:** the ending clears the completed stories and the Bathroom's power, kept between sessions (Settings, below).
+
+Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one screen, and `Scene.show` already parks the camera at its center.
+
+**What it takes.**
+
+- The two pairs of natives, say `Actor.set_scale(actor, scale, time = 0, curve = "linear")` and `Actor.set_alpha(actor, alpha, time = 0, curve = "linear")`, shaped like `Actor.set_offset`, on characters and objects alike. The scale multiplies the scene's, and the alpha reaches the sprite shader, its lighting included.
+- The Ending scene, converted with `scripts/convert_wimpy.py`.
+- The cutscene in Zak, reachable from a debug scenario, as DeloresDev's `DEBUG(watch_ending)`, until the turn-in leads to it.
+- Deciding what follows the walk-off, since the credits won't be done: DeloresDev's last credit line quits the game.
+
 ### Objects on parallax layers
 
 **Priority: medium.** The stars of eight scenes scroll with the scene instead of the sky, and the Vista's distant buildings are drawn and clicked in the wrong place.

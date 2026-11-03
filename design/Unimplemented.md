@@ -264,6 +264,21 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Game.on_yack_started` calling it for the second actor, in the current scene, as `_startYack` does.
 - Dave's `beginYack`/`endYack`, which turn his eyes front, if his eyes ever end up elsewhere when a conversation starts or ends.
 
+### Pausing behind the options dialog (`openOptions`)
+
+**Priority: low.** The game goes on behind the options dialog: a cutscene or a conversation runs on while the player sets the volumes.
+
+**What it is.** DeloresDev's `openOptions` (`Options.dinky:240-254`) freezes the game (`freezeGame(YES)`), pauses the music, the effects and the voices (`pauseAllSounds`), and plays `pause_music` in a group of its own, `paused`, at the music's volume. `closeOptions` (`:223-238`) stops the pause music and resumes the rest. DeloresDev's pause key, space, pauses the same way (`_pauseGame`, `SystemHelpers.dinky:1211-1232`), and also shows "Game Paused" across the screen.
+
+**What we do.** Opening the dialog only shows it: the frame update (`Main`'s `AnimationFrame`) goes on, and so do the threads, the actors, the conversation and the sounds. The track is already there, `music/pause_music.mp3` (`Sounds.pause_music`, `Delores/Sounds.zak`). There's no pause key.
+
+**What it takes.**
+
+- `Main` skipping the frame update while `optionsOpen`.
+- The time the dialog was open taken out of the clock: animations and sounds are timed by the real clock (`lastFrameTime`, each sound's start time), so after closing they'd jump ahead by it. Either shifting their times by it, or a game clock that stops.
+- Pausing the sounds that play, and resuming each where it stopped.
+- The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
+
 ## Won't do
 
 ### The start screen (`StartScreen`)

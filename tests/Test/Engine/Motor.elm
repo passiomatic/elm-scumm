@@ -328,12 +328,12 @@ motorsSuite =
                     , \_ -> ( Motor.isWalking actor4, Motor.isTalking actor4 ) |> Expect.equal ( False, False )
                     ]
                     ()
-        , test "a line lasts as long as TWP's setDuration says: (1.5 + 0.025 per character) / 0.7, at least 0.2 s" <|
+        , test "a line lasts 2.2 s plus 40 ms per character, as measured in DeloresDev" <|
             \_ ->
                 [ "", "Hi", String.repeat 40 "x" ]
                     |> List.map Motor.lineDuration
                     |> List.map (\d -> round (d * 1000))
-                    |> Expect.equal [ 2143, 2214, 3571 ]
+                    |> Expect.equal [ 2200, 2280, 3800 ]
         ]
 
 

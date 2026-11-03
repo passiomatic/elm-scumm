@@ -381,36 +381,31 @@ setWalking data actor =
 -- TALKING
 
 
-{-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
+{-| How long a line stays up, in seconds: 2.2 s plus 40 ms per character.
 
-    (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
+DeloresDev's own values for these (`sayLineBaseTime`, `sayLineCharTime`)
+are compiled into its engine, so these are measured: recordings of its
+opening and of a talk with Natalie, at the normal text speed, put 13
+lines of 13 to 62 characters within 0.06 s of this. The one exception is
+a line her yack builds with `format`, which ends 0.2 s early there. Its
+text speed setting (`sayLineSpeed`) multiplies the time, 1.0 at normal;
+the engine has no such setting.
 
-with its constants (1.5 s, 0.025 s, speed 0.5) and its 0.2 s minimum,
-which the base time alone already exceeds. So a line takes about 2.1 s
-plus 36 ms per character.
-
-TWP also scales time by ScummVM's own `talkspeed` setting, (60 + 1) / 60
-at its default, which is left out. It counts bytes, so a non-ASCII
-character counts as more than one there; here every character counts as
-one.
+TWP's `TalkingBase::setDuration` has another formula,
+`(1.5 + 0.025 * characters) / (0.2 + 0.5)`, which puts lines up to 0.35 s
+shorter than DeloresDev's.
 
 -}
 lineDuration : String -> Float
 lineDuration text =
     let
         sayLineBaseTime =
-            1.5
+            2.2
 
         sayLineCharTime =
-            0.025
-
-        sayLineMinTime =
-            0.2
-
-        sayLineSpeed =
-            0.5
+            0.04
     in
-    max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
+    sayLineBaseTime + sayLineCharTime * toFloat (String.length text)
 
 
 {-| Starts the actor saying `text`, then each of `queued` in turn, in

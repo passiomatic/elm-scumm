@@ -409,8 +409,7 @@ setVisible value actor =
 this actor -- what a click hands to `Input.on_click` and the verb
 pop-up, and what hover text is built from. `Nothing` (every actor's
 default, see `make`) means no Zak behavior at all: no hover text, no
-pop-up, and a left click just gets "Nothing happens."
-(`Main.clickedOutsideMenu`).
+pop-up, and a click does nothing (`Main.clickedOutsideMenu`).
 -}
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =

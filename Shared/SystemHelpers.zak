@@ -381,10 +381,13 @@ end
 # that accepts `noun2`: looser than the drag's `_can_use_with`, since
 # `noun1` may be a target that has the verb without a `can_*` (Chuckie
 # with the camera, `_drop_sentence`). Real `_callVerb` also tries `noun2`;
-# here `_drop_sentence` already put the one that runs first. `self` in every verb body is the object,
-# never the acting actor -- matches this project's own already-shipped
-# convention (`verb_look_at = function(self): ...`, `self` = the clicked
-# object), itself a deliberate divergence from real Squirrel's own
+# here `_drop_sentence` already put the one that runs first. A verb
+# `noun1` doesn't have does nothing, as in real `_callVerb`, but warns:
+# every caller checks the verb first, so it's a script's mistake.
+# `self` in every verb body is the object, never the acting actor --
+# matches this project's own already-shipped convention
+# (`verb_look_at = function(self): ...`, `self` = the clicked object),
+# itself a deliberate divergence from real Squirrel's own
 # `noun1[verb](actor, noun2)` (which passes the *actor* as the explicit
 # first arg) -- already settled before this, not changed by it.
 # `Table.get_default`/calling the result directly is genuinely enough for
@@ -398,7 +401,7 @@ let _call_verb = function(actor, noun1, verb, noun2):
     _reach_for(actor, verb, noun1, noun2)
     let fn = Table.get_default(noun1, verb)
     if fn == nil:
-        Actor.say_line(actor, "Nothing happens.")
+        Debug.log_warning(String.format("_call_verb: %s has no %s", [String.from(Table.get_default(noun1, "_key", "?")), verb]))
         return nil
     end
     if noun2 == nil:

@@ -639,7 +639,7 @@ systemHelpersSource =
         _reach_for(actor, verb, noun1, noun2)
         let fn = Table.get_default(noun1, verb)
         if fn == nil:
-            Actor.say_line(actor, "Nothing happens.")
+            Debug.log_warning(String.format("_call_verb: %s has no %s", [String.from(Table.get_default(noun1, "_key", "?")), verb]))
             return nil
         end
         if noun2 == nil:

@@ -513,7 +513,7 @@ runScriptSuite =
                 in
                 lines state
                     |> Expect.equal [ ( 1000, "Hello!" ) ]
-        , test "_call_verb falls back to \"Nothing happens.\", said by the acting actor, when the target defines no matching verb function" <|
+        , test "_call_verb says nothing and warns when the target has no such verb, as DeloresDev says nothing" <|
             \_ ->
                 let
                     ( _, state ) =
@@ -522,14 +522,15 @@ runScriptSuite =
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
                             let taylor = define_actor("Taylor", {
+                                default_verb = "verb_talk_to",
                                 verb_talk_to = function(self): return nil end
                             })
                             _call_verb(hero, taylor, "verb_look_at", nil)
                             return nil
                             """
                 in
-                lines state
-                    |> Expect.equal [ ( 1000, "Nothing happens." ) ]
+                ( lines state, logged LogWarning state )
+                    |> Expect.equal ( [], [ "_call_verb: Taylor has no verb_look_at" ] )
         , test "a verb body raising an error is logged as an error when dispatched through callGlobal, and world is left as it was right before the call" <|
             \_ ->
                 let

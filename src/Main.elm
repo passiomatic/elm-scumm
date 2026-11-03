@@ -1777,15 +1777,10 @@ clickedOutsideMenu rightClick event model =
                             -- An actor with no Zak table. Every scene
                             -- object gets one (`define_scene`), so
                             -- only a scene no script defined leaves
-                            -- one here: no verbs, so no pop-up, and a
-                            -- left click gets the old fixed reply.
-                            ( if rightClick then
-                                model
-
-                              else
-                                nothingHappens model
-                            , Cmd.none
-                            )
+                            -- one here: no verbs, so a click does
+                            -- nothing, as on an object with no
+                            -- default verb in DeloresDev.
+                            ( model, Cmd.none )
 
                 Nothing ->
                     -- Clicked on the floor: a walk, which cancels
@@ -1810,19 +1805,6 @@ walkHero point model =
 
             else
                 updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.walkRegionsFor (game model) hero) point Nothing)) model
-
-        Nothing ->
-            model
-
-
-{-| The reply to a left click on a JSON-only object (no `define_object`,
-so no Zak table to hand `Input.on_click`).
--}
-nothingHappens : PlayingModel -> PlayingModel
-nothingHappens model =
-    case (game model).currentActorId of
-        Just actorId ->
-            updateGame (Game.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) (game model).textSpeed "Nothing happens." [] actor)) model
 
         Nothing ->
             model

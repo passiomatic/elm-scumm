@@ -246,7 +246,7 @@ One phase at a time, with a review after each.
 - **Owners, from the host:** `Zak.startThread owner fn args`, `Zak.stopThreads owner` (stops that owner's threads, by the same rule), `Zak.hasThreads owner`, and `Zak.setThreadOwner owner` for code running outside any thread.
 - **The scheduler** (`Zak.tick`) resumes waiting threads in id order, at most once per tick.
 
-**Only a thread can wait,** but every entry point is one now. The engine runs each as a thread with an owner (`Engine.Callback.run`, or `Zak.startThread` where it waits on the thread). Each owner is named in the `Engine` module that starts and stops its threads:
+**Only a thread can wait,** but every entry point is one now. The engine runs each as a thread with an owner (`Engine.Callback.run`, or `Zak.startThread` where it waits on the thread). Each owner is named in the engine module that starts and stops its threads:
 
 | Entry point | Owner |
 |---|---|

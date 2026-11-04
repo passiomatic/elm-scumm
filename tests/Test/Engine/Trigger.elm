@@ -20,8 +20,7 @@ Each zone is 20 x 20 px around its object's position.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives

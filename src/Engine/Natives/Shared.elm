@@ -15,10 +15,9 @@ for them (`gameActor`, `gameScene`) (`design/TWP-like Model.md`).
 -}
 
 import AltMath.Vector2 exposing (Vec2, vec2)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Game as Game exposing (Game)
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import List.Zipper as Zipper
 import Zak exposing (Problem(..), Value(..), World)
 
@@ -28,7 +27,7 @@ the error every native gives for anything else (TWP's `sqactor`).
 -}
 actorArg : World game -> Value -> Result Problem ActorId
 actorArg world value =
-    Engine.actorId world value
+    Actor.idOf world value
         |> Result.fromMaybe (TypeError { expected = "an actor table (with an id field)", got = value })
 
 
@@ -37,7 +36,7 @@ the error every native gives for anything else (TWP's `sqroom`).
 -}
 sceneArg : World game -> Value -> Result Problem SceneId
 sceneArg world value =
-    Engine.sceneId world value
+    Scene.idOf world value
         |> Result.fromMaybe (TypeError { expected = "a scene table (with an id field)", got = value })
 
 

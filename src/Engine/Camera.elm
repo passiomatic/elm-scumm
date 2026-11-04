@@ -24,8 +24,7 @@ object it is tracking."
 
 import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Settings
 
 

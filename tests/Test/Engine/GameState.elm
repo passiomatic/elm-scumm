@@ -6,8 +6,7 @@ who is saying what, which way an actor faces, what it plays.
 
 import AltMath.Vector2 exposing (Vec2)
 import Dict
-import Engine exposing (ActorId)
-import Engine.Actor exposing (Actor)
+import Engine.Actor exposing (Actor, ActorId)
 import Engine.Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor

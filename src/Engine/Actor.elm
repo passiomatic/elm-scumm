@@ -1,5 +1,6 @@
 module Engine.Actor exposing
     ( Actor
+    , ActorId
     , CostumeAssets
     , Place
     , UsePlace(..)
@@ -11,10 +12,15 @@ module Engine.Actor exposing
     , approach
     , costumeName
     , findAt
+    , firstCharacterId
+    , firstObjectId
     , get
+    , idOf
     , ignoreWalkboxes
     , isAnimating
+    , isCharacter
     , isCloseTo
+    , isObject
     , make
     , objectActors
     , objectAnimations
@@ -57,7 +63,8 @@ everything about it: its parts (its `Engine.Motor.Motors`, the
 is and how it's drawn (`toEntity`), and the actors in a scene
 (`actorsInScene`). Its `Actor.*` natives are `Engine.Natives.Actor`'s.
 
-The ids it's keyed by are `Engine`'s.
+Every actor has an engine id (`ActorId`), stamped on its Zak table as
+`_id` (`idOf`).
 
 -}
 
@@ -66,14 +73,13 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
 import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
 import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
-import Engine.Scene as Scene exposing (ObjectEntry, Scene)
+import Engine.Scene as Scene exposing (ObjectEntry, Scene, SceneId)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import List.Extra
@@ -85,6 +91,61 @@ import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
+
+
+
+-- IDS
+
+
+{-| An actor's engine id: a number, allocated by the engine, never a name
+(the name is `Actor.name`, `_key` on the Zak side). Partitioned by kind,
+as in TWP (`engines/twp/resmanager.h`): characters from
+`firstCharacterId`, scene objects from `firstObjectId`, so `isCharacter`/
+`isObject` are plain range checks. Scene objects' names repeat across scenes
+(`star1`, `streetLight1`, ...); their ids never do.
+-}
+type alias ActorId =
+    Int
+
+
+{-| Characters (`define_actor`, allocated by `Actor.define`): 1000–2999.
+-}
+firstCharacterId : ActorId
+firstCharacterId =
+    1000
+
+
+{-| Scene objects (every entry in a scene's JSON, allocated when the scenes
+load): 3000 and up.
+-}
+firstObjectId : ActorId
+firstObjectId =
+    3000
+
+
+isCharacter : ActorId -> Bool
+isCharacter id =
+    id >= firstCharacterId && id < firstObjectId
+
+
+isObject : ActorId -> Bool
+isObject id =
+    id >= firstObjectId
+
+
+{-| The engine id stamped onto an actor's or an object's Zak table as
+`_id` (by `Actor.define` and `Scene.define`). Leading underscore so it
+doesn't collide with a game-authored `id` field. `Nothing` if `value`
+isn't a table, or has no numeric `_id`.
+-}
+idOf : World game -> Value -> Maybe ActorId
+idOf world value =
+    case Zak.getField "_id" value world of
+        Just (Number id) ->
+            Just (round id)
+
+        _ ->
+            Nothing
 
 
 
@@ -443,7 +504,7 @@ runEnter : SceneId -> Actor -> World game -> World game
 runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
-            if Engine.isCharacter actor.id then
+            if isCharacter actor.id then
                 Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Game "on_actor_entered") [ selfValue ] world
 
             else
@@ -593,7 +654,7 @@ design with a real `Actor` directly, rather than a separate bridge type.
 
 Allocates the objects' ids: `nextId` onward, in file order, returning the
 next free id so the caller can number every scene's objects in one run
-(from `Engine.firstObjectId`, as TWP's `newObjId`). Names repeat across
+(from `firstObjectId`, as TWP's `newObjId`). Names repeat across
 scenes (`star1`, `streetLight1`, ...); ids don't.
 
 -}
@@ -786,7 +847,7 @@ make id name =
     , ignoresWalkboxes = False
     , facingLock = Nothing
     , animationRemap = Dict.empty
-    , useLighting = Engine.isCharacter id
+    , useLighting = isCharacter id
     , offset = Vector2.zero
     , fastWalk = False
     }
@@ -1086,7 +1147,7 @@ always draw at 1, whatever their animations look like.
 -}
 renderScale : Float -> Actor -> Float
 renderScale scale actor =
-    if Engine.isCharacter actor.id then
+    if isCharacter actor.id then
         scale
 
     else
@@ -1271,7 +1332,7 @@ approach walkerFeet targetSize target =
         feet =
             absAnchor targetSize target
     in
-    if Engine.isCharacter target.id then
+    if isCharacter target.id then
         let
             dx =
                 feet.x - walkerFeet.x

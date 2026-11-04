@@ -3,7 +3,6 @@ module Test.Engine.Actor exposing (suite)
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Dict
-import Engine
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
@@ -143,7 +142,25 @@ playing world =
 suite : Test
 suite =
     describe "The Actor.* natives (Engine.Natives.Actor): the walks and place_at still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
-        [ describe "Actor.say_line(actor, text)" <|
+        [ describe "idOf (the `_id` define_actor stamps on an actor's Zak table)" <|
+            let
+                idAfter source =
+                    runWithState source |> Result.map (\( value, world ) -> Actor.idOf world value)
+            in
+            [ test "reads back the id define_actor stamped on" <|
+                \_ ->
+                    idAfter "return define_actor(\"Taylor\", { health = 100 })"
+                        |> Expect.equal (Ok (Just 1000))
+            , test "Nothing for a table with no id field at all: not every table is an actor definition" <|
+                \_ ->
+                    idAfter "return { health = 100 }"
+                        |> Expect.equal (Ok Nothing)
+            , test "Nothing for a value that isn't a table at all" <|
+                \_ ->
+                    idAfter "return 1"
+                        |> Expect.equal (Ok Nothing)
+            ]
+        , describe "Actor.say_line(actor, text)" <|
             [ test "makes the actor say the line, at once" <|
                 \_ ->
                     taylorAfter "Actor.say_line(taylor, \"Hi there!\")"
@@ -1895,12 +1912,12 @@ suite =
 
 {-| A promoted scene object as `Engine.Actor.objectActor` builds it:
 `index` is its place in the scene JSON's `objects` (its id is
-`Engine.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
+`Actor.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
 the `findAt` tests are copied from `Delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =
-    Actor.make (Engine.firstObjectId + index) name
+    Actor.make (Actor.firstObjectId + index) name
         |> Actor.setPosition (vec2 x y)
         |> Actor.setHotspot hotspot
         |> (\actor -> { actor | zOrder = Actor.objectZOrder zsort })
@@ -1927,7 +1944,7 @@ costumed actor every frame (`Actor.actorZOrder`).
 -}
 dinerCharacter : Float -> Actor
 dinerCharacter feetY =
-    Actor.make Engine.firstCharacterId "dave"
+    Actor.make Actor.firstCharacterId "dave"
         |> Actor.setPosition (vec2 299 75.5)
         |> Actor.setHotspot { x = -10, y = -10, width = 20, height = 20 }
         |> (\actor -> { actor | zOrder = Actor.actorZOrder 180 feetY })

@@ -4,6 +4,7 @@ module Engine.Scene exposing
     , ObjectEntry
     , ObjectKind(..)
     , Scene
+    , SceneId
     , addText
     , clearTexts
     , codec
@@ -11,6 +12,8 @@ module Engine.Scene exposing
     , enableWalkbox
     , entitiesWithZOrder
     , find
+    , firstId
+    , idOf
     , isVoid
     , layerMeshes
     , layerWarning
@@ -151,7 +154,6 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
-import Engine exposing (SceneId)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction)
@@ -171,6 +173,41 @@ import Set exposing (Set)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Value(..), World)
+
+
+
+-- IDS
+
+
+{-| A scene's engine id: a number, allocated when the scenes load (from
+`firstId`, in name order). Its own namespace, apart from
+`Engine.Actor.ActorId`. The scene's name (`Scene.name`) is its asset key
+and its global name in Zak.
+-}
+type alias SceneId =
+    Int
+
+
+{-| The loaded scenes are numbered from 1. 0 is `void`'s, the scene the
+game is in before a script enters a real one.
+-}
+firstId : SceneId
+firstId =
+    1
+
+
+{-| A scene table's engine id, stamped as `_id` by `define_scene`: the
+same field as an actor's (`Engine.Actor.idOf`), in the scenes' own
+namespace. `Nothing` if `value` isn't a table, or has no numeric `_id`.
+-}
+idOf : World game -> Value -> Maybe SceneId
+idOf world value =
+    case Zak.getField "_id" value world of
+        Just (Number id) ->
+            Just (round id)
+
+        _ ->
+            Nothing
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -533,7 +570,7 @@ until a script enters a real one (`Scene.enter_from`, from `Boot.zak`'s
 
 It's empty: no layers, objects, walkboxes, lights or Zak table. So
 drawing, clicking or ticking it does nothing, and leaving it runs no
-`exit` (`runExit` finds no table). Its id, 0, is below `Engine.firstSceneId`,
+`exit` (`runExit` finds no table). Its id, 0, is below `firstId`,
 so no loaded scene and no actor is ever in it.
 
 -}

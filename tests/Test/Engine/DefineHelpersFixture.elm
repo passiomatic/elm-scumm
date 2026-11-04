@@ -23,12 +23,11 @@ these needs `Engine.Natives.Sound.natives` in its world.
 
 import AltMath.Vector2 exposing (vec2)
 import Dict
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor
+import Engine.Actor as Actor exposing (ActorId)
 import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Game as Game exposing (Game)
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.Sound as Sound
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (World)

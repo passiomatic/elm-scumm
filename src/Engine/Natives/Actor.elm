@@ -13,14 +13,14 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict
 import Ease exposing (Easing)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
 import Engine.Rect as Rect
+import Engine.Scene exposing (SceneId)
 import List.Zipper as Zipper
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
@@ -98,7 +98,7 @@ define args world =
             Ok
                 ( table
                 , world
-                    |> Zak.setField "_id" (Engine.idValue id) table
+                    |> Zak.setField "_id" (Number (toFloat id)) table
                     |> Zak.setField "_key" (String name) table
                     |> Zak.setGlobal name table
                     |> Zak.updateGame (\game -> { game | actors = Dict.insert id (Actor.make id name |> Actor.setZakBehavior table) game.actors })
@@ -114,17 +114,17 @@ define args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| Characters are numbered from `Engine.firstCharacterId`, in the order
+{-| Characters are numbered from `Actor.firstCharacterId`, in the order
 they're defined, as TWP's `newActorId` numbers them: the one after the
 last character in the game.
 -}
 nextCharacterId : Game -> ActorId
 nextCharacterId game =
     Dict.keys game.actors
-        |> List.filter Engine.isCharacter
+        |> List.filter Actor.isCharacter
         |> List.maximum
         |> Maybe.map ((+) 1)
-        |> Maybe.withDefault Engine.firstCharacterId
+        |> Maybe.withDefault Actor.firstCharacterId
 
 
 
@@ -749,7 +749,7 @@ walkTo args world =
             actOn world
                 actorValue
                 (\walker ->
-                    case Engine.actorId world targetValue of
+                    case Actor.idOf world targetValue of
                         Just _ ->
                             Shared.gameActor world targetValue
                                 |> Result.map
@@ -786,7 +786,7 @@ walkTo args world =
 -}
 positionArg : World Game -> Value -> Result Problem Vec2
 positionArg world value =
-    case ( Engine.actorId world value, Shared.pointArg world value ) of
+    case ( Actor.idOf world value, Shared.pointArg world value ) of
         ( Nothing, Just point ) ->
             Ok point
 
@@ -919,7 +919,7 @@ faces, if `value` says.
 -}
 placeTarget : World Game -> SceneId -> Value -> Result Problem ( Vec2, Maybe Direction )
 placeTarget world sceneId value =
-    case Engine.actorId world value of
+    case Actor.idOf world value of
         Just _ ->
             if (Shared.numberField world value "_scene_id" |> Maybe.map round |> Maybe.withDefault sceneId) /= sceneId then
                 Err (TypeError { expected = "an object or spot of that same scene", got = value })

@@ -1,7 +1,6 @@
 module Test.Engine.Natives.Game exposing (suite)
 
 import Dict
-import Engine
 import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives

@@ -14,15 +14,14 @@ assets.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
 import Engine.Direction as Direction
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)

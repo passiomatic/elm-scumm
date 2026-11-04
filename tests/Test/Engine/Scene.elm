@@ -5,7 +5,6 @@ import Codec
 import Color
 import Color.Extra
 import Dict
-import Engine
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Camera as Camera
@@ -376,8 +375,8 @@ suite =
         [ describe "engine ids (numbers; characters from 1000, scene objects from 3000, scenes in their own namespace)" <|
             [ test "the id ranges tell a character from a scene object" <|
                 \_ ->
-                    ( ( Engine.isCharacter 1000, Engine.isCharacter 2999, Engine.isCharacter 3000 )
-                    , ( Engine.isObject 3000, Engine.isObject 1000 )
+                    ( ( EngineActor.isCharacter 1000, EngineActor.isCharacter 2999, EngineActor.isCharacter 3000 )
+                    , ( EngineActor.isObject 3000, EngineActor.isObject 1000 )
                     )
                         |> Expect.equal ( ( True, True, False ), ( True, False ) )
             , test "a scene's objects are numbered from the given id, in file order, in that scene, keeping their names" <|
@@ -867,7 +866,7 @@ suite =
                         |> Expect.equal ( ( [], [], [] ), ( [], Nothing ) )
             , test "has an id below every numbered scene's" <|
                 \_ ->
-                    Scene.void.id |> Expect.lessThan Engine.firstSceneId
+                    Scene.void.id |> Expect.lessThan Scene.firstId
             , test "leaving it runs no exit" <|
                 \_ ->
                     Scene.runExit Scene.void (Zak.init () [])
@@ -880,7 +879,7 @@ suite =
                         diner =
                             Scene.make "Diner"
                     in
-                    [ Scene.isVoid Scene.void, Scene.isVoid { diner | id = Engine.firstSceneId } ]
+                    [ Scene.isVoid Scene.void, Scene.isVoid { diner | id = Scene.firstId } ]
                         |> Expect.equal [ True, False ]
             ]
         , describe "make / parseScaling" <|

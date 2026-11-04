@@ -6,8 +6,7 @@ import Audio exposing (Audio)
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
@@ -1246,12 +1245,12 @@ is ever placed against a costume size of `vec2 0 0` and corrected later.
 startPlaying : Posix -> LoadingModel -> { sourceTexts : Dict String String, yackTexts : Dict String String } -> Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
 startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetData textures costumes =
     let
-        -- Scenes get their engine ids here: from `Engine.firstSceneId`, in
+        -- Scenes get their engine ids here: from `Scene.firstId`, in
         -- name order (their own namespace, apart from actors).
         scenes =
             loadedScenes
                 |> Dict.toList
-                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Engine.firstSceneId + index } ))
+                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Scene.firstId + index } ))
                 |> Dict.fromList
 
         -- Every loaded scene's own geometry becomes real,
@@ -1259,7 +1258,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
         -- updates the *arriving* actor's record, it never
         -- creates a destination scene's object-actors, so this is
         -- the one place that has to happen for any of them. Each
-        -- object gets its own id, from `Engine.firstObjectId` on,
+        -- object gets its own id, from `Actor.firstObjectId` on,
         -- so names repeated across scenes (`star1`, `streetLight1`)
         -- stay distinct actors.
         allObjectActors =
@@ -1273,7 +1272,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                         in
                         ( Dict.union acc objects, next )
                     )
-                    ( Dict.empty, Engine.firstObjectId )
+                    ( Dict.empty, Actor.firstObjectId )
                 |> Tuple.first
 
         modelWithActors =
@@ -2018,7 +2017,7 @@ onMousePressed =
 
 
 {-| Resolves an actor's own costume assets for this frame, from whichever
-source its kind uses (`Engine.isObject`, the id range):
+source its kind uses (`Actor.isObject`, the id range):
 
   - a scene object's animations come from its scene's JSON
     (`ObjectEntry.animations`, found by name in the current scene's
@@ -2035,7 +2034,7 @@ Implementation.md`'s "Costume" section.
 -}
 resolveCostumeAssets : PlayingModel -> SceneAssets -> Actor -> Maybe Actor.CostumeAssets
 resolveCostumeAssets model sceneAssets actor =
-    if Engine.isObject actor.id then
+    if Actor.isObject actor.id then
         sceneAssets.scene.objects
             |> List.filter (\object -> object.name == actor.name)
             |> List.head

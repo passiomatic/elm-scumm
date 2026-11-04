@@ -12,12 +12,11 @@ import AltMath.Vector2 exposing (Vec2)
 import Color exposing (Color)
 import Color.Extra
 import Dict
-import Engine exposing (SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.SceneText as SceneText exposing (SceneText)
 import Engine.Trigger as Trigger
@@ -142,7 +141,7 @@ defineScene scene table world =
     let
         objects =
             Actor.actorsInScene (Just scene.id) (Zak.game world).actors
-                |> List.filter (.id >> Engine.isObject)
+                |> List.filter (.id >> Actor.isObject)
 
         fields =
             Zak.fields table world |> Maybe.withDefault Dict.empty
@@ -153,8 +152,8 @@ defineScene scene table world =
                     case List.filter (\object -> object.name == key) objects |> List.head of
                         Just object ->
                             w
-                                |> Zak.setField "_id" (Engine.idValue object.id) value
-                                |> Zak.setField "_scene_id" (Engine.idValue scene.id) value
+                                |> Zak.setField "_id" (Number (toFloat object.id)) value
+                                |> Zak.setField "_scene_id" (Number (toFloat scene.id)) value
 
                         Nothing ->
                             Zak.log LogWarning (scene.name ++ "." ++ key ++ " has no object in the scene data") w
@@ -171,8 +170,8 @@ defineScene scene table world =
                     ( placeholder, w1 ) =
                         Zak.newTable
                             [ ( "_key", String object.name )
-                            , ( "_id", Engine.idValue object.id )
-                            , ( "_scene_id", Engine.idValue scene.id )
+                            , ( "_id", Number (toFloat object.id) )
+                            , ( "_scene_id", Number (toFloat scene.id) )
                             ]
                             w
                 in
@@ -181,7 +180,7 @@ defineScene scene table world =
                     |> Zak.updateGame (Game.updateActor object.id (Actor.setInteractive False))
     in
     world
-        |> Zak.setField "_id" (Engine.idValue scene.id) table
+        |> Zak.setField "_id" (Number (toFloat scene.id)) table
         |> Zak.setField "_key" (String scene.name) table
         |> (\w -> Dict.foldl stamp w fields)
         |> (\w -> List.foldl addUndefined w objects)
@@ -198,7 +197,7 @@ attach sceneId table world =
             Zak.fields table world
                 |> Maybe.withDefault Dict.empty
                 |> Dict.values
-                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
+                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Number (toFloat sceneId)))
 
         attachObject value w =
             case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.findActor id (Zak.game w)) of
@@ -326,7 +325,7 @@ enterFrom args world =
 -}
 doorArg : World Game -> Value -> Result Problem Actor
 doorArg world value =
-    case Engine.actorId world value of
+    case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
 
@@ -518,7 +517,7 @@ as `Actor.position` gives it), or a point.
 -}
 textAt : World Game -> Value -> Result Problem Vec2
 textAt world value =
-    case Engine.actorId world value of
+    case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
                 |> Result.map (\actor -> Actor.absAnchor (Game.actorSize world actor) actor)

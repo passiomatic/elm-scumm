@@ -32,11 +32,10 @@ failed.
 
 import Array
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Callback as Callback
 import Engine.Motor as Motor
-import Engine.Scene as Scene
+import Engine.Scene as Scene exposing (SceneId)
 import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
 import List.Extra
 import Set exposing (Set)
@@ -593,7 +592,7 @@ runCommand host conversation statement command world =
         Script.WaitFor actor ->
             case Zak.call actor [] world of
                 Ok ( value, called ) ->
-                    case Engine.actorId called value of
+                    case Actor.idOf called value of
                         Just id ->
                             Continue { conversation | next = next, waiting = ActorIdle id } called
 
@@ -725,7 +724,7 @@ speak host statement line world =
         |> Result.mapError zakMessage
         |> Result.andThen
             (\( speaker, called ) ->
-                Engine.actorId called speaker
+                Actor.idOf called speaker
                     |> Result.fromMaybe (atLine statement "The speaker isn't an actor.")
                     |> Result.andThen
                         (\id ->

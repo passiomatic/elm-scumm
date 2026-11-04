@@ -208,7 +208,7 @@ Every actor, a character or a room object, lives in one flat `Dict ActorId Actor
 
 **TWP's model, now ours** (`engines/twp/resmanager.h:37-52`, `room.cpp:314-318`, `squtil.cpp:278-284`):
 - **Ids are numbers, allocated by the engine and partitioned by kind.** TWP: actors 1000–2000, rooms 2000–3000, objects 3000–100000. The kind is a range test (`isActor`/`isObject`), the name is `_key`, and a script table resolves as `_allObjects[table._id]`.
-- **Ours** (`src/Engine.elm`):
+- **Ours** (`Engine.Actor`, and `Engine.Scene` for scenes):
   - `ActorId = Int`. Characters are 1000–2999, allocated by `Actor.define`, the next after the last character in the game. Room objects are 3000+, allocated when the rooms load (`Engine.Actor.objectActors`, scene-name order then file order).
   - `isCharacter`/`isObject` are the range tests. `Main.resolveCostumeAssets` uses `isObject` to pick room-JSON animations over a costume.
 - **Rooms are a separate namespace:** `SceneId = Int`, 1, 2, … in name order, assigned in `Main.startPlaying`. `Scene.name` stays the asset key (`model.scenes`, sheets, meshes, manifest) and the room's global name in Zak.

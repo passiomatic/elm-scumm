@@ -171,7 +171,7 @@ That suggests two separate designs instead of one handler table:
 - Every function the engine calls is a callback, DeloresDev's word (its help docs file `_startYack` and the like under `gamesystem_callbacks`). `Engine.Callback.Callback` says where the engine finds one: `Game`, `Input` or `Inventory` for a handler, by its field (`Callback.Input "on_click"`), or `Hook table field` for a scene's or a trigger's own (`Callback.Hook scene "enter"`).
 - `Callback.run owner callback args` is an event: a thread `owner` owns. `Callback.query read callback args` is a query: its answer, read into Elm data by `read` in the world the call left (a table the call made only exists there), and the world back as it was, with only what the call logged. `Callback.find` gives the function itself, for `Yack.start`, which waits on the thread.
 - A callback the game didn't set does nothing, an event's error is logged, and so is a query's, which then has no answer.
-- `Engine` keeps only the ids. The test-only global helpers moved into the tests (`Test.Engine.Calls`).
+- `Engine` keeps only the ids; they later moved to `Engine.Actor` and `Engine.Scene`, and `Engine` went (2026-11-04). The test-only global helpers moved into the tests (`Test.Engine.Calls`).
 - The vocabulary: a **handler** is a function the game sets in one of the engine's tables, a **hook** one in a scene's or a trigger's own table, and a **callback** either. There are no methods: a function in a Zak table gets `self` as an argument like any other.
 
 ## Open

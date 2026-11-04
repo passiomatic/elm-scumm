@@ -21,15 +21,14 @@ import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor, Place, UsePlace(..))
+import Engine.Actor as Actor exposing (Actor, ActorId, Place, UsePlace(..))
 import Engine.Animation exposing (Playback(..))
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Json.Decode as Decode
 import List.Zipper as Zipper
 import Set exposing (Set)
@@ -139,12 +138,12 @@ capture time game =
         , actor = game.currentActorId |> Maybe.andThen (\id -> Dict.get id game.actors) |> Maybe.map .name
         , characters =
             actors
-                |> List.filter (.id >> Engine.isCharacter)
+                |> List.filter (.id >> Actor.isCharacter)
                 |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState actor } ))
                 |> Dict.fromList
         , objects =
             actors
-                |> List.filter (.id >> Engine.isObject)
+                |> List.filter (.id >> Actor.isObject)
                 |> List.foldl addObject Dict.empty
         , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
         }
@@ -208,7 +207,7 @@ apply (SaveGame data) game =
 
         characterIds =
             Dict.values game.actors
-                |> List.filter (.id >> Engine.isCharacter)
+                |> List.filter (.id >> Actor.isCharacter)
                 |> List.map (\actor -> ( actor.name, actor.id ))
                 |> Dict.fromList
 
@@ -339,7 +338,7 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
             let
                 objectIds =
                     Dict.values game.actors
-                        |> List.filter (\actor -> Engine.isObject actor.id && actor.sceneId == Just sceneId)
+                        |> List.filter (\actor -> Actor.isObject actor.id && actor.sceneId == Just sceneId)
                         |> List.map (\actor -> ( actor.name, actor.id ))
                         |> Dict.fromList
 

@@ -17,11 +17,10 @@ enter or leave closure.
 
 import AltMath.Vector2 exposing (Vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Callback as Callback
 import Engine.Rect as Rect
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Set
 import Zak exposing (World)
 

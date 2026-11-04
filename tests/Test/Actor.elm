@@ -5,8 +5,7 @@ import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
 import Ease
-import Engine exposing (ActorId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation
 import Engine.Boot as Boot
 import Engine.Callback as Callback exposing (Callback)

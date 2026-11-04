@@ -155,11 +155,7 @@ actorHelpersSource =
     end
 
     let define_actor = function(name, table):
-        let actor = Table.clone(_base_actor)
-        Table.each(table, function(key, value):
-            Table.set(actor, key, value)
-            return nil
-        end)
+        let actor = Table.merge(Table.clone(_base_actor), table)
         check_verbs(actor, name)
         Actor.define(name, actor)
         actor.hide_default_layers(actor)
@@ -362,6 +358,15 @@ soundHelpersSource =
 helpersSource : String
 helpersSource =
     """
+    Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove this one")
+    Table.merge = function(table, other):
+        Table.each(other, function(key, value):
+            Table.set(table, key, value)
+            return nil
+        end)
+        return table
+    end
+
     let error = function(message):
         Debug.assert(false, message)
     end
@@ -459,7 +464,7 @@ systemHelpersSource =
 
     let define_object = function(name, table):
         if "is_door" in table:
-            let door = _with_base(base_door, table)
+            let door = Table.merge(Table.clone(base_door), table)
             if "no_animation" in table:
                 if not ("default_verb" in table):
                     door.default_verb = "verb_use"
@@ -472,21 +477,12 @@ systemHelpersSource =
             return door
         end
         if "is_drawer" in table:
-            let drawer = _with_base(base_drawer, table)
+            let drawer = Table.merge(Table.clone(base_drawer), table)
             drawer._key = name
             return drawer
         end
         table._key = name
         return table
-    end
-
-    let _with_base = function(base, table):
-        let object = Table.clone(base)
-        Table.each(table, function(key, value):
-            Table.set(object, key, value)
-            return nil
-        end)
-        return object
     end
 
     const MIN_USE_DIST = 5

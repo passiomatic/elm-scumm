@@ -53,11 +53,7 @@ let is_actor = function(value):
 end
 
 let define_actor = function(name, table):
-    let actor = Table.clone(_base_actor)
-    Table.each(table, function(key, value):
-        Table.set(actor, key, value)
-        return nil
-    end)
+    let actor = Table.merge(Table.clone(_base_actor), table)
     check_verbs(actor, name)
     Actor.define(name, actor)
     actor.hide_default_layers(actor)

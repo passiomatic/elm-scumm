@@ -43,10 +43,12 @@ let define_scene = function(name, table):
 end
 
 # The object's `_id` is stamped by the scene it's defined in
-# (`define_scene`); here it only gets its name.
+# (`define_scene`); here it only gets its name. A door or a drawer is a
+# clone of its base with every field of `table` set over it: what the
+# definition sets itself wins, like the real `!in object` checks.
 let define_object = function(name, table):
     if "is_door" in table:
-        let door = _with_base(base_door, table)
+        let door = Table.merge(Table.clone(base_door), table)
         # Real `_initObject`: a door with no open/closed art stays in its
         # `default` state and is used, never opened.
         if "no_animation" in table:
@@ -61,23 +63,12 @@ let define_object = function(name, table):
         return door
     end
     if "is_drawer" in table:
-        let drawer = _with_base(base_drawer, table)
+        let drawer = Table.merge(Table.clone(base_drawer), table)
         drawer._key = name
         return drawer
     end
     table._key = name
     return table
-end
-
-# A clone of `base` with every field of `table` set over it: what the
-# definition sets itself wins, like the real `!in object` checks.
-let _with_base = function(base, table):
-    let object = Table.clone(base)
-    Table.each(table, function(key, value):
-        Table.set(object, key, value)
-        return nil
-    end)
-    return object
 end
 
 # ----------------------------------------------------------------------------

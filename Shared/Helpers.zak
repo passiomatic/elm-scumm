@@ -2,6 +2,19 @@
 # Game helpers
 # ----------------------------------------------------------------------------
 
+# `Table.merge`, tried here before it goes in the stdlib (elm-zak's
+# `design/StdLib Improv.md`): sets every field of `other` on `table`,
+# overwriting the ones it has, and returns `table`. A shallow copy, like
+# `Table.clone`. The assert fires once the stdlib has its own.
+Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove this one")
+Table.merge = function(table, other):
+    Table.each(other, function(key, value):
+        Table.set(table, key, value)
+        return nil
+    end)
+    return table
+end
+
 let error = function(message):
     Debug.assert(false, message)
 end

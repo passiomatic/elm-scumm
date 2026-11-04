@@ -4,7 +4,7 @@ import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Dict
 import Engine.Actor as Actor exposing (UsePlace(..))
-import Engine.Animation exposing (Playback(..))
+import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
@@ -19,9 +19,21 @@ import Test exposing (Test, describe, test)
 import Time
 
 
+{-| Delores's costume, and the one she changes into while playing.
+-}
+deloresCostume : Costume
+deloresCostume =
+    { sheet = "Delores", animations = [] }
+
+
+wetCostume : Costume
+wetCostume =
+    { sheet = "DeloresWet", animations = [] }
+
+
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light
 that's off, a named walkbox) and the Street (its own `star1`), Delores
-and Dave in the Diner, Delores selected.
+in her costume and Dave in the Diner, Delores selected.
 -}
 booted : Game
 booted =
@@ -53,12 +65,15 @@ booted =
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
 
         game =
-            Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+            Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ])
+                (Camera.init { pixelScale = 4, size = vec2 320 180 })
+                (Dict.fromList [ ( "DeloresAnimation", deloresCostume ), ( "DeloresWetAnimation", wetCostume ) ])
+                Dict.empty
     in
     { game
         | actors =
             Dict.fromList
-                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setScene 1 )
+                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
                 , ( 1001, Actor.make 1001 "Dave" |> Actor.setScene 1 )
                 , ( 3000, Actor.make 3000 "door" |> Actor.setScene 1 )
                 , ( 3001, Actor.make 3001 "star1" |> Actor.setScene 1 )
@@ -100,7 +115,7 @@ played =
                             >> Actor.setDirection Left
                             >> Actor.setFacingLock (Just Back)
                             >> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ) ])
-                            >> Actor.setCostume "DeloresWet"
+                            >> Actor.setCostume wetCostume
                             >> Actor.setLayerVisible "blink" False
                             >> Motor.setOffset (vec2 3 -2)
                             >> Actor.ignoreWalkboxes
@@ -214,6 +229,23 @@ suite =
                             , Just (vec2 140 52)
                             )
                         )
+        , test "a costume the game no longer has is warned about, and the character keeps the booted one" <|
+            \_ ->
+                SaveGame.decode
+                    """{
+                        "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
+                        "characters": {
+                            "Delores": { "scene": "Diner", "actor": {
+                                "position": {"x": 5, "y": 6}, "direction": "Front", "visible": true, "interactive": true,
+                                "hotspot": {"x": 0, "y": 0, "width": 0, "height": 0}, "hiddenLayers": [], "costume": "DeloresMuddyAnimation",
+                                "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
+                            } }
+                        },
+                        "objects": {}, "scenes": {}
+                    }"""
+                    |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.map .costume, warnings ))
+                    |> Expect.equal (Ok ( Just deloresCostume, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
         , test "a save in another format is refused" <|
             \_ ->
                 SaveGame.decode """{"format": 2}"""
@@ -241,10 +273,10 @@ suite =
                     |> Result.map (\saveGame -> SaveGame.apply saveGame played)
                     |> Result.map
                         (\( game, warnings ) ->
-                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.currentCostume ))
+                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.costume ))
                             , ( Dict.get 3000 game.actors |> Maybe.andThen .state, game.currentActorId )
                             , warnings
                             )
                         )
-                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Nothing ), ( Just "open", Nothing ), [] ))
+                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, wetCostume ), ( Just "open", Nothing ), [] ))
         ]

@@ -9,9 +9,9 @@ Characters and objects work alike, but they don't come from the same place, and 
 *To write.*
 
 - The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`.
-- What tells them apart: where their art comes from (a costume, or the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
+- What tells them apart: where their costume comes from (a costume file, or their own animations in the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
 - Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
-- What the engine reads from an actor's table: `talk_color`, `walk_speed`, `default_costume`, the verbs.
+- What the engine reads from an actor's table: `talk_color`, `walk_speed`, the verbs.
 - The kinds of scene object: clickable objects, props, trigger zones and spots (see [Scene](Scene.md#triggers) for triggers).
 
 ## Costumes
@@ -19,7 +19,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 *To write.*
 
 - A costume file, `Costumes/<Name>.json`: its sprite sheet, and its animations, each made of layers (body, heads, eyes, hats) with their frames, offsets and triggers.
-- `default_costume`, and changing it with `Actor.set_costume`.
+- The costume `Actor.define` dresses a character in, and changing it with `Actor.set_costume`.
 - Layers: every layer is drawn unless hidden; hiding a costume's extras (a hat, the spare heads) is the game's job, as Delores's `define_actor` does.
 - Where a character stands in its frame: its feet at 95% of the frame's height, which is what its position names; its hotspot is relative to the frame's center.
 
@@ -102,16 +102,17 @@ A few conventions hold for the whole page:
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
 
-### Actor.define(name, table)
+### Actor.define(name, table, costume)
 
-Adds a new character to the game, with `table` as its own, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+Adds a new character to the game, with `table` as its own, dressed in `costume`, a costume by name, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+
+`costume` can be left out, or `nil`: the character then shows nothing until `Actor.set_costume` dresses it. A costume the game doesn't have is a runtime error.
 
 ```
 Actor.define("Cook", {
     talk_color = "#c69c6dff",
-    walk_speed = 60,
-    default_costume = "CookAnimation"
-})
+    walk_speed = 60
+}, "CookAnimation")
 Actor.place_at(Cook, Kitchen, Kitchen.stove)
 ```
 
@@ -328,7 +329,7 @@ Actor.unlock_facing(Hero)
 
 ### Actor.set_costume(actor, costume)
 
-Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The actor's `default_costume` is the one it starts with; set it back to that to undo the change.
+Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
 
 ```
 Actor.set_costume(Hero, "HeroWetAnimation")

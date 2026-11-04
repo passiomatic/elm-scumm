@@ -1,8 +1,8 @@
 module Engine.Actor exposing
     ( Actor
     , ActorId
-    , CostumeAssets
     , Place
+    , SheetAssets
     , UsePlace(..)
     , absAnchor
     , absHotspot
@@ -10,7 +10,6 @@ module Engine.Actor exposing
     , actorZOrder
     , actorsInScene
     , approach
-    , costumeName
     , findAt
     , firstCharacterId
     , firstObjectId
@@ -23,7 +22,6 @@ module Engine.Actor exposing
     , isObject
     , make
     , objectActors
-    , objectAnimations
     , objectZOrder
     , placeIntoScene
     , renderScale
@@ -73,7 +71,7 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
+import Engine.Animation as Animation exposing (Animation, Costume, Layer, Playback(..))
 import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
@@ -83,7 +81,6 @@ import Engine.Scene as Scene exposing (ObjectEntry, Scene, SceneId)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import List.Extra
-import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Random
 import Set exposing (Set)
@@ -265,13 +262,14 @@ type alias Actor =
     -}
     , state : Maybe String
 
-    {- Which costume this actor is *currently* wearing, overriding the
-       static `default_costume` read off `zakBehavior` (`Engine.Actor.
-       costumeName`). `Nothing` (the default) means
-       "whatever `default_costume` says, same as before this field
-       existed." Set by `Actor.set_costume` (`Engine.Actor.setCostume`).
+    {- The actor's art: the animations it can show and the sprite sheet
+       their frames are cut from. A character's is a costume file
+       (`Actor.define`, `Actor.set_costume`); a scene object's is its own
+       animations in the scene's file, cut from the scene's sheet
+       (`objectActor`). One with no animations shows nothing: a spot, a
+       trigger, a character not given a costume.
     -}
-    , currentCostume : Maybe String
+    , costume : Costume
 
     {- This actor's own WebGL draw-order sort key -- reintroduced
        deliberately (a same-session earlier cleanup removed it as
@@ -541,17 +539,17 @@ setState state playback actor =
         |> setAnimation state playback
 
 
-{-| A warning for giving `actor` the state `state` when its art has no
+{-| A warning for giving `actor` the state `state` when its costume has no
 animation of that name, so it would show nothing: likely a typo, since a
 state is the name of the animation shown (`design/Objects.md`). `Nothing`
-when the art has it, and for an object with no art at all (a spot, a
-hotspot-only street exit), whose state is plain data.
+when the costume has it, and for an object with no animations at all (a
+spot, a hotspot-only street exit), whose state is plain data.
 -}
-stateWarning : Zipper Scene -> String -> Actor -> Maybe String
-stateWarning scenes state actor =
+stateWarning : String -> Actor -> Maybe String
+stateWarning state actor =
     let
         animations =
-            objectAnimations scenes actor
+            actor.costume.animations
     in
     if List.isEmpty animations || Animation.find state animations /= Nothing then
         Nothing
@@ -565,18 +563,6 @@ stateWarning scenes state actor =
                 ++ String.join ", " (List.map .name animations)
                 ++ ")"
             )
-
-
-{-| The animations `actor` has as an object of its scene, from the scene's
-file: none for a character.
--}
-objectAnimations : Zipper Scene -> Actor -> List Animation
-objectAnimations scenes actor =
-    Zipper.toList scenes
-        |> List.filter (\scene -> Just scene.id == actor.sceneId)
-        |> List.concatMap .objects
-        |> List.filter (\object -> object.name == actor.name)
-        |> List.concatMap .animations
 
 
 {-| The color an actor's lines are drawn in: its table's `talk_color`, a
@@ -661,7 +647,7 @@ scenes (`star1`, `streetLight1`, ...); ids don't.
 objectActors : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
 objectActors nextId scene =
     ( scene.objects
-        |> List.indexedMap (\index object -> objectActor (nextId + index) scene.id object)
+        |> List.indexedMap (\index object -> objectActor (nextId + index) scene object)
         |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
     , nextId + List.length scene.objects
@@ -731,16 +717,13 @@ actorZOrder sceneHeight y =
     objectZOrder (round (sceneHeight - y))
 
 
-{-| **No longer visually inert** -- this actor's own costume resolution
-(`Actor.costumeName`) still resolves `Nothing` (an object-actor has no
-`default_costume` field), but `Main.elm`'s own costume-resolution step
-falls back to this object's `ObjectEntry.animations` (its own scene's
-already-loaded sheet/texture) once `costumeName` comes up empty, so it
-renders through the exact same `Actor.toEntity` every costumed actor
-does -- see `design/Engine Implementation.md`'s "Costume" section.
+{-| The object's costume is its own `ObjectEntry.animations`, cut from
+its scene's sheet, so it's drawn through the same `toEntity` every
+character is. One with no animations (a spot, a trigger, a hotspot-only
+street exit) shows nothing.
 `anchor`/`direction`/`motors` are still left at `make`'s own defaults --
-confirmed dead reads for any actor whose resolved costume has no
-`layers` (every object-sourced one): a `vec2 0 0` `sourceSize` makes
+confirmed dead reads for any actor whose costume has no
+`layers` (every object's): a `vec2 0 0` `sourceSize` makes
 `anchor` a no-op regardless (see `anchorOffset`'s own doc), and there's
 no rig-layer walk/direction pose to select for a flat animation either.
 
@@ -772,11 +755,11 @@ the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
 own matching update).
 
 -}
-objectActor : ActorId -> SceneId -> ObjectEntry -> Actor
-objectActor id sceneId object =
+objectActor : ActorId -> Scene -> ObjectEntry -> Actor
+objectActor id scene object =
     make id object.name
         |> setPosition object.position
-        |> setScene sceneId
+        |> setScene scene.id
         |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
         |> setUsePlace
@@ -786,7 +769,12 @@ objectActor id sceneId object =
                 }
             )
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
-        |> (\actor -> { actor | animation = Animation.resting "default" object.animations })
+        |> (\actor ->
+                { actor
+                    | costume = { sheet = scene.sheet, animations = object.animations }
+                    , animation = Animation.resting "default" object.animations
+                }
+           )
 
 
 absHotspot : Actor -> Rect
@@ -841,7 +829,7 @@ make id name =
     , zakBehavior = Nothing
     , animation = Just { name = "stand", playback = Animation.looping }
     , state = Nothing
-    , currentCostume = Nothing
+    , costume = Animation.noCostume
     , zOrder = objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
@@ -892,55 +880,14 @@ shownDirection actor =
 -- COSTUME
 
 
-{-| An actor's own costume name -- `actor.currentCostume` (an explicit
-runtime override, set by `Actor.set_costume`/`setCostume`) if one
-is set, else `defaultCostumeName`'s own static, Zak-identity-derived
-read. A second actor needing a costume needs no new Elm code at all, just
-its own real `default_costume` field plus a real costume JSON asset --
-see `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume
-this generically.
--}
-costumeName : World game -> Actor -> Maybe String
-costumeName world actor =
-    case actor.currentCostume of
-        Just name ->
-            Just name
-
-        Nothing ->
-            defaultCostumeName world actor
-
-
-{-| `actor.zakBehavior`'s `default_costume` field (`Delores`/`Coroner`'s
-own real `define_actor(..., { default_costume = "..." })` in `Boot.zak`)
--- rather than any hardcoded per-actor name. `Nothing` for any actor with
-no `zakBehavior` at all, or none whose table defines this field (every
-scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today.
-What `costumeName` (above) falls back to once `currentCostume` has
-nothing to say.
--}
-defaultCostumeName : World game -> Actor -> Maybe String
-defaultCostumeName world actor =
-    actor.zakBehavior
-        |> Maybe.andThen (\value -> Zak.getField "default_costume" value world)
-        |> Maybe.andThen
-            (\value ->
-                case value of
-                    String name ->
-                        Just name
-
-                    _ ->
-                        Nothing
-            )
-
-
-{-| Sets `actor.currentCostume` (`Actor.set_costume`), and the actor
-stands, as TWP's `Object::setCostume` ends with `stand()`
+{-| Dresses the actor in `costume` (`Actor.define`, `Actor.set_costume`),
+and the actor stands, as TWP's `Object::setCostume` ends with `stand()`
 (`engines/twp/object.cpp`): the animation it was playing belongs to the
 old costume, and the new one may not have it, which would draw nothing.
 -}
-setCostume : String -> Actor -> Actor
-setCostume name actor =
-    { actor | currentCostume = Just name }
+setCostume : Costume -> Actor -> Actor
+setCostume costume actor =
+    { actor | costume = costume }
         |> setAnimation "stand" Animation.looping
 
 
@@ -990,17 +937,16 @@ talkingHead time actor layerNames =
 {-| Turns a non-looping animation that has played through into `Settled`,
 TWP's `Anim::disable()` (`Engine.Animation.isFinished`). What's drawn
 doesn't change, the last frame either way; what changes is that the actor
-is no longer animating (`isAnimating`). `animations` are the actor's own
-(its costume's, or its scene object's); a name that isn't one of them
-settles too, as TWP has no animation to play then.
+is no longer animating (`isAnimating`). A name that isn't one of its
+costume's animations settles too, as TWP has no animation to play then.
 -}
-settleIfFinished : Posix -> List Animation -> Actor -> Actor
-settleIfFinished time animations actor =
+settleIfFinished : Posix -> Actor -> Actor
+settleIfFinished time actor =
     case actor.animation of
         Just current ->
             let
                 finished =
-                    case resolveAnimation actor current.name animations of
+                    case resolveAnimation actor current.name actor.costume.animations of
                         Just animation ->
                             Animation.isFinished time current.playback animation
 
@@ -1019,8 +965,7 @@ settleIfFinished time animations actor =
 
 {-| The animation triggers the actor reaches between the frame shown at
 `before` and the one at `now` (`Animation.triggersReached`), `previous`
-being the animation it showed at `before`. `animations` are its own, as
-for `settleIfFinished`.
+being the animation it showed at `before`.
 
 An animation that replaced another since `before` fires as a fresh
 start, never on the first frame it shows: one just played starts at the
@@ -1031,8 +976,8 @@ start; the stand and walk loops run on the shared clock
 its next frame on.
 
 -}
-triggersReached : Posix -> Posix -> Maybe Animation.Current -> List Animation -> Actor -> List String
-triggersReached before now previous animations actor =
+triggersReached : Posix -> Posix -> Maybe Animation.Current -> Actor -> List String
+triggersReached before now previous actor =
     case actor.animation of
         Just current ->
             let
@@ -1048,7 +993,7 @@ triggersReached before now previous animations actor =
                         Settled ->
                             now
             in
-            case resolveAnimation actor current.name animations of
+            case resolveAnimation actor current.name actor.costume.animations of
                 Just animation ->
                     Animation.triggersReached from now current.playback animation
 
@@ -1125,16 +1070,11 @@ visibleLayers time actor layers =
         |> List.filter (\( _, layer ) -> draws layer)
 
 
-{-| An actor's own animation bundle for this frame: the animation list it
-draws from, and the sprite sheet/texture its frames crop from.
-`Main.elm`'s job is resolving which of the two sources (a character's
-costume, `Costumes/<Name>.json`, or a scene object's own
-`ObjectEntry.animations`) applies for a given actor; this type is
-deliberately source-agnostic, just "whatever ended up resolving."
+{-| The loaded sprite sheet and texture an actor's costume cuts its frames
+from (`costume.sheet`), found by `Main.elm`.
 -}
-type alias CostumeAssets =
-    { animations : List Animation
-    , spriteSheet : SpriteSheet
+type alias SheetAssets =
+    { spriteSheet : SpriteSheet
     , texture : Texture
     }
 
@@ -1156,7 +1096,7 @@ renderScale scale actor =
 
 {-| An actor's own entities for this frame, one path for every actor:
 
-  - `actor.animation` is looked up in `costumeAssets.animations` for the
+  - `actor.animation` is looked up in its costume's animations for the
     direction the actor is shown facing, through its remap
     (`resolveAnimation`);
   - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
@@ -1177,8 +1117,8 @@ around: the actor's anchor in the scene (`absAnchor`, its feet), not
 visibly detach from the ground (see `Engine.Sprite.toEntity`).
 
 -}
-toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor actor =
+toEntity : Mat4 -> Vec2 -> Color -> Posix -> SheetAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
+toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor actor =
     case actor.animation of
         Nothing ->
             -- Nothing to show: a trigger, a spot, a hotspot-only object, or
@@ -1197,11 +1137,11 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor ac
                 -- `offset` moves the whole sprite, the anchor it scales
                 -- around included.
                 sprite zOrder position frameName =
-                    SpriteSheet.frame frameName costumeAssets.spriteSheet
+                    SpriteSheet.frame frameName sheetAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add anchor actor.offset) (renderScale scale actor) flipped geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor sheetAssets.texture (Vector2.add position actor.offset) (Vector2.add anchor actor.offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 
@@ -1212,7 +1152,7 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale anchor ac
                                 sprite (actor.zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
                             )
             in
-            resolveAnimation actor current.name costumeAssets.animations
+            resolveAnimation actor current.name actor.costume.animations
                 |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
                 |> Maybe.withDefault []
 

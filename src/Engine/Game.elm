@@ -14,6 +14,7 @@ assets.
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
+import Engine.Animation exposing (Costume)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
@@ -41,9 +42,11 @@ armed on entering it and run each frame. `sounds` are what's playing
 (`Manifest.sounds`). `gameTime` is the
 seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
-started, the start time of an animation played now. `costumeSizes` are
-the costumes' sizes in pixels, by name (`actorSize`), known once every
-costume has loaded, before the game starts. `conversations` are the
+started, the start time of an animation played now. `costumes` are the
+game's costume files, by name, what `Actor.define` and `Actor.set_costume`
+dress a character in; `costumeSizes` their size in pixels, by sheet
+(`actorSize`). Both are known once every costume has loaded, before the
+game starts. `conversations` are the
 game's yacks, compiled at boot, the conversation running, if any, and the
 flags they've set (`Engine.Conversation`). `cutscene` is the cutscene
 running, if any (`Engine.Cutscene`). `textSpeed` multiplies the time a
@@ -62,6 +65,7 @@ type alias Game =
     , soundLengths : Sound.Lengths
     , gameTime : Float
     , lastFrameTime : Posix
+    , costumes : Dict String Costume
     , costumeSizes : Dict String Vec2
     , conversations : Conversations
     , cutscene : Maybe Cutscene
@@ -70,12 +74,12 @@ type alias Game =
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
-with these costume sizes: nothing selected, no trigger armed, no effect,
-no sound playing and none to play, the time at 0, no conversation, no
-cutscene, the text at normal speed.
+with these costumes and their sizes: nothing selected, no trigger armed,
+no effect, no sound playing and none to play, the time at 0, no
+conversation, no cutscene, the text at normal speed.
 -}
-init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
-init scenes camera costumeSizes =
+init : Zipper Scene -> Camera -> Dict String Costume -> Dict String Vec2 -> Game
+init scenes camera costumes costumeSizes =
     { actors = Dict.empty
     , scenes = scenes
     , currentActorId = Nothing
@@ -86,6 +90,7 @@ init scenes camera costumeSizes =
     , soundLengths = Dict.empty
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
+    , costumes = costumes
     , costumeSizes = costumeSizes
     , conversations = Conversation.init Dict.empty
     , cutscene = Nothing
@@ -184,15 +189,19 @@ walkRegionsFor game walker =
         |> .walkRegions
 
 
-{-| An actor's size in pixels: its costume's (`Actor.costumeName`), or
-`vec2 0 0` for one with no costume, such as an object, which makes the
+{-| A character's size in pixels: its costume's (`costumeSizes`), or
+`vec2 0 0` for one with no costume. An object's is always `vec2 0 0`,
+since its frames are drawn centered on its position: that makes the
 anchor math (`Actor.absAnchor`) a no-op.
 -}
 actorSize : World Game -> Actor -> Vec2
 actorSize world subject =
-    Actor.costumeName world subject
-        |> Maybe.andThen (\name -> Dict.get name (Zak.game world).costumeSizes)
-        |> Maybe.withDefault (vec2 0 0)
+    if Actor.isCharacter subject.id then
+        Dict.get subject.costume.sheet (Zak.game world).costumeSizes
+            |> Maybe.withDefault (vec2 0 0)
+
+    else
+        vec2 0 0
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The

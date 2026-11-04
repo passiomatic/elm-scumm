@@ -50,7 +50,7 @@ testGame =
             { made | id = data.id }
 
         game =
-            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
 
         objects =
             sceneData
@@ -157,7 +157,7 @@ actorHelpersSource =
     let define_actor = function(name, table):
         let actor = Table.merge(Table.clone(_base_actor), table)
         check_verbs(actor, name)
-        Actor.define(name, actor)
+        Actor.define(name, actor, Table.get_default(actor, "default_costume"))
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
         if Table.contains(actor, "init") and is_function(actor.init):

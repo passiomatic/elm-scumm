@@ -9,7 +9,7 @@ module Manifest exposing (baseFolder, costumes, scenes, sounds, sources, spriteS
 under `Shared/`, as `( key, path )` pairs -- `path` relative to the site
 root, the real fetch URL; `key` is what the rest of the game already
 looks this asset up by (a Zak `include(...)` call, a scene's own `sheet`
-field, an actor's `default_costume`, ...). Loaded upfront, in full,
+field, a costume `Actor.set_costume` names, ...). Loaded upfront, in full,
 before any Zak script runs -- see `Main.elm`'s `LoadingModel`.
 
 `baseFolder` is the game's own folder, for the tools that load a game

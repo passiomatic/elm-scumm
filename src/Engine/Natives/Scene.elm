@@ -206,7 +206,7 @@ attach sceneId table world =
                         ( attached, warning ) =
                             actor
                                 |> Actor.setZakBehavior value
-                                |> initialState w value (Zak.game w).scenes
+                                |> initialState w value
                     in
                     w
                         |> Zak.updateGame (\game -> { game | actors = Dict.insert attached.id attached game.actors })
@@ -237,21 +237,21 @@ attach sceneId table world =
 that state instead of on its `"default"` animation, at rest
 (`Engine.Animation.resting`): settled on its last frame, as
 `Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
-to loop (the Diner's hot dogs). With a warning when its art has no such
+to loop (the Diner's hot dogs). With a warning when its costume has no such
 animation (`Actor.stateWarning`).
 -}
-initialState : World Game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
-initialState world value scenes actor =
+initialState : World Game -> Value -> Actor -> ( Actor, Maybe String )
+initialState world value actor =
     case Zak.getField "initial_state" value world of
         Just (String name) ->
             let
                 playback =
-                    Animation.resting name (Actor.objectAnimations scenes actor)
+                    Animation.resting name actor.costume.animations
                         |> Maybe.map .playback
                         |> Maybe.withDefault Animation.Settled
             in
             ( Actor.setState name playback actor
-            , Actor.stateWarning scenes name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+            , Actor.stateWarning name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
             )
 
         _ ->

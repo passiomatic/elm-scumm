@@ -101,7 +101,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
+| Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
 | Each character, too | `sceneId`, as a scene name |
 | Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |

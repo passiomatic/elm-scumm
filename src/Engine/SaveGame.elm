@@ -22,7 +22,7 @@ import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId, Place, UsePlace(..))
-import Engine.Animation exposing (Playback(..))
+import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game exposing (Game)
 import Engine.Lighting as Lighting
@@ -71,6 +71,8 @@ type alias Character =
 {-| An actor's fields that scripts change. `usePlace` only when it's
 `Fixed`: a `Relative` one comes from the scene's file, so an edit to the
 file still shows after a load. `animationRemap` only when it isn't empty.
+`costume` is the name of a character's costume file (`Game.costumes`); an
+object's costume comes from its scene's file, so it isn't saved.
 -}
 type alias ActorState =
     { position : Vec2
@@ -125,7 +127,7 @@ capture time game =
         addObject actor objects =
             case sceneName actor of
                 Just name ->
-                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (actorState actor) >> Just) objects
+                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (actorState game.costumes actor) >> Just) objects
 
                 Nothing ->
                     objects
@@ -139,7 +141,7 @@ capture time game =
         , characters =
             actors
                 |> List.filter (.id >> Actor.isCharacter)
-                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState actor } ))
+                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState game.costumes actor } ))
                 |> Dict.fromList
         , objects =
             actors
@@ -149,8 +151,8 @@ capture time game =
         }
 
 
-actorState : Actor -> ActorState
-actorState actor =
+actorState : Dict String Costume -> Actor -> ActorState
+actorState costumes actor =
     { position = actor.position
     , direction = actor.direction
     , facingLock = actor.facingLock
@@ -164,7 +166,7 @@ actorState actor =
     , interactive = actor.interactive
     , hotspot = actor.hotspot
     , state = actor.state
-    , costume = actor.currentCostume
+    , costume = costumeName costumes actor
     , hiddenLayers = actor.hiddenLayers
     , usePlace =
         case actor.usePlace of
@@ -177,6 +179,21 @@ actorState actor =
     , ignoresWalkboxes = actor.ignoresWalkboxes
     , useLighting = actor.useLighting
     }
+
+
+{-| The name of the costume file a character wears, found among the game's
+costumes. `Nothing` for an object, and for a character with no costume.
+-}
+costumeName : Dict String Costume -> Actor -> Maybe String
+costumeName costumes actor =
+    if Actor.isCharacter actor.id then
+        costumes
+            |> Dict.filter (\_ costume -> costume == actor.costume)
+            |> Dict.keys
+            |> List.head
+
+    else
+        Nothing
 
 
 sceneState : Scene -> SceneState
@@ -322,10 +339,22 @@ applyCharacter sceneIds characterIds name saved ( game, warnings ) =
                         Nothing ->
                             ( \_ -> Nothing, [] )
 
+                costumeWarnings =
+                    case saved.actor.costume of
+                        Just costume ->
+                            if Dict.member costume game.costumes then
+                                []
+
+                            else
+                                [ name ++ " wears a costume the game has no more: " ++ costume ]
+
+                        Nothing ->
+                            []
+
                 update actor =
-                    applyActorState saved.actor { actor | sceneId = sceneId actor.sceneId }
+                    applyActorState game.costumes saved.actor { actor | sceneId = sceneId actor.sceneId }
             in
-            ( updateActor id update game, sceneWarnings ++ warnings )
+            ( updateActor id update game, sceneWarnings ++ costumeWarnings ++ warnings )
 
         Nothing ->
             ( game, ("the game has no character " ++ name) :: warnings )
@@ -345,7 +374,7 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
                 applyOne name state ( acc, accWarnings ) =
                     case Dict.get name objectIds of
                         Just id ->
-                            ( updateActor id (applyActorState state) acc, accWarnings )
+                            ( updateActor id (applyActorState acc.costumes state) acc, accWarnings )
 
                         Nothing ->
                             ( acc, (sceneName ++ " has no object " ++ name) :: accWarnings )
@@ -360,8 +389,8 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
 {-| The state first, as `Actor.set_state` would set it, then the rest, so
 a saved `interactive` wins over what a `"gone"` state turns off.
 -}
-applyActorState : ActorState -> Actor -> Actor
-applyActorState saved actor =
+applyActorState : Dict String Costume -> ActorState -> Actor -> Actor
+applyActorState costumes saved actor =
     let
         withState =
             case saved.state of
@@ -379,7 +408,7 @@ applyActorState saved actor =
         , visible = saved.visible
         , interactive = saved.interactive
         , hotspot = saved.hotspot
-        , currentCostume = saved.costume
+        , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault withState.costume
         , hiddenLayers = saved.hiddenLayers
         , usePlace = Maybe.withDefault withState.usePlace (Maybe.map Fixed saved.usePlace)
         , ignoresWalkboxes = saved.ignoresWalkboxes

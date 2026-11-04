@@ -13,6 +13,7 @@ module Engine.Animation exposing
     , isFinished
     , layers
     , looping
+    , noCostume
     , offsetAt
     , resolve
     , resting
@@ -46,8 +47,9 @@ its child layers alike.
 TWP's `ObjectAnimation` (`engines/twp/objectanimation.h`) carries a
 `sheet` on every node, since each could name its own; none does in
 DeloresDev's 18 costumes (one `sheet` each, at the root), so here the
-sheet is the costume's. A scene object's animations are drawn from the
-scene's sheet (`Engine.Scene.Scene.sheet`).
+sheet is the costume's. Every actor wears one (`Engine.Actor`'s
+`costume`): a scene object's is its own animations with the scene's sheet
+(`Engine.Scene.Scene.sheet`).
 
 **Not fully recursive, unlike `engines/twp`'s real struct.** That struct
 is genuinely recursive — `layers : Array<ObjectAnimation>`, i.e. a
@@ -180,12 +182,22 @@ defaultFps =
     10
 
 
-{-| A costume: a `Costumes/<Name>.json` file (`codec`).
+{-| A costume: an actor's animations and the sprite sheet their frames are
+cut from. A character's is a `Costumes/<Name>.json` file (`codec`); a
+scene object's is its own animations in its scene's file, with the scene's
+sheet (`Engine.Actor.objectActor`).
 -}
 type alias Costume =
     { sheet : String
     , animations : List Animation
     }
+
+
+{-| A costume with nothing to show: a character's until it's given one.
+-}
+noCostume : Costume
+noCostume =
+    { sheet = "", animations = [] }
 
 
 {-| `layer` is a scene object animation's own `layer` key, kept only so

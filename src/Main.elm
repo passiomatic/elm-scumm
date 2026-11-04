@@ -142,21 +142,18 @@ type alias PlayingModel =
     -- boot, the big ones as they're first played (`withSoundLoads`).
     , soundAssets : SoundAssets
 
-    -- Rendering assets for every scene/costume in `Manifest`, all loaded
+    -- Rendering assets for every sprite sheet in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are the game's (`Engine.Game`). `costumes` is keyed by
-    -- costume name (e.g. `"DeloresAnimation"`), but
+    -- scenes and the costumes themselves are the game's (`Engine.Game`).
     -- `spriteSheets`/`textures` are keyed by *sheet name*
-    -- (`Scene.sheet` / `Costume.sheet`)
-    -- and shared between the two: a `SpriteSheet`/`Texture` is
+    -- (`Scene.sheet` / `Costume.sheet`): a `SpriteSheet`/`Texture` is
     -- identified by its own sheet, not by whichever scene or costume
     -- happens to reference it, and real sheet names never collide across
     -- the two uses (no scene named `"Delores"`, no costume sheet named
-    -- `"Diner"`). `sceneAssetsFor`/`costumeAssetsFor` join them on
+    -- `"Diner"`). `sceneAssetsFor`/`sheetAssetsFor` join them on
     -- lookup instead of storing them pre-joined. Plain values: `Playing`
     -- starts only once every one of them has loaded, so a lookup fails
     -- only on a name the game doesn't have.
-    , costumes : Dict String Costume
     , spriteSheets : Dict String SpriteSheet
     , textures : Dict String Texture.Texture
 
@@ -210,20 +207,16 @@ sceneAssetsFor scene model =
         (Dict.get scene.sheet model.textures)
 
 
-{-| Same shape as `sceneAssetsFor`, one level out: a costume names its
-`sheet`, looked up in the same sheet-keyed `spriteSheets`/`textures`
-dicts a `Scene` looks its own sheet up in. `Nothing` for a costume, or a
-sheet, the game doesn't have.
+{-| The sprite sheet and texture an actor's costume cuts its frames from
+(`costume.sheet`), looked up in the same sheet-keyed
+`spriteSheets`/`textures` a scene looks its own sheet up in. `Nothing`
+for a sheet the game doesn't have, such as an empty costume's.
 -}
-costumeAssetsFor : String -> PlayingModel -> Maybe Actor.CostumeAssets
-costumeAssetsFor name model =
-    Dict.get name model.costumes
-        |> Maybe.andThen
-            (\costume ->
-                Maybe.map2 (Actor.CostumeAssets costume.animations)
-                    (Dict.get costume.sheet model.spriteSheets)
-                    (Dict.get costume.sheet model.textures)
-            )
+sheetAssetsFor : Actor -> PlayingModel -> Maybe Actor.SheetAssets
+sheetAssetsFor actor model =
+    Maybe.map2 Actor.SheetAssets
+        (Dict.get actor.costume.sheet model.spriteSheets)
+        (Dict.get actor.costume.sheet model.textures)
 
 
 {-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
@@ -294,7 +287,7 @@ updateActor id fn actors =
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
 -- here ever triggers a fetch mid-game any more.
--- `sceneAssetsFor`/`costumeAssetsFor` (above) are plain lookups against
+-- `sceneAssetsFor`/`sheetAssetsFor` (above) are plain lookups against
 -- dicts of loaded assets.
 
 
@@ -402,16 +395,16 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-{-| Every costume's size in pixels, by name: its sprite sheet's
-(`Game.actorSize`).
+{-| Every costume's size in pixels, by its sheet's name: the sheet's
+frame size (`Game.actorSize`).
 -}
 costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
 costumeSizes spriteSheets costumes =
     Dict.foldl
-        (\name costume sizes ->
+        (\_ costume sizes ->
             case Dict.get costume.sheet spriteSheets |> Maybe.andThen SpriteSheet.sourceSize of
                 Just size ->
-                    Dict.insert name size sizes
+                    Dict.insert costume.sheet size sizes
 
                 Nothing ->
                     sizes
@@ -428,7 +421,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
         -- starts in: the first `Scene.enter_from` (from the boot scripts,
         -- run in `startPlaying`) builds the real one.
         initialGame =
-            Game.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
+            Game.init (buildScenes scenes) (Camera.init Scene.void) costumes (costumeSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
@@ -448,7 +441,6 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
     -- so there's nothing left to fetch lazily once `Playing` starts.
     , spriteSheets = spriteSheetData
-    , costumes = costumes
     , textures = textures
     , sceneLayerMeshes =
         Dict.foldl
@@ -1420,31 +1412,26 @@ playingUpdate msg model =
                         ( arrived, updatedActor ) =
                             Motor.update dt a
 
-                        -- Keeps `actor.zOrder` genuinely
-                        -- position-driven for a real costumed
-                        -- actor (Delores/Dave/...), refreshed
-                        -- every frame right alongside its own
-                        -- position -- an object-actor's is
-                        -- static, set once at promotion, and
-                        -- never touched here (`Actor.costumeName`
-                        -- only resolves for a real, separately
-                        -- fetched costume, never a promoted scene
-                        -- object). See `Engine.Actor.actorZOrder`'s
-                        -- own doc for the numeric scheme.
+                        -- Keeps a character's `zOrder` genuinely
+                        -- position-driven, refreshed every frame
+                        -- right alongside its own position -- an
+                        -- object's is static, set once at promotion,
+                        -- and never touched here. See
+                        -- `Engine.Actor.actorZOrder`'s own doc for
+                        -- the numeric scheme.
                         newActor =
-                            case Actor.costumeName accum.world updatedActor of
-                                Just _ ->
-                                    let
-                                        size =
-                                            Game.actorSize accum.world updatedActor
+                            if Actor.isCharacter updatedActor.id then
+                                let
+                                    size =
+                                        Game.actorSize accum.world updatedActor
 
-                                        y =
-                                            (Actor.absAnchor size updatedActor).y
-                                    in
-                                    { updatedActor | zOrder = Actor.actorZOrder scene.size.y y }
+                                    y =
+                                        (Actor.absAnchor size updatedActor).y
+                                in
+                                { updatedActor | zOrder = Actor.actorZOrder scene.size.y y }
 
-                                Nothing ->
-                                    updatedActor
+                            else
+                                updatedActor
 
                         accumWithActor =
                             updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
@@ -1866,42 +1853,34 @@ fireAnimationTriggers before now previousActors model =
             Zipper.current (game model).scenes
 
         fire actor accum =
-            case ( sceneAssetsFor scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
-                ( Just assets, Just actorValue ) ->
-                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
+            case actor.zakBehavior of
+                Just actorValue ->
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) actor
                         |> List.foldl
                             (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
                             accum
 
-                _ ->
+                Nothing ->
                     accum
     in
     List.foldl fire model (Actor.actorsInScene (Just scene.id) (game model).actors)
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
-in any scene, with its own assets: its costume's, or its scene's for an
-object. Runs after the motors and the triggers, so an animation a script just started
-is already there, and before `tickZak`, so the scripts see it end
-(`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
-does. An actor in no scene, or whose assets aren't loaded, is left as it
-is.
+in any scene. Runs after the motors and the triggers, so an animation a
+script just started is already there, and before `tickZak`, so the
+scripts see it end (`Actor.is_animating`, `Thread.wait_while_animating`)
+on the frame it does. An actor in no scene is left as it is.
 -}
 settleAnimations : Posix -> PlayingModel -> PlayingModel
 settleAnimations time model =
     let
-        scenesById =
-            Zipper.toList (game model).scenes
-                |> List.map (\scene -> ( scene.id, scene ))
-                |> Dict.fromList
-
         settle _ actor =
-            actor.sceneId
-                |> Maybe.andThen (\sceneId -> Dict.get sceneId scenesById)
-                |> Maybe.andThen (\scene -> sceneAssetsFor scene model)
-                |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets model sceneAssets actor)
-                |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
-                |> Maybe.withDefault actor
+            if actor.sceneId == Nothing then
+                actor
+
+            else
+                Actor.settleIfFinished time actor
     in
     updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
@@ -2016,58 +1995,14 @@ onMousePressed =
         |> Events.custom "mousedown"
 
 
-{-| Resolves an actor's own costume assets for this frame, from whichever
-source its kind uses (`Actor.isObject`, the id range):
-
-  - a scene object's animations come from its scene's JSON
-    (`ObjectEntry.animations`, found by name in the current scene's
-    `sceneAssets.scene.objects`), drawn with that scene's already-loaded
-    sprite sheet and texture;
-  - a character wears a separately loaded, Zak-named costume
-    (`Actor.costumeName`: `default_costume`, or `Actor.set_costume`'s
-    runtime override).
-
-`Nothing` for an object with no animations (a hotspot or spot marker) or a
-character whose costume isn't loaded. See `design/Engine
-Implementation.md`'s "Costume" section.
-
--}
-resolveCostumeAssets : PlayingModel -> SceneAssets -> Actor -> Maybe Actor.CostumeAssets
-resolveCostumeAssets model sceneAssets actor =
-    if Actor.isObject actor.id then
-        sceneAssets.scene.objects
-            |> List.filter (\object -> object.name == actor.name)
-            |> List.head
-            |> Maybe.andThen
-                (\object ->
-                    case object.animations of
-                        [] ->
-                            Nothing
-
-                        animations ->
-                            Just
-                                { animations = animations
-                                , spriteSheet = sceneAssets.spriteSheet
-                                , texture = sceneAssets.texture
-                                }
-                )
-
-    else
-        Actor.costumeName model.world actor |> Maybe.andThen (\name -> costumeAssetsFor name model)
-
-
-{-| An actor's own entities for this frame -- resolves its `CostumeAssets`
-(`resolveCostumeAssets`, covering both a fetched costume and a scene's own
-object animations) then delegates the actual entity-building to
-`Engine.Actor.toEntity`, the same "resolve which assets apply here,
-build entities in `Engine.*`" split `Engine.Scene`'s own old `frameEntity`/
-`objectEntity` already established. `[]` whenever nothing resolves at
-all -- no costume field on this actor's `zakBehavior`, no matching scene
-object with animations either, or the resolved costume's assets haven't
-finished loading yet. Called once per actor in the current scene
-(`sceneView`), so any actor with a real costume -- fetched or
-scene-embedded -- gets full rendering "for free," costumed actor and
-object alike.
+{-| An actor's own entities for this frame -- finds the sheet its costume
+cuts its frames from (`sheetAssetsFor`), then delegates the actual
+entity-building to `Engine.Actor.toEntity`, the same "resolve which
+assets apply here, build entities in `Engine.*`" split `Engine.Scene`'s
+own old `frameEntity`/`objectEntity` already established. `[]` for a
+costume whose sheet the game doesn't have, such as an empty one. Called
+once per actor in the current scene (`sceneView`), character and object
+alike.
 
 Also resolves the real, scene-driven render scale here -- `Engine.Scene.
 scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
@@ -2097,8 +2032,8 @@ value is used (only a real costumed actor's rig, never a static object).
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
-    case resolveCostumeAssets model sceneAssets actor of
-        Just costumeAssets ->
+    case sheetAssetsFor actor model of
+        Just sheetAssets ->
             let
                 size =
                     Game.actorSize model.world actor
@@ -2119,7 +2054,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                     else
                         Color.white
             in
-            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime costumeAssets scale anchor actor
+            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime sheetAssets scale anchor actor
 
         Nothing ->
             []

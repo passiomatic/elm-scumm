@@ -1250,7 +1250,7 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-                            |> Actor.setCostume "taylor"
+                            |> Actor.setCostume { sheet = "taylor", animations = [] }
                 in
                 state
                     |> Zak.updateGame (\g -> { g | costumeSizes = Dict.singleton "taylor" (vec2 0 100) })

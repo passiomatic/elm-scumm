@@ -10,9 +10,10 @@
 #  script content rather than baking it into the engine.
 #
 #  `define_actor` builds on `Actor.define` (`Engine.Natives.Actor`), which
-#  puts the character in the game at once, stamps its `_id`, and makes
-#  `name` resolvable as a bare global everywhere else -- so the setters
-#  `define_actor` calls next act on it. Real
+#  puts the character in the game at once, dressed in its
+#  `default_costume`, stamps its `_id`, and makes `name` resolvable as a
+#  bare global everywhere else -- so the setters `define_actor` calls next
+#  act on it. Real
 #  DeloresDev source settles that actor *definition* and *creation* are the
 #  same script-level act (`_defineActor` itself calls a real engine native,
 #  `createActor(name, actor, actor?.default_costume)`, right there in the
@@ -55,7 +56,7 @@ end
 let define_actor = function(name, table):
     let actor = Table.merge(Table.clone(_base_actor), table)
     check_verbs(actor, name)
-    Actor.define(name, actor)
+    Actor.define(name, actor, Table.get_default(actor, "default_costume"))
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
     # point(18,70))`) is authored in ITS OWN engine's convention: actor

@@ -14,7 +14,7 @@ import AltMath.Vector2.Extra as Vector2
 import Dict
 import Ease exposing (Easing)
 import Engine.Actor as Actor exposing (Actor, ActorId)
-import Engine.Animation as Animation
+import Engine.Animation as Animation exposing (Costume)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
@@ -76,10 +76,15 @@ natives =
 -- DEFINITION
 
 
-{-| `Actor.define(name, table)`, TWP's `createActor`: puts a new
-character in the game, with `table` as its own, stamps its id (`_id`) and
-name (`_key`) on the table, and binds `name` as a global. Gives the table
-back.
+{-| `Actor.define(name, table, costume)`, TWP's `createActor`: puts a new
+character in the game, with `table` as its own, dressed in the costume
+named `costume` (`Game.costumes`), stamps its id (`_id`) and name (`_key`)
+on the table, and binds `name` as a global. Gives the table back.
+
+`costume` can be nil or left out, as DeloresDev's `_defineActor` passes
+`actor?.default_costume`: the character then shows nothing until
+`Actor.set_costume` dresses it. A name the game has no costume for is an
+error.
 
 The character is in the game from then on, so whatever the script does to
 it next acts on the game. Delores's `define_actor`
@@ -91,27 +96,63 @@ define : List Value -> World Game -> Result Problem ( Value, World Game )
 define args world =
     case args of
         [ String name, (Table _) as table ] ->
-            let
-                id =
-                    nextCharacterId (Zak.game world)
-            in
-            Ok
-                ( table
-                , world
-                    |> Zak.setField "_id" (Number (toFloat id)) table
-                    |> Zak.setField "_key" (String name) table
-                    |> Zak.setGlobal name table
-                    |> Zak.updateGame (\game -> { game | actors = Dict.insert id (Actor.make id name |> Actor.setZakBehavior table) game.actors })
-                )
+            defineCharacter name table Animation.noCostume world
+
+        [ String name, (Table _) as table, Nil ] ->
+            defineCharacter name table Animation.noCostume world
+
+        [ String name, (Table _) as table, costumeValue ] ->
+            costumeArg world costumeValue
+                |> Result.andThen (\costume -> defineCharacter name table costume world)
 
         [ String _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ String _, other, _ ] ->
             Err (TypeError { expected = "a table", got = other })
 
         [ other, _ ] ->
             Err (TypeError { expected = "String", got = other })
 
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+defineCharacter : String -> Value -> Costume -> World Game -> Result Problem ( Value, World Game )
+defineCharacter name table costume world =
+    let
+        id =
+            nextCharacterId (Zak.game world)
+
+        character =
+            Actor.make id name
+                |> Actor.setZakBehavior table
+                |> Actor.setCostume costume
+    in
+    Ok
+        ( table
+        , world
+            |> Zak.setField "_id" (Number (toFloat id)) table
+            |> Zak.setField "_key" (String name) table
+            |> Zak.setGlobal name table
+            |> Zak.updateGame (\game -> { game | actors = Dict.insert id character game.actors })
+        )
+
+
+{-| The costume a costume name stands for (`Game.costumes`).
+-}
+costumeArg : World Game -> Value -> Result Problem Costume
+costumeArg world value =
+    case value of
+        String name ->
+            Dict.get name (Zak.game world).costumes
+                |> Result.fromMaybe (Problem ("the game has no costume " ++ name))
+
+        other ->
+            Err (TypeError { expected = "String", got = other })
 
 
 {-| Characters are numbered from `Actor.firstCharacterId`, in the order
@@ -309,7 +350,7 @@ setStateOf world objectValue name instant =
                         Animation.Playing { startTime = game.lastFrameTime, loop = False }
 
                 warn =
-                    case Actor.stateWarning game.scenes name object of
+                    case Actor.stateWarning name object of
                         Just warning ->
                             Zak.log LogWarning ("Actor.set_state: " ++ warning)
 
@@ -321,18 +362,17 @@ setStateOf world objectValue name instant =
 
 
 {-| `Actor.set_costume(actor, costume)`, DeloresDev's `actorCostume`: the
-actor wears `costume` from now on, its size included (`Game.actorSize`),
-and stands (`Engine.Actor.setCostume`). Every real use swaps to a special
-costume for a scripted sequence and back.
+actor wears the costume named `costume` (`Game.costumes`) from now on, its
+size included (`Game.actorSize`), and stands (`Engine.Actor.setCostume`).
+A name the game has no costume for is an error. Every real use swaps to a
+special costume for a scripted sequence and back.
 -}
 setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
 setCostume args world =
     case args of
-        [ actorValue, String name ] ->
-            actOn world actorValue (\actor -> Ok (update actor (Actor.setCostume name) world))
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
+        [ actorValue, costumeValue ] ->
+            costumeArg world costumeValue
+                |> Result.andThen (\costume -> actOn world actorValue (\actor -> Ok (update actor (Actor.setCostume costume) world)))
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })

@@ -474,26 +474,22 @@ suite =
                     diner =
                         Scene.make "Diner"
 
+                    dinerWithObjects =
+                        { diner
+                            | id = 3
+                            , objects =
+                                [ entry "hotDog1" [ animation "state0" True ]
+                                , entry "radio" [ animation "off" False, animation "on" False ]
+                                , entry "daveSpot1" [ animation "on" False, animation "off" False ]
+                                ]
+                        }
+
                     scenes =
-                        Zipper.singleton
-                            { diner
-                                | id = 3
-                                , objects =
-                                    [ entry "hotDog1" [ animation "state0" True ]
-                                    , entry "radio" [ animation "off" False, animation "on" False ]
-                                    , entry "daveSpot1" [ animation "on" False, animation "off" False ]
-                                    ]
-                            }
+                        Zipper.singleton dinerWithObjects
 
-                    inDiner actor =
-                        { actor | sceneId = Just 3 }
-
+                    -- 3000 to 3002, as the game builds them.
                     actors =
-                        Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
-                            , ( 3001, Actor.make 3001 "radio" |> inDiner )
-                            , ( 3002, Actor.make 3002 "daveSpot1" |> inDiner )
-                            ]
+                        Actor.objectActors 3000 dinerWithObjects |> Tuple.first
 
                     state =
                         Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)

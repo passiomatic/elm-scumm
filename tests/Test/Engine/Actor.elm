@@ -17,7 +17,6 @@ import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
 import Expect
-import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -25,6 +24,22 @@ import Test.Engine.GameState exposing (lines, spoken, walkTarget)
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Time
 import Zak exposing (Error, Problem(..), Value(..), World)
+
+
+{-| The costume the costume tests dress Taylor in, the one the test game
+has (`runWithNatives`).
+-}
+dancingCostume : Animation.Costume
+dancingCostume =
+    { sheet = "DeloresDancing", animations = [] }
+
+
+{-| `actor` in a costume of these animations, cut from no sheet: what the
+animation tests need of it.
+-}
+wearing : List Animation -> Actor -> Actor
+wearing animations actor =
+    { actor | costume = { sheet = "", animations = animations } }
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -111,7 +126,14 @@ runWithNatives natives source =
     let
         state0 =
             Zak.init DefineHelpersFixture.testGame natives
-                |> Zak.updateGame (\g -> { g | actors = Dict.union g.actors handStamped, soundLengths = sounds })
+                |> Zak.updateGame
+                    (\g ->
+                        { g
+                            | actors = Dict.union g.actors handStamped
+                            , soundLengths = sounds
+                            , costumes = Dict.singleton "DeloresDancingAnimation" dancingCostume
+                        }
+                    )
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -159,6 +181,23 @@ suite =
                 \_ ->
                     idAfter "return 1"
                         |> Expect.equal (Ok Nothing)
+            ]
+        , describe "Actor.define(name, table, costume) -- TWP's createActor, which DeloresDev's _defineActor calls with actor?.default_costume"
+            [ test "define_actor dresses the character in its default_costume" <|
+                \_ ->
+                    objectAfter 1000 "define_actor(\"Taylor\", { default_costume = \"DeloresDancingAnimation\" })"
+                        |> Result.map (Maybe.map .costume)
+                        |> Expect.equal (Ok (Just dancingCostume))
+            , test "with no costume, the character shows nothing until one is set" <|
+                \_ ->
+                    taylorAfter ""
+                        |> Result.map (Maybe.map .costume)
+                        |> Expect.equal (Ok (Just Animation.noCostume))
+            , test "a costume the game doesn't have is an error" <|
+                \_ ->
+                    runWithState "return Actor.define(\"Taylor\", {}, \"DeloresFlyingAnimation\")"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
             ]
         , describe "Actor.say_line(actor, text)" <|
             [ test "makes the actor say the line, at once" <|
@@ -753,8 +792,12 @@ suite =
             [ test "the actor wears the costume at once" <|
                 \_ ->
                     taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
-                        |> Result.map (Maybe.andThen .currentCostume)
-                        |> Expect.equal (Ok (Just "DeloresDancingAnimation"))
+                        |> Result.map (Maybe.map .costume)
+                        |> Expect.equal (Ok (Just dancingCostume))
+            , test "a costume the game doesn't have is an error" <|
+                \_ ->
+                    taylorAfter "Actor.set_costume(taylor, \"DeloresFlyingAnimation\")"
+                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
             , test "the actor stands in it: an animation it was playing stops, as TWP's setCostume does" <|
                 \_ ->
                     taylorAfter "Actor.play_animation(taylor, \"airpunch\")\nActor.set_costume(taylor, \"DeloresDancingAnimation\")"
@@ -1374,39 +1417,19 @@ suite =
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
                         |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
-            , describe "stateWarning (a state the object's art has no animation for)"
+            , describe "stateWarning (a state the object's costume has no animation for)"
                 (let
                     poster =
-                        { name = "poster"
-                        , kind = Scene.Default
-                        , position = vec2 0 0
-                        , usePosition = Nothing
-                        , hotspot = Nothing
-                        , useDirection = Nothing
-                        , zOrder = Nothing
-                        , animations = [ flat "on" False, flat "off" False ]
-                        , layer = Nothing
-                        }
-
-                    alleyway =
-                        Scene.make "Alleyway"
-
-                    scenes =
-                        Zipper.singleton { alleyway | id = 2, objects = [ poster, { poster | name = "exit", animations = [] } ] }
-
-                    inAlleyway name =
-                        Actor.make 3000 name |> (\a -> { a | sceneId = Just 2 })
+                        Actor.make 3000 "poster" |> wearing [ flat "on" False, flat "off" False ]
                  in
-                 [ test "a state its art has: no warning" <|
-                    \_ -> Actor.stateWarning scenes "on" (inAlleyway "poster") |> Expect.equal Nothing
-                 , test "a state its art lacks: a warning naming the art it has" <|
+                 [ test "a state its costume has: no warning" <|
+                    \_ -> Actor.stateWarning "on" poster |> Expect.equal Nothing
+                 , test "a state its costume lacks: a warning naming the art it has" <|
                     \_ ->
-                        Actor.stateWarning scenes "lit" (inAlleyway "poster")
+                        Actor.stateWarning "lit" poster
                             |> Expect.equal (Just "poster has no \"lit\" animation, so it shows nothing (its art has: on, off)")
-                 , test "an object with no art at all: its state is plain data, no warning" <|
-                    \_ -> Actor.stateWarning scenes "open" (inAlleyway "exit") |> Expect.equal Nothing
-                 , test "a character (not one of the scene's objects): no warning" <|
-                    \_ -> Actor.stateWarning scenes "lit" (inAlleyway "Delores") |> Expect.equal Nothing
+                 , test "an object with no animations at all: its state is plain data, no warning" <|
+                    \_ -> Actor.stateWarning "open" (Actor.make 3001 "exit") |> Expect.equal Nothing
                  ]
                 )
             , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
@@ -1457,26 +1480,26 @@ suite =
             in
             [ test "a non-looping animation keeps playing until played through, then settles" <|
                 \_ ->
-                    ( showing "flare" False |> Actor.settleIfFinished (at 1299) [ flare False ] |> playback
-                    , showing "flare" False |> Actor.settleIfFinished (at 1300) [ flare False ] |> playback
+                    ( showing "flare" False |> wearing [ flare False ] |> Actor.settleIfFinished (at 1299) |> playback
+                    , showing "flare" False |> wearing [ flare False ] |> Actor.settleIfFinished (at 1300) |> playback
                     )
                         |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
             , test "a looping one never settles, asked to loop or authored to" <|
                 \_ ->
-                    ( showing "flare" True |> Actor.settleIfFinished (at 9000) [ flare False ] |> playback
-                    , showing "flare" False |> Actor.settleIfFinished (at 9000) [ flare True ] |> playback
+                    ( showing "flare" True |> wearing [ flare False ] |> Actor.settleIfFinished (at 9000) |> playback
+                    , showing "flare" False |> wearing [ flare True ] |> Actor.settleIfFinished (at 9000) |> playback
                     )
                         |> Expect.equal ( Just (Playing { startTime = at 1000, loop = True }), Just (Playing { startTime = at 1000, loop = False }) )
             , test "a layered one settles once its slowest layer is done" <|
                 \_ ->
-                    ( showing "layered" False |> Actor.settleIfFinished (at 1500) [ layered ] |> playback
-                    , showing "layered" False |> Actor.settleIfFinished (at 1750) [ layered ] |> playback
+                    ( showing "layered" False |> wearing [ layered ] |> Actor.settleIfFinished (at 1500) |> playback
+                    , showing "layered" False |> wearing [ layered ] |> Actor.settleIfFinished (at 1750) |> playback
                     )
                         |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
             , test "one with no frames, or a name the actor doesn't have, settles at once" <|
                 \_ ->
-                    ( showing "gone" False |> Actor.settleIfFinished (at 1000) [ gone ] |> playback
-                    , showing "missing" False |> Actor.settleIfFinished (at 1000) [ flare False ] |> playback
+                    ( showing "gone" False |> wearing [ gone ] |> Actor.settleIfFinished (at 1000) |> playback
+                    , showing "missing" False |> wearing [ flare False ] |> Actor.settleIfFinished (at 1000) |> playback
                     )
                         |> Expect.equal ( Just Settled, Just Settled )
             , test "the name resolves with the facing suffix, as when drawing" <|
@@ -1484,7 +1507,8 @@ suite =
                     Actor.make 1000 "Dave"
                         |> Actor.setDirection Front
                         |> Actor.setAnimation "cooking" (Playing { startTime = at 1000, loop = False })
-                        |> Actor.settleIfFinished (at 1200) [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
+                        |> wearing [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
+                        |> Actor.settleIfFinished (at 1200)
                         |> playback
                         |> Expect.equal (Just (Playing { startTime = at 1000, loop = False }))
             , describe "triggersReached (which frames an animation that just replaced another fires)" <|
@@ -1501,19 +1525,22 @@ suite =
                 [ test "the same animation as before fires the frame it moved on to" <|
                     \_ ->
                         walking
-                            |> Actor.triggersReached (at 1050) (at 1110) walking.animation [ walk ]
+                            |> wearing [ walk ]
+                            |> Actor.triggersReached (at 1050) (at 1110) walking.animation
                             |> Expect.equal [ "step" ]
                 , test "a shared-clock loop that just came in fires nothing on the frame it shows first" <|
                     \_ ->
                         walking
-                            |> Actor.triggersReached (at 1050) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> wearing [ walk ]
+                            |> Actor.triggersReached (at 1050) (at 1110) (Just { name = "stand", playback = Animation.looping })
                             |> Expect.equal []
                 , test "an animation played since before counts from its own start" <|
                     \_ ->
                         Actor.make 1000 "Dave"
                             |> Actor.setDirection Front
                             |> Actor.setAnimation "walk" (Playing { startTime = at 1000, loop = False })
-                            |> Actor.triggersReached (at 1000) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> wearing [ walk ]
+                            |> Actor.triggersReached (at 1000) (at 1110) (Just { name = "stand", playback = Animation.looping })
                             |> Expect.equal [ "step" ]
                 ]
             , test "isAnimating: playing is animating, settled isn't, nor stand, nor nothing" <|

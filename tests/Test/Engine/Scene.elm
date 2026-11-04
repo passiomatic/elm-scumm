@@ -1129,11 +1129,11 @@ suite =
                             runWithState
                                 """
                                 Game.on_entered_scene = function(scene):
-                                    Debug.log(String.format("Game: entered %s.", [scene.name]))
+                                    Debug.log("Game: entered %s.", scene.name)
                                     return nil
                                 end
                                 Game.on_exited_scene = function(scene):
-                                    Debug.log(String.format("Game: left %s.", [scene.name]))
+                                    Debug.log("Game: left %s.", scene.name)
                                     return nil
                                 end
                                 return define_scene("Diner", {
@@ -1312,7 +1312,7 @@ suite =
                         let bank = define_scene("Bank", {
                             radio = define_object("radio", {}),
                             enter = function(self, from_door):
-                                Debug.log(String.format("enter %s", [String.from(Scene.current() == self)]))
+                                Debug.log("enter %s", Scene.current() == self)
                                 return nil
                             end
                         })
@@ -1511,7 +1511,7 @@ suite =
                         })
                         let bank = define_scene("Bank", {
                             enter = function(self, from_door):
-                                Debug.log(String.format("enter %s %s", [String.from(Scene.current() == self), String.from(from_door)]))
+                                Debug.log("enter %s %s", Scene.current() == self, from_door)
                                 return nil
                             end
                         })
@@ -1585,7 +1585,7 @@ suite =
                         ("""
                         let diner = define_scene("Diner", {
                             enter = function(self, from_door):
-                                Debug.log(String.format("enter Diner %s", [String.from(from_door)]))
+                                Debug.log("enter Diner %s", from_door)
                                 return nil
                             end
                         })

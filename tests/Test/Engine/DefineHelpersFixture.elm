@@ -287,7 +287,7 @@ soundHelpersSource =
         _playing_pool = pool
         let tracks = Table.get_default(MUSIC_POOLS, pool)
         if tracks == nil:
-            Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
+            Debug.log_warning("Unknown music pool: %s", pool)
             return nil
         end
         _music_sid = Sound.loop_music(Random.pick(tracks))
@@ -638,7 +638,7 @@ systemHelpersSource =
         _reach_for(actor, verb, noun1, noun2)
         let fn = Table.get_default(noun1, verb)
         if fn == nil:
-            Debug.log_warning(String.format("_call_verb: %s has no %s", [String.from(Table.get_default(noun1, "_key", "?")), verb]))
+            Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
             return nil
         end
         if noun2 == nil:
@@ -765,7 +765,7 @@ verbHelpersSource =
             if String.starts_with(key, "can_"):
                 let verb = String.format("verb_%s", [String.slice(key, 4)])
                 if not (verb in master_verb_list):
-                    Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
+                    Debug.log_warning("%s: %s guards %s, which isn't in master_verb_list", label, key, verb)
                 end
                 return nil
             end
@@ -773,7 +773,7 @@ verbHelpersSource =
                 return nil
             end
             if not (key in master_verb_list):
-                Debug.log_warning(String.format("%s: verb %s isn't in master_verb_list", [label, key]))
+                Debug.log_warning("%s: verb %s isn't in master_verb_list", label, key)
             end
             Array.push(verbs, key)
             return nil
@@ -790,11 +790,11 @@ verbHelpersSource =
                 end
             end
             if not has_chain_verb:
-                Debug.log_warning(String.format("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", [label]))
+                Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
             end
         end
         if is_string(default_verb) and not (default_verb in verbs):
-            Debug.log_warning(String.format("Default verb for %s must be a defined verb.", [label]))
+            Debug.log_warning("Default verb for %s must be a defined verb.", label)
         end
         return nil
     end
@@ -1154,7 +1154,7 @@ inventoryHelpersSource =
             actor = Actor.current()
         end
         if not ("_is_inventory" in object):
-            Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
+            Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
             return nil
         end
         if not in_inventory(object, actor):

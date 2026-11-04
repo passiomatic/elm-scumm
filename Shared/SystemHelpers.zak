@@ -401,7 +401,7 @@ let _call_verb = function(actor, noun1, verb, noun2):
     _reach_for(actor, verb, noun1, noun2)
     let fn = Table.get_default(noun1, verb)
     if fn == nil:
-        Debug.log_warning(String.format("_call_verb: %s has no %s", [String.from(Table.get_default(noun1, "_key", "?")), verb]))
+        Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
         return nil
     end
     if noun2 == nil:

@@ -205,7 +205,7 @@ let start_debug_scenario = function(name):
     else if name == "Read Newspaper" or name == "Read Book":
         return nil
     else:
-        Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
+        Debug.log_warning("Unknown debug scenario: %s", name)
     end
     return nil
 end

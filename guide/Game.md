@@ -4,7 +4,7 @@ The engine gives the game a `Game` table. It holds `Game.time()`, and the game s
 
 ```
 Game.on_entered_scene = function(scene):
-    Debug.log(String.format("Now in %s", [scene._key]))
+    Debug.log("Now in %s", scene._key)
     return nil
 end
 ```

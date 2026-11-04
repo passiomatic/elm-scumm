@@ -37,7 +37,7 @@ let check_verbs = function(object, label):
         if String.starts_with(key, "can_"):
             let verb = String.format("verb_%s", [String.slice(key, 4)])
             if not (verb in master_verb_list):
-                Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
+                Debug.log_warning("%s: %s guards %s, which isn't in master_verb_list", label, key, verb)
             end
             return nil
         end
@@ -45,7 +45,7 @@ let check_verbs = function(object, label):
             return nil
         end
         if not (key in master_verb_list):
-            Debug.log_warning(String.format("%s: verb %s isn't in master_verb_list", [label, key]))
+            Debug.log_warning("%s: verb %s isn't in master_verb_list", label, key)
         end
         Array.push(verbs, key)
         return nil
@@ -62,11 +62,11 @@ let check_verbs = function(object, label):
             end
         end
         if not has_chain_verb:
-            Debug.log_warning(String.format("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", [label]))
+            Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
         end
     end
     if is_string(default_verb) and not (default_verb in verbs):
-        Debug.log_warning(String.format("Default verb for %s must be a defined verb.", [label]))
+        Debug.log_warning("Default verb for %s must be a defined verb.", label)
     end
     return nil
 end

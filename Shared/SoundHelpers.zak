@@ -31,7 +31,7 @@ let start_music_pool = function(pool):
     _playing_pool = pool
     let tracks = Table.get_default(music_pools, pool)
     if tracks == nil:
-        Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
+        Debug.log_warning("Unknown music pool: %s", pool)
         return nil
     end
     _music_sid = Sound.loop_music(Random.pick(tracks))

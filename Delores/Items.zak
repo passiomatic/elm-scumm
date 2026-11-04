@@ -212,11 +212,11 @@ const Items = {
                     if is_string(bad_story[0]):
                         bad_story = [bad_story]
                     end
-                    for hint in bad_story:
-                        if Note.is_active_story(hint[0]) and not Note.is_story_photographed(hint[0]):
-                            Actor.say_line(actor, hint[1])
-                            break
-                        end
+                    let hint = Array.find(bad_story, function(pair):
+                        return Note.is_active_story(pair[0]) and not Note.is_story_photographed(pair[0])
+                    end)
+                    if hint != nil:
+                        Actor.say_line(actor, hint[1])
                     end
                 end
             end

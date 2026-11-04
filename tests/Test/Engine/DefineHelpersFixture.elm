@@ -367,6 +367,26 @@ helpersSource =
         return table
     end
 
+    Debug.assert(not ("any" in Array), "Array.any is in the stdlib now: remove this one")
+    Array.any = function(array, predicate):
+        for element in array:
+            if predicate(element):
+                return true
+            end
+        end
+        return false
+    end
+
+    Debug.assert(not ("find" in Array), "Array.find is in the stdlib now: remove this one")
+    Array.find = function(array, predicate):
+        for element in array:
+            if predicate(element):
+                return element
+            end
+        end
+        return nil
+    end
+
     let error = function(message):
         Debug.assert(false, message)
     end
@@ -779,13 +799,7 @@ verbHelpersSource =
         end
         let default_verb = Table.get_default(object, "default_verb")
         if default_verb == nil:
-            let has_chain_verb = false
-            for verb in default_verb_chain:
-                if verb in verbs:
-                    has_chain_verb = true
-                end
-            end
-            if not has_chain_verb:
+            if not Array.any(default_verb_chain, function(verb): return verb in verbs end):
                 Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
             end
         end
@@ -810,11 +824,9 @@ verbHelpersSource =
     let default_verb = function(object):
         let verb = Table.get_default(object, "default_verb")
         if verb == nil:
-            for candidate in default_verb_chain:
-                if verb == nil and is_function(Table.get_default(object, candidate)):
-                    verb = candidate
-                end
-            end
+            verb = Array.find(default_verb_chain, function(candidate):
+                return is_function(Table.get_default(object, candidate))
+            end)
         end
         if verb == nil or not can(object, verb):
             return nil

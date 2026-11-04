@@ -198,12 +198,9 @@ const Note = {
         if story_list == nil:
             return false
         end
-        for story in String.split(story_list, ","):
-            if story in _active_stories:
-                return true
-            end
-        end
-        return false
+        return Array.any(String.split(story_list, ","), function(story):
+            return story in _active_stories
+        end)
     end,
 
     # Real `isStoryPhotographed`.

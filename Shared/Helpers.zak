@@ -15,6 +15,30 @@ Table.merge = function(table, other):
     return table
 end
 
+# `Array.any` and `Array.find`, tried here before they go in the stdlib
+# too: `any` is true if `predicate` is true for an element, `find`
+# returns the first such element, or `nil`. Both stop at the first
+# match. The asserts fire once the stdlib has its own.
+Debug.assert(not ("any" in Array), "Array.any is in the stdlib now: remove this one")
+Array.any = function(array, predicate):
+    for element in array:
+        if predicate(element):
+            return true
+        end
+    end
+    return false
+end
+
+Debug.assert(not ("find" in Array), "Array.find is in the stdlib now: remove this one")
+Array.find = function(array, predicate):
+    for element in array:
+        if predicate(element):
+            return element
+        end
+    end
+    return nil
+end
+
 let error = function(message):
     Debug.assert(false, message)
 end

@@ -1583,8 +1583,6 @@ freshSceneObject scene =
     , zOrder = defaultZOrder
     , animations = []
     , layer = Nothing
-    , usepos2 = Nothing
-    , usedir2 = Nothing
     }
 
 

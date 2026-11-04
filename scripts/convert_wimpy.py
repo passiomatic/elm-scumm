@@ -5,10 +5,15 @@ through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
 JSON array, lights normalized into Engine.Scene's `Light` shape
 (`convert_light`). Reproduces every committed Delores/Scenes/*.json from
-its .wimpy byte-for-byte.
+its .wimpy byte-for-byte, but for the close-ups' hand-added `"closeUp":
+true` (Book, Newspaper).
 
-Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer)
-are kept verbatim in the output JSON rather than stripped --
+An object's `usepos2`/`usedir2`, where DeloresDev's photo verb shoots
+it from, becomes a Spot object of its own, `<name>PhotoSpot`
+(`photo_spot`), DeloresDev's other way to give one.
+
+Fields nothing in Engine.Scene decodes yet (loop/layer) are kept
+verbatim in the output JSON rather than stripped --
 matching this codebase's convention of leaving genuinely-undecoded
 fields in place rather than guessing what to do with them ahead of
 need.
@@ -159,8 +164,6 @@ def convert_object(obj, room_height):
 
     if "usedir" in obj:
         out["useDirection"] = strip_dir(obj["usedir"])
-    if "usedir2" in obj:
-        out["usedir2"] = strip_dir(obj["usedir2"])
     if "zsort" in obj:
         out["zOrder"] = obj["zsort"]
     if "animations" in obj:
@@ -181,13 +184,25 @@ def convert_object(obj, room_height):
         # needed.
         use_x, use_y = obj["usepos"]
         out["usePosition"] = vec2((use_x, -use_y))
-    if "usepos2" in obj:
-        # kept verbatim (a plain array), same as Bank.json's wallClock --
-        # nothing in Elm decodes this field at all, so there's no
-        # convention to normalize it into yet (see this script's own
-        # module doc).
-        out["usepos2"] = list(obj["usepos2"])
+    return out
 
+
+def photo_spot(obj, room_height):
+    """The Spot an object's `usepos2`/`usedir2` stand for, `<name>PhotoSpot`,
+    or None. DeloresDev's photo verb walks to `usepos2`, then faces
+    `usedir2`; failing that, to the room's `<key>PhotoSpot`
+    (`Inventory.dinky:147-157`). `usepos2` is object-relative and floor-up,
+    as `usepos` is."""
+    if "usepos2" not in obj:
+        return None
+    pos_x, pos_y = point(obj["pos"])
+    use_x, use_y = obj["usepos2"]
+    out = OrderedDict()
+    out["name"] = obj["name"] + "PhotoSpot"
+    out["kind"] = "Spot"
+    if "usedir2" in obj:
+        out["useDirection"] = strip_dir(obj["usedir2"])
+    out["position"] = vec2((pos_x + use_x, room_height - pos_y - use_y))
     return out
 
 
@@ -318,7 +333,12 @@ def convert(source):
     out["layers"] = [convert_layer(l) for l in source.get("layers", [])]
     if "lights" in source:
         out["lights"] = [convert_light(l, room_height) for l in source["lights"]]
-    out["objects"] = [convert_object(o, room_height) for o in source["objects"]]
+    out["objects"] = [
+        converted
+        for o in source["objects"]
+        for converted in [convert_object(o, room_height), photo_spot(o, room_height)]
+        if converted is not None
+    ]
     # room_bounds dropped: DeloresDev's camera stays inside it, which isn't
     # supported yet (design/Unimplemented.md, "Camera bounds").
     out["size"] = vec2(source["room_size"])

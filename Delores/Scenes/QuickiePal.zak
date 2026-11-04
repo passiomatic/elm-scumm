@@ -323,5 +323,8 @@ let defineQuickiePal = function():
     # Delores talks to him from across it.
     Actor.place_at(Leonard, QuickiePal, QuickiePal.leonardSpot)
     Actor.set_use_position(Leonard, QuickiePal.leonardTalkSpot)
+    # DeloresDev finds `leonardPhotoSpot` by Leonard's key, `leonard`;
+    # ours is `Leonard`.
+    Leonard.photo_spot = QuickiePal.leonardPhotoSpot
     return nil
 end

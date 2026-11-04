@@ -33,6 +33,24 @@ let _photo_name = function(subject):
     return get_value(subject, name)
 end
 
+# Where Delores shoots `subject` from (`Inventory.dinky:147-157`): its
+# `photo_spot`, which a scene sets on a character, as DeloresDev's
+# `actorUsePos2`; or the current scene's `<key>PhotoSpot`, which the scene
+# files have for every object DeloresDev gives a `usepos2`. Only a spot in
+# the current scene counts: Lenore's is the Bank's, and she also stands in
+# AStreet. `nil` when there's none.
+let _photo_spot = function(subject):
+    let scene = Scene.current()
+    let spot = Table.get_default(subject, "photo_spot")
+    if spot == nil and scene != nil:
+        spot = Table.get_default(scene, String.format("%sPhotoSpot", [subject._key]))
+    end
+    if spot == nil or scene == nil or Table.get_default(spot, "_scene_id") != scene._id:
+        return nil
+    end
+    return spot
+end
+
 const Items = {
     # Real `assignment` (`Inventory.dinky:291-306`).
     assignment = define_inventory("assignment", {
@@ -82,9 +100,9 @@ const Items = {
         # does, with input off, as the real one does:
         #   1. Out of film, or a subject already photographed: a line,
         #      and no shot.
-        #   2. Walk up to the subject; or, for `photo_no_move`, turn
-        #      towards its `photo_dir` (or the subject); or, for an item,
-        #      turn around. Then the `take_photo_*` animations at the
+        #   2. Walk to the subject's photo spot (`_photo_spot`), or up to
+        #      the subject; or, for `photo_no_move`, turn towards its
+        #      `photo_dir` (or the subject); or, for an item, turn around. Then the `take_photo_*` animations at the
         #      subject's `photo_reach` height.
         #   3. A new photo (`Items.photo`, cloned) goes into the
         #      inventory, "of" the subject.
@@ -94,10 +112,7 @@ const Items = {
         #
         # Not ported yet: the assignment's bounce (`bounceInventory`),
         # the dark Bathroom's refusal, and `DEBUG(unlimited_photos)`/
-        # `DEBUG(retake_photos)`. Delores walks to the subject's use
-        # position, not to where DeloresDev shoots from (the object's
-        # `usepos2`, or a `<key>PhotoSpot`): how to port `usepos2` is
-        # still undecided.
+        # `DEBUG(retake_photos)`.
         # `subject.photo_taken`, which DeloresDev sets, is skipped: no
         # script reads it.
         verb_take_photo = function(self, subject):
@@ -152,7 +167,12 @@ const Items = {
                             face_toward(actor, subject)
                         end
                     else:
-                        Actor.walk_to(actor, subject)
+                        let spot = _photo_spot(subject)
+                        if spot == nil:
+                            Actor.walk_to(actor, subject)
+                        else:
+                            Actor.walk_to(actor, spot)
+                        end
                         Thread.wait_while_talking(actor)
                         Thread.wait_while_walking(actor)
                     end

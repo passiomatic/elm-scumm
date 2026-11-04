@@ -42,7 +42,7 @@ Most puzzles exist to make a story's subject photographable.
 ### Taking a photo (`Inventory.dinky:98-231`)
 1. **Refusals:** no film left; the dark Bathroom; a duplicate shot (keyed on the subject's key, scene, name and story).
 2. **A new photo** clones `Inventory.photo`, with `photo_of` (article plus `photo_name` or name), `photo_good` (its story is active) and `keep_photo`.
-3. **The shot:** Delores walks to the subject's `usepos2`, its `<key>PhotoSpot` or the subject itself, or just turns (`photo_no_move`/`photo_dir`). She plays the `take_photo_*` animations at the subject's `photo_reach`. There's a flash, and the photo is picked up.
+3. **The shot:** Delores walks to the subject's `usepos2`, its `<key>PhotoSpot` or the subject itself (ours: its `photo_spot` or the scene's `<key>PhotoSpot`, which the scene files have in place of every `usepos2`), or just turns (`photo_no_move`/`photo_dir`). She plays the `take_photo_*` animations at the subject's `photo_reach`. There's a flash, and the photo is picked up.
 4. **Scoring:** every story in `for_story` goes to `Note.takePhoto`. If one is active, the assignment icon bounces and she says a "good shot" line. Otherwise the subject's `bad_story` gives a hint: either one `[story, line]` pair or a list of them, the first whose story is active and not photographed yet.
 
 ### The photo item (`Inventory.dinky:261-288`)
@@ -108,5 +108,4 @@ Most puzzles exist to make a story's subject photographable.
 - **From the camera:**
   - the assignment's bounce (`bounceInventory`): deferred. The flash is `Scene.flash`, and the shutter and toss sounds play;
   - the dark Bathroom's refusal: no Bathroom yet;
-  - where she shoots from: DeloresDev walks to the object's `usepos2`, or a `<key>PhotoSpot`, before its use position. That waits on the `usepos2` decision;
   - `subject.photo_taken`, which DeloresDev sets: no script reads it.

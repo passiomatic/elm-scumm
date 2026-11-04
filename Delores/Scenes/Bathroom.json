@@ -34,7 +34,6 @@
             "name": "bathroomDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 100,
             "animations": [
                 {
@@ -65,11 +64,16 @@
             "usePosition": {
                 "x": -4,
                 "y": 42
-            },
-            "usepos2": [
-                -2,
-                -63
-            ]
+            }
+        },
+        {
+            "name": "bathroomDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 100,
+                "y": 128
+            }
         },
         {
             "name": "sink",
@@ -115,7 +119,6 @@
             "name": "mirror",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "animations": [
                 {
@@ -144,17 +147,21 @@
             "usePosition": {
                 "x": -9,
                 "y": 55
-            },
-            "usepos2": [
-                -5,
-                -64
-            ]
+            }
+        },
+        {
+            "name": "mirrorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 186,
+                "y": 120
+            }
         },
         {
             "name": "toilet",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 64,
             "animations": [
                 {
@@ -177,17 +184,21 @@
             "usePosition": {
                 "x": -47,
                 "y": 29
-            },
-            "usepos2": [
-                -83,
-                -23
-            ]
+            }
+        },
+        {
+            "name": "toiletPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 175,
+                "y": 115
+            }
         },
         {
             "name": "toiletPaper",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 55,
             "animations": [
                 {
@@ -270,17 +281,21 @@
             "usePosition": {
                 "x": 104,
                 "y": 31
-            },
-            "usepos2": [
-                23,
-                -32
-            ]
+            }
+        },
+        {
+            "name": "toiletPaperPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 183,
+                "y": 122
+            }
         },
         {
             "name": "trashCan",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Left",
             "zOrder": 66,
             "animations": [
                 {
@@ -303,11 +318,16 @@
             "usePosition": {
                 "x": 2,
                 "y": 27
-            },
-            "usepos2": [
-                68,
-                -22
-            ]
+            }
+        },
+        {
+            "name": "trashCanPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 122,
+                "y": 117
+            }
         },
         {
             "name": "quickiePalBathroomDime",
@@ -433,7 +453,6 @@
             "name": "toiletHandle",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 60,
             "hotspot": {
                 "x": 11,
@@ -448,11 +467,16 @@
             "usePosition": {
                 "x": -7,
                 "y": 30
-            },
-            "usepos2": [
-                -48,
-                -34
-            ]
+            }
+        },
+        {
+            "name": "toiletHandlePhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 191,
+                "y": 111
+            }
         },
         {
             "name": "sinkFaucet",
@@ -630,7 +654,6 @@
             "name": "screwdriver",
             "kind": "Default",
             "useDirection": "Left",
-            "usedir2": "Left",
             "zOrder": 63,
             "animations": [
                 {
@@ -657,11 +680,16 @@
             "usePosition": {
                 "x": 20,
                 "y": 3
-            },
-            "usepos2": [
-                81,
-                -1
-            ]
+            }
+        },
+        {
+            "name": "screwdriverPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 126,
+                "y": 121
+            }
         },
         {
             "name": "star1",

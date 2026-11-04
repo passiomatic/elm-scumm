@@ -1386,8 +1386,6 @@ suite =
                         , zOrder = Nothing
                         , animations = [ flat "on" False, flat "off" False ]
                         , layer = Nothing
-                        , usepos2 = Nothing
-                        , usedir2 = Nothing
                         }
 
                     alleyway =

@@ -272,7 +272,6 @@
             "name": "brokenMailbox",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 76,
             "animations": [
                 {
@@ -301,11 +300,16 @@
             "usePosition": {
                 "x": -9,
                 "y": 54
-            },
-            "usepos2": [
-                2,
-                -55
-            ]
+            }
+        },
+        {
+            "name": "brokenMailboxPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 231,
+                "y": 113
+            }
         },
         {
             "name": "lamp",

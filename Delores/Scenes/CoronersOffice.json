@@ -55,7 +55,6 @@
             "name": "fingerTron",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -78,17 +77,21 @@
             "usePosition": {
                 "x": 1,
                 "y": 51
-            },
-            "usepos2": [
-                7,
-                -69
-            ]
+            }
+        },
+        {
+            "name": "fingerTronPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 383,
+                "y": 135
+            }
         },
         {
             "name": "faceTron",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 71,
             "animations": [
                 {
@@ -111,17 +114,21 @@
             "usePosition": {
                 "x": -6,
                 "y": 51
-            },
-            "usepos2": [
-                -3,
-                -69
-            ]
+            }
+        },
+        {
+            "name": "faceTronPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 436,
+                "y": 135
+            }
         },
         {
             "name": "bloodTron",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 70,
             "animations": [
                 {
@@ -144,11 +151,16 @@
             "usePosition": {
                 "x": 0,
                 "y": 51
-            },
-            "usepos2": [
-                1,
-                -69
-            ]
+            }
+        },
+        {
+            "name": "bloodTronPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 323,
+                "y": 135
+            }
         },
         {
             "name": "door",
@@ -442,7 +454,6 @@
             "name": "skeleton",
             "kind": "Default",
             "useDirection": "Left",
-            "usedir2": "Back",
             "zOrder": 55,
             "animations": [
                 {
@@ -465,11 +476,16 @@
             "usePosition": {
                 "x": 58,
                 "y": 46
-            },
-            "usepos2": [
-                29,
-                -61
-            ]
+            }
+        },
+        {
+            "name": "skeletonPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 86,
+                "y": 143
+            }
         },
         {
             "name": "bloodTronTube",

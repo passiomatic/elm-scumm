@@ -47,7 +47,7 @@ introducing a second, parallel `Json.Decode`-based style.
 The scene's `ambientLight` and `lights` keys are decoded into one
 `lighting` field (`Engine.Lighting`, which documents what each light
 field means). **Every key in the scene files is decoded**, including a
-few nothing reads yet (objects' `layer`/`usepos2`/`usedir2`, animations'
+few nothing reads yet (objects' and animations'
 `layer`, `ScalingTrigger`s), so Scene Studio can save a scene without
 losing any of it. Encoding writes the keys in the files' own order, so an
 unedited scene encodes back to the same bytes (with `JSON.stringify`'s
@@ -349,14 +349,10 @@ type alias ObjectEntry =
     , zOrder : Maybe Int
     , animations : List Animation
 
-    {- Kept only so saving a scene doesn't lose them; nothing reads them
-       yet. `layer` is the parallax layer the object is drawn on (the sky's
-       stars); `usepos2`/`usedir2` are a second use position and direction,
-       named as in the data.
+    {- Kept only so saving a scene doesn't lose it; nothing reads it yet:
+       the parallax layer the object is drawn on (the sky's stars).
     -}
     , layer : Maybe Int
-    , usepos2 : Maybe Vec2
-    , usedir2 : Maybe Direction
     }
 
 
@@ -512,39 +508,19 @@ A lambda constructor instead of `ObjectEntry` directly, because
 objectEntryCodec : Codec ObjectEntry
 objectEntryCodec =
     Codec.object
-        (\layer name kind useDirection usedir2 zOrder animations hotspot position usePosition usepos2 ->
-            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer usepos2 usedir2
+        (\layer name kind useDirection zOrder animations hotspot position usePosition ->
+            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer
         )
         |> Codec.optionalField "layer" .layer Codec.int
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
-        |> Codec.optionalField "usedir2" .usedir2 Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
         |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
         |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "usepos2" .usepos2 pairCodec
         |> Codec.buildObject
-
-
-{-| A point written as a `[x, y]` array (`usepos2`), unlike the `{x, y}`
-objects everything else uses.
--}
-pairCodec : Codec Vec2
-pairCodec =
-    Codec.list Codec.float
-        |> Codec.andThen
-            (\list ->
-                case list of
-                    [ x, y ] ->
-                        Codec.succeed (Vector2.vec2 x y)
-
-                    _ ->
-                        Codec.fail "expected an [x, y] pair"
-            )
-            (\v -> [ v.x, v.y ])
 
 
 {-| Each kind written as its constructor's name (`"Prop"`).

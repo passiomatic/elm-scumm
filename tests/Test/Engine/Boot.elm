@@ -469,8 +469,6 @@ suite =
                         , zOrder = Nothing
                         , animations = animations
                         , layer = Nothing
-                        , usepos2 = Nothing
-                        , usedir2 = Nothing
                         }
 
                     diner =

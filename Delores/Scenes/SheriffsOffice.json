@@ -39,7 +39,6 @@
             "name": "cityHallDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 87,
             "animations": [
                 {
@@ -72,17 +71,21 @@
             "usePosition": {
                 "x": -1,
                 "y": 43
-            },
-            "usepos2": [
-                -1,
-                -65
-            ]
+            }
+        },
+        {
+            "name": "cityHallDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 159,
+                "y": 132
+            }
         },
         {
             "name": "cabinet1",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 87,
             "hotspot": {
                 "x": -11,
@@ -97,17 +100,21 @@
             "usePosition": {
                 "x": 0,
                 "y": 30
-            },
-            "usepos2": [
-                0,
-                -45
-            ]
+            }
+        },
+        {
+            "name": "cabinet1PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 106,
+                "y": 129
+            }
         },
         {
             "name": "cabinet1D1",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -134,17 +141,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 50
-            },
-            "usepos2": [
-                2,
-                -65
-            ]
+            }
+        },
+        {
+            "name": "cabinet1D1PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 105,
+                "y": 129
+            }
         },
         {
             "name": "cabinet1D2",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -171,17 +182,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 33
-            },
-            "usepos2": [
-                4,
-                -43
-            ]
+            }
+        },
+        {
+            "name": "cabinet1D2PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 107,
+                "y": 124
+            }
         },
         {
             "name": "cabinet1D3",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -208,17 +223,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 17
-            },
-            "usepos2": [
-                1,
-                -28
-            ]
+            }
+        },
+        {
+            "name": "cabinet1D3PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 104,
+                "y": 125
+            }
         },
         {
             "name": "cabinet2",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 86,
             "hotspot": {
                 "x": -21,
@@ -233,17 +252,21 @@
             "usePosition": {
                 "x": 0,
                 "y": 30
-            },
-            "usepos2": [
-                -3,
-                -49
-            ]
+            }
+        },
+        {
+            "name": "cabinet2PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 363,
+                "y": 133
+            }
         },
         {
             "name": "cabinet2D1",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -270,17 +293,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 50
-            },
-            "usepos2": [
-                0,
-                -69
-            ]
+            }
+        },
+        {
+            "name": "cabinet2D1PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 363,
+                "y": 132
+            }
         },
         {
             "name": "cabinet2D2",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -307,17 +334,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 34
-            },
-            "usepos2": [
-                -1,
-                -54
-            ]
+            }
+        },
+        {
+            "name": "cabinet2D2PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 362,
+                "y": 133
+            }
         },
         {
             "name": "cabinet2D3",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -344,17 +375,21 @@
             "usePosition": {
                 "x": -5,
                 "y": 17
-            },
-            "usepos2": [
-                0,
-                -28
-            ]
+            }
+        },
+        {
+            "name": "cabinet2D3PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 363,
+                "y": 124
+            }
         },
         {
             "name": "poster1",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "hotspot": {
                 "x": -10,
@@ -369,17 +404,21 @@
             "usePosition": {
                 "x": -7,
                 "y": 34
-            },
-            "usepos2": [
-                -14,
-                -55
-            ]
+            }
+        },
+        {
+            "name": "poster1PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 191,
+                "y": 130
+            }
         },
         {
             "name": "poster2",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "animations": [
                 {
@@ -402,17 +441,21 @@
             "usePosition": {
                 "x": 2,
                 "y": 54
-            },
-            "usepos2": [
-                -1,
-                -74
-            ]
+            }
+        },
+        {
+            "name": "poster2PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 247,
+                "y": 128
+            }
         },
         {
             "name": "poster3",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "hotspot": {
                 "x": -10,
@@ -427,11 +470,16 @@
             "usePosition": {
                 "x": 1,
                 "y": 36
-            },
-            "usepos2": [
-                1,
-                -57
-            ]
+            }
+        },
+        {
+            "name": "poster3PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 275,
+                "y": 129
+            }
         },
         {
             "name": "sheriffsOfficeDesk",
@@ -482,7 +530,6 @@
             "name": "jailDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 61,
             "animations": [
                 {
@@ -505,17 +552,21 @@
             "usePosition": {
                 "x": -25,
                 "y": 59
-            },
-            "usepos2": [
-                -25,
-                -78
-            ]
+            }
+        },
+        {
+            "name": "jailDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 455,
+                "y": 146
+            }
         },
         {
             "name": "arrestTron",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 69,
             "animations": [
                 {
@@ -538,11 +589,16 @@
             "usePosition": {
                 "x": -1,
                 "y": 51
-            },
-            "usepos2": [
-                -2,
-                -76
-            ]
+            }
+        },
+        {
+            "name": "arrestTronPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 318,
+                "y": 143
+            }
         },
         {
             "name": "arrestTronLight",

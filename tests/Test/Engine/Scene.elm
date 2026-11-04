@@ -117,7 +117,6 @@ roundTripSample =
             "name": "door",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Left",
             "zOrder": 90,
             "animations": [
                 {
@@ -146,11 +145,7 @@ roundTripSample =
             "usePosition": {
                 "x": -4,
                 "y": -79
-            },
-            "usepos2": [
-                9,
-                -90
-            ]
+            }
         },
         {
             "name": "spot",
@@ -535,8 +530,6 @@ suite =
                                         , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing []
                                         ]
                                         Nothing
-                                        Nothing
-                                        Nothing
                                     )
                                 )
                             )
@@ -545,13 +538,13 @@ suite =
                     decode sample
                         |> Result.map (.objects >> List.drop 1 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing (Just 62) [] Nothing Nothing Nothing)))
+                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing (Just 62) [] Nothing)))
             , test "objects: a Spot entry has useDirection but no usePosition/hotspot -- not \"position-only\", and no zOrder either, matching Spot's own \"no rendering at all\"" <|
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [] Nothing Nothing Nothing)))
+                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [] Nothing)))
             , test "size decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
@@ -817,8 +810,6 @@ suite =
                                     , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing []
                                     ]
                                     Nothing
-                                    (Just (Vec2 9 -90))
-                                    (Just Back)
                                 ]
                             )
             , test "3 of the trimmed fixture's 5 objects have real animations, 5 animation entries total" <|

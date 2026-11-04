@@ -2,31 +2,22 @@ module Engine exposing
     ( ActorId
     , SceneId
     , actorId
-    , call
-    , callGlobal
     , firstCharacterId
     , firstObjectId
     , firstSceneId
-    , handler
     , idValue
     , isCharacter
     , isObject
-    , queryField
-    , queryGlobal
     , sceneId
-    , startGlobalThread
-    , startHandler
-    , startThread
     )
 
-{-| Where the engine meets Zak: the ids it stamps on Zak tables
-(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), and calling
-into Zak (`call`, `callGlobal`, `queryGlobal`). Every
-engine module can import it: it imports none of them. The actors and scenes
-themselves are `Engine.Actor` and `Engine.Scene`.
+{-| The ids the engine stamps on Zak tables (`ActorId`, `SceneId`, read
+back with `actorId`/`sceneId`). Every engine module can import it: it
+imports none of them. The actors and scenes themselves are `Engine.Actor`
+and `Engine.Scene`; calling into the game's scripts is `Engine.Callback`.
 -}
 
-import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
+import Zak exposing (Value(..), World)
 
 
 
@@ -124,137 +115,3 @@ numericId world value =
 idValue : Int -> Value
 idValue id =
     Number (toFloat id)
-
-
-
--- CALLING ZAK
-
-
-{-| Calls a Zak function: a verb, a scene's `exit`, an engine-called
-global (`callGlobal`). What it does acts on the game at once, and what it
-logs stays in the world, in order, for `Main` to show.
-
-An error, including a wait outside a thread (a body that waits has to
-wrap itself in `Thread.start`), is logged, and the world is otherwise
-left as it was before the call: `Zak.call`'s `Err` carries no world.
-
--}
-call : Value -> List Value -> World game -> World game
-call fnValue args world =
-    case Zak.call fnValue args world of
-        Ok ( _, called ) ->
-            called
-
-        Err error ->
-            logError (Zak.errorToString "" error) world
-
-
-{-| `call` on a global function, looked up by `name`. A missing global
-is logged as an error (e.g. `SystemHelpers.zak` not included by
-`Boot.zak`), not a crash.
--}
-callGlobal : String -> List Value -> World game -> World game
-callGlobal name args world =
-    case Zak.getGlobal name world of
-        Just fnValue ->
-            call fnValue args world
-
-        Nothing ->
-            logError ("Undefined Zak global: " ++ name) world
-
-
-{-| `call`, as a thread owned by `owner` (`Zak.startThread`): the
-function can wait, and the threads it starts are `owner`'s. An error
-before the first wait is logged, and the world is left as it was.
--}
-startThread : Zak.ThreadOwner -> Value -> List Value -> World game -> World game
-startThread owner fnValue args world =
-    case Zak.startThread owner fnValue args world of
-        Ok ( _, started ) ->
-            started
-
-        Err error ->
-            logError (Zak.errorToString "" error) world
-
-
-{-| `startThread` on a global function, looked up by `name`, as
-`callGlobal` does for `call`.
--}
-startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World game -> World game
-startGlobalThread owner name args world =
-    case Zak.getGlobal name world of
-        Just fnValue ->
-            startThread owner fnValue args world
-
-        Nothing ->
-            logError ("Undefined Zak global: " ++ name) world
-
-
-{-| `startThread` on one of the game's handlers: a function it set in a
-field of a table the engine gives it (`Engine.Natives.Game`), such as
-`Game.on_entered_scene` or `Inventory.on_drop`. A handler the game didn't
-set changes nothing: the game has nothing to do then.
-
-The name is provisional, as are the engine's other ways of calling into
-Zak, until they get one design.
-
--}
-startHandler : Zak.ThreadOwner -> String -> String -> List Value -> World game -> World game
-startHandler owner tableName fieldName args world =
-    case handler tableName fieldName world of
-        Just fnValue ->
-            startThread owner fnValue args world
-
-        Nothing ->
-            world
-
-
-{-| The game's handler at `tableName.fieldName`, if it set one: for a
-native that starts it as a thread and waits for it (`Yack.start`).
--}
-handler : String -> String -> World game -> Maybe Value
-handler tableName fieldName world =
-    Zak.getGlobal tableName world
-        |> Maybe.andThen (\table -> Zak.getField fieldName table world)
-
-
-logError : String -> World game -> World game
-logError =
-    Zak.log LogError
-
-
-{-| Calls a Zak global and hands back its **return value**, which `call`
-and `callGlobal` throw away: for queries, whose answer is what matters.
-The caller decides what to keep of the returned world; for hover
-(`queryField`), only the logs it queued.
-
-Callers don't stamp live state first: queries like hover run on every
-mouse move and only read script-owned fields (`name`, `verb_*`,
-`*_desc`), so the stamping would be pure cost.
-
--}
-queryGlobal : String -> List Value -> World game -> Result String ( Value, World game )
-queryGlobal name args world =
-    case Zak.getGlobal name world of
-        Just fnValue ->
-            Zak.call fnValue args world
-                |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
-
-        Nothing ->
-            Err ("Undefined Zak global: " ++ name)
-
-
-{-| `queryGlobal` on one of the game's handlers, such as `Inventory.items`
-(see `startHandler`). `Nothing` when the game didn't set it: it doesn't
-have that part (no `Inventory.items`, no inventory row), which isn't an
-error. Something there that isn't a function is an `Err`, as an error
-inside the call is.
--}
-queryField : String -> String -> List Value -> World game -> Maybe (Result String ( Value, World game ))
-queryField tableName fieldName args world =
-    handler tableName fieldName world
-        |> Maybe.map
-            (\fnValue ->
-                Zak.call fnValue args world
-                    |> Result.mapError (\error -> "Zak error in " ++ tableName ++ "." ++ fieldName ++ ": " ++ Zak.errorToString "" error)
-            )

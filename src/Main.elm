@@ -11,6 +11,7 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
+import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
@@ -57,7 +58,7 @@ import Task
 import Time exposing (Posix)
 import WebGL
 import WebGL.Texture as Texture
-import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
+import Zak exposing (LogLevel(..), Value(..), World)
 
 
 {-| Fallback pixel scaling factor, used only while a scene's `SceneAssets`
@@ -226,13 +227,12 @@ costumeAssetsFor name model =
             )
 
 
-{-| Runs the game's handler `tableName.fieldName`, such as
-`Game.on_actor_arrived`, as a thread `owner` owns, if the game set one
-(`Engine.startHandler`).
+{-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
+thread `owner` owns, if the game set it (`Callback.run`).
 -}
-callHandler : Zak.ThreadOwner -> String -> String -> List Value -> PlayingModel -> PlayingModel
-callHandler owner tableName fieldName args model =
-    { model | world = Engine.startHandler owner tableName fieldName args model.world }
+runCallback : Zak.ThreadOwner -> Callback -> List Value -> PlayingModel -> PlayingModel
+runCallback owner callback args model =
+    { model | world = Callback.run owner callback args model.world }
 
 
 {-| The selected actor's action (`Actor.actionThreadsOwner`): what a click
@@ -555,7 +555,7 @@ update msg model =
 
 
 {-| Moves what the scripts logged, a script's error included
-(`Engine.call`), from the world into `consoleLogs`, in order. Run after
+(`Engine.Callback`), from the world into `consoleLogs`, in order. Run after
 every message, so `withConsoleLogs` shows it.
 -}
 drainZakLogs : PlayingModel -> PlayingModel
@@ -596,7 +596,7 @@ dropHoverOnSceneChange previous model =
 `consoleLogs` (a script's own `Debug.log*`, plus the engine's own
 `logError`s) goes to the browser console, and the buffer is emptied.
 Draining here, once, rather than next to each of the many places a line
-can be added (clicks, ticks, `callGlobal`, ...), means a
+can be added (clicks, ticks, callbacks, ...), means a
 new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -724,9 +724,9 @@ all, or a game with no `Input.on_hover`.
 Asked again on every mouse move, where DeloresDev builds the text once on
 entering an object and only moves it after: same text, simpler state.
 
-Read-only by construction: the `World` the call returns is dropped, apart
-from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
-code still reaches the console. An error is logged on _every_ mouse move, deliberately not
+Read-only by construction, as every query is (`Callback.query`): a
+`Debug.log` inside hover code still reaches the console, and nothing else
+it does is kept. An error is logged on _every_ mouse move, deliberately not
 deduplicated -- a broken `Input.on_hover` is a bug to fix, not a
 state to live with quietly.
 
@@ -738,24 +738,12 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Engine.queryField "Input" "on_hover" [ table ] model.world of
-                Just (Ok ( value, state )) ->
-                    { model
-                        | hoverText =
-                            case value of
-                                String text ->
-                                    Just { text = text, position = position, target = hoverTarget model.world table text }
+            case Callback.query stringAnswer (Callback.Input "on_hover") [ table ] model.world of
+                ( Just text, world ) ->
+                    { model | world = world, hoverText = Just { text = text, position = position, target = hoverTarget world table text } }
 
-                                _ ->
-                                    Nothing
-                    }
-                        |> keepLogs state
-
-                Just (Err message) ->
-                    logError message { model | hoverText = Nothing }
-
-                Nothing ->
-                    { model | hoverText = Nothing }
+                ( Nothing, world ) ->
+                    { model | world = world, hoverText = Nothing }
 
 
 {-| DeloresDev's hover beep (`SystemHelpers.dinky:930-933`,
@@ -810,34 +798,17 @@ hoverTarget state table text =
             text
 
 
-{-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
-text, the inventory view, the verb menu): `state` began as
-`model.world`, so its queue is the model's own followed by whatever
-the query added. Only those new `Log`s reach `consoleLogs`; the query's
-other effects are dropped along with its `World`.
+{-| A query's answer as a string (`Callback.query`): the hover text, a
+drag's label. Anything else, `nil` included, is no answer.
 -}
-keepLogs : World Game -> PlayingModel -> PlayingModel
-keepLogs state model =
-    let
-        ( before, _ ) =
-            Zak.takeEffects model.world
+stringAnswer : Value -> World Game -> Maybe String
+stringAnswer value _ =
+    case value of
+        String string ->
+            Just string
 
-        ( after, _ ) =
-            Zak.takeEffects state
-
-        logs =
-            List.filterMap
-                (\effect ->
-                    case effect of
-                        Log level message ->
-                            Just ( level, message )
-
-                        Effect _ _ ->
-                            Nothing
-                )
-                (List.drop (List.length before) after)
-    in
-    { model | consoleLogs = model.consoleLogs ++ logs }
+        _ ->
+            Nothing
 
 
 {-| A mouse event's position in screen pixels -- the scene wrapper's own
@@ -911,18 +882,8 @@ inventory to drag from, so nothing to say.
 -}
 dragLabel : Value -> Value -> PlayingModel -> ( Maybe String, PlayingModel )
 dragLabel item target model =
-    case Engine.queryField "Inventory" "on_drag" [ item, target ] model.world of
-        Just (Ok ( String label, state )) ->
-            ( Just label, keepLogs state model )
-
-        Just (Ok ( _, state )) ->
-            ( Nothing, keepLogs state model )
-
-        Just (Err message) ->
-            ( Nothing, logError message model )
-
-        Nothing ->
-            ( Nothing, model )
+    Callback.query stringAnswer (Callback.Inventory "on_drag") [ item, target ] model.world
+        |> Tuple.mapSecond (\world -> { model | world = world })
 
 
 {-| The hover text while `item` is dragged over `target`: what a drop would
@@ -962,7 +923,7 @@ dropItem item target model =
                     dropped =
                         cancelAction queried
                 in
-                callHandler (selectedAction dropped) "Inventory" "on_drop" [ item, table ] dropped
+                runCallback (selectedAction dropped) (Callback.Inventory "on_drop") [ item, table ] dropped
 
             else
                 queried
@@ -981,7 +942,7 @@ leftClick table model =
         clicked =
             cancelAction model
     in
-    callHandler (selectedAction clicked) "Input" "on_click" [ table ] clicked
+    runCallback (selectedAction clicked) (Callback.Input "on_click") [ table ] clicked
 
 
 {-| The `"Inventory"` sprite sheet and texture (DeloresDev's own,
@@ -1014,36 +975,35 @@ refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
     case ( inventoryAssets model, currentActorValue model, inventoryShown model ) of
         ( Just ( sheet, _ ), Just actorValue, True ) ->
-            case Engine.queryField "Inventory" "items" [ actorValue ] model.world of
-                Just (Ok ( value, state )) ->
-                    let
-                        entry itemView =
-                            case ( Zak.getField "item" itemView state, Zak.getField "icon" itemView state ) of
-                                ( Just item, Just (String icon) ) ->
-                                    Just { item = item, icon = icon }
+            case Callback.query inventoryEntries (Callback.Inventory "items") [ actorValue ] model.world of
+                ( Just entries, world ) ->
+                    { model | world = world, inventory = Inventory.layout Settings.screenWidth Settings.screenHeight sheet entries }
 
-                                _ ->
-                                    Nothing
-
-                        entries =
-                            Zak.items value state
-                                |> Maybe.withDefault []
-                                |> List.filterMap entry
-                    in
-                    { model | inventory = Inventory.layout Settings.screenWidth Settings.screenHeight sheet entries }
-                        |> keepLogs state
-
-                Just (Err message) ->
-                    logError message { model | inventory = [] }
-
-                Nothing ->
-                    { model | inventory = [] }
+                ( Nothing, world ) ->
+                    { model | world = world, inventory = [] }
 
         -- Nothing to show: the sheet hasn't loaded, nobody is selected
         -- (`Actor.select`), so there's no actor to ask about, or the
         -- input or a close-up hides it (`inventoryShown`).
         _ ->
             { model | inventory = [] }
+
+
+{-| The items `Inventory.items` answers, each an `{ item, icon }` table;
+an answer that isn't an array has none.
+-}
+inventoryEntries : Value -> World Game -> Maybe (List { item : Value, icon : String })
+inventoryEntries value world =
+    let
+        entry table =
+            case ( Zak.getField "item" table world, Zak.getField "icon" table world ) of
+                ( Just item, Just (String icon) ) ->
+                    Just { item = item, icon = icon }
+
+                _ ->
+                    Nothing
+    in
+    Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap entry)
 
 
 {-| Whether the inventory row shows. A close-up on screen
@@ -1497,7 +1457,7 @@ playingUpdate msg model =
                             -- as real `_actorArrived`. Delores's decides
                             -- whether a verb deferred by `exec_sentence`
                             -- (`self._exec`) is waiting.
-                            callHandler (Actor.actionThreadsOwner a.id) "Game" "on_actor_arrived" [ targetValue ] accumWithActor
+                            runCallback (Actor.actionThreadsOwner a.id) (Callback.Game "on_actor_arrived") [ targetValue ] accumWithActor
 
                         _ ->
                             accumWithActor
@@ -1604,7 +1564,7 @@ playingUpdate msg model =
                             chosen =
                                 cancelAction { model | verbMenu = Nothing }
                         in
-                        ( callHandler (selectedAction chosen) "Input" "on_verb_chosen" [ menu.target, String verb ] chosen
+                        ( runCallback (selectedAction chosen) (Callback.Input "on_verb_chosen") [ menu.target, String verb ] chosen
                         , Cmd.none
                         )
 
@@ -1819,37 +1779,35 @@ it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
-    case Engine.queryField "Input" "verb_menu" [ table ] model.world of
-        Just (Ok ( value, state )) ->
-            let
-                entry row =
-                    case ( Zak.getField "verb" row state, Zak.getField "label" row state ) of
-                        ( Just (String verb), Just (String label) ) ->
-                            Just { verb = verb, label = label }
-
-                        _ ->
-                            Nothing
-
-                entries =
-                    Zak.items value state
-                        |> Maybe.withDefault []
-                        |> List.filterMap entry
-            in
-            case VerbMenu.open table entries clickPoint of
+    case Callback.query verbMenuRows (Callback.Input "verb_menu") [ table ] model.world of
+        ( Just rows, world ) ->
+            case VerbMenu.open table rows clickPoint of
                 Just menu ->
-                    { model | verbMenu = Just menu, hoverText = Nothing }
-                        |> keepLogs state
+                    { model | world = world, verbMenu = Just menu, hoverText = Nothing }
                         |> playInterfaceSound verbMenuSound
 
                 Nothing ->
-                    { model | verbMenu = Nothing, hoverText = Nothing }
-                        |> keepLogs state
+                    { model | world = world, verbMenu = Nothing, hoverText = Nothing }
 
-        Just (Err message) ->
-            logError message model
+        ( Nothing, world ) ->
+            { model | world = world }
 
-        Nothing ->
-            model
+
+{-| The rows `Input.verb_menu` answers, each a `{ verb, label }` table; an
+answer that isn't an array has none.
+-}
+verbMenuRows : Value -> World Game -> Maybe (List { verb : String, label : String })
+verbMenuRows value world =
+    let
+        row table =
+            case ( Zak.getField "verb" table world, Zak.getField "label" table world ) of
+                ( Just (String verb), Just (String label) ) ->
+                    Just { verb = verb, label = label }
+
+                _ ->
+                    Nothing
+    in
+    Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap row)
 
 
 {-| Runs the current scene's triggers (`Engine.Trigger`) against the
@@ -1913,7 +1871,7 @@ fireAnimationTriggers before now previousActors model =
                 ( Just assets, Just actorValue ) ->
                     Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
                         |> List.foldl
-                            (\name -> callHandler (Scene.sceneThreadsOwner scene.id) "Game" "on_animation_triggered" [ actorValue, String name ])
+                            (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
                             accum
 
                 _ ->

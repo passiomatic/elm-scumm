@@ -19,22 +19,23 @@ import AltMath.Vector2 exposing (Vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Callback as Callback
 import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene)
 import Set
 import Zak exposing (World)
 
 
-{-| The two methods a trigger's Zak table can have: what it does when
+{-| The two hooks a trigger's Zak table can have: what it does when
 the selected actor walks in, and out.
 -}
-enterMethod : String
-enterMethod =
+enterHook : String
+enterHook =
     "trigger_enter"
 
 
-leaveMethod : String
-leaveMethod =
+leaveHook : String
+leaveHook =
     "trigger_leave"
 
 
@@ -87,13 +88,13 @@ isArmable world scene actor =
                 |> List.map .name
                 |> Set.fromList
 
-        hasCallback table =
-            List.any (\field -> Zak.getField field table world /= Nothing) [ enterMethod, leaveMethod ]
+        hasHook table =
+            List.any (\hook -> Callback.find (Callback.Hook table hook) world /= Nothing) [ enterHook, leaveHook ]
     in
     actor.sceneId
         == Just scene.id
         && Set.member actor.name triggerNames
-        && (actor.zakBehavior |> Maybe.map hasCallback |> Maybe.withDefault False)
+        && (actor.zakBehavior |> Maybe.map hasHook |> Maybe.withDefault False)
 
 
 {-| Stops a trigger reporting anything, until it's enabled or the scene is
@@ -160,28 +161,23 @@ update feet actors (Triggers armed) =
 `trigger_enter(self, actor)` on the way in, `trigger_leave(self, actor)`
 on the way out (DeloresDev's `triggerEnter`/`triggerLeave`), as a thread
 of the scene `sceneId`, so it can wait and stops when the scene is left
-(TWP's `callTrigger`). A trigger without the method, or a trigger or
+(TWP's `callTrigger`). A trigger without the hook, or a trigger or
 actor with no Zak table, changes nothing. An error is logged.
 -}
 runCrossing : SceneId -> Dict ActorId Actor -> Actor -> Crossing -> World game -> World game
 runCrossing sceneId actors actor crossing world =
     let
-        ( triggerId, methodName ) =
+        ( triggerId, hook ) =
             case crossing of
                 Entered id ->
-                    ( id, enterMethod )
+                    ( id, enterHook )
 
                 Left id ->
-                    ( id, leaveMethod )
+                    ( id, leaveHook )
     in
     case ( Dict.get triggerId actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
         ( Just triggerValue, Just actorValue ) ->
-            case Zak.getField methodName triggerValue world of
-                Just fnValue ->
-                    Engine.startThread (Scene.sceneThreadsOwner sceneId) fnValue [ triggerValue, actorValue ] world
-
-                Nothing ->
-                    world
+            Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Hook triggerValue hook) [ triggerValue, actorValue ] world
 
         _ ->
             world

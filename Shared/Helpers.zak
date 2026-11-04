@@ -16,8 +16,9 @@ end
 
 # Real `getValue` (`SystemHelpers.dinky:43-49`): a field like `name` may be
 # a plain value or a function computing it (e.g. a glass whose name depends
-# on what it's filled with). Takes the owning table explicitly -- Zak
-# methods get `self` as a parameter, where Dinky closures had `this`.
+# on what it's filled with). Takes the owning table explicitly -- a
+# function in a Zak table gets `self` as a parameter, where Dinky closures
+# had `this`.
 let get_value = function(owner, value):
     if is_function(value):
         return value(owner)

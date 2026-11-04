@@ -59,7 +59,7 @@ spoken actor =
 
 
 {-| What the scripts logged at `level`, in order, a script's error
-included (`Engine.call` logs it as an error).
+included (`Callback.run` logs it as an error).
 -}
 logged : LogLevel -> World game -> List String
 logged level world =

@@ -13,8 +13,7 @@ the functions the engine calls when something happens:
     `Input.verb_menu`, `Input.on_verb_chosen`), empty.
 
 The game adds its handlers as fields (`Game.on_entered_scene = function(scene): ... end`).
-A handler it doesn't set isn't called (`Engine.startHandler`,
-`Engine.queryField`).
+A handler it doesn't set isn't called (`Engine.Callback`).
 
 Defining a character or a scene is `Actor.define` and `Scene.define`
 (`Engine.Natives.Actor`, `Engine.Natives.Scene`).

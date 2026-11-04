@@ -7,7 +7,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `Input.on_hover(object)` (DeloresDev's `_create_hover_name`) in `Shared/SystemHelpers.zak` through `Engine.queryField`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
+  - On every `MouseMoved`, `Main.createHoverText` calls `Input.on_hover(object)` (DeloresDev's `_create_hover_name`) in `Shared/SystemHelpers.zak` through `Engine.Callback.query`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
   - `Input.on_hover` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `can_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
   - `replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) labels a drag's sentence (below). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
@@ -48,7 +48,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - **Yack** dialogues don't exist.
   - No **localization** (`TEXT`/`TR`).
   - No **audio**.
-- **Engine plumbing:** `Engine.queryGlobal` calls a Zak global and returns its value, read-only (no live-state stamping). `Engine.call`/`Engine.callGlobal` still throw the return value away.
+- **Engine plumbing:** `Engine.Callback.query` calls one of the game's handlers for its answer, read-only; `Engine.Callback.run` runs one as a thread, its return value ignored.
 
 ## How DeloresDev does it
 

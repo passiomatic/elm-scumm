@@ -34,6 +34,7 @@ import Array
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Callback as Callback
 import Engine.Motor as Motor
 import Engine.Scene as Scene
 import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
@@ -271,7 +272,7 @@ what the conversation waits for: its thread, or nothing.
 -}
 startedHandler : List Value -> World game -> Result Problem ( Waiting, World game )
 startedHandler args world =
-    case Engine.handler "Game" "on_yack_started" world of
+    case Callback.find (Callback.Game "on_yack_started") world of
         Just handler ->
             Zak.startThread yackThreadsOwner handler args world
                 |> Result.map (Tuple.mapFirst ThreadEnd)
@@ -299,9 +300,8 @@ stop host world =
             world
                 |> Zak.updateGame (host.set (Conversations { conversations | running = Nothing }))
                 |> Zak.stopThreads yackThreadsOwner
-                |> Engine.startHandler (Scene.sceneThreadsOwner (host.sceneId game))
-                    "Game"
-                    "on_yack_ended"
+                |> Callback.run (Scene.sceneThreadsOwner (host.sceneId game))
+                    (Callback.Game "on_yack_ended")
                     (actorTables host game [ conversation.actor, conversation.other ])
 
         Nothing ->

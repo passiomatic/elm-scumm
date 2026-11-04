@@ -153,6 +153,7 @@ import Color exposing (Color)
 import Color.Extra
 import Engine exposing (SceneId)
 import Engine.Animation as Animation exposing (Animation)
+import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
@@ -627,8 +628,8 @@ runEnter scene world =
     case scene.zakBehavior of
         Just selfValue ->
             world
-                |> runHook "enter" [ selfValue, Nil ] scene
-                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Hook selfValue "enter") [ selfValue, Nil ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Game "on_entered_scene") [ selfValue ]
 
         Nothing ->
             world
@@ -654,25 +655,12 @@ runExit scene world =
     case scene.zakBehavior of
         Just selfValue ->
             world
-                |> runHook "exit" [ selfValue ] scene
-                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Hook selfValue "exit") [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Game "on_exited_scene") [ selfValue ]
                 |> Zak.stopThreads (sceneThreadsOwner scene.id)
 
         Nothing ->
             Zak.stopThreads (sceneThreadsOwner scene.id) world
-
-
-{-| Starts the scene's own hook named `fieldName`, if its table has one,
-as a thread the scene owns.
--}
-runHook : String -> List Value -> Scene -> World game -> World game
-runHook fieldName args scene world =
-    case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
-        Just fnValue ->
-            Engine.startThread (sceneThreadsOwner scene.id) fnValue args world
-
-        Nothing ->
-            world
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)

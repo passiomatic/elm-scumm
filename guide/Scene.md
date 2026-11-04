@@ -241,7 +241,7 @@ A trigger is an invisible area of a scene that reacts when the player's actor wa
 
 `self` is the trigger, and `actor` the one who crossed it. Only the player's actor (see `Actor.select`) sets triggers off. Each one runs as a thread the scene owns, so it can wait, and it stops when the scene is left.
 
-A trigger with neither method is just an area (see `Actor.in_trigger`). Every trigger is turned on again, with the actor outside it, whenever its scene is entered: an actor who arrives standing in one walks into it on the next frame.
+A trigger with neither hook is just an area (see `Actor.in_trigger`). Every trigger is turned on again, with the actor outside it, whenever its scene is entered: an actor who arrives standing in one walks into it on the next frame.
 
 ```
 Scene.define("Lobby", {

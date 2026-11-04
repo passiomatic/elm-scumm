@@ -21,7 +21,7 @@ The catalog is DeloresDev's own `room_functions.html`. Usage counts are over the
 | `findRoom(name\|id\|room)` | — | A room from its name, id, or table. | 3 |
 | `roomSize(room)` | — | A room's size, from its image. | 3 |
 | `screenToRoom(point)` | — | Screen coordinates to room coordinates. | 3 |
-| `addTrigger(trigger, func)` | a `trigger_enter`/`trigger_leave` method on the trigger | Registers a trigger. Only DeloresDev's own `_enterObject` calls it, for every object with trigger callbacks; the engine does that itself here (`Engine.Trigger.arm`). | 1 |
+| `addTrigger(trigger, func)` | a `trigger_enter`/`trigger_leave` hook on the trigger | Registers a trigger. Only DeloresDev's own `_enterObject` calls it, for every object with trigger callbacks; the engine does that itself here (`Engine.Trigger.arm`). | 1 |
 | `findObjectAt(pos)` | — | The touchable object at a room point. | 1 |
 | `findActorObjectAt(pos)` | — | The touchable actor or object at a room point, actors first, never the selected actor. | 1 |
 | `clampInWalkbox(pos[, pos2])` | — | A point clamped inside the room's walkboxes. | 1 |

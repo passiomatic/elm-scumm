@@ -9,6 +9,7 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Boot as Boot
+import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
@@ -25,6 +26,7 @@ import Engine.Walkbox as Walkbox
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
+import Test.Engine.Calls as Calls
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (animationOf, directionOf, lines, logged, walkTarget)
 import Test.Engine.HostEffects exposing (hostEffects)
@@ -78,10 +80,9 @@ context world actors =
     { actors = actors, world = world, currentActorId = Just 1000 }
 
 
-{-| What `Main.callZak` does, with `ctx.actors` in the game, over the ones
-the scripts already made: calls the Zak global `name`
-(`Engine.callGlobal`). Gives back the errors the call logged, and the
-world after it.
+{-| Calls the Zak global `name` (`Test.Engine.Calls.callGlobal`), with
+`ctx.actors` in the game, over the ones the scripts already made. Gives
+back the errors the call logged, and the world after it.
 -}
 callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
 callGlobal name args ctx =
@@ -89,26 +90,26 @@ callGlobal name args ctx =
         called =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                |> Engine.callGlobal name args
+                |> Calls.callGlobal name args
     in
     ( logged LogError called, called )
 
 
-{-| `callGlobal` on the game's handler `tableName.name`, such as
-`Game.on_actor_arrived` or `Input.on_click`.
+{-| `callGlobal` on one of the game's handlers, such as
+`Game.on_actor_arrived` or `Input.on_click`, as a plain call.
 -}
-callHandler : String -> String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
-callHandler tableName name args ctx =
+callHandler : Callback -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
+callHandler callback args ctx =
     let
         called =
-            case Engine.handler tableName name ctx.world of
+            case Callback.find callback ctx.world of
                 Just fnValue ->
                     ctx.world
                         |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                        |> Engine.call fnValue args
+                        |> Calls.call fnValue args
 
                 Nothing ->
-                    Debug.todo ("the game has no " ++ tableName ++ "." ++ name)
+                    Debug.todo "the game has no such handler"
     in
     ( logged LogError called, called )
 
@@ -159,7 +160,7 @@ clickTarget fields entryPoint extraArgs =
                 ]
 
         ( changes, world ) =
-            callHandler "Input" entryPoint (targetValue :: extraArgs) (context state0 actors)
+            callHandler (Callback.Input entryPoint) (targetValue :: extraArgs) (context state0 actors)
     in
     ( heroValue, changes, world )
 
@@ -194,7 +195,7 @@ checkVerbs fields =
         ( value, world ) =
             runWithState ("return " ++ fields)
     in
-    Engine.callGlobal "check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
+    Calls.callGlobal "check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
         |> logged LogWarning
 
 
@@ -318,7 +319,7 @@ dragSentence item target =
         field name sentence world =
             Zak.getField name sentence world
     in
-    case Engine.queryGlobal "_drop_sentence" [ ctx.value item, ctx.value target ] ctx.world of
+    case Calls.queryGlobal "_drop_sentence" [ ctx.value item, ctx.value target ] ctx.world of
         Ok ( Table sentence, world ) ->
             case ( Zak.getField "verb" (Table sentence) world, Zak.getField "noun1" (Table sentence) world |> Maybe.andThen (\noun1 -> field "_key" noun1 world), Zak.getField "label" (Table sentence) world ) of
                 ( Just (String verb), Just (String owner), Just (String label) ) ->
@@ -339,9 +340,8 @@ onDrag item target =
         ctx =
             useWith ""
     in
-    Engine.queryField "Inventory" "on_drag" [ ctx.value item, ctx.value target ] ctx.world
-        |> Maybe.andThen Result.toMaybe
-        |> Maybe.map Tuple.first
+    Callback.query (\value _ -> Just value) (Callback.Inventory "on_drag") [ ctx.value item, ctx.value target ] ctx.world
+        |> Tuple.first
 
 
 {-| Drops `item` on `target` (`Inventory.on_drop`, as a thread, as the
@@ -356,7 +356,7 @@ drop extra item target =
         world =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                |> Engine.startHandler Boot.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
+                |> Callback.run Boot.gameThreadsOwner (Callback.Inventory "on_drop") [ ctx.value item, ctx.value target ]
     in
     ( logged LogError world, world, ctx )
 
@@ -454,7 +454,7 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callHandler "Game" "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, ( directionOf 1000 arrived, animationOf 1000 arrived ), lines arrived )
                     |> Expect.equal ( [], ( Just Left, Just "reach_med" ), [ ( 1000, "Here." ) ] )
@@ -468,7 +468,7 @@ useWithSuite =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
 
                     ( changes, arrived ) =
-                        callHandler "Game" "on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ ctx.value "hero" ] (context ctx.world actors)
                 in
                 ( changes, directionOf 1000 arrived, lines arrived )
                     |> Expect.equal ( [], Just Left, [] )
@@ -720,7 +720,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -765,7 +765,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -812,7 +812,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -856,7 +856,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newWorld ) =
-                        callHandler "Game" "on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callHandler (Callback.Game "on_actor_arrived") [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ -> ( changes, lines newWorld ) |> Expect.equal ( [], [] )
@@ -873,7 +873,7 @@ runScriptSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior value
 
                     ( changes, arrived ) =
-                        callHandler "Game" "on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
+                        callHandler (Callback.Game "on_actor_arrived") [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 ( changes, lines arrived ) |> Expect.equal ( [], [] )
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
@@ -1609,7 +1609,7 @@ reachSuite =
                             |> Maybe.andThen .state
                             |> Expect.equal (Just "gone")
                     , \_ ->
-                        Engine.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
+                        Calls.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
                             |> Result.map Tuple.first
                             |> Expect.equal (Ok (Bool True))
                     ]

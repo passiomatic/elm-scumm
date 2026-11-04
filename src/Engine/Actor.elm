@@ -68,6 +68,7 @@ import Color.Extra
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
+import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
@@ -443,7 +444,7 @@ runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
             if Engine.isCharacter actor.id then
-                Engine.startHandler (Scene.sceneThreadsOwner sceneId) "Game" "on_actor_entered" [ selfValue ] world
+                Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Game "on_actor_entered") [ selfValue ] world
 
             else
                 world

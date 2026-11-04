@@ -1,6 +1,5 @@
 module Test.Engine.Natives.Thread exposing (suite)
 
-import Engine
 import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
@@ -9,6 +8,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Thread as ThreadNatives
 import Expect
 import Test exposing (Test, describe, test)
+import Test.Engine.Calls as Calls
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Value(..), World)
 
@@ -41,7 +41,7 @@ suite =
             \_ ->
                 let
                     started =
-                        Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
+                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
                 in
                 ( Zak.hasThreads Game.inputOffThreadsOwner started, Zak.threadCount started )
                     |> Expect.equal ( True, 2 )
@@ -105,7 +105,7 @@ suite =
             \_ ->
                 let
                     started =
-                        Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
+                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
                 in
                 ( Game.input started, Game.input (Zak.tick 1 started |> Tuple.second) )
                     |> Expect.equal ( Game.InputOff, Game.InputOn )
@@ -163,7 +163,7 @@ inputOffSteps : List Float -> String -> List ( Bool, String )
 inputOffSteps dts callerBody =
     let
         started =
-            Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld callerBody)
+            Calls.startGlobal callerOwner "caller" [] (inputOffWorld callerBody)
 
         step world =
             ( Zak.hasThreads Game.inputOffThreadsOwner world

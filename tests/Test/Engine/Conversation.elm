@@ -1,7 +1,6 @@
 module Test.Engine.Conversation exposing (suite)
 
 import Dict
-import Engine
 import Engine.Boot as Boot
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
@@ -16,6 +15,7 @@ import Engine.Yack.Compiler as Compiler
 import Expect
 import Set
 import Test exposing (Test, describe, test)
+import Test.Engine.Calls as Calls
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
@@ -212,7 +212,7 @@ atMenuInCutscene =
             return nil
         end
         """
-        |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
+        |> Calls.startGlobal Boot.gameThreadsOwner "opening" []
         |> frame
         |> shutUp
         |> frame
@@ -376,7 +376,7 @@ suite =
                 \_ ->
                     atMenu
                         |> run "let opening = function():\n    Cutscene.run(function(): return nil end)\n    return nil\nend"
-                        |> Engine.startGlobalThread Boot.gameThreadsOwner "opening" []
+                        |> Calls.startGlobal Boot.gameThreadsOwner "opening" []
                         |> (\world -> ( Cutscene.isRunning (Zak.game world).cutscene, List.length (errors world) ))
                         |> Expect.equal ( False, 1 )
             , test "one started inside a Thread.with_input_off block is Yacking, and the block's InputOff shows again once it has ended" <|
@@ -385,7 +385,7 @@ suite =
                         blocked =
                             atMenu
                                 |> run "let hold = function(): Thread.wait_for(10) end"
-                                |> Engine.startGlobalThread Game.inputOffThreadsOwner "hold" []
+                                |> Calls.startGlobal Game.inputOffThreadsOwner "hold" []
                     in
                     ( inputName blocked, inputName (run "Yack.stop()" blocked) )
                         |> Expect.equal ( "yacking", "off" )
@@ -637,7 +637,7 @@ suite =
                                 end
                                 Yack.start(Delores, Sandy, Yacks.Test)
                                 """
-                                |> Engine.startGlobalThread Boot.gameThreadsOwner "waiter" []
+                                |> Calls.startGlobal Boot.gameThreadsOwner "waiter" []
                     in
                     ( waiting |> Zak.tick 0 |> Tuple.second |> logged
                     , waiting |> run "Yack.stop()" |> Zak.tick 0 |> Tuple.second |> logged

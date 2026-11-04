@@ -354,7 +354,7 @@ suite =
                 \_ ->
                     lines (cross (Entered 3200))
                         |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
-            , test "a trigger without the method does nothing" <|
+            , test "a trigger without the hook does nothing" <|
                 \_ ->
                     ( cross (Entered 3201) == world, cross (Left 3200) == world )
                         |> Expect.equal ( True, True )

@@ -27,7 +27,7 @@ module Engine.Actor exposing
     , resolveAnimation
     , resolveUsePlace
     , runEnter
-    , sceneObjects
+    , sceneObject
     , setAnimation
     , setAnimationRemap
     , setCostume
@@ -698,26 +698,8 @@ actorZOrder sceneHeight y =
     objectZOrder (round (sceneHeight - y))
 
 
-{-| A scene's objects (`sceneObject`), keyed by id, numbered from `nextId`
-in file order, and the next free id, so the caller numbers every scene's
-objects in one run (from `firstObjectId`, as TWP's `newObjId`). Names
-repeat across scenes (`star1`, `streetLight1`, ...); ids don't. They're in
-the game before the boot scripts run, so `define_scene` attaches each
-`define_object` to its object by id (`Scene.define`,
-`Engine.Natives.Scene`).
--}
-sceneObjects : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
-sceneObjects nextId scene =
-    ( scene.objects
-        |> List.indexedMap (\index object -> sceneObject (nextId + index) scene object)
-        |> List.map (\actor -> ( actor.id, actor ))
-        |> Dict.fromList
-    , nextId + List.length scene.objects
-    )
-
-
-{-| An object of a scene's file (`ObjectEntry`), as the scenes load: in
-`scene`, where the file puts it, with its hotspot, its use position and
+{-| An object of a scene's file (`ObjectEntry`), as the scenes load
+(`Engine.Game.init` numbers them): in `scene`, where the file puts it, with its hotspot, its use position and
 its draw order (`objectZOrder`), wearing its own animations, cut from the
 scene's sheet, starting on its `"default"` one. One with no animations (a
 spot, a trigger, a hotspot-only street exit) shows nothing. Only a

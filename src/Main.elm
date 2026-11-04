@@ -315,8 +315,8 @@ simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
 only actually starts the game once every one of the six dicts below is
 fully `Loaded`.
 
-No save data is fetched at boot -- `Actor.sceneObjects` (scene
-geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
+No save data is fetched at boot -- the scenes' objects (`Game.init`)
+plus whatever `Engine.Boot.run` creates by running Zak (real,
 scripted actors like Delores/Coroner -- see `Actor.define`,
 `Engine.Natives.Actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
@@ -1245,29 +1245,6 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                 |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Scene.firstId + index } ))
                 |> Dict.fromList
 
-        -- Every loaded scene's own geometry becomes real,
-        -- clickable object-actors. `Scene.enter_from` only ever
-        -- updates the *arriving* actor's record, it never
-        -- creates a destination scene's object-actors, so this is
-        -- the one place that has to happen for any of them. Each
-        -- object gets its own id, from `Actor.firstObjectId` on,
-        -- so names repeated across scenes (`star1`, `streetLight1`)
-        -- stay distinct actors.
-        -- The objects scripts make (`Actor.create`) are numbered on
-        -- from `nextObjectId`.
-        ( allSceneObjects, nextObjectId ) =
-            scenes
-                |> Dict.values
-                |> List.foldl
-                    (\scene ( acc, nextId ) ->
-                        let
-                            ( objects, next ) =
-                                Actor.sceneObjects nextId scene
-                        in
-                        ( Dict.union acc objects, next )
-                    )
-                    ( Dict.empty, Actor.firstObjectId )
-
         modelWithActors =
             initPlaying scenes spriteSheetData textures costumes sourceTexts (Dict.keys yackTexts)
                 |> (\model ->
@@ -1278,9 +1255,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                     |> Zak.updateGame
                                         (\g ->
                                             { g
-                                                | actors = allSceneObjects
-                                                , nextObjectId = nextObjectId
-                                                , sounds = Sound.init
+                                                | sounds = Sound.init
                                                 , soundLengths = soundLengths
                                                 , lastFrameTime = time
                                             }

@@ -77,18 +77,23 @@ type alias Game =
     }
 
 
-{-| A game with no actors yet, in these scenes, seen through this camera,
-with these costumes and their sizes: nothing selected, objects made from
-`Actor.firstObjectId` on, no trigger armed,
+{-| A game in these scenes, with their objects (`sceneObjects`) and no
+characters yet, seen through this camera, with these costumes and their
+sizes: nothing selected, the objects scripts make numbered after the
+scenes' own, no trigger armed,
 no effect, no sound playing and none to play, the time at 0, no
 conversation, no cutscene, the text at normal speed.
 -}
 init : Zipper Scene -> Camera -> Dict String Costume -> Dict String Vec2 -> Game
 init scenes camera costumes costumeSizes =
-    { actors = Dict.empty
+    let
+        ( objects, nextObjectId ) =
+            sceneObjects scenes
+    in
+    { actors = objects
     , scenes = scenes
     , currentActorId = Nothing
-    , nextObjectId = Actor.firstObjectId
+    , nextObjectId = nextObjectId
     , camera = camera
     , triggers = Trigger.none
     , fx = SceneFx.none
@@ -102,6 +107,23 @@ init scenes camera costumes costumeSizes =
     , cutscene = Nothing
     , textSpeed = 1
     }
+
+
+{-| Every scene's objects (`Actor.sceneObject`), keyed by id, numbered
+from `Actor.firstObjectId` in scene order, then file order, as TWP's
+`newObjId` numbers them, and the id after the last. Names repeat across
+scenes (`star1`, `streetLight1`, ...); ids don't. They're in the game
+before the boot scripts run, so `define_scene` attaches each
+`define_object` to its object by id (`Scene.define`,
+`Engine.Natives.Scene`).
+-}
+sceneObjects : Zipper Scene -> ( Dict ActorId Actor, ActorId )
+sceneObjects scenes =
+    Zipper.toList scenes
+        |> List.concatMap (\scene -> List.map (Tuple.pair scene) scene.objects)
+        |> List.foldl
+            (\( scene, entry ) ( objects, id ) -> ( Dict.insert id (Actor.sceneObject id scene entry) objects, id + 1 ))
+            ( Dict.empty, Actor.firstObjectId )
 
 
 {-| How the game's conversations reach it (`Engine.Conversation.Host`):

@@ -198,9 +198,10 @@ actorsIn state =
             Zak.getGlobal "MainStreet" state
                 |> Maybe.andThen (\scene -> Zak.getField name scene state)
     in
-    Actor.sceneObjects 3200 mainStreet
-        |> Tuple.first
-        |> Dict.map (\_ actor -> { actor | zakBehavior = table actor.name })
+    mainStreet.objects
+        |> List.indexedMap (\index object -> Actor.sceneObject (3200 + index) mainStreet object)
+        |> List.map (\actor -> ( actor.id, { actor | zakBehavior = table actor.name } ))
+        |> Dict.fromList
 
 
 {-| What `update` reports at each point of the actor's `path`.

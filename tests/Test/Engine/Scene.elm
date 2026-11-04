@@ -220,6 +220,13 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
+{-| A game in these scenes, after the void one it starts in.
+-}
+gameIn : List Scene -> Game
+gameIn scenes =
+    Game.init (Zipper.fromCons Scene.void scenes) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+
+
 {-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
 `Engine.Natives.Actor.natives` (`say_line`, so an `enter`/`exit` body can
@@ -374,21 +381,21 @@ suite =
                     , ( EngineActor.isObject 3000, EngineActor.isObject 1000 )
                     )
                         |> Expect.equal ( ( True, True, False ), ( True, False ) )
-            , test "a scene's objects are numbered from the given id, in file order, in that scene, keeping their names" <|
+            , test "Game.init numbers the scenes' objects from 3000, in file order, in their scene, keeping their names; the objects scripts make come after them" <|
                 \_ ->
                     decode BankFixture.json
                         |> Result.map
                             (\bank ->
                                 let
-                                    ( actors, nextId ) =
-                                        EngineActor.sceneObjects 3000 { bank | id = 2 }
+                                    game =
+                                        gameIn [ { bank | id = 2 } ]
 
                                     first =
                                         List.head bank.objects |> Maybe.map .name
                                 in
-                                ( nextId - 3000 == List.length bank.objects
-                                , Dict.get 3000 actors |> Maybe.map .name
-                                , List.all (\actor -> actor.sceneId == Just 2) (Dict.values actors)
+                                ( game.nextObjectId - 3000 == List.length bank.objects
+                                , Dict.get 3000 game.actors |> Maybe.map .name
+                                , List.all (\actor -> actor.sceneId == Just 2) (Dict.values game.actors)
                                 )
                                     |> Expect.equal ( True, first, True )
                             )
@@ -399,11 +406,8 @@ suite =
                         |> Result.map
                             (\bank ->
                                 let
-                                    ( actors, _ ) =
-                                        EngineActor.sceneObjects 3000 { bank | id = 2 }
-
                                     showing name =
-                                        Dict.values actors
+                                        Dict.values (gameIn [ { bank | id = 2 } ]).actors
                                             |> List.filter (\actor -> actor.name == name)
                                             |> List.map (.animation >> Maybe.map .name)
                                 in
@@ -416,14 +420,8 @@ suite =
                     decode BankFixture.json
                         |> Result.map
                             (\bank ->
-                                let
-                                    ( first, next ) =
-                                        EngineActor.sceneObjects 3000 { bank | id = 1 }
-
-                                    ( second, _ ) =
-                                        EngineActor.sceneObjects next { bank | id = 2 }
-                                in
-                                Dict.size (Dict.union first second) |> Expect.equal (2 * List.length bank.objects)
+                                Dict.size (gameIn [ { bank | id = 1 }, { bank | id = 2 } ]).actors
+                                    |> Expect.equal (2 * List.length bank.objects)
                             )
                         |> Result.withDefault (Expect.fail "BankFixture failed to decode")
             , test "Scene.find finds a scene by its id, not its name" <|

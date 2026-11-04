@@ -4,7 +4,7 @@ How a scene object is drawn and clicked: the rules to follow when writing a game
 
 ## Where objects come from
 
-Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Actor.sceneObjects`), whether or not a script mentions it. Its `kind` comes from the file:
+Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Game.init`), whether or not a script mentions it. Its `kind` comes from the file:
 
 | Kind | What it is | Drawn | Clickable |
 |---|---|---|---|

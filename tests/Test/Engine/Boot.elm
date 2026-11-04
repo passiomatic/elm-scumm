@@ -489,7 +489,10 @@ suite =
 
                     -- 3000 to 3002, as the game builds them.
                     actors =
-                        Actor.sceneObjects 3000 dinerWithObjects |> Tuple.first
+                        dinerWithObjects.objects
+                            |> List.indexedMap (\index object -> Actor.sceneObject (3000 + index) dinerWithObjects object)
+                            |> List.map (\actor -> ( actor.id, actor ))
+                            |> Dict.fromList
 
                     state =
                         Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)

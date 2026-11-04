@@ -1211,6 +1211,37 @@ suite =
                     runPrepared beforeAnyScene "return Scene.current()"
                         |> Expect.equal (Err (Problem "Scene.current: no scene has been entered yet"))
             ]
+        , describe "Scene.size(scene) -- DeloresDev's roomSize"
+            (let
+                wideDiner =
+                    Zak.updateGame
+                        (\g ->
+                            { g
+                                | scenes =
+                                    Zipper.map
+                                        (\scene ->
+                                            if scene.id == 3 then
+                                                { scene | size = vec2 480 180 }
+
+                                            else
+                                                scene
+                                        )
+                                        g.scenes
+                            }
+                        )
+             in
+             [ test "is the whole scene's width and height, as { x, y }" <|
+                \_ ->
+                    runPrepared wideDiner "let size = Scene.size(define_scene(\"Diner\", {}))\nreturn String.format(\"%d %d\", [size.x, size.y])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "480 180"))
+             , test "anything but a scene is an error" <|
+                \_ ->
+                    runWithStateResult "return Scene.size(1)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (TypeError { expected = "a scene table (with an id field)", got = Number 1 }))
+             ]
+            )
         , describe "Scene.define(name, table) -- the engine's half of TWP's defineRoom" <|
             [ test "gives the table the scene's id and name, its objects' tables their ids, and binds the name as a global" <|
                 \_ ->

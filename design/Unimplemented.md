@@ -84,12 +84,11 @@ The speck is an object made at runtime (`_create_dust`, `:9-44`): `createObject(
 
 **What we do.** Only `createObject`, as `Actor.create(table, sheet, frame)` (a working name, to be bettered). The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
 
-**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Actor.create`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back from `_speck_of_dust_pos` on entry. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
+**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` and `Scene.size` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Actor.create`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back from `_speck_of_dust_pos` on entry. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|
 | `objectAlpha(object, alpha)` | the object's opacity | nothing: actors have no alpha |
-| `roomSize(room)` | the scene's size | nothing in Zak |
 | `clampInWalkbox(actor, pos)` | the closest point inside the actor's walkboxes | `Walkbox.clampToWalkable`, Elm only |
 | `findObjectAt(pos)` | the object at a point | `Actor.findAt`, Elm only (the hover's hit-test) |
 

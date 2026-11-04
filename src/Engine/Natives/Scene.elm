@@ -32,6 +32,7 @@ natives =
             , ( "enter_from", Zak.nativeFunction enterFrom )
             , ( "show", Zak.nativeFunction show )
             , ( "current", Zak.nativeFunction current )
+            , ( "size", Zak.nativeFunction size )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
             , ( "draw_text", Zak.nativeFunction drawText )
@@ -377,6 +378,21 @@ current args world =
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Scene.size(scene)`, DeloresDev's `roomSize(room)`: the whole scene's
+size in pixels, as `{ x, y }`, its width and its height, not just the
+part on screen. Not a scene the game has is an error.
+-}
+size : List Value -> World Game -> Result Problem ( Value, World Game )
+size args world =
+    case args of
+        [ sceneValue ] ->
+            Shared.gameScene world sceneValue
+                |> Result.map (\scene -> Zak.newTable [ ( "x", Number scene.size.x ), ( "y", Number scene.size.y ) ] world)
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the scene

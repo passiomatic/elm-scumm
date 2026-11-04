@@ -74,6 +74,15 @@ if Scene.current() == Kitchen:
 end
 ```
 
+## Scene.size(scene)
+
+The whole scene's size in pixels, as `{ x, y }`: `x` is its width and `y` its height, the part off screen included. The table is new each time, so changing it doesn't change the scene.
+
+```
+let size = Scene.size(Scene.current())
+let spot = { x = Random.number(0, size.x), y = size.y - 20 }
+```
+
 ## Scene.start_thread(closure)
 
 Starts `closure` as a thread that belongs to the current scene, and gives back its id, as `Thread.start` does. Leaving the scene stops it; nothing else does, short of `Thread.stop` or `closure` returning. An error if there's no current scene yet.

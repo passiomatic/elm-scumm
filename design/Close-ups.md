@@ -73,10 +73,9 @@ StartScreen won't be ported: the game starts with the opening (`design/Unimpleme
   - **Drawn by CSS:** the sheet as the button's background, multiplied by the tint (`background-blend-mode: multiply`), and as its mask, which cuts that to the frame's alpha. That's DeloresDev's `imageColor` on the shaded gray art. Scaled ×3 and centered at (60, 60) from the top left, as DeloresDev places it: checked live.
   - **Hover:** the hover color, and DeloresDev's `imageWiggle(image, 0.25, 2, 1)` as a CSS animation. A recording of the real game shows a shake, not a turn: the image moves about 2 px each way for 0.25 s, then stops, and doesn't rotate. Ours goes round a 2 px circle at 40 radians a second, as TWP's `Shake` motor does.
   - `GameSheet`, DeloresDev's UI sheet, is copied as is into `Delores/SpriteSheets/`; the button is the only thing drawn from it.
-  - **Built on `Engine.Ui.Button`** (2026-11-02), the engine's graphical button, DeloresDev's `createButton`: a frame of a sheet (`Main.buttonArt` finds it and its URL), a center, a scale, the tints and a wiggle amount, drawn by the shared `.ui-button` CSS. The sheet's size comes from its JSON (`meta.size`), so nothing waits on its WebGL texture: the browser loads the image itself. The options button is one too (2026-11-02, `Main.viewOptionsButton`): DeloresDev's gear, `GameSheet`'s `icon_gear` at the top right, from the game's `[options]` settings; it opens the options dialog. Its `imageAlpha` (0.5 at rest, 1 under the mouse) is left out. Maniac's character switcher is meant to be a button too. What `imageWiggle`'s last argument does (1 for the exit button, 2 for the gear) is unknown.
+  - **Built on `Engine.Ui.Button`** (2026-11-02), the engine's graphical button, DeloresDev's `createButton`: a frame of a sheet (`Main.buttonArt` finds it and its URL), a center, a scale, the tints and a wiggle amount, drawn by the shared `.ui-button` CSS. The sheet's size comes from its JSON (`meta.size`), so nothing waits on its WebGL texture: the browser loads the image itself. The options button is one too (2026-11-02, `Main.viewOptionsButton`): DeloresDev's gear, `GameSheet`'s `icon_gear` at the top right, from the game's `[options]` settings; it opens the options dialog. Maniac's character switcher is meant to be a button too. The gear's `imageAlpha` and `imageWiggle`'s last argument are open (`design/Unimplemented.md`, "The buttons' alpha and wiggle").
 
-**What's left.**
-- **Triggers on the way back:** entering a scene arms every trigger as if Delores were outside it, so one she stands in fires its `trigger_enter` again when she comes back from a close-up (the BookStore's doll eyes). Arming them from where she stands, on the way back only, is undecided.
+Open: a trigger she stands in fires again when she comes back from a close-up (`design/Unimplemented.md`, "Triggers on the way back from a close-up").
 
 ## Problem 2: drawing the text (done)
 
@@ -129,13 +128,9 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 - **The interface:** a scene keeps its texts; they're not a property of an actor (`Scene.draw_text`, not `Actor.set_text`).
 - **Line spacing:** the font's own (`normal`). `1` pushed the Note off the screen, and the real game's Book confirms the font's spacing.
 - **Line breaks:** Zak's `\n`, not DeloresDev's `⏎`.
-- **Sprite glyphs (`fontAddImage`):** won't do (`design/Unimplemented.md`). A game picks fonts that have its characters. A Savior1 regenerated with a `✓` glyph would be a nice-to-have.
+- **Sprite glyphs (`fontAddImage`):** won't do (`design/Unimplemented.md`). A game picks fonts that have its characters.
 - **The credits:** won't do.
 - **The back button is engine UI,** an HTML button, not an actor (2026-11-02): as an actor it needed a sheet of its own, a tint, clicks while input is off and a hover hook. A game gives it its art and tints in `Settings.toml`, and marks its close-ups in their scene files.
+- **The back key:** ESC only.
 - **The way back is `Scene.show`** of the selected actor's scene, with the camera on her. There's no `Scene.back()`, and no scene history.
 - **Which scenes are close-ups** is the scene file's own `"closeUp": true`, read by the engine, which handles ESC itself. No per-scene key hook, and no `close_up` field in the scene's script.
-- **The back key:** ESC only, for now.
-
-## Open questions
-
-- Triggers on the way back: arm them from where Delores stands?

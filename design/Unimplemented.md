@@ -58,7 +58,17 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What we do.** `Scene.runExit` runs both as threads of the old scene and stops all of its threads right after, so a wait just ends them there and the rest never runs. Nothing says so. A wait in a plain call is an error ("a waiting call must be a statement on its own"), and `exit` was such a call until `Scene.enter_from` became synchronous (2026-10-21). No ported scene's `exit` waits.
 
-**What it takes.** An error for a waiting `exit`, without new thread API. A plain call from inside `Scene.enter_from` would need to give `exit`'s threads their owner and then give the caller's back, which the host can't read, so the threads the calling script starts after `enter_from` would get the wrong owner. Rejected: a new elm-zak `Zak.callAs owner fn args`, too much thread machinery for this.
+**What it takes.** An error for a waiting `exit`, without new thread API.
+
+### Triggers on the way back from a close-up
+
+**What it is.** Entering a scene arms its triggers with the selected actor outside them (`Engine.Trigger.arm`), so one she stands in runs its `trigger_enter` on the first frame. That's right when she arrives through a door, but coming back from a close-up isn't an arrival: she never left.
+
+**Where Delores hits it.** The BookStore's `dollTrigger`: reading the assignment while standing by the doll, then leaving the close-up, opens the doll's eyes again.
+
+**What we do.** `Game.showScene` arms the triggers afresh every time, for the close-up and for the way back alike.
+
+**What it takes.** Arming them from where she stands, on the way back only, so a trigger she's in starts out as inside. Undecided. A plain call from inside `Scene.enter_from` would need to give `exit`'s threads their owner and then give the caller's back, which the host can't read, so the threads the calling script starts after `enter_from` would get the wrong owner. Rejected: a new elm-zak `Zak.callAs owner fn args`, too much thread machinery for this.
 
 ## Unimplemented
 
@@ -286,6 +296,16 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - Pausing the sounds that play, and resuming each where it stopped.
 - The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
 
+### The buttons' alpha and wiggle (`imageAlpha`, `imageWiggle`)
+
+**Priority: low.** At rest, the options button is fully opaque, where DeloresDev's is half see-through.
+
+**What it is.** DeloresDev's options gear is drawn at half alpha, and fully opaque under the mouse (`imageAlpha`, 0.5 and 1). Both buttons wiggle on hover with `imageWiggle(image, 0.25, 2, n)`, where `n` is 1 for the close-up's exit button and 2 for the gear; what `n` does is unknown.
+
+**What we do.** `Engine.Ui.Button` draws the gear always opaque, and wiggles both buttons the same way, with no `n`.
+
+**What it takes.** The rest and hover alpha as button settings (the `[options]` table in `Settings.toml`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
+
 ## Won't do
 
 ### The start screen (`StartScreen`)
@@ -304,4 +324,4 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev can draw a character of a font with a sprite: `fontAddImage(NOTE_FONT, "✓", UI_SHEET+":text_checkmark_big", …)` (`Boot.dinky:122-123`), so the assignment sheet's check mark is drawn art, not a glyph.
 
-**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font: on the `Assignment` sheet, `✓` comes out thinner than Savior1, and its line sits a little lower.
+**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font: on the `Assignment` sheet, `✓` comes out thinner than Savior1, and its line sits a little lower. A Savior1 regenerated with a `✓` glyph would be a nice-to-have.

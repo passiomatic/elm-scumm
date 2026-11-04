@@ -1,7 +1,7 @@
 module Engine.SceneText exposing (Align(..), Piece, SceneText, parse)
 
 {-| A text drawn over a scene (`Scene.draw_text`), as DeloresDev's close-ups
-draw theirs with `createTextImage` (`design/Close-ups.md`): the assignment
+draw theirs with `createTextImage`: the assignment
 sheet, the FORTRAN book, the newspaper headline. The scene keeps its texts
 until it's left (`Engine.Scene.addText`); `Engine.Ui.SceneText` draws them.
 

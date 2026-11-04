@@ -318,7 +318,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** After the ending cutscene, DeloresDev scrolls the 403 lines of `Data/Credits.txt` up the Ending scene (`rollCredits`, `Ending.dinky:11-64`): one line a second, each one a Savior1 text image that rises for 20 s and fades in and out, some scaled up or down, a few playing a sound or showing the FMOD logo. The last line quits the game.
 
-**Why not.** The credits don't matter in the game, and they'd need text drawing, image tweens and the credits file for nothing else (`design/Close-ups.md`).
+**Why not.** The credits don't matter in the game, and they'd need text drawing, image tweens and the credits file for nothing else.
 
 ### Sprite glyphs in fonts (`fontAddImage`)
 

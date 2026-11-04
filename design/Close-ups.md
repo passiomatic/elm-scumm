@@ -118,7 +118,7 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 
 - **Smooth SpecialElite:** the browser draws its outline at the final size, instead of DeloresDev's chunky 16 px scaled ×3.
 - **No sorting with the scene:** the text always sits over the art. Nothing in the Note, Book or Newspaper draws over their text, so it doesn't show.
-- **Glyphs a font lacks** come from the browser's fallback font: the Assignment's `✓` is thinner than Savior1, and its line sits a little lower.
+- **Glyphs a font lacks** come from the browser's fallback font.
 - **Font loading:** a font the browser hasn't loaded yet draws with a fallback for a moment.
 
 ## Settled
@@ -128,7 +128,7 @@ DeloresDev's image handles (`createTextImage`, `imageAt`, `imageColor`, …, `de
 - **The interface:** a scene keeps its texts; they're not a property of an actor (`Scene.draw_text`, not `Actor.set_text`).
 - **Line spacing:** the font's own (`normal`). `1` pushed the Note off the screen, and the real game's Book confirms the font's spacing.
 - **Line breaks:** Zak's `\n`, not DeloresDev's `⏎`.
-- **Sprite glyphs (`fontAddImage`):** won't do (`design/Unimplemented.md`). A game picks fonts that have its characters.
+- **Sprite glyphs (`fontAddImage`):** won't do (`design/Unimplemented.md`). A game picks fonts that have its characters: our Savior1 has DeloresDev's check mark as a `✓` glyph, traced from its sprite by `scripts/add_checkmark_glyph.py`, and matches the real game's sheet.
 - **The credits:** won't do.
 - **The back button is engine UI,** an HTML button, not an actor (2026-11-02): as an actor it needed a sheet of its own, a tint, clicks while input is off and a hover hook. A game gives it its art and tints in `Settings.toml`, and marks its close-ups in their scene files.
 - **The back key:** ESC only.

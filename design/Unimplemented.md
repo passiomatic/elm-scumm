@@ -324,4 +324,4 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev can draw a character of a font with a sprite: `fontAddImage(NOTE_FONT, "✓", UI_SHEET+":text_checkmark_big", …)` (`Boot.dinky:122-123`), so the assignment sheet's check mark is drawn art, not a glyph.
 
-**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font: on the `Assignment` sheet, `✓` comes out thinner than Savior1, and its line sits a little lower. A Savior1 regenerated with a `✓` glyph would be a nice-to-have.
+**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font. Our Savior1 has the assignment sheet's check mark as a `✓` glyph instead, traced from the sprite (`scripts/add_checkmark_glyph.py`).

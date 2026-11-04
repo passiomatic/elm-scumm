@@ -10,7 +10,7 @@ so each can use the actors, scenes, camera, triggers and sounds together.
 The domain modules (`Engine.Actor`, `Engine.Scene`, ...) keep what an
 actor or a scene does; this module only turns a script's arguments into
 what they stand for (`actorArg`, `sceneArg`, `pointArg`), and finds what the game holds
-for them (`gameActor`, `gameScene`) (`design/TWP-like Model.md`).
+for them (`gameActor`, `gameScene`).
 
 -}
 

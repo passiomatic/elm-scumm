@@ -680,8 +680,8 @@ scene owns -- those the two started too.
 
 Both run as the scene's threads, so they end at their first wait: the
 scene they belong to is going away. Silently, though, where a wait in a
-plain call is an error: an open issue (`design/TWP-like Model.md`, "Open
-questions").
+plain call is an error: an open issue (`design/Unimplemented.md`, "An
+`exit` that waits ends silently").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.

@@ -52,6 +52,14 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** `exec_sentence` walking to the noun itself (`Actor.walk_to(actor, place)`), so the engine picks the use position or the approach, and checking that the verb still runs on arrival (`Game.on_actor_arrived`) and faces the use direction.
 
+### An `exit` that waits ends silently
+
+**What it is.** A scene's `exit` and `Game.on_exited_scene` can't wait: the scene they belong to is going away.
+
+**What we do.** `Scene.runExit` runs both as threads of the old scene and stops all of its threads right after, so a wait just ends them there and the rest never runs. Nothing says so. A wait in a plain call is an error ("a waiting call must be a statement on its own"), and `exit` was such a call until `Scene.enter_from` became synchronous (2026-10-21). No ported scene's `exit` waits.
+
+**What it takes.** An error for a waiting `exit`, without new thread API. A plain call from inside `Scene.enter_from` would need to give `exit`'s threads their owner and then give the caller's back, which the host can't read, so the threads the calling script starts after `enter_from` would get the wrong owner. Rejected: a new elm-zak `Zak.callAs owner fn args`, too much thread machinery for this.
+
 ## Unimplemented
 
 ### Specks of dust (`createObject`)

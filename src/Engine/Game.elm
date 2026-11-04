@@ -3,8 +3,7 @@ module Engine.Game exposing (Game, Input(..), actorSize, canLeaveCloseUp, conver
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
 Game`), so a native (`Engine.Natives.*`) can read and change it while a
-script runs, and `Main` reads it to draw and play the game
-(`design/TWP-like Model.md`).
+script runs, and `Main` reads it to draw and play the game.
 
 What scripts never touch stays in `Main`'s own model: the UI (hover text,
 inventory row, verb menu, dragging), the console's logs, and the loaded

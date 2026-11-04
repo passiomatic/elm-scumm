@@ -176,6 +176,6 @@ That suggests two separate designs instead of one handler table:
 
 ## Open
 
-- **`exit` and `Game.on_exited_scene` end silently at their first wait** (`design/TWP-like Model.md`, "Open questions"). Steps 1 and 3 don't change this.
+- **`exit` and `Game.on_exited_scene` end silently at their first wait** (`design/Unimplemented.md`, "An `exit` that waits ends silently"). Steps 1 and 3 don't change this.
 - **A per-scene `actor_enter`**, as TWP's `room.actorEnter(actor)` before its global `actorEnter`, if a scene needs one.
 - **A guide page, "what a new game must provide"**, once the shapes settle. Then ~~`SystemHelpers.zak` gets split~~ (done 2026-10-26: `VerbHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`, and a few helpers into the existing files), and Maniac Mansion is ported to the finished API.

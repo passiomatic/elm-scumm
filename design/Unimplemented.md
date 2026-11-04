@@ -76,25 +76,22 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **Priority: high.** The ending needs it.
 
-**What it is.** One speck of dust lies in each scene, for Natalie's `cleaning_up` story ("Story about allergies"). DeloresDev makes it on every scene entry (`createSpeckOfDust`, `Helpers/DustHelpers.dinky:46-75`): the last stage of `_enterRoom`, skipped for close-ups (`SystemHelpers.dinky:383`), and the door exit (`:1157`). A scene with `no_speck_of_dust` never has one: only the Bathroom sets it. The spot is random, in the upper half of the scene, clamped into the selected actor's walkbox, and retried up to 10 times until no object is there. The scene keeps it in `_speck_of_dust_pos` for 5 minutes of game time (`_speck_expire_time`), then rolls a new one.
+**What it is.** One speck of dust lies in each scene, for Natalie's `cleaning_up` story ("Story about allergies"). DeloresDev makes it on every scene entry (`createSpeckOfDust`, `Helpers/DustHelpers.dinky:46-75`): the last stage of `_enterRoom`, skipped for close-ups (`SystemHelpers.dinky:383`), and the door exit (`:1157`). A scene with `no_speck_of_dust` never has one: only the Bathroom sets it. The spot is random, in the bottom half of the scene (`random(0, roomSize(room).y/2)`, in DeloresDev's y-up coordinates), clamped into the selected actor's walkbox, and retried up to 10 times until no object is there. The scene keeps it in `_speck_of_dust_pos` for 5 minutes of game time (`_speck_expire_time`), then rolls a new one.
 
 The speck is an object made at runtime (`_create_dust`, `:9-44`): `createObject("Inventory", "speck_of_dust_room")`, drawn at half alpha, with a small hotspot and a low reach. Its first default verb is look at, then pick up. In a dark scene it's called "something" and both verbs say it's too dark. Picking it up hides it, gives Delores the `specksOfDust` item the first time, and counts it (`Inventory.dinky:651-686`): the count sets the item's name and icon (`speck_of_dust_1` to `_10`). Photographing the item for the active `cleaning_up` story needs 10 specks (`SETTING(specks_of_dust_complete)`, `Settings.dinky:58`).
 
 **Where Delores uses it.** Every scene but the Bathroom. It isn't optional: the ending needs all 30 stories turned in (`Natalie.yack:147`, `Note.totalLeftToTurnin() == 0`), `cleaning_up` is one of them, and the session that assigns it can't be turned in without its photo (`Note.isDone()`). It comes up in a later session: the story list is in order of difficulty and `cleaning_up` is about 20th.
 
-**What we do.** Nothing. The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
+**What we do.** Only `createObject`, as `Actor.create(table, sheet, frame)` (a working name, to be bettered). The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
 
-**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` for the spot and `Actor.in_scene` for the selected actor. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
+**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Actor.create`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back from `_speck_of_dust_pos` on entry. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|
-| `createObject(sheet, image)` | a new object in the current scene, drawn with a frame of any sprite sheet | nothing: objects come only from the scene's JSON (`Actor.objectActors`), drawn from their own `animations` |
 | `objectAlpha(object, alpha)` | the object's opacity | nothing: actors have no alpha |
 | `roomSize(room)` | the scene's size | nothing in Zak |
 | `clampInWalkbox(actor, pos)` | the closest point inside the actor's walkboxes | `Walkbox.clampToWalkable`, Elm only |
 | `findObjectAt(pos)` | the object at a point | `Actor.findAt`, Elm only (the hover's hit-test) |
-
-To settle with `createObject`: what becomes of a created object when its scene is left (DeloresDev makes a new speck on every entry, so it must not pile up), and how a created object is saved.
 
 DeloresDev's own code has a slip: when all 10 tries land on an object, `createSpeckOfDust` hides `dust` (`DustHelpers.dinky:63`), a local of `_create_dust` that doesn't exist there. The port just makes no speck for that visit.
 

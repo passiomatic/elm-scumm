@@ -119,7 +119,7 @@ Counted over `Scripts/` in DeloresDev:
 
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
-  - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
+  - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
 - **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable`, `update`, and `runCrossing`, which runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Main`:**

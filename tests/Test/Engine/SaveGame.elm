@@ -229,6 +229,15 @@ suite =
                             , Just (vec2 140 52)
                             )
                         )
+        , test "an object a script made isn't saved, so loading doesn't look for it" <|
+            \_ ->
+                let
+                    withSpeck =
+                        { booted | actors = Dict.insert 3003 (Actor.temporaryObject 3003 "speck" 1 "Inventory" "speck_of_dust_room") booted.actors }
+                in
+                reload withSpeck
+                    |> Result.map Tuple.second
+                    |> Expect.equal (Ok [])
         , test "a costume the game no longer has is warned about, and the character keeps the booted one" <|
             \_ ->
                 SaveGame.decode

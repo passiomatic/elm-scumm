@@ -21,13 +21,13 @@ module Engine.Actor exposing
     , isCloseTo
     , isObject
     , make
-    , objectActors
     , objectZOrder
     , placeIntoScene
     , renderScale
     , resolveAnimation
     , resolveUsePlace
     , runEnter
+    , sceneObjects
     , setAnimation
     , setAnimationRemap
     , setCostume
@@ -47,6 +47,7 @@ module Engine.Actor exposing
     , shownDirection
     , stateWarning
     , talkColor
+    , temporaryObject
     , toEntity
     , triggersReached
     , visibleLayers
@@ -266,7 +267,7 @@ type alias Actor =
        their frames are cut from. A character's is a costume file
        (`Actor.define`, `Actor.set_costume`); a scene object's is its own
        animations in the scene's file, cut from the scene's sheet
-       (`objectActor`). One with no animations shows nothing: a spot, a
+       (`sceneObject`). One with no animations shows nothing: a spot, a
        trigger, a character not given a costume.
     -}
     , costume : Costume
@@ -281,7 +282,7 @@ type alias Actor =
        engine's own actor-vs-object convention (`design/Engine
        Implementation.md`'s "Costume" section, confirmed against real
        `engines/twp` source): a static object-actor's is set once, at
-       promotion (`Engine.Actor.objectActor`, from the object's own
+       promotion (`Engine.Actor.sceneObject`, from the object's own
        authored `ObjectEntry.zOrder` scaled through `Engine.Actor.
        objectZOrder`) and never touched again; a costumed actor's is
        refreshed every frame from its own current position (`Engine.Actor.
@@ -374,6 +375,12 @@ type alias Actor =
        doesn't stop it, so it keeps going fast.
     -}
     , fastWalk : Bool
+
+    {- An object a script made (`Actor.create`), TWP's `_temporary`: gone
+       when its scene is left (`Engine.Game`'s `leaveScene`), and never
+       saved.
+    -}
+    , temporary : Bool
     }
 
 
@@ -628,32 +635,6 @@ placeIntoScene sourceSize position direction sceneId actor =
         |> setPosition (Vector2.sub position (anchorOffset sourceSize actor))
 
 
-{-| One real `Actor` per `scene.objects[]` entry, keyed by id -- closes
-the gap where Diner's 49 scene objects (hot dogs, cash register, doors,
-walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
-but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
-sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
-in the game _before_ the boot scripts run, `define_scene` attaches each
-`define_object` it holds to its object by id (`Scene.define`,
-`Engine.Natives.Scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
-design with a real `Actor` directly, rather than a separate bridge type.
-
-Allocates the objects' ids: `nextId` onward, in file order, returning the
-next free id so the caller can number every scene's objects in one run
-(from `firstObjectId`, as TWP's `newObjId`). Names repeat across
-scenes (`star1`, `streetLight1`, ...); ids don't.
-
--}
-objectActors : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
-objectActors nextId scene =
-    ( scene.objects
-        |> List.indexedMap (\index object -> objectActor (nextId + index) scene object)
-        |> List.map (\actor -> ( actor.id, actor ))
-        |> Dict.fromList
-    , nextId + List.length scene.objects
-    )
-
-
 {-| A scene object's own draw-order key -- moved here from `Engine.Scene`
 (only ever consumed here and in `Main.elm`, never internally by that
 module -- unlike its own `layerZOrder`, which `entitiesWithZOrder` still
@@ -667,7 +648,7 @@ ladder `1552`, the Fortran book `1555`); an offset of 1000 drew them
 behind the background. See
 `Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
 (`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
-Applied once, at promotion time, by `objectActor` below (onto its own
+Applied once, at promotion time, by `sceneObject` below (onto its own
 `Actor.zOrder`) -- not read per-render-call the way it used to be in
 `Engine.Scene`, now that object rendering goes through `toEntity`
 alongside every other actor (see `Engine.Scene.entitiesWithZOrder`'s own
@@ -717,46 +698,36 @@ actorZOrder sceneHeight y =
     objectZOrder (round (sceneHeight - y))
 
 
-{-| The object's costume is its own `ObjectEntry.animations`, cut from
-its scene's sheet, so it's drawn through the same `toEntity` every
-character is. One with no animations (a spot, a trigger, a hotspot-only
-street exit) shows nothing.
-`anchor`/`direction`/`motors` are still left at `make`'s own defaults --
-confirmed dead reads for any actor whose costume has no
-`layers` (every object's): a `vec2 0 0` `sourceSize` makes
-`anchor` a no-op regardless (see `anchorOffset`'s own doc), and there's
-no rig-layer walk/direction pose to select for a flat animation either.
-
-Fields that matter to the _logic_ layer are mapped: `position`, `hotspot`
-(from `object.hotspot`, `Rect.zero` when absent), `interactive`
-(from `object.kind` -- see below), `usePlace` (a `Relative` one, from
-`object.usePosition`/`.useDirection`, where a click walks to), and
-`zOrder` (from `object.zOrder`, scaled through `objectZOrder` -- the one field that _is_ now about
-rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
-to read a zOrder off).
-
-`interactive = (object.kind == Scene.Default)`, not `object.hotspot /=
-Nothing`: a `Trigger` has a hotspot too, but it's a zone the player
-walks into, not something to click (see `Engine.Scene.ObjectKind`).
-
-**No Y-flip happens here anymore.** `object.position`/`.hotspot`/
-`.usePosition` used to be authored "floor-up" (height above the floor,
-not plain top-down scene-space Y the way `Actor.position` is everywhere
-else) -- `objectActor` used to flip all three itself, at construction
-(`Scene.objectPositionY` for `position`, `toAdditiveHotspot`/
-`toAdditiveOffset` for the other two, converting `hotspot`/`usePosition`
-into the plain top-down-additive offsets `absHotspot`/`resolveUsePlace`
-expect). `scripts/convert_wimpy.py` now bakes all three flips in once, at
-conversion time, the same way it already does for `walkboxes[].polygon`
--- so `object.position`/`.hotspot`/`.usePosition` are already exactly
-the values this function needs, no `sceneHeight` parameter required
-anymore (see this feature's own plan doc, "Normalize Y-coordinates at
-the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
-own matching update).
-
+{-| A scene's objects (`sceneObject`), keyed by id, numbered from `nextId`
+in file order, and the next free id, so the caller numbers every scene's
+objects in one run (from `firstObjectId`, as TWP's `newObjId`). Names
+repeat across scenes (`star1`, `streetLight1`, ...); ids don't. They're in
+the game before the boot scripts run, so `define_scene` attaches each
+`define_object` to its object by id (`Scene.define`,
+`Engine.Natives.Scene`).
 -}
-objectActor : ActorId -> Scene -> ObjectEntry -> Actor
-objectActor id scene object =
+sceneObjects : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
+sceneObjects nextId scene =
+    ( scene.objects
+        |> List.indexedMap (\index object -> sceneObject (nextId + index) scene object)
+        |> List.map (\actor -> ( actor.id, actor ))
+        |> Dict.fromList
+    , nextId + List.length scene.objects
+    )
+
+
+{-| An object of a scene's file (`ObjectEntry`), as the scenes load: in
+`scene`, where the file puts it, with its hotspot, its use position and
+its draw order (`objectZOrder`), wearing its own animations, cut from the
+scene's sheet, starting on its `"default"` one. One with no animations (a
+spot, a trigger, a hotspot-only street exit) shows nothing. Only a
+`Default` object is clickable: a trigger has a hotspot too, but it's a
+zone the player walks into (`Engine.Scene.ObjectKind`). The file's
+positions are already top-down, as `Actor.position` is
+(`scripts/convert_wimpy.py` flips them).
+-}
+sceneObject : ActorId -> Scene -> ObjectEntry -> Actor
+sceneObject id scene object =
     make id object.name
         |> setPosition object.position
         |> setScene scene.id
@@ -773,6 +744,38 @@ objectActor id scene object =
                 { actor
                     | costume = { sheet = scene.sheet, animations = object.animations }
                     , animation = Animation.resting "default" object.animations
+                }
+           )
+
+
+{-| An object a script makes (`Actor.create`), TWP's `Room::createObject`:
+in the scene `sceneId`, wearing the frame `frame` of the sprite sheet
+`sheet` as its one `"default"` animation, at rest on it. It's drawn in
+front of the scene's objects, as TWP's `setZSort(1)` puts it, and it's
+`temporary`. It has no hotspot and no use position until the script
+gives it them, as DeloresDev's `_create_dust` does.
+-}
+temporaryObject : ActorId -> String -> SceneId -> String -> String -> Actor
+temporaryObject id name sceneId sheet frame =
+    let
+        default =
+            { name = "default"
+            , fps = Nothing
+            , flags = Nothing
+            , loop = False
+            , content = Animation.Frames [ frame ]
+            , layer = Nothing
+            , triggers = []
+            }
+    in
+    make id name
+        |> setScene sceneId
+        |> setZOrder (objectZOrder 1)
+        |> (\actor ->
+                { actor
+                    | costume = { sheet = sheet, animations = [ default ] }
+                    , animation = Animation.resting "default" [ default ]
+                    , temporary = True
                 }
            )
 
@@ -838,6 +841,7 @@ make id name =
     , useLighting = isCharacter id
     , offset = Vector2.zero
     , fastWalk = False
+    , temporary = False
     }
 
 
@@ -891,7 +895,7 @@ setCostume costume actor =
         |> setAnimation "stand" Animation.looping
 
 
-{-| Sets `actor.zOrder` -- `objectActor`'s own use (from an object's
+{-| Sets `actor.zOrder` -- `sceneObject`'s own use (from an object's
 authored `ObjectEntry.zOrder`, scaled through `objectZOrder`) sets it
 once, at promotion, for a static object-actor. A costumed actor's own
 value is kept fresh a different way -- refreshed every frame from its

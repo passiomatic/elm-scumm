@@ -489,7 +489,7 @@ suite =
 
                     -- 3000 to 3002, as the game builds them.
                     actors =
-                        Actor.objectActors 3000 dinerWithObjects |> Tuple.first
+                        Actor.sceneObjects 3000 dinerWithObjects |> Tuple.first
 
                     state =
                         Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)

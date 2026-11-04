@@ -1,4 +1,4 @@
-module Engine.Game exposing (Game, Input(..), actorSize, canLeaveCloseUp, conversationHost, cutsceneHost, enterSceneFrom, findActor, hasInputOffThreads, init, input, inputOffThreadsOwner, isInputOff, leaveCloseUp, showScene, shutUpEveryone, skipLines, updateActor, walkRegionsFor)
+module Engine.Game exposing (Game, Input(..), actorSize, canLeaveCloseUp, conversationHost, createObject, cutsceneHost, enterSceneFrom, findActor, hasInputOffThreads, init, input, inputOffThreadsOwner, isInputOff, leaveCloseUp, showScene, shutUpEveryone, skipLines, updateActor, walkRegionsFor)
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World
@@ -27,7 +27,7 @@ import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
-import Zak exposing (World)
+import Zak exposing (Value, World)
 
 
 {-| The game the scripts act on, which Zak's world carries (`Zak.World
@@ -35,6 +35,9 @@ Game`), so a native can read and change it while a script runs.
 
 The scenes are a zipper whose current scene is the one the player is in.
 `currentActorId` is `Nothing` until a script calls `Actor.select`.
+`nextObjectId` is the id the next object a script makes gets
+(`createObject`): the one after the scenes' objects, then counting on,
+never reused, as TWP's `newObjId`.
 `triggers` are the current scene's armed triggers (`Engine.Trigger`),
 armed on entering it and run each frame. `sounds` are what's playing
 (`Engine.Sound`), pruned every frame and played by `Main`'s `audio`.
@@ -58,6 +61,7 @@ type alias Game =
     { actors : Dict ActorId Actor
     , scenes : Zipper Scene
     , currentActorId : Maybe ActorId
+    , nextObjectId : ActorId
     , camera : Camera
     , triggers : Triggers
     , fx : SceneFx
@@ -74,7 +78,8 @@ type alias Game =
 
 
 {-| A game with no actors yet, in these scenes, seen through this camera,
-with these costumes and their sizes: nothing selected, no trigger armed,
+with these costumes and their sizes: nothing selected, objects made from
+`Actor.firstObjectId` on, no trigger armed,
 no effect, no sound playing and none to play, the time at 0, no
 conversation, no cutscene, the text at normal speed.
 -}
@@ -83,6 +88,7 @@ init scenes camera costumes costumeSizes =
     { actors = Dict.empty
     , scenes = scenes
     , currentActorId = Nothing
+    , nextObjectId = Actor.firstObjectId
     , camera = camera
     , triggers = Trigger.none
     , fx = SceneFx.none
@@ -301,6 +307,30 @@ isInputOff world =
 
 
 
+-- OBJECTS SCRIPTS MAKE
+
+
+{-| A new object in the current scene, TWP's `createObject`
+(`Actor.create`): named `name`, wearing the frame `frame` of the sprite
+sheet `sheet`, with `table` as its own (`Actor.temporaryObject`). It takes
+`nextObjectId`, which moves on. Gives the object back.
+-}
+createObject : Value -> String -> String -> String -> Game -> ( Actor, Game )
+createObject table name sheet frame game =
+    let
+        object =
+            Actor.temporaryObject game.nextObjectId name (Zipper.current game.scenes).id sheet frame
+                |> Actor.setZakBehavior table
+    in
+    ( object
+    , { game
+        | actors = Dict.insert object.id object game.actors
+        , nextObjectId = game.nextObjectId + 1
+      }
+    )
+
+
+
 -- SCENE CHANGES
 
 
@@ -364,13 +394,19 @@ showScene sceneId world =
 {-| The first half of a scene change: every sound not started as global
 stops, as DeloresDev's `_exitRoom` does (`stopLocalSounds()`), the current
 scene's texts go (`Scene.clearTexts`), then its `exit` runs and its
-threads stop (`Scene.runExit`).
+threads stop (`Scene.runExit`), then the objects scripts made in it
+(`createObject`) go, as TWP deletes its temporary objects on leaving a
+room (`engines/twp/twp.cpp`). TWP deletes them between `exit` and
+`exitedRoom`; here they go after both.
 -}
 leaveScene : World Game -> World Game
 leaveScene world =
     let
         scene =
             Zipper.current (Zak.game world).scenes
+
+        madeHere _ actor =
+            actor.temporary && actor.sceneId == Just scene.id
     in
     world
         |> Zak.updateGame
@@ -381,6 +417,7 @@ leaveScene world =
                 }
             )
         |> Scene.runExit scene
+        |> Zak.updateGame (\g -> { g | actors = Dict.filter (\id actor -> not (madeHere id actor)) g.actors })
 
 
 {-| The second half: the scene `sceneId` becomes the current one, with

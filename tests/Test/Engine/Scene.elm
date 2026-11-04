@@ -381,7 +381,7 @@ suite =
                             (\bank ->
                                 let
                                     ( actors, nextId ) =
-                                        EngineActor.objectActors 3000 { bank | id = 2 }
+                                        EngineActor.sceneObjects 3000 { bank | id = 2 }
 
                                     first =
                                         List.head bank.objects |> Maybe.map .name
@@ -400,7 +400,7 @@ suite =
                             (\bank ->
                                 let
                                     ( actors, _ ) =
-                                        EngineActor.objectActors 3000 { bank | id = 2 }
+                                        EngineActor.sceneObjects 3000 { bank | id = 2 }
 
                                     showing name =
                                         Dict.values actors
@@ -418,10 +418,10 @@ suite =
                             (\bank ->
                                 let
                                     ( first, next ) =
-                                        EngineActor.objectActors 3000 { bank | id = 1 }
+                                        EngineActor.sceneObjects 3000 { bank | id = 1 }
 
                                     ( second, _ ) =
-                                        EngineActor.objectActors next { bank | id = 2 }
+                                        EngineActor.sceneObjects next { bank | id = 2 }
                                 in
                                 Dict.size (Dict.union first second) |> Expect.equal (2 * List.length bank.objects)
                             )

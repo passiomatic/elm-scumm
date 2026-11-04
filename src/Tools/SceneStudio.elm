@@ -2254,7 +2254,7 @@ flip all three itself, at render time (`objectPositionY`'s own
 specifically, confirmed at the time against the real Wimpy editor's own
 `wallClock` numbers). `scripts/convert_wimpy.py` now bakes all of that
 in once, at conversion time (the same engine-side flip `Engine.Actor.
-objectActor`/`Engine.Scene.objectPositionY` used to also duplicate at
+sceneObject`/`Engine.Scene.objectPositionY` used to also duplicate at
 runtime, before this same change removed those too -- see this feature's
 own plan doc, "Normalize Y-coordinates at the source for every remaining
 game entity") -- so `object.position.y` is already plain top-down CSS Y,

@@ -199,6 +199,68 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
             ]
+        , describe "Actor.create(table, sheet, frame) -- TWP's createObject" <|
+            let
+                -- The fixture's scene objects end at 3203, so the
+                -- objects scripts make start at 3204.
+                createdAfter source =
+                    runWithState source
+                        |> Result.map (\( value, world ) -> Actor.idOf world value |> Maybe.andThen (\id -> Game.findActor id (Zak.game world)))
+
+                found id world =
+                    Game.findActor id (Zak.game world)
+
+                returns source =
+                    runWithState source |> Result.map Tuple.first
+            in
+            [ test "the table becomes a new object in the current scene, wearing the frame, at rest on it" <|
+                \_ ->
+                    createdAfter "return Actor.create({}, \"Inventory\", \"speck_of_dust_room\")"
+                        |> Result.map
+                            (Maybe.map
+                                (\object ->
+                                    ( ( object.sceneId, object.temporary )
+                                    , ( object.costume.sheet, List.map .content object.costume.animations )
+                                    , object.animation
+                                    )
+                                )
+                            )
+                        |> Expect.equal
+                            (Ok
+                                (Just
+                                    ( ( Just 5, True )
+                                    , ( "Inventory", [ Frames [ "speck_of_dust_room" ] ] )
+                                    , Just { name = "default", playback = Settled }
+                                    )
+                                )
+                            )
+            , test "the table gets the object's id, its name (the frame's) and its scene's id" <|
+                \_ ->
+                    returns "let t = Actor.create({}, \"Inventory\", \"speck_of_dust_room\")\nreturn String.format(\"%d %s %d\", [t._id, t._key, t._scene_id])"
+                        |> Expect.equal (Ok (String "3204 speck_of_dust_room 5"))
+            , test "a define_object table keeps its own name" <|
+                \_ ->
+                    returns "return Actor.create(define_object(\"speck\", {}), \"Inventory\", \"speck_of_dust_room\")._key"
+                        |> Expect.equal (Ok (String "speck"))
+            , test "leaving the scene takes away the objects made in it; ids go on counting" <|
+                \_ ->
+                    runWithState "Actor.create({}, \"Inventory\", \"a\")\nScene.show(Scene.define(\"Bank\", {}))\nActor.create({}, \"Inventory\", \"b\")\nreturn nil"
+                        |> Result.map (\( _, world ) -> ( found 3204 world |> Maybe.map .name, found 3205 world |> Maybe.map (\object -> ( object.name, object.sceneId )) ))
+                        |> Expect.equal (Ok ( Nothing, Just ( "b", Just 2 ) ))
+            , test "a table that's already an actor's is an error" <|
+                \_ ->
+                    returns "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.create(taylor, \"Inventory\", \"speck_of_dust_room\")"
+                        |> Expect.equal (Err (Problem "Actor.create: the table is already an actor's (it has an _id)"))
+            , test "wrong argument types" <|
+                \_ ->
+                    ( returns "return Actor.create(1, \"Inventory\", \"speck_of_dust_room\")"
+                    , returns "return Actor.create({}, \"Inventory\", 2)"
+                    )
+                        |> Expect.equal
+                            ( Err (TypeError { expected = "a table", got = Number 1 })
+                            , Err (TypeError { expected = "String", got = Number 2 })
+                            )
+            ]
         , describe "Actor.say_line(actor, text)" <|
             [ test "makes the actor say the line, at once" <|
                 \_ ->
@@ -1935,7 +1997,7 @@ suite =
         ]
 
 
-{-| A promoted scene object as `Engine.Actor.objectActor` builds it:
+{-| A promoted scene object as `Engine.Actor.sceneObject` builds it:
 `index` is its place in the scene JSON's `objects` (its id is
 `Actor.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
 the `findAt` tests are copied from `Delores/Scenes/*.json`.

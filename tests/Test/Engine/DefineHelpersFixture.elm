@@ -36,7 +36,8 @@ import Zak exposing (World)
 {-| The game a test world starts with: every scene `sceneData` lists,
 with its id, the player in `TestScene`; their objects,
 each in its scene, as the game holds every scene's objects before any
-script runs; and no characters or costumes. The `Actor.*` natives act on
+script runs, the objects scripts make numbered after them; and no
+characters or costumes. The `Actor.*` natives act on
 the actors in it, so a test that needs others puts them there first.
 -}
 testGame : Game
@@ -57,7 +58,10 @@ testGame =
                 |> List.concatMap (\data -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene data.id )) data.objects)
                 |> Dict.fromList
     in
-    { game | actors = objects }
+    { game
+        | actors = objects
+        , nextObjectId = Dict.keys objects |> List.maximum |> Maybe.map ((+) 1) |> Maybe.withDefault Actor.firstObjectId
+    }
 
 
 {-| The scenes as the game holds them, the player in `TestScene`.

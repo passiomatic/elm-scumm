@@ -315,7 +315,7 @@ simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
 only actually starts the game once every one of the six dicts below is
 fully `Loaded`.
 
-No save data is fetched at boot -- `Actor.objectActors` (scene
+No save data is fetched at boot -- `Actor.sceneObjects` (scene
 geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
 scripted actors like Delores/Coroner -- see `Actor.define`,
 `Engine.Natives.Actor`) together build every actor
@@ -1253,19 +1253,20 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
         -- object gets its own id, from `Actor.firstObjectId` on,
         -- so names repeated across scenes (`star1`, `streetLight1`)
         -- stay distinct actors.
-        allObjectActors =
+        -- The objects scripts make (`Actor.create`) are numbered on
+        -- from `nextObjectId`.
+        ( allSceneObjects, nextObjectId ) =
             scenes
                 |> Dict.values
                 |> List.foldl
                     (\scene ( acc, nextId ) ->
                         let
                             ( objects, next ) =
-                                Actor.objectActors nextId scene
+                                Actor.sceneObjects nextId scene
                         in
                         ( Dict.union acc objects, next )
                     )
                     ( Dict.empty, Actor.firstObjectId )
-                |> Tuple.first
 
         modelWithActors =
             initPlaying scenes spriteSheetData textures costumes sourceTexts (Dict.keys yackTexts)
@@ -1277,7 +1278,8 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                     |> Zak.updateGame
                                         (\g ->
                                             { g
-                                                | actors = allObjectActors
+                                                | actors = allSceneObjects
+                                                , nextObjectId = nextObjectId
                                                 , sounds = Sound.init
                                                 , soundLengths = soundLengths
                                                 , lastFrameTime = time

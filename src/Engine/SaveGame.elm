@@ -11,7 +11,8 @@ its own, a scene by its name. A save is laid over a freshly booted game
 
 Not saved, because the boot or entering the scene builds it again: walks
 and slides (`motors`), animation progress, `zOrder`, `zakBehavior`, the
-camera, the triggers, the effects, the sounds.
+objects scripts made (`Actor.create`), the camera, the triggers, the
+effects, the sounds.
 
 -}
 
@@ -145,7 +146,7 @@ capture time game =
                 |> Dict.fromList
         , objects =
             actors
-                |> List.filter (.id >> Actor.isObject)
+                |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
                 |> List.foldl addObject Dict.empty
         , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
         }

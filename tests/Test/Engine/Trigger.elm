@@ -198,7 +198,7 @@ actorsIn state =
             Zak.getGlobal "MainStreet" state
                 |> Maybe.andThen (\scene -> Zak.getField name scene state)
     in
-    Actor.objectActors 3200 mainStreet
+    Actor.sceneObjects 3200 mainStreet
         |> Tuple.first
         |> Dict.map (\_ actor -> { actor | zakBehavior = table actor.name })
 

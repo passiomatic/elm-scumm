@@ -142,7 +142,7 @@ to decode from directly.
 
 **`objects[]` no longer merges with a `define_scene` table's own fields
 here.** That design (`BoundObject`/`bind`) was replaced by
-`Engine.Actor.objectActors`, which builds a real `Actor` per object
+`Engine.Actor.sceneObjects`, which builds a real `Actor` per object
 instead of a separate bridge type — `define_scene` then attaches each
 `define_object` it holds to its object by id (`Scene.define`,
 `Engine.Natives.Scene`).
@@ -301,7 +301,7 @@ type alias LayerEntry =
 `spot` or `trigger` key, or none of them (`Default`). TWP has the same
 four (`ObjectType` in `engines/twp/object.h`).
 
-  - `Default`: something the player can click (`Engine.Actor.objectActor`
+  - `Default`: something the player can click (`Engine.Actor.sceneObject`
     makes it interactive).
   - `Prop`: art drawn in the scene, never clickable.
   - `Trigger`: an invisible zone, its hotspot, that scripts react to when
@@ -953,7 +953,7 @@ sort key (`layerZOrder`), **unsorted**.
 function's other half (`objectEntity`/`renderableFrame`, both deleted),
 a static, first-frame-only render taken straight off `ObjectEntry.
 animations`, entirely disconnected from Zak. Every scene object is
-already promoted into a real `Actor` (`Engine.Actor.objectActors`), so
+already promoted into a real `Actor` (`Engine.Actor.sceneObjects`), so
 `Main.elm`'s own per-actor loop (`Engine.Actor.toEntity`, fed by its own
 costume-resolution step) already draws every one of them, live and
 Zak-driven, exactly the same way it draws Delores/Coroner -- see

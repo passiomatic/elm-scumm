@@ -185,7 +185,7 @@ defaultFps =
 {-| A costume: an actor's animations and the sprite sheet their frames are
 cut from. A character's is a `Costumes/<Name>.json` file (`codec`); a
 scene object's is its own animations in its scene's file, with the scene's
-sheet (`Engine.Actor.objectActor`).
+sheet (`Engine.Actor.sceneObject`).
 -}
 type alias Costume =
     { sheet : String
@@ -431,7 +431,7 @@ plays on it: `Settled` on its last frame (as `objectState(obj, state,
 INSTANT)` does on scene entry), or `looping` when it's authored to loop
 (hot dogs, fireballs). `Nothing` when there's no animation called `name`.
 
-An object starts on its `"default"` animation (`Engine.Actor.objectActor`)
+An object starts on its `"default"` animation (`Engine.Actor.sceneObject`)
 or on the `initial_state` its definition gives (`Engine.Boot`). One with
 neither shows nothing: there's no falling back to its first animation, so
 art a game never asks for (Thimbleweed Park's leftovers in DeloresDev's

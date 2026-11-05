@@ -540,7 +540,7 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-27:** Natalie's opening (`start_assignment`, `games`, `excited`), started by `Boot.zak`'s `start_opening` inside its cutscene. It changes scene partway, through the AStreet door's `verb_use`: the conversation's threads and the cutscene's survive the change, as only the scene's own stop. Its camera zoom isn't ported (`design/Unimplemented.md`).
 * **2026-10-27:** Morena's yack, with the BookStore. Its `[showonce]` see-loop choices drop out once the menu has shown them, so picking anything else ends the loop, as in DeloresDev.
 * **2026-11-03:** a pause and the menu wait for the line before them, as a say does (section 6, question 1). The menu showed during Natalie's first line of the opening, and picking a choice put the player's line on screen next to hers.
-* **2026-11-05:** the `once` and `showonce` flags are saved with the game, keyed by yack, actor, label and position (`design/Save Games.md`, decision 6); `temponce` ones aren't.
+* **2026-11-05:** the `once` and `showonce` flags are saved with the game, keyed by yack, actor, label and position (`design/Save Games.md`, "Yacks"); `temponce` ones aren't.
 
 # 11. What's still waiting
 

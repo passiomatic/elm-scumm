@@ -194,7 +194,7 @@ Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (De
 - The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
 - The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
 
-**What it takes.** A settings store in `localStorage`, through the port pair `design/Save Games.md` plans, read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
+**What it takes.** A settings store in `localStorage`, through a port pair, as the saved game is (`design/Save Games.md`), read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
 
 ### Lighting an object (`objectUseLighting`)
 

@@ -30,7 +30,7 @@ motorsSuite =
                 let
                     -- 10 px at 86 px/s: 8.6 px the first frame, the rest the second.
                     actor0 =
-                        Actor.make Actor.Character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
 
                     ( arrived1, actor1 ) =
                         Motor.update 0.1 actor0
@@ -46,11 +46,25 @@ motorsSuite =
                     , \_ -> Motor.isWalking actor2 |> Expect.equal False
                     ]
                     ()
+        , test "Actor.walkTo plays \"walk\"; the walk's end (Actor.updateMotors) and Actor.stopWalking play \"stand\"" <|
+            \_ ->
+                let
+                    shown =
+                        Actor.appearance >> Maybe.andThen .animation >> Maybe.map .name
+
+                    walking =
+                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+
+                    arrived =
+                        walking |> Actor.updateMotors 0.1 |> Tuple.second |> Actor.updateMotors 0.1 |> Tuple.second
+                in
+                ( shown walking, shown arrived, shown (Actor.stopWalking walking) )
+                    |> Expect.equal ( Just "walk", Just "stand", Just "stand" )
         , test "a walk ends exactly on its target, never past it -- even with a frame long enough to overshoot (TWP's WalkTo)" <|
             \_ ->
                 let
                     ( arrived, actor ) =
-                        Actor.make Actor.Character 1000 "Hero"
+                        Actor.make Actor.characterKind 1000 "Hero"
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 3) Nothing
                             |> Motor.update 1.0
                 in
@@ -61,18 +75,18 @@ motorsSuite =
                     ()
         , test "sayLine is the line being said and its color, not the queued ones" <|
             \_ ->
-                Actor.make Actor.Character 1000 "Hero"
+                Actor.make Actor.characterKind 1000 "Hero"
                     |> Motor.say Color.red 1 "One" [ "Two" ]
                     |> Motor.sayLine
                     |> Expect.equal (Just { text = "One", color = Color.red })
         , test "sayLine is Nothing for an actor that isn't talking" <|
             \_ ->
-                Actor.make Actor.Character 1000 "Hero"
+                Actor.make Actor.characterKind 1000 "Hero"
                     |> Motor.sayLine
                     |> Expect.equal Nothing
         , test "a frame that doesn't reach the target moves speed * dt toward it" <|
             \_ ->
-                Actor.make Actor.Character 1000 "Hero"
+                Actor.make Actor.characterKind 1000 "Hero"
                     |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                     |> Motor.update 0.1
                     |> Tuple.second
@@ -81,7 +95,7 @@ motorsSuite =
                     |> Expect.within (Expect.Absolute 1.0e-6) 8.6
         , test "an actor walks at its own speed (its walk_speed), in every direction" <|
             \_ ->
-                Actor.make Actor.Character 1000 "Hero"
+                Actor.make Actor.characterKind 1000 "Hero"
                     |> Actor.walkTo 50 (vec2 0 0) [] (vec2 30 40) Nothing
                     |> Motor.update 0.1
                     |> Tuple.second
@@ -90,7 +104,7 @@ motorsSuite =
                     |> Expect.within (Expect.Absolute 1.0e-6) 5
         , test "fast walking multiplies the actor's own speed" <|
             \_ ->
-                Actor.make Actor.Character 1000 "Hero"
+                Actor.make Actor.characterKind 1000 "Hero"
                     |> Actor.walkTo 30 (vec2 0 0) [] (vec2 100 0) Nothing
                     |> Actor.setFastWalk True
                     |> Motor.update 0.1
@@ -101,7 +115,7 @@ motorsSuite =
         , describe "fast walking (DeloresDev's actorFastWalk)"
             [ test "moves 70/30 times faster sideways" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                         |> Actor.setFastWalk True
                         |> Motor.update 0.1
@@ -111,7 +125,7 @@ motorsSuite =
                         |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
             , test "and as much faster toward the camera" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 100) Nothing
                         |> Actor.setFastWalk True
                         |> Motor.update 0.1
@@ -121,7 +135,7 @@ motorsSuite =
                         |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
             , test "turned on while standing, it applies to the next walk" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.setFastWalk True
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                         |> Motor.update 0.1
@@ -131,7 +145,7 @@ motorsSuite =
                         |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
             , test "ends when the actor arrives" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 5 0) Nothing
                         |> Actor.setFastWalk True
                         |> Motor.update 1
@@ -141,7 +155,7 @@ motorsSuite =
                             ]
             , test "ends when the walk is stopped" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                         |> Actor.setFastWalk True
                         |> Motor.stopWalking
@@ -149,7 +163,7 @@ motorsSuite =
                         |> Expect.equal False
             , test "a new destination mid-walk doesn't end it" <|
                 \_ ->
-                    Actor.make Actor.Character 1000 "Hero"
+                    Actor.make Actor.characterKind 1000 "Hero"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                         |> Actor.setFastWalk True
                         |> Motor.update 0.1
@@ -161,10 +175,13 @@ motorsSuite =
                 \_ ->
                     let
                         walking =
-                            Actor.make Actor.Character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
+                            Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
+
+                        animation =
+                            Actor.appearance >> Maybe.andThen .animation
                     in
-                    (Actor.setFastWalk True walking).animation
-                        |> Expect.equal walking.animation
+                    animation (Actor.setFastWalk True walking)
+                        |> Expect.equal (animation walking)
             ]
         , test "a multi-leg walk lands on every waypoint and turns toward the next one" <|
             -- An L-shaped route through two walkboxes sharing an edge:
@@ -177,7 +194,7 @@ motorsSuite =
                         ]
 
                     walking =
-                        Actor.make Actor.Character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions walkboxes) (vec2 15 35) Nothing
+                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions walkboxes) (vec2 15 35) Nothing
 
                     run n ( done, current ) =
                         if done || n == 0 then
@@ -202,7 +219,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.Character 1000 "Hero" |> Motor.say Color.white 1 "Hi" []
+                        Actor.make Actor.characterKind 1000 "Hero" |> Motor.say Color.white 1 "Hi" []
 
                     ( arrived1, actor1 ) =
                         Motor.update 2.5 actor0
@@ -222,7 +239,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.Character 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ]
+                        Actor.make Actor.characterKind 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ]
 
                     actors =
                         List.foldl
@@ -247,7 +264,7 @@ motorsSuite =
                         Color.rgb 1 0 0
 
                     ( _, actor1 ) =
-                        Actor.make Actor.Character 1000 "Hero" |> Motor.say red 1 "One" [ "Two" ] |> Motor.update 2.5
+                        Actor.make Actor.characterKind 1000 "Hero" |> Motor.say red 1 "One" [ "Two" ] |> Motor.update 2.5
 
                     ( _, actor2 ) =
                         Motor.update 2.5 actor1
@@ -259,7 +276,7 @@ motorsSuite =
                 let
                     -- "Hi" takes 2.28 s at normal speed (1).
                     talkingAfter seconds textSpeed =
-                        Actor.make Actor.Character 1000 "Hero"
+                        Actor.make Actor.characterKind 1000 "Hero"
                             |> Motor.say Color.white textSpeed "Hi" []
                             |> Motor.update seconds
                             |> Tuple.second
@@ -274,7 +291,7 @@ motorsSuite =
                 let
                     -- "One" and "Two" take 2.32 s each at normal speed, 0.58 s at 0.25.
                     ( _, actor1 ) =
-                        Actor.make Actor.Character 1000 "Hero" |> Motor.say Color.white 0.25 "One" [ "Two" ] |> Motor.update 1
+                        Actor.make Actor.characterKind 1000 "Hero" |> Motor.say Color.white 0.25 "One" [ "Two" ] |> Motor.update 1
 
                     ( _, actor2 ) =
                         Motor.update 0 actor1
@@ -291,7 +308,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.Character 1000 "Hero"
+                        Actor.make Actor.characterKind 1000 "Hero"
                             |> Motor.say Color.white 1 "One" [ "Two" ]
                             |> Motor.say Color.white 1 "New" []
 
@@ -308,7 +325,7 @@ motorsSuite =
                 let
                     actor0 =
                         -- Most of "One"'s time has run out: "Two" still gets all of its own.
-                        Actor.make Actor.Character 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ] |> Motor.update 2 |> Tuple.second
+                        Actor.make Actor.characterKind 1000 "Hero" |> Motor.say Color.white 1 "One" [ "Two" ] |> Motor.update 2 |> Tuple.second
 
                     actor1 =
                         Motor.skipLine actor0
@@ -322,7 +339,7 @@ motorsSuite =
             \_ ->
                 let
                     hero =
-                        Actor.make Actor.Character 1000 "Hero"
+                        Actor.make Actor.characterKind 1000 "Hero"
                 in
                 Motor.skipLine hero
                     |> Expect.equal hero
@@ -331,7 +348,7 @@ motorsSuite =
                 let
                     actor0 =
                         -- 50 px at 86 px/s: 43 px the first frame, the rest the second.
-                        Actor.make Actor.Character 1000 "Hero"
+                        Actor.make Actor.characterKind 1000 "Hero"
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 50 0) Nothing
                             |> Motor.say Color.white 1 "Hi" []
 
@@ -379,16 +396,17 @@ talkingText actor =
 
 {-| `Motor.slide` and `Motor.setOffset`: the offset slides along its curve
 over its time, lands exactly on its target, and an instant offset or a
-new slide replaces it.
+new slide replaces it. They work on the offset and the slide of an
+appearance (`Engine.Actor.Appearance`), here on just those two fields.
 -}
 slideSuite : Test
 slideSuite =
     let
         door =
-            Actor.make (Actor.Object { temporary = False }) 3005 "jailDoor"
+            { offset = vec2 0 0, sliding = Nothing }
 
-        run steps dt actor =
-            List.foldl (\_ a -> Motor.update dt a |> Tuple.second) actor (List.range 1 steps)
+        run steps dt slider =
+            List.foldl (\_ s -> Motor.updateSliding dt s) slider (List.range 1 steps)
     in
     describe "Engine.Motor (sliding)"
         [ test "halfway through its time, an ease-in slide has gone t⁴ of the way" <|
@@ -457,11 +475,12 @@ slideSuite =
             \_ ->
                 let
                     actor =
-                        Actor.make Actor.Character 1000 "Sandy"
+                        Actor.make Actor.characterKind 1000 "Sandy"
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
-                            |> Motor.slide (vec2 0 -10) 0.25 Ease.linear
-                            |> run 1 0.25
+                            |> Actor.updateAppearance (Motor.slide (vec2 0 -10) 0.25 Ease.linear)
+                            |> Actor.updateMotors 0.25
+                            |> Tuple.second
                 in
-                ( Motor.isWalking actor, actor.offset )
-                    |> Expect.equal ( True, vec2 0 -10 )
+                ( Motor.isWalking actor, Actor.appearance actor |> Maybe.map .offset )
+                    |> Expect.equal ( True, Just (vec2 0 -10) )
         ]

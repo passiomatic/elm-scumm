@@ -80,24 +80,25 @@ type alias Character =
 file still shows after a load. `animationRemap` only when it isn't empty.
 `costume` is the name of a character's costume file (`Game.costumes`); an
 object's costume comes from its scene's file, so it isn't saved.
-`triggerEnabled` is a trigger's own (`Actor.TriggerState`), and only a
-trigger's.
+`visible`, `offset` and `useLighting` are how a drawn actor looks
+(`Actor.Appearance`), and only a drawn actor's; `triggerEnabled` is a
+trigger's own (`Actor.TriggerData`), and only a trigger's.
 -}
 type alias ActorState =
     { position : Vec2
     , direction : Direction
     , facingLock : Maybe Direction
     , animationRemap : Maybe (Dict String String)
-    , visible : Bool
+    , visible : Maybe Bool
     , interactive : Bool
     , hotspot : Rect
     , state : Maybe String
     , costume : Maybe String
     , hiddenLayers : Set String
     , usePlace : Maybe Place
-    , offset : Vec2
+    , offset : Maybe Vec2
     , ignoresWalkboxes : Bool
-    , useLighting : Bool
+    , useLighting : Maybe Bool
     , triggerEnabled : Maybe Bool
     }
 
@@ -183,7 +184,7 @@ actorState costumes actor =
 
         else
             Just actor.animationRemap
-    , visible = actor.visible
+    , visible = Actor.appearance actor |> Maybe.map .visible
     , interactive = actor.interactive
     , hotspot = actor.hotspot
     , state = actor.state
@@ -196,9 +197,9 @@ actorState costumes actor =
 
             Relative _ ->
                 Nothing
-    , offset = actor.offset
+    , offset = Actor.appearance actor |> Maybe.map .offset
     , ignoresWalkboxes = actor.ignoresWalkboxes
-    , useLighting = actor.useLighting
+    , useLighting = Actor.appearance actor |> Maybe.map .useLighting
     , triggerEnabled =
         case actor.kind of
             Actor.Trigger trigger ->
@@ -214,14 +215,15 @@ costumes. `Nothing` for an object, and for a character with no costume.
 -}
 costumeName : Dict String Costume -> Actor -> Maybe String
 costumeName costumes actor =
-    if Actor.isCharacter actor then
-        costumes
-            |> Dict.filter (\_ costume -> costume == actor.costume)
-            |> Dict.keys
-            |> List.head
+    case ( Actor.isCharacter actor, Actor.appearance actor ) of
+        ( True, Just look ) ->
+            costumes
+                |> Dict.filter (\_ costume -> costume == look.costume)
+                |> Dict.keys
+                |> List.head
 
-    else
-        Nothing
+        _ ->
+            Nothing
 
 
 sceneState : Scene -> SceneState
@@ -464,22 +466,27 @@ applyActorState costumes saved actor =
 
                 Nothing ->
                     actor
+
+        looks look =
+            { look
+                | visible = Maybe.withDefault look.visible saved.visible
+                , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault look.costume
+                , useLighting = Maybe.withDefault look.useLighting saved.useLighting
+            }
+                |> (saved.offset |> Maybe.map Motor.setOffset |> Maybe.withDefault identity)
     in
     { withState
         | position = saved.position
         , direction = saved.direction
         , facingLock = saved.facingLock
         , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
-        , visible = saved.visible
         , interactive = saved.interactive
         , hotspot = saved.hotspot
-        , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault withState.costume
         , hiddenLayers = saved.hiddenLayers
         , usePlace = Maybe.withDefault withState.usePlace (Maybe.map Fixed saved.usePlace)
         , ignoresWalkboxes = saved.ignoresWalkboxes
-        , useLighting = saved.useLighting
     }
-        |> Motor.setOffset saved.offset
+        |> Actor.updateAppearance looks
         |> (saved.triggerEnabled |> Maybe.map Actor.setTriggerEnabled |> Maybe.withDefault identity)
 
 
@@ -603,16 +610,16 @@ actorStateCodec =
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.optionalField "facingLock" .facingLock Direction.codec
         |> Codec.optionalField "animationRemap" .animationRemap (Codec.dict Codec.string)
-        |> Codec.field "visible" .visible Codec.bool
+        |> Codec.optionalField "visible" .visible Codec.bool
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "state" .state Codec.string
         |> Codec.optionalField "costume" .costume Codec.string
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.string)
         |> Codec.optionalField "usePlace" .usePlace placeCodec
-        |> Codec.field "offset" .offset Vector2.codec
+        |> Codec.optionalField "offset" .offset Vector2.codec
         |> Codec.field "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
-        |> Codec.field "useLighting" .useLighting Codec.bool
+        |> Codec.optionalField "useLighting" .useLighting Codec.bool
         |> Codec.optionalField "triggerEnabled" .triggerEnabled Codec.bool
         |> Codec.buildObject
 

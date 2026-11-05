@@ -114,18 +114,6 @@ loadHelpers world =
            )
 
 
-{-| The kinds the fixture's objects have, as in the scenes' files.
--}
-object : Actor.Kind
-object =
-    Actor.Object { temporary = False }
-
-
-trigger : Actor.Kind
-trigger =
-    Actor.Trigger { enabled = True, inside = False }
-
-
 {-| The scenes `testGame` holds and their objects: scene ids in name order,
 object ids from 3000, as the game numbers them. Only the scenes and
 objects the tests actually define are listed.
@@ -133,9 +121,9 @@ objects the tests actually define are listed.
 sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId, Actor.Kind ) }
 sceneData =
     [ { name = "AStreet", id = 1, objects = [] }
-    , { name = "Bank", id = 2, objects = [ ( "radio", 3100, object ) ] }
-    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, object ), ( "radio", 3001, object ), ( "daveSpot1", 3002, Actor.Spot ) ] }
-    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200, trigger ), ( "gasOffTrigger", 3201, trigger ), ( "cricketsArea1", 3202, trigger ), ( "fireHydrant", 3203, object ) ] }
+    , { name = "Bank", id = 2, objects = [ ( "radio", 3100, Actor.objectKind ) ] }
+    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, Actor.objectKind ), ( "radio", 3001, Actor.objectKind ), ( "daveSpot1", 3002, Actor.Spot ) ] }
+    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200, Actor.triggerKind ), ( "gasOffTrigger", 3201, Actor.triggerKind ), ( "cricketsArea1", 3202, Actor.triggerKind ), ( "fireHydrant", 3203, Actor.objectKind ) ] }
     , { name = "TestScene", id = 5, objects = [] }
     ]
 

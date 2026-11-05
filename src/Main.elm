@@ -207,16 +207,25 @@ sceneAssetsFor scene model =
         (Dict.get scene.sheet model.textures)
 
 
-{-| The sprite sheet and texture an actor's costume cuts its frames from
+{-| The sprite sheet and texture named `sheet`, an actor's costume's
 (`costume.sheet`), looked up in the same sheet-keyed
 `spriteSheets`/`textures` a scene looks its own sheet up in. `Nothing`
 for a sheet the game doesn't have, such as an empty costume's.
 -}
-sheetAssetsFor : Actor -> PlayingModel -> Maybe Actor.SheetAssets
-sheetAssetsFor actor model =
+sheetAssetsFor : String -> PlayingModel -> Maybe Actor.SheetAssets
+sheetAssetsFor sheet model =
     Maybe.map2 Actor.SheetAssets
-        (Dict.get actor.costume.sheet model.spriteSheets)
-        (Dict.get actor.costume.sheet model.textures)
+        (Dict.get sheet model.spriteSheets)
+        (Dict.get sheet model.textures)
+
+
+{-| Whether `actor` is to be shown: anything a script didn't hide
+(`Actor.hide`), spots and triggers included, which aren't drawn but the
+debug overlay shows.
+-}
+notHidden : Actor -> Bool
+notHidden actor =
+    Actor.appearance actor |> Maybe.map .visible |> Maybe.withDefault True
 
 
 {-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
@@ -1475,7 +1484,7 @@ playingUpdate msg model =
                 updateMotor a accum =
                     let
                         ( arrived, updatedActor ) =
-                            Motor.update dt a
+                            Actor.updateMotors dt a
 
                         -- Keeps a character's `zOrder` genuinely
                         -- position-driven, refreshed every frame
@@ -1493,7 +1502,7 @@ playingUpdate msg model =
                                     y =
                                         (Actor.absAnchor size updatedActor).y
                                 in
-                                { updatedActor | zOrder = Actor.actorZOrder scene.size.y y }
+                                Actor.setZOrder (Actor.actorZOrder scene.size.y y) updatedActor
 
                             else
                                 updatedActor
@@ -1885,7 +1894,7 @@ fireAnimationTriggers before now previousActors model =
         fire actor accum =
             case actor.zakBehavior of
                 Just actorValue ->
-                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) actor
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation) actor
                         |> List.foldl
                             (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
                             accum
@@ -2062,8 +2071,8 @@ value is used (only a real costumed actor's rig, never a static object).
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
-    case sheetAssetsFor actor model of
-        Just sheetAssets ->
+    case Actor.appearance actor |> Maybe.andThen (\look -> sheetAssetsFor look.costume.sheet model |> Maybe.map (Tuple.pair look)) of
+        Just ( look, sheetAssets ) ->
             let
                 size =
                     Game.actorSize model.world actor
@@ -2078,7 +2087,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- DeloresDev does (`Engine.Lighting`); white, which leaves
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
-                    if actor.useLighting then
+                    if look.useLighting then
                         Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting anchor
 
                     else
@@ -2197,7 +2206,7 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture (Scene.shownLayerMeshes scene assets.layerMeshes)
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height (game model).fx)
@@ -2217,7 +2226,7 @@ sceneView model =
                 DebugOverlay.view
                     { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Game.actorSize model.world }
                     scene
-                    (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
+                    (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
 
               else
                 []

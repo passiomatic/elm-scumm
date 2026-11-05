@@ -246,7 +246,7 @@ initialState world value actor =
         Just (String name) ->
             let
                 playback =
-                    Animation.resting name actor.costume.animations
+                    Animation.resting name (Actor.appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault [])
                         |> Maybe.map .playback
                         |> Maybe.withDefault Animation.Settled
             in

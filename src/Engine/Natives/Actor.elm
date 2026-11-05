@@ -129,7 +129,7 @@ defineCharacter name table costume world =
             nextCharacterId (Zak.game world)
 
         character =
-            Actor.make Actor.Character id name
+            Actor.make Actor.characterKind id name
                 |> Actor.setZakBehavior table
                 |> Actor.setCostume costume
     in
@@ -242,6 +242,22 @@ actOn world value act =
         |> Result.map (Tuple.pair Nil)
 
 
+{-| `actOn`, for a native that changes how the actor looks (`native`,
+for the error): a spot or a trigger isn't drawn, so it's an error.
+-}
+actOnDrawn : String -> World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
+actOnDrawn native world value act =
+    actOn world
+        value
+        (\actor ->
+            if Actor.appearance actor == Nothing then
+                Err (Problem (native ++ ": " ++ actor.name ++ " isn't drawn"))
+
+            else
+                act actor
+        )
+
+
 {-| `world` with `f` applied to `actor` in the game.
 -}
 update : Actor -> (Actor -> Actor) -> World Game -> World Game
@@ -334,6 +350,9 @@ else direction-suffixed, `Engine.Actor.resolveAnimation`),
 since only then is the costume's animation list in scope. A native gets
 exactly the arguments the script passed, so the omittable `loop` is two
 argument lists here.
+
+A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
+
 -}
 playAnimation : List Value -> World Game -> Result Problem ( Value, World Game )
 playAnimation args world =
@@ -359,7 +378,8 @@ playAnimation args world =
 
 playAnimationOf : World Game -> Value -> String -> Bool -> Result Problem ( Value, World Game )
 playAnimationOf world actorValue name loop =
-    actOn world
+    actOnDrawn "Actor.play_animation"
+        world
         actorValue
         (\actor -> Ok (update actor (Actor.setAnimation name (Animation.Playing { startTime = (Zak.game world).lastFrameTime, loop = loop })) world))
 
@@ -426,13 +446,16 @@ actor wears the costume named `costume` (`Game.costumes`) from now on, its
 size included (`Game.actorSize`), and stands (`Engine.Actor.setCostume`).
 A name the game has no costume for is an error. Every real use swaps to a
 special costume for a scripted sequence and back.
+
+A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
+
 -}
 setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
 setCostume args world =
     case args of
         [ actorValue, costumeValue ] ->
             costumeArg world costumeValue
-                |> Result.andThen (\costume -> actOn world actorValue (\actor -> Ok (update actor (Actor.setCostume costume) world)))
+                |> Result.andThen (\costume -> actOnDrawn "Actor.set_costume" world actorValue (\actor -> Ok (update actor (Actor.setCostume costume) world)))
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -677,13 +700,14 @@ it visible again makes it touchable again if it was before.
 Not ported: TWP's `actorHidden` also stops the camera following the actor
 it hides; no script hides the actor the camera follows. Nor is
 `objectHidden(object)`, the getter form: no script calls it.
+A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
 
 -}
 setVisible : List Value -> World Game -> Result Problem ( Value, World Game )
 setVisible args world =
     case args of
         [ objectValue, Bool visible ] ->
-            actOn world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
+            actOnDrawn "Actor.set_visible" world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
 
         [ _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
@@ -699,7 +723,15 @@ setVisibleTo : Bool -> List Value -> World Game -> Result Problem ( Value, World
 setVisibleTo visible args world =
     case args of
         [ objectValue ] ->
-            actOn world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
+            let
+                native =
+                    if visible then
+                        "Actor.show"
+
+                    else
+                        "Actor.hide"
+            in
+            actOnDrawn native world objectValue (\object -> Ok (update object (Actor.setVisible visible) world))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -709,7 +741,7 @@ setVisibleTo visible args world =
 DeloresDev's `objectOffset(object, point)` and `objectOffsetTo(object,
 point, time[, curve])`: shifts what's drawn of the object, its hotspot and
 its use position by `{ x, y }` from its position, which itself stays put
-(the `offset` field of `Engine.Actor`). Replaces any earlier offset;
+(its appearance's `offset`, `Engine.Actor.Appearance`). Replaces any earlier offset;
 `{ x = 0, y = 0 }` puts it back. Works on characters too, as in TWP.
 
 With no `time` (or 0) the shift is at once, and stops a slide under way.
@@ -718,6 +750,7 @@ along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
 (`Shared/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
+A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
 
 -}
 setOffset : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -797,12 +830,13 @@ easing name =
 
 offsetBy : World Game -> Value -> Value -> Float -> Easing -> Result Problem ( Value, World Game )
 offsetBy world objectValue pointValue time ease =
-    actOn world
+    actOnDrawn "Actor.set_offset"
+        world
         objectValue
         (\object ->
             Shared.pointArg world pointValue
                 |> Result.fromMaybe (TypeError { expected = "an { x, y } offset", got = pointValue })
-                |> Result.map (\offset -> update object (Motor.slide offset time ease) world)
+                |> Result.map (\offset -> update object (Actor.updateAppearance (Motor.slide offset time ease)) world)
         )
 
 
@@ -928,14 +962,14 @@ walkForward args world =
 
 
 {-| `Actor.stop_walking(actor)`, DeloresDev's `actorStopWalking`: the
-walk ends where the actor is (`Motor.stopWalking`), the mirror of how
+walk ends where the actor is (`Actor.stopWalking`), the mirror of how
 `Actor.shut_up` stops talking.
 -}
 stopWalking : List Value -> World Game -> Result Problem ( Value, World Game )
 stopWalking args world =
     case args of
         [ actorValue ] ->
-            actOn world actorValue (\walker -> Ok (update walker Motor.stopWalking world))
+            actOn world actorValue (\walker -> Ok (update walker Actor.stopWalking world))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -972,7 +1006,7 @@ placeAt args world =
                                         (\( spot, turn ) ->
                                             update subject
                                                 (\placed ->
-                                                    Motor.stopWalking placed
+                                                    Actor.stopWalking placed
                                                         |> Actor.placeIntoScene (Game.actorSize world placed) spot (Maybe.withDefault placed.direction turn) sceneId
                                                 )
                                                 world
@@ -995,7 +1029,7 @@ remove : List Value -> World Game -> Result Problem ( Value, World Game )
 remove args world =
     case args of
         [ actorValue ] ->
-            actOn world actorValue (\subject -> Ok (update subject (\removed -> { removed | sceneId = Nothing } |> Motor.stopWalking) world))
+            actOn world actorValue (\subject -> Ok (update subject (\removed -> { removed | sceneId = Nothing } |> Actor.stopWalking) world))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })

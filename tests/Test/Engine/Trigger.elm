@@ -348,7 +348,7 @@ suite =
                         |> Zak.updateGame (Game.updateActor 3200 (\trigger -> { trigger | kind = Actor.Trigger { enabled = True, inside = True } }))
                         |> Zak.run backToMainStreet
                         |> Result.map (\( _, state ) -> Game.findActor 3200 (Zak.game state) |> Maybe.map .kind)
-                        |> Expect.equal (Ok (Just (Actor.Trigger { enabled = True, inside = False })))
+                        |> Expect.equal (Ok (Just Actor.triggerKind))
             ]
         , describe "Game.runTriggers: each frame, the selected actor's crossings run" <|
             let

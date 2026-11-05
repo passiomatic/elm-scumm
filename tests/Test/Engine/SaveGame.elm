@@ -78,12 +78,12 @@ booted =
     { game
         | actors =
             Dict.fromList
-                [ ( 1000, Actor.make Actor.Character 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
-                , ( 1001, Actor.make Actor.Character 1001 "Dave" |> Actor.setScene 1 )
-                , ( 3000, Actor.make (Actor.Object { temporary = False }) 3000 "door" |> Actor.setScene 1 )
-                , ( 3001, Actor.make (Actor.Object { temporary = False }) 3001 "star1" |> Actor.setScene 1 )
-                , ( 3002, Actor.make (Actor.Object { temporary = False }) 3002 "star1" |> Actor.setScene 2 )
-                , ( 3003, Actor.make (Actor.Trigger { enabled = True, inside = False }) 3003 "alarm" |> Actor.setScene 1 )
+                [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
+                , ( 1001, Actor.make Actor.characterKind 1001 "Dave" |> Actor.setScene 1 )
+                , ( 3000, Actor.make Actor.objectKind 3000 "door" |> Actor.setScene 1 )
+                , ( 3001, Actor.make Actor.objectKind 3001 "star1" |> Actor.setScene 1 )
+                , ( 3002, Actor.make Actor.objectKind 3002 "star1" |> Actor.setScene 2 )
+                , ( 3003, Actor.make Actor.triggerKind 3003 "alarm" |> Actor.setScene 1 )
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
@@ -143,7 +143,7 @@ played =
                             >> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ) ])
                             >> Actor.setCostume wetCostume
                             >> Actor.setLayerVisible "blink" False
-                            >> Motor.setOffset (vec2 3 -2)
+                            >> Actor.updateAppearance (Motor.setOffset (vec2 3 -2))
                             >> Actor.ignoreWalkboxes
                         )
                     )
@@ -246,8 +246,8 @@ suite =
                         { played
                             | actors =
                                 played.actors
-                                    |> Dict.insert 1002 (Actor.make Actor.Character 1002 "Ghost" |> Actor.setScene 3)
-                                    |> Dict.insert 3004 (Actor.make (Actor.Object { temporary = False }) 3004 "ghostObject" |> Actor.setScene 1)
+                                    |> Dict.insert 1002 (Actor.make Actor.characterKind 1002 "Ghost" |> Actor.setScene 3)
+                                    |> Dict.insert 3004 (Actor.make Actor.objectKind 3004 "ghostObject" |> Actor.setScene 1)
                             , scenes =
                                 played.scenes
                                     |> Zipper.map
@@ -323,7 +323,7 @@ suite =
                         ++ "}"
                     )
                     |> Result.map (applyTo booted)
-                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.map .costume, warnings ))
+                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.andThen Actor.appearance |> Maybe.map .costume, warnings ))
                     |> Expect.equal (Ok ( Just deloresCostume, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
         , test "a save in another format is refused" <|
             \_ ->
@@ -371,10 +371,10 @@ suite =
                     |> Result.map (applyTo played)
                     |> Result.map
                         (\( game, warnings ) ->
-                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.costume ))
+                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, Actor.appearance delores |> Maybe.map .costume ))
                             , ( Dict.get 3000 game.actors |> Maybe.andThen .state, game.currentActorId )
                             , warnings
                             )
                         )
-                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, wetCostume ), ( Just "open", Nothing ), [] ))
+                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Just wetCostume ), ( Just "open", Nothing ), [] ))
         ]

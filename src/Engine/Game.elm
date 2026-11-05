@@ -246,12 +246,13 @@ anchor math (`Actor.absAnchor`) a no-op.
 -}
 actorSize : World Game -> Actor -> Vec2
 actorSize world subject =
-    if Actor.isCharacter subject then
-        Dict.get subject.costume.sheet (Zak.game world).costumeSizes
-            |> Maybe.withDefault (vec2 0 0)
+    case ( Actor.isCharacter subject, Actor.appearance subject ) of
+        ( True, Just look ) ->
+            Dict.get look.costume.sheet (Zak.game world).costumeSizes
+                |> Maybe.withDefault (vec2 0 0)
 
-    else
-        vec2 0 0
+        _ ->
+            vec2 0 0
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The

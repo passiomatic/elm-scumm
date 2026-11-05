@@ -17,8 +17,8 @@ suite =
                 SayLine.view screen
                     3
                     (vec2 0 0)
-                    [ Actor.make Actor.Character 1000 "Delores" |> Motor.say Color.white 1 "Hi" []
-                    , Actor.make Actor.Character 1001 "Dave"
+                    [ Actor.make Actor.characterKind 1000 "Delores" |> Motor.say Color.white 1 "Hi" []
+                    , Actor.make Actor.characterKind 1001 "Dave"
                     ]
                     |> List.length
                     |> Expect.equal 1

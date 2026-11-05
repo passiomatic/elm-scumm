@@ -6,7 +6,7 @@ who is saying what, which way an actor faces, what it plays.
 
 import AltMath.Vector2 exposing (Vec2)
 import Dict
-import Engine.Actor exposing (Actor, ActorId)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
@@ -41,7 +41,7 @@ directionOf id world =
 -}
 animationOf : ActorId -> World Game -> Maybe String
 animationOf id world =
-    Game.findActor id (Zak.game world) |> Maybe.andThen .animation |> Maybe.map .name
+    Game.findActor id (Zak.game world) |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation |> Maybe.map .name
 
 
 {-| Every line the actor says, in order: what it says now, then each queued

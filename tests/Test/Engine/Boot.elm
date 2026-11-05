@@ -241,7 +241,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3999, Actor.make (Actor.Object { temporary = False }) 3999 "bear" )
+                            [ ( 3999, Actor.make Actor.objectKind 3999 "bear" )
                             ]
                 in
                 case freshWorld actors of
@@ -261,7 +261,7 @@ suite =
                     -- (`_create_actor`), exactly as they do for the real
                     -- game's own Boot.zak/Diner.zak.
                     actors =
-                        Dict.singleton 3998 (Actor.make (Actor.Object { temporary = False }) 3998 "note")
+                        Dict.singleton 3998 (Actor.make Actor.objectKind 3998 "note")
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -370,7 +370,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make (Actor.Object { temporary = False }) 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -403,8 +403,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make (Actor.Object { temporary = False }) 3000 "hotDog1" |> Actor.setScene 3 )
-                            , ( 3002, Actor.make (Actor.Object { temporary = False }) 3002 "daveSpot1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
+                            , ( 3002, Actor.make Actor.objectKind 3002 "daveSpot1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -435,8 +435,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3001, Actor.make (Actor.Object { temporary = False }) 3001 "radio" |> Actor.setScene 3 )
-                            , ( 3000, Actor.make (Actor.Object { temporary = False }) 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3001, Actor.make Actor.objectKind 3001 "radio" |> Actor.setScene 3 )
+                            , ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -448,7 +448,7 @@ suite =
                         Expect.all
                             [ \_ ->
                                 Dict.get 3001 newActors
-                                    |> Maybe.map (\radio -> ( radio.state, radio.animation ))
+                                    |> Maybe.map (\radio -> ( radio.state, Actor.appearance radio |> Maybe.andThen .animation ))
                                     |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
                             , \_ ->
                                 Dict.get 3000 newActors
@@ -522,7 +522,7 @@ suite =
                         Expect.all
                             [ \_ ->
                                 [ 3000, 3001 ]
-                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen .animation)
+                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation)
                                     |> Expect.equal
                                         [ Just { name = "state0", playback = Animation.looping }
                                         , Just { name = "on", playback = Settled }

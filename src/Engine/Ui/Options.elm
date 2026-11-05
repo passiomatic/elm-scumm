@@ -2,7 +2,7 @@ module Engine.Ui.Options exposing (Msg, dialogId, update, view)
 
 {-| The options dialog, a minimal take on DeloresDev's options screen
 (`Options.dinky`): the music and sound effects volumes, 0 to 100% in
-steps of 10%, and the text speed.
+steps of 10%, the text speed, and "Restart game".
 
 As in DeloresDev, a volume slider is the group's mix volume itself
 (`soundMixVolume`), so the music starts at its default, 10%
@@ -17,6 +17,10 @@ It's a modal `<dialog>`: always in the page, shown by `showModal()`, which
 Elm can't call, so `Main` asks `game.html` through a port, with
 `dialogId`. The dialog closes itself, on Done (a `method="dialog"` form) or
 Esc, and its `close` event tells `Main`.
+
+"Restart game" is DeloresDev's "Delete all progress and quit", without its
+confirmation for now: `restart` deletes the saved game and starts a new
+one (`design/Save Games.md`).
 
 -}
 
@@ -67,8 +71,8 @@ update msg settings =
             { settings | textSpeed = speed }
 
 
-view : { toMsg : Msg -> msg, closed : msg } -> { a | sounds : Sounds, textSpeed : Float } -> Html msg
-view { toMsg, closed } settings =
+view : { toMsg : Msg -> msg, closed : msg, restart : msg } -> { a | sounds : Sounds, textSpeed : Float } -> Html msg
+view { toMsg, closed, restart } settings =
     H.node "dialog"
         [ A.id dialogId
         , A.class "options"
@@ -80,7 +84,9 @@ view { toMsg, closed } settings =
             , volumeSlider "Sound effects" (Sound.mixVolume Effects settings.sounds) (EffectsVolumeChanged >> toMsg)
             , textSpeedSlider settings.textSpeed (TextSpeedChanged >> toMsg)
             , H.div [ A.class "options__actions" ]
-                [ H.button [ A.class "btn" ] [ H.text "Done" ] ]
+                [ H.button [ A.type_ "button", A.class "btn", Events.onClick restart ] [ H.text "Restart game" ]
+                , H.button [ A.class "btn" ] [ H.text "Done" ]
+                ]
             ]
         ]
 

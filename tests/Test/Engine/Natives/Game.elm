@@ -442,4 +442,31 @@ suite =
                     run "return Game.is_input_off(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
+        , describe "Game.save(), and when a save may be taken (Engine.Game.canSave)" <|
+            [ test "asks for a save, and returns nil at once" <|
+                \_ ->
+                    runWithState "return Game.save()"
+                        |> Result.map (\( value, world ) -> ( value, (Zak.game world).saveRequested ))
+                        |> Expect.equal (Ok ( Nil, True ))
+            , test "takes no arguments" <|
+                \_ ->
+                    run "return Game.save(1)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            , test "a save may be taken in a scene, with nothing holding the input" <|
+                \_ ->
+                    Game.canSave worldWithDefineHelpers
+                        |> Expect.equal True
+            , test "none is taken before the game is in a scene" <|
+                \_ ->
+                    worldWithDefineHelpers
+                        |> Zak.updateGame (\game -> { game | scenes = Zipper.singleton Scene.void })
+                        |> Game.canSave
+                        |> Expect.equal False
+            , test "none is taken while a Thread.with_input_off block runs" <|
+                \_ ->
+                    Zak.run "return function(): Thread.wait_for(1) end" worldWithDefineHelpers
+                        |> Result.andThen (\( block, world ) -> Zak.startThread Game.inputOffThreadsOwner block [] world)
+                        |> Result.map (\( _, world ) -> Game.canSave world)
+                        |> Expect.equal (Ok False)
+            ]
         ]

@@ -3,6 +3,7 @@ module Engine.Game exposing
     , Input(..)
     , actorSize
     , canLeaveCloseUp
+    , canSave
     , conversationHost
     , createObject
     , cutsceneHost
@@ -96,6 +97,7 @@ type alias Game =
     , conversations : Conversations
     , cutscene : Maybe Cutscene
     , textSpeed : Float
+    , saveRequested : Bool
     }
 
 
@@ -104,7 +106,7 @@ characters yet, seen through this camera, with these costumes and their
 sizes: nothing selected, the objects scripts make numbered after the
 scenes' own, no trigger armed,
 no effect, no sound playing and none to play, the time at 0, no
-conversation, no cutscene, the text at normal speed.
+conversation, no cutscene, the text at normal speed, no save asked for.
 -}
 init : Zipper Scene -> Camera -> Dict String Costume -> Dict String Vec2 -> Game
 init scenes camera costumes costumeSizes =
@@ -128,6 +130,7 @@ init scenes camera costumes costumeSizes =
     , conversations = Conversation.init Dict.empty
     , cutscene = Nothing
     , textSpeed = 1
+    , saveRequested = False
     }
 
 
@@ -334,6 +337,32 @@ isAway game =
 
         Nothing ->
             False
+
+
+{-| Whether a save may be taken now (`Engine.SaveGame.capture`): not
+while a `Thread.with_input_off` block, a cutscene or a conversation runs,
+since a save can't keep a script that's half run, and not before the game
+is in a scene (`Scene.void`). A close-up is fine: a load shows it again.
+A save a script asked for (`Game.save()`, `saveRequested`) waits for this.
+-}
+canSave : World Game -> Bool
+canSave world =
+    let
+        game =
+            Zak.game world
+
+        inCutscene =
+            case game.cutscene of
+                Just _ ->
+                    True
+
+                Nothing ->
+                    False
+    in
+    not (hasInputOffThreads world)
+        && not inCutscene
+        && not (Conversation.isRunning game.conversations)
+        && not (Scene.isVoid (Zipper.current game.scenes))
 
 
 {-| Whether the player's input is off (`input`), anything but `InputOn`.

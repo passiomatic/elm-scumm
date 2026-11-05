@@ -228,6 +228,9 @@ const Items = {
                         "Natalie will love this one!",
                         "This is perfect for the story!"
                     ]))
+                    # A checkpoint: the engine takes the save once nothing
+                    # holds the input any more (`design/Save Games.md`).
+                    Game.save()
                 end
             end
 

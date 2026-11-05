@@ -32,6 +32,11 @@ suite =
                         log.value = "after"
                         """
                         |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "body done" ), ( "on", "after" ) ]
+            , test "no save is taken while it runs (Engine.Game.canSave)" <|
+                \_ ->
+                    Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
+                        |> Game.canSave
+                        |> Expect.equal False
             , test "the body runs as a thread of the cutscene owner, not the caller's" <|
                 \_ ->
                     let

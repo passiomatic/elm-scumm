@@ -1,6 +1,6 @@
 # Save Games
 
-How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phases 1 to 3, the engine data, the scripts' data and the load path, are done; the rest isn't yet.
+How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phases 1 to 4, the engine data, the scripts' data, the load path and the browser side, are done; phase 5, the script audit, isn't yet.
 
 **Sources:**
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
@@ -18,8 +18,8 @@ Points marked *(inferred)* are readings of the code, not something stated in it.
 - **Storage is `localStorage`, reached through a port pair.** `game.html` handles it, next to the existing `logToConsole` and `audioPort` ports.
 - **One save, written at checkpoints the scripts choose** (2026-11-05). A script calls `Game.save()` where progress is worth keeping; Delores will call it after each good shot. There are no slots and no save or load keys. A save screen with several slots and thumbnails may come later. See "Saving, step by step".
 - **The save is restored when the page loads.** With none stored, a new game starts.
-- **Restarting deletes the save.** The options dialog gets DeloresDev's "Delete all progress and quit" (`Options.dinky:362-397`), restarting instead of quitting, since a page can't quit. It asks first, in DeloresDev's words, then deletes this game's save (no other `localStorage` entry) and reloads the page. Scripts get the same action as `Game.restart()`, for a game's ending.
-- **`game.html?new` skips the stored save,** for development: the new game then runs the debug scenario, if one is set.
+- **Restarting deletes the save.** The options dialog has a "Restart game" button: DeloresDev's "Delete all progress and quit" (`Options.dinky:362-397`), restarting instead of quitting, since a page can't quit. It deletes this game's save (no other `localStorage` entry) and reloads the page. For now it doesn't ask first: DeloresDev's confirmation would be a dialog on top of the options dialog, which is bad UX, so it waits for a better design. Scripts will get the same action as `Game.restart()` when a game's ending is ported; nothing needs it yet.
+- **`game.html?new` skips the stored save,** for development: the new game then runs the debug scenario, if one is set. The save stays stored until the next checkpoint replaces it.
 - **No sessions.** DeloresDev plays in sessions: the turn-in quits the game, and the next launch deals five new stories from two private prefs. That's Delores's own design, and this save is for any game, so here the turn-in deals the next five stories and play goes on (`design/Stories.md`). There's no prefs store.
 - **Top-level `_` names aren't saved** (2026-11-05). In an included file they're private to it: its own working state, such as caches and sound handles, which a file can rename or rework without breaking saves. What a game must keep goes in a public name. Delores's six that held game state (`inventory`, `once_checks`, `photos_taken`, `completed_stories`, `active_stories`, `active_photos_taken`) lost their `_` for this. The risk is silent: state a script keeps in a `_` name is lost on a load, with no warning (see "What scripts must know").
 - **Script edits don't reach old saves.** A save holds the scripts' data as it was, text and constants included (an object's `name`, its `*_desc` lines), so an edit shows only in a new game. During development, `?new` and the debug scenarios start from the edited scripts; after a release, `post_load` migrates what has to change. Diffing against the booted world, to save only what play changed, was considered and dropped as too complex for this case.
@@ -199,7 +199,7 @@ There's no load hook (decision 2), and no reseeding: `Main` seeds the random gen
 1. **A script asks for a checkpoint** with `Game.save()`, which returns at once. A good shot is taken in the middle of a script, with input off, so saving on the spot would be refused, and a save taken then would miss whatever the script does after the call.
 2. **The engine takes it at the first quiet frame:** none of `Engine.Game.hasInputOffThreads`, a cutscene, a running yack or `Scene.void`. Several requests before then make one save. The request is a flag in `Game`, not Zak state.
 3. **Encode** the engine data and the Zak data into one JSON value. Log the warnings to the console.
-4. **Store it** through the port. `game.html` writes it to `localStorage`, under the game's key, over the one before.
+4. **Store it** through the port (`writeSave`). `game.html` writes it to `localStorage` under the game's key, `scumm:save:` plus the game's folder (`scumm:save:Delores`), over the one before. Delores's is about 390 KB after the first photo, mostly the scene objects' tables: well inside a browser's 5 MB.
 
 `Note.save_game` in the scripts is not this. In DeloresDev it's `saveGame`, which writes the completed stories as private prefs at the turn-in. There are no sessions here (see "Settled"), so it only moves the photographed stories into `completed_stories`, which this save keeps.
 
@@ -271,14 +271,17 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
    - `Engine.Game.enterCurrentScene` enters the current scene without leaving another, aiming the camera as `showScene` does.
    - `Engine.SaveGame.load` is the load sequence above. Nothing calls it yet: phase 4 does, with the stored save, and starts a new game if the save's scene can't be entered.
    - Tests: `new_game()` runs after `boot()` as a game thread, and a missing one fails (`tests/Test/Engine/Boot.elm`); a load enters the saved scene and runs no `exit`, the camera follows the selected actor, a close-up she isn't in can be left, and a save whose scene is gone stays in the void (`tests/Test/Engine/SaveGame/Zak.elm`).
-4. **Browser.**
-   - Add the port pair and the `localStorage` handling in `game.html`, keyed per game.
-   - At boot, read the save before the Elm app starts, as SceneStudio and AnimationStudio already do with their `localStorage` flags; `?new` skips it.
-   - Add `Game.save()`, taken at the first quiet frame, and `Game.restart()`.
-   - Add the restart to the options dialog, with its confirmation.
-   - Handle a bad save: a corrupt one, or another `format`. Log a warning and start a new game.
+4. **Browser. Done.**
+   - `game.html` reads every `scumm:save:` entry before the app starts and passes them as flags, by game folder; `?new` passes none. Two ports write a save (`writeSave`) and delete it and reload (`restartGame`). Storage errors are console warnings.
+   - `Main.loadOrStart`, after `Boot.run`: the stored save is loaded (`SaveGame.load`), or a new game starts, with a warning, when the save doesn't read (corrupt, another `format`) or its scene can't be entered.
+   - `Game.save()` sets `Game.saveRequested`; `Main.takeCheckpoint` takes the save after any message once `Engine.Game.canSave` holds, and logs its warnings.
+   - The options dialog's "Restart game", with no confirmation (see "Settled"). `Game.restart()` waits for an ending to need it.
+   - One checkpoint: after a good shot (`Items.zak`'s `verb_take_photo`).
+   - Tests: `Game.save()` sets the flag; no save is taken in the void, during an input-off block, a cutscene or a yack.
+   - Checked in the browser (Chromium): a good shot writes the save; a reload brings Delores back where she stood, with the photo and the ticked story; `?new` starts a new game and keeps the save; a corrupt save gives a warning and a new game; "Restart game" deletes the save and starts anew.
+   - Not saved, still: the options' volumes and text speed, which are preferences, not progress. They'd need a `localStorage` key of their own.
 5. **Script audit.**
-   - Put the `Game.save()` calls in: after a good shot, and wherever else progress is worth keeping.
+   - Put the other `Game.save()` calls in, wherever progress is worth keeping (the good shot has one).
    - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
    - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
    - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.

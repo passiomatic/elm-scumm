@@ -25,6 +25,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
+import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
@@ -315,12 +316,13 @@ simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
 only actually starts the game once every one of the six dicts below is
 fully `Loaded`.
 
-No save data is fetched at boot -- the scenes' objects (`Game.init`)
-plus whatever `Engine.Boot.run` creates by running Zak (real,
-scripted actors like Delores/Coroner -- see `Actor.define`,
-`Engine.Natives.Actor`) together build every actor
+The scenes' objects (`Game.init`) plus whatever `Engine.Boot.run` creates
+by running Zak (real, scripted actors like Delores/Coroner -- see
+`Actor.define`, `Engine.Natives.Actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
-at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
+at all anymore. `storedSave` is this game's saved game, if the browser has
+one (`game.html` reads it before the app starts): `startPlaying` loads it
+over the booted world instead of starting a new game
 (`design/Save Games.md`).
 
 -}
@@ -333,11 +335,15 @@ type alias LoadingModel =
     , costumes : Dict String (LoadStatus Costume)
     , yacks : Dict String (LoadStatus String)
     , soundAssets : SoundAssets
+    , storedSave : Maybe String
     }
 
 
-init : () -> ( Model, Cmd Msg )
-init () =
+{-| `flags` holds the saves `game.html` found in `localStorage`, by game
+folder; this game's is `Manifest.baseFolder`'s. Anything else is no save.
+-}
+init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
     let
         ( sources, sourcesCmd ) =
             Assets.startAll Manifest.sources
@@ -372,6 +378,10 @@ init () =
         , costumes = costumes
         , yacks = yacks
         , soundAssets = Dict.empty
+        , storedSave =
+            Decode.decodeValue (Decode.dict Decode.string) flags
+                |> Result.toMaybe
+                |> Maybe.andThen (Dict.get Manifest.baseFolder)
         }
     , Cmd.batch
         [ sourcesCmd
@@ -481,6 +491,9 @@ type Msg
     | OptionsButtonPressed Int
     | OptionsClosed
     | OptionsChanged Options.Msg
+      -- The options' "Restart game": this game's save goes, and the page
+      -- reloads into a new game.
+    | RestartChosen
       -- A conversation's choice, by slot: a click on the menu or its
       -- number key.
     | ChoicePicked Int
@@ -523,6 +536,18 @@ can't call itself: `game.html` subscribes.
 port showModal : String -> Cmd msg
 
 
+{-| Stores `json`, a saved game (`Engine.SaveGame.encode`), as `game`'s
+one save, over the one before: `game.html` writes it to `localStorage`.
+-}
+port writeSave : { game : String, json : String } -> Cmd msg
+
+
+{-| Deletes `game`'s save and reloads the page, which then starts a new
+game: `game.html` does both.
+-}
+port restartGame : String -> Cmd msg
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
@@ -538,12 +563,39 @@ update msg model =
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
                         |> Tuple.mapFirst (dropHoverOnSceneChange model_ >> drainZakLogs)
+
+                ( saved, saveCmd ) =
+                    takeCheckpoint newModel
             in
-            ( Playing newModel, newMsg )
+            ( Playing saved, Cmd.batch [ newMsg, saveCmd ] )
                 |> withConsoleLogs
 
         BootFailed _ ->
             ( model, Cmd.none )
+
+
+{-| The save a script asked for (`Game.save()`), taken once the game may
+be saved (`Engine.Game.canSave`) and written to the browser's storage
+under this game's folder (`writeSave`), with a console warning for each
+value it can't keep. Checked after every message, so a save asked for in
+the middle of a sequence is taken as soon as it ends.
+-}
+takeCheckpoint : PlayingModel -> ( PlayingModel, Cmd Msg )
+takeCheckpoint model =
+    if (game model).saveRequested && Game.canSave model.world then
+        let
+            asked =
+                Zak.updateGame (\g -> { g | saveRequested = False }) model.world
+
+            ( saveGame, warnings ) =
+                SaveGame.capture (game model).lastFrameTime asked
+        in
+        ( List.foldl (\warning -> logMessage LogWarning ("Saving the game: " ++ warning)) { model | world = asked } warnings
+        , writeSave { game = Manifest.baseFolder, json = SaveGame.encode saveGame }
+        )
+
+    else
+        ( model, Cmd.none )
 
 
 {-| Moves what the scripts logged, a script's error included
@@ -1265,15 +1317,16 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                    )
 
         -- The yacks first, so `new_game()` could already start one.
-        -- `boot()` defines everything, then `new_game()` starts the game.
+        -- `boot()` defines everything, then the stored save is loaded, or
+        -- `new_game()` starts the game.
         afterBoot =
             case
                 Boot.compileYacks yackTexts modelWithActors.world
                     |> Result.andThen (\( yacks, compiled ) -> Boot.run sourceTexts (Zak.updateGame (\g -> { g | conversations = Conversation.init yacks }) compiled))
-                    |> Result.andThen Boot.newGame
+                    |> Result.andThen (loadOrStart loading.storedSave)
             of
-                Ok bootedWorld ->
-                    drainZakLogs { modelWithActors | world = bootedWorld }
+                Ok ( startedWorld, warnings ) ->
+                    List.foldl (logMessage LogWarning) (drainZakLogs { modelWithActors | world = startedWorld }) warnings
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1337,6 +1390,40 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
 
     else
         ( Playing newModel, Cmd.none )
+
+
+{-| `storedSave` loaded over `booted`, which `Boot.run` just booted, or a
+new game (`Boot.newGame`) when there's none, or it can't be: it doesn't
+read (another format, say), or its scene is one the game no longer has.
+Also gives back a warning for each thing the load skipped, and for a save
+it gave up on.
+-}
+loadOrStart : Maybe String -> World Game -> Result Boot.BootError ( World Game, List String )
+loadOrStart storedSave booted =
+    let
+        newGame warnings =
+            Boot.newGame booted |> Result.map (\started -> ( started, warnings ))
+    in
+    case Maybe.map SaveGame.decode storedSave of
+        Nothing ->
+            newGame []
+
+        Just (Err why) ->
+            newGame [ "The saved game can't be read, so a new game starts: " ++ why ]
+
+        Just (Ok saveGame) ->
+            let
+                ( loaded, skipped ) =
+                    SaveGame.load saveGame booted
+
+                warnings =
+                    List.map (\warning -> "Loading the saved game: " ++ warning) skipped
+            in
+            if Scene.isVoid (Zipper.current (Zak.game loaded).scenes) then
+                newGame (warnings ++ [ "The saved game's scene can't be entered, so a new game starts" ])
+
+            else
+                Ok ( loaded, warnings )
 
 
 {-| `Zak.init` (called once, inside `initPlaying`) is pure, so a new
@@ -1514,6 +1601,9 @@ playingUpdate msg model =
 
         OptionsChanged optionsMsg ->
             ( updateGame (Options.update optionsMsg) model, Cmd.none )
+
+        RestartChosen ->
+            ( model, restartGame Manifest.baseFolder )
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
@@ -1952,7 +2042,7 @@ playingView model =
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
-        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed } (game model)
+        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (game model)
         ]
 
 
@@ -2476,7 +2566,7 @@ subscriptions model =
 plays, and `withSoundLoads` fetches what it needs. Nothing else here
 reads `AudioData`: durations come from the sound table.
 -}
-main : Program () (Audio.Model Msg Model) (Audio.Msg Msg)
+main : Program Decode.Value (Audio.Model Msg Model) (Audio.Msg Msg)
 main =
     Audio.elementWithAudio
         { init = init >> withSoundLoads

@@ -305,7 +305,7 @@ let defineBathroom = function():
             default_verb = "verb_turn_on",
             for_story = "disgusting",
             isWaterSource = false,
-            water_sid = nil,
+            _water_sid = nil,
             broken = true,
             bad_story = nil,
             verb_look_at = function(self):
@@ -342,11 +342,11 @@ let defineBathroom = function():
                 let sink = Bathroom.sink
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
-                    self.water_sid = Sound.stop(self.water_sid)
-                    self.water_sid = Sound.loop_at(Sounds.water_running, self)
+                    self._water_sid = Sound.stop(self._water_sid)
+                    self._water_sid = Sound.loop_at(Sounds.water_running, self)
                 else:
                     self.default_verb = "verb_turn_on"
-                    self.water_sid = Sound.stop(self.water_sid)
+                    self._water_sid = Sound.stop(self._water_sid)
                 end
                 if Bathroom.lights_on:
                     if Actor.state(self) == ON:

@@ -16,12 +16,13 @@ Points marked *(inferred)* are readings of the code, not something stated in it.
 - **No save is taken while a yack is running.** Like a thread, a running yack holds a position in a dialog and maybe a waiting code block, and neither is saved (see "Yacks").
 - **`src/SaveGame.elm` moves to `Engine.SaveGame`.** Everything outdated is dropped (see phase 1 in "Order of work").
 - **Storage is `localStorage`, reached through a port pair.** `game.html` handles it, next to the existing `logToConsole` and `audioPort` ports.
-- **One save, written at checkpoints the scripts choose** (2026-11-05). A script calls `Game.save()` where progress is worth keeping; Delores will call it after each good shot. There are no slots and no save or load keys. A save screen with several slots and thumbnails may come later. See "Saving, step by step".
+- **One save, written at checkpoints the scripts choose** (2026-11-05). A script calls `Game.save()` where progress is worth keeping: every scene entered (`Game.on_entered_scene`, `Shared/SystemHelpers.zak`) and, in Delores, each good shot. A scene change with the save takes no longer than one without, in the dev build. There are no slots and no save or load keys. A save screen with several slots and thumbnails may come later. See "Saving, step by step".
 - **The save is restored when the page loads.** With none stored, a new game starts.
 - **Restarting deletes the save.** The options dialog has a "Restart game" button: DeloresDev's "Delete all progress and quit" (`Options.dinky:362-397`), restarting instead of quitting, since a page can't quit. It deletes this game's save (no other `localStorage` entry) and reloads the page. For now it doesn't ask first: DeloresDev's confirmation would be a dialog on top of the options dialog, which is bad UX, so it waits for a better design. Scripts will get the same action as `Game.restart()` when a game's ending is ported; nothing needs it yet.
 - **`game.html?new` skips the stored save,** for development: the new game then runs the debug scenario, if one is set. The save stays stored until the next checkpoint replaces it.
 - **No sessions.** DeloresDev plays in sessions: the turn-in quits the game, and the next launch deals five new stories from two private prefs. That's Delores's own design, and this save is for any game, so here the turn-in deals the next five stories and play goes on (`design/Stories.md`). There's no prefs store.
 - **Top-level `_` names aren't saved** (2026-11-05). In an included file they're private to it: its own working state, such as caches and sound handles, which a file can rename or rework without breaking saves. What a game must keep goes in a public name. Delores's six that held game state (`inventory`, `once_checks`, `photos_taken`, `completed_stories`, `active_stories`, `active_photos_taken`) lost their `_` for this. The risk is silent: state a script keeps in a `_` name is lost on a load, with no warning (see "What scripts must know").
+- **A table's `_` fields aren't saved either, but `_key`** (2026-11-05, decision 5). They're the table's own working state: thread and sound handles (`_blink_thread`, `_radio_sid`), timers (`_check_again_at`), the action under way (`_exec`), and the engine's ids (`_id`, `_scene_id`). A table that comes from the boot keeps its booted ones. `_key` is a name: scripts set it on tables of their own and `Table.clone` copies it. For this, `_is_inventory` became `is_inventory` (photos made during play need it), and `Bathroom.water_sid` and the QuickiePal plant's `snapping_sound` became `_` fields.
 - **Script edits don't reach old saves.** A save holds the scripts' data as it was, text and constants included (an object's `name`, its `*_desc` lines), so an edit shows only in a new game. During development, `?new` and the debug scenarios start from the edited scripts; after a release, `post_load` migrates what has to change. Diffing against the booted world, to save only what play changed, was considered and dropped as too complex for this case.
 
 ## What a game is made of
@@ -148,7 +149,7 @@ A file's private `_` names aren't roots, and `Zak.globals` doesn't list them any
   - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
   - Breadth-first gives each table its shortest path, so a table is written where it's defined (`Items.glass`), not somewhere deep inside the inventory.
   - The walk tells tables apart by `Zak.refId`, so it can keep the ones already met in a `Dict`. Checking a list instead wouldn't scale: every object in the scene files has a table, about 1000 in Delores.
-- **`_id` and `_scene_id`, the engine's ids,** are skipped on every table: the boot stamps them again on its own tables, and they shift when a scene is added. `_key` is a name, so it's saved: scripts set it on tables of their own (`define_inventory`, doors, drawers), and `Table.clone` copies it, so a photo taken during play keeps it. Other `_` fields are saved too; TWP skips every `_` key, but here that would drop `_key` and `_is_inventory` from the photos.
+- **A table's `_` fields are skipped, but `_key`** (`savedField`), as TWP skips every `_` key. They're the table's working state, and the engine's ids (`_id`, `_scene_id`), which the boot stamps again on its own tables and which shift when a scene is added. `_key` is a name, so it's saved: scripts set it on tables of their own (`define_inventory`, doors, drawers), and `Table.clone` copies it, so a photo taken during play keeps it.
 - A table with a field named `$ref` can't be told apart from a reference, so it doesn't come back right.
 
 **Loading** runs in two passes over the freshly booted world.
@@ -206,13 +207,14 @@ There's no load hook (decision 2), and no reseeding: `Main` seeds the random gen
 ### What scripts must know
 
 The scripts don't register or mark anything: whatever is reachable from a public global is saved, in any shape. What isn't:
-- **Top-level `_` names.** A file's private state is its own working state, and it starts afresh on a load. Game state goes in a public name, or in a table one reaches.
+- **Top-level `_` names, and a table's `_` fields but `_key`.** A file's private state and a table's working state start afresh on a load. Game state goes in a public name, or a public field of a table one reaches.
 - **State inside running code.** A thread's local variables and the thread itself (a counter kept in a loop, a wandering character), and a variable only a closure sees. After a load, only what the scene's `enter` or `post_load` starts runs again.
 - **Functions set at runtime.** A field a script switches to another function mid-game goes back to the one the boot gave it.
-- **Numbers that point outside Zak,** kept in a table field: a sound handle (`Bathroom.water_sid`, a radio's `_radio_sid`), a thread handle (an actor's `_idle_thread`), an engine id copied into a field. They come back as numbers that mean nothing, or worse, that name a new sound or thread (decision 5).
+- **Numbers that point outside Zak:** a sound handle, a thread handle, an engine id. In a `_` field (`_radio_sid`, `_idle_thread`) they aren't saved. In a public field or name they come back as numbers that mean nothing, or worse, that name a new sound or thread (decision 5).
+- **The functions of a table made during play.** A table a script makes at runtime comes back with its data but without its function fields, since functions aren't saved and the boot has no table there to keep them. A photo (`Table.clone(Items.photo)`) comes back without its verbs (decision 7).
 - **Fields removed at runtime.** A field taken out with `Table.remove` comes back with its booted value (decision 3).
 
-So the rule is: what must survive a load goes in a public global or a table, never only in a `_` name, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `boot()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
+So the rule is: what must survive a load goes in a public global or a public field of a table, never only in a `_` name or field, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `boot()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
 
 ## Open decisions
 
@@ -227,9 +229,8 @@ So the rule is: what must survive a load goes in a public global or a table, nev
    - Exact restore fixes the second case but drops new defaults, which `post_load` would then have to set.
    - *Proposal:* merge, as TWP does. Revisit when a real case shows up (`_sounds_playing` holds sound handles, which are dead after a load anyway). Phase 2 merges.
 4. **Slots and triggers.** Settled (2026-11-05): one save, written at the scripts' checkpoints and restored on page load, with a restart in the options dialog (see "Settled").
-5. **Handles kept in table fields.** The music helpers' handles and pools are private `_` names, so they aren't saved, and the engine is to own the music anyway (a separate step). That leaves the handles kept in table fields, which are saved: sound handles (`Bathroom.water_sid`, the radios' `_radio_sid`) and thread handles (the actors' `_idle_thread`, `_blink_thread`, `_typing_thread`, `_ramble_thread`). The engine numbers sounds from 1 on every boot, and Zak numbers threads the same way, so after a load a stale handle can name a live sound or thread, and stopping it stops the wrong one.
-   - Option: save the two counters, so a stale handle names nothing.
-   - Option: skip `_` fields, as TWP does, after renaming `_key` and `_is_inventory`, which photos need.
+5. **Handles kept in table fields.** Settled (2026-11-05): a table's `_` fields aren't saved, but `_key` (see "Settled"). The engine numbers sounds from 1 on every boot, and Zak numbers threads the same way, so after a load a saved handle could name a live sound or thread; in `_` fields, they start afresh. The other option, saving the two counters so that a stale handle names nothing, needed Zak's thread counter, which a host can't reach, and still saved dead numbers.
+7. **Functions of a table made during play.** A photo is `Table.clone(Items.photo)`: a shallow copy, whose verbs are `Items.photo`'s own functions. A save skips functions, and on a load the photo is a new table, with no booted one to keep them, so it comes back without verbs. *Proposal:* the walk reaches functions too, and saves one as a reference to where it first reached it, `{"$ref": ["globals", "Items", "photo", "verb_look_at"]}`, which a load resolves in the fresh boot. A function first reached at its own place is still skipped, keeping the boot's, as now. A function made during play and kept only in a new table stays lost.
 6. **Yack once-flag keys.** Settled (2026-11-05): the yack's name, the actor's name, and the statement's label and its position there (`Conversation.OnceKey`). The yack files have no text ids, so there's no text-id key, and the mode isn't part of the key, since a statement has one.
 
 ## Order of work
@@ -281,7 +282,9 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
    - Checked in the browser (Chromium): a good shot writes the save; a reload brings Delores back where she stood, with the photo and the ticked story; `?new` starts a new game and keeps the save; a corrupt save gives a warning and a new game; "Restart game" deletes the save and starts anew.
    - Not saved, still: the options' volumes and text speed, which are preferences, not progress. They'd need a `localStorage` key of their own.
 5. **Script audit.**
-   - Put the other `Game.save()` calls in, wherever progress is worth keeping (the good shot has one).
+   - Done: the yack once-flags (step 0); a checkpoint on every scene entry; a table's `_` fields not saved, but `_key` (decision 5), with `is_inventory`, `_water_sid` and `_snapping_sound` renamed, a test, and a browser check that a save holds no `_` field but `_key`.
+   - Found: a photo comes back without its verbs (decision 7).
+   - Still to do: disabled triggers kept in the scene, so they survive leaving it and a save; the Newspaper close-up drawing its article in `enter`; the LIGHTS node of `design/Puzzle Dependencies.md`, now kept by the save.
    - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
    - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
    - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.

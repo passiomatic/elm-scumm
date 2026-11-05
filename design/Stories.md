@@ -82,7 +82,7 @@ Most puzzles exist to make a story's subject photographable.
   - **scoring:** each story of `for_story` goes to `Note.take_photo`. An active one says a "good shot" line. Otherwise she says the first `bad_story` hint (one pair or a list, told apart with `is_string`) whose story is active and not photographed yet;
   - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
 - **`Items.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
-- **`is_actor(value)`** (`Shared/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
+- **`is_actor(value)`** (`Shared/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `is_inventory`.
 
 ### Phase 3: what's where
 - **The four scenes** carry DeloresDev's story fields on every object that has them. The full list is in each scene's file, next to the object.

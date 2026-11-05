@@ -351,10 +351,11 @@ scriptsData =
         \_ ->
             answersIn { scripts | characters = [ "Ghost", "Delores", "Dave" ] } "" [ "Delores._id" ]
                 |> Expect.equal (Ok ( [ Number 1001 ], [] ))
-    , test "a _key a script set comes back, but not an engine id, on a table made during play" <|
+    , test "a table's _ fields aren't saved, but _key is: a table made during play keeps it, an engine id and a thread handle don't come back" <|
         \_ ->
-            answers "Delores.held = Table.clone(Items.glass)\nDelores.held._id = 3005" [ "Delores.held._key", "\"_id\" in Delores.held" ]
-                |> Expect.equal (Ok ( [ String "glass", Bool False ], [] ))
+            answers "Delores.held = Table.clone(Items.glass)\nDelores.held._id = 3005\nDelores.held._timer = 3\nDelores._blink_thread = 7"
+                [ "Delores.held._key", "\"_id\" in Delores.held", "\"_timer\" in Delores.held", "\"_blink_thread\" in Delores" ]
+                |> Expect.equal (Ok ( [ String "glass", Bool False, Bool False, Bool False ], [] ))
     , test "a field the save doesn't have keeps the booted one, and a table the scripts made comes back" <|
         \_ ->
             answersIn { scripts | main = mainScript ++ "\nDelores.badge = \"new\"" }

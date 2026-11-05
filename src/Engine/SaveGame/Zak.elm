@@ -22,8 +22,10 @@ Not saved:
   - functions, which always come from the scripts: a field keeps the
     function the boot gave it. A function in an array is saved as `nil`,
     with a warning, since dropping it would shift the items after it;
-  - the engine's ids on a table (`_id`, `_scene_id`): the boot stamps
-    them again on its own tables, and they shift when a scene is added;
+  - a table's `_` fields, but `_key` (`savedField`): a table's own
+    working state, such as a thread or a sound handle, which means nothing
+    after a load, and the engine's ids (`_id`, `_scene_id`), which the
+    boot stamps again on its own tables;
   - anything only a closure or a running thread can see.
 
 A table with a field named `$ref` can't be told from a reference, so it
@@ -44,14 +46,18 @@ import Set exposing (Set)
 import Zak exposing (Value, World)
 
 
-{-| The engine's ids, which it stamps on its own tables, and the boot
-stamps again. `_key` is a name, so it's saved like any field: scripts set
-it on tables of their own too (`define_inventory`), and `Table.clone`
-copies it.
+{-| Whether a table's field `key` is saved: not a `_` one, but `_key`.
+A `_` field is the table's own working state (`_blink_thread`,
+`_radio_sid`, `_exec`), as a top-level `_` name is a file's, or an
+engine id (`_id`, `_scene_id`), which the boot stamps again and which
+shifts when a scene is added. A table that comes from the boot keeps its
+booted ones. `_key` is a name, which scripts set on tables of their own
+too (`define_inventory`) and `Table.clone` copies: a photo taken during
+play needs it.
 -}
-engineIds : Set String
-engineIds =
-    Set.fromList [ "_id", "_scene_id" ]
+savedField : String -> Bool
+savedField key =
+    not (String.startsWith "_" key) || key == "_key"
 
 
 {-| What a walk starts from, by name: the engine's tables (characters,
@@ -261,7 +267,7 @@ children world path value =
             Zak.fields value world
                 |> Maybe.withDefault Dict.empty
                 |> Dict.toList
-                |> List.filter (\( key, _ ) -> not (Set.member key engineIds))
+                |> List.filter (\( key, _ ) -> savedField key)
                 |> List.map (\( key, field ) -> ( path ++ [ Key key ], field ))
 
         Zak.Array _ ->
@@ -287,7 +293,7 @@ save world homes path value =
                 \() ->
                     Zak.fields value world
                         |> Maybe.withDefault Dict.empty
-                        |> Dict.filter (\key _ -> not (Set.member key engineIds))
+                        |> Dict.filter (\key _ -> savedField key)
                         |> Dict.foldr
                             (\key field ( saved, warnings ) ->
                                 let

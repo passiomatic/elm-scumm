@@ -626,6 +626,7 @@ systemHelpersSource =
         else:
             stop_ambient()
         end
+        Game.save()
         return nil
     end
 
@@ -1137,7 +1138,7 @@ inventoryHelpersSource =
         end
         Array.push(_inventory_names, name)
         table._key = name
-        table._is_inventory = true
+        table.is_inventory = true
         check_verbs(table, String.format("Items.%s", [name]))
         return table
     end
@@ -1165,7 +1166,7 @@ inventoryHelpersSource =
         if actor == nil:
             actor = Actor.current()
         end
-        if not ("_is_inventory" in object):
+        if not ("is_inventory" in object):
             Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
             return nil
         end

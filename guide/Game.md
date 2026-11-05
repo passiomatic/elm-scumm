@@ -39,7 +39,7 @@ end
 
 Saves the game, as a checkpoint. The browser keeps one saved game, and loads it the next time the page opens; with none, a new game starts. It returns at once, and the engine takes the save as soon as nothing holds the player's input: not during a cutscene, a conversation or a `Thread.with_input_off` block. So it can be called in the middle of a scripted moment, and the save has everything the moment did.
 
-A save keeps the engine's state and everything reachable from the scripts' public globals. A name that starts with `_` at the top of a file, a running thread, and what only a closure sees start afresh on a load.
+A save keeps the engine's state and everything reachable from the scripts' public globals. A name that starts with `_` at the top of a file, a table's `_` fields (but `_key`), a running thread, and what only a closure sees start afresh on a load.
 
 ```
 if Note.is_active_story(story):

@@ -313,6 +313,10 @@ end
 # `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
 # stops the current one. Delores has nothing to do on every exit, so it
 # sets no `Game.on_exited_scene`.
+#
+# Ours, not DeloresDev's: every scene entered is a checkpoint
+# (`Game.save()`, `design/Save Games.md`), taken once nothing holds the
+# input, so a reload never loses more than the scene's own play.
 Game.on_entered_scene = function(scene):
     let pool = Table.get_default(scene, "music_pool")
     if pool != nil:
@@ -324,6 +328,7 @@ Game.on_entered_scene = function(scene):
     else:
         stop_ambient()
     end
+    Game.save()
     return nil
 end
 

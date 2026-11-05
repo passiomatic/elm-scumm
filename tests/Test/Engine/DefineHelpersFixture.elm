@@ -978,11 +978,6 @@ doorHelpersSource =
             Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
         end
         if Table.get_default(to, "autoclose", false):
-            if no_animation:
-                to.default_verb = "verb_use"
-            else:
-                to.default_verb = "verb_open"
-            end
             Scene.start_thread(function():
                 Thread.wait_for(0.1)
                 to.verb_close(to)

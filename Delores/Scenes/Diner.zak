@@ -24,12 +24,12 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` --
+# Deferred into a function, called from `Boot.zak`'s own `boot()` --
 # matching real `DefineRooms.dinky`'s general shape (a scene's own
 # definition wrapped so it can run at a deliberate point, not include
 # time) extended here to `Diner` specifically since it also needs `Dave`
 # and `Sandy` (defined in `Actors.zak`) to already exist as globals before
-# its `Actor.place_at` calls below can resolve them -- `main()`'s own
+# its `Actor.place_at` calls below can resolve them -- `boot()`'s own
 # order (`define_all_actors()` before `defineDiner()`) guarantees that.
 # `define_scene` registering its own result as a global
 # (`Scene.define`) is what makes `Diner` still

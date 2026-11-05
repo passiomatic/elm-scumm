@@ -15,8 +15,10 @@ import Zak exposing (Value(..), World)
 
 
 {-| What a test game boots from: its characters (ids from 1000, in this
-order), its main script, and the files that script includes. The Diner's
-`door` is its one object.
+order), its main script, and the files that script includes. Its scenes
+are the Diner, whose `door` is its one object, and the Notebook, a
+close-up; entering or leaving either is noted in `_events`, which a save
+doesn't keep.
 -}
 type alias Scripts =
     { characters : List String
@@ -38,7 +40,24 @@ mainScript =
     String.join "\n"
         [ "let Delores = { mood = \"calm\", hat = \"red\", greet = function(): return \"booted\" end }"
         , "let Dave = {}"
-        , "let Diner = { door = { opened = false } }"
+        , "let _events = []"
+        , "let Diner = {"
+        , "    door = { opened = false },"
+        , "    enter = function(self, door):"
+        , "        Array.push(_events, \"Diner.enter\")"
+        , "        return nil"
+        , "    end,"
+        , "    exit = function(self):"
+        , "        Array.push(_events, \"Diner.exit\")"
+        , "        return nil"
+        , "    end"
+        , "}"
+        , "let Notebook = {"
+        , "    enter = function(self, door):"
+        , "        Array.push(_events, \"Notebook.enter\")"
+        , "        return nil"
+        , "    end"
+        , "}"
         , "let Items = { glass = { name = \"glass\", _key = \"glass\" } }"
         , "let score = 0"
         , "let _secret = 1"
@@ -82,7 +101,7 @@ boot : Scripts -> Result String (World Game)
 boot { characters, main, files } =
     let
         game =
-            Game.init (Zipper.fromCons Scene.void [ dinerScene ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+            Game.init (Zipper.fromCons Scene.void [ dinerScene, notebookScene ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
 
         actors =
             List.indexedMap (\index name -> Actor.make (1000 + index) name) characters
@@ -101,6 +120,15 @@ dinerScene =
             Scene.make "Diner"
     in
     { made | id = 1 }
+
+
+notebookScene : Scene
+notebookScene =
+    let
+        made =
+            Scene.make "Notebook"
+    in
+    { made | id = 2, isCloseUp = True }
 
 
 bindTables : World Game -> World Game
@@ -133,20 +161,16 @@ bindTables world =
             List.foldl bind ( game.actors, world ) (Dict.values game.actors)
 
         scenes =
-            case Zak.getGlobal "Diner" world of
-                Just table ->
-                    Zipper.map
-                        (\scene ->
-                            if scene.name == "Diner" then
-                                Scene.setZakBehavior table scene
+            Zipper.map
+                (\scene ->
+                    case Zak.getGlobal scene.name world of
+                        Just ((Table _) as table) ->
+                            Scene.setZakBehavior table scene
 
-                            else
-                                scene
-                        )
-                        game.scenes
-
-                Nothing ->
-                    game.scenes
+                        _ ->
+                            scene
+                )
+                game.scenes
     in
     Zak.updateGame (\_ -> { game | actors = bound, scenes = scenes }) withIds
 
@@ -210,76 +234,147 @@ answers =
     answersIn scripts
 
 
+{-| Delores, selected, standing in the Diner at (100, 50), with the scene
+`onScreen` on screen: where `boot` leaves things is the void, as the real
+boot does before `new_game()`.
+-}
+deloresInTheDiner : String -> Game -> Game
+deloresInTheDiner onScreen game =
+    { game
+        | actors = Dict.update 1000 (Maybe.map (Actor.setScene 1 >> Actor.setPosition (vec2 100 50))) game.actors
+        , currentActorId = Just 1000
+        , scenes = Zipper.findFirst (\scene -> scene.name == onScreen) game.scenes |> Maybe.withDefault game.scenes
+    }
+
+
+{-| The game `move` leaves, saved, written, read back after `edit`, and
+loaded into a fresh boot (`SaveGame.load`).
+-}
+loadAfter : (Game -> Game) -> (String -> String) -> Result String ( World Game, List String )
+loadAfter move edit =
+    boot scripts
+        |> Result.andThen
+            (\booted ->
+                SaveGame.capture (Time.millisToPosix 0) (Zak.updateGame move booted)
+                    |> Tuple.first
+                    |> SaveGame.encode
+                    |> edit
+                    |> SaveGame.decode
+                    |> Result.andThen (\decoded -> boot scripts |> Result.map (SaveGame.load decoded))
+            )
+
+
+{-| What the scenes' `enter` and `exit` noted, in order.
+-}
+events : World Game -> List Value
+events world =
+    Zak.getGlobal "_events" world
+        |> Maybe.andThen (\array -> Zak.items array world)
+        |> Maybe.withDefault []
+
+
 suite : Test
 suite =
-    describe "Engine.SaveGame, the scripts' data"
-        [ test "what the scripts changed comes back: globals, and the engine's tables" <|
-            \_ ->
-                answers "Delores.mood = \"happy\"\nDiner.door.opened = true\nscore = 7\npick_up(Items.glass)"
-                    [ "Delores.mood", "Diner.door.opened", "score", "holds(Items.glass)" ]
-                    |> Expect.equal (Ok ( [ String "happy", Bool True, Number 7, Bool True ], [] ))
-        , test "top-level _ names aren't saved: a file's private ones and the main script's keep what the boot gave them" <|
-            \_ ->
-                answers "pick_up(Items.glass)\n_secret = 2" [ "picked()", "_secret" ]
-                    |> Expect.equal (Ok ( [ Number 0, Number 1 ], [] ))
-        , test "a table kept in two places comes back as one: the inventory still holds Items.glass" <|
-            \_ ->
-                answers "pick_up(Items.glass)" [ "holds(Items.glass)" ]
-                    |> Expect.equal (Ok ( [ Bool True ], [] ))
-        , test "a table kept in two places is written once, and referred to by its path" <|
-            \_ ->
-                boot scripts
-                    |> Result.andThen (run "pick_up(Items.glass)")
-                    |> Result.map (SaveGame.capture (Time.millisToPosix 0) >> Tuple.first >> SaveGame.encode)
-                    |> Result.map (String.contains "\"inventory\":{\"Delores\":[{\"$ref\":[\"globals\",\"Items\",\"glass\"]}]}")
-                    |> Expect.equal (Ok True)
-        , test "a table that holds itself comes back holding itself" <|
-            \_ ->
-                answers "ring = {}\nring.self = ring" [ "ring.self == ring" ]
-                    |> Expect.equal (Ok ( [ Bool True ], [] ))
-        , test "a function a script set comes back as the one the boot gave" <|
-            \_ ->
-                answers "Delores.greet = function(): return \"played\" end" [ "Delores.greet()" ]
-                    |> Expect.equal (Ok ( [ String "booted" ], [] ))
-        , test "the engine's tables are filled in place, even when a global that sorts first holds one" <|
-            \_ ->
-                reload scripts "Alias = Delores\nDelores.mood = \"happy\"" scripts
-                    |> Result.map
-                        (\( loaded, warnings ) ->
-                            ( (Dict.get 1000 (Zak.game loaded).actors |> Maybe.andThen .zakBehavior) == Zak.getGlobal "Alias" loaded
-                            , List.map (ask loaded) [ "Alias == Delores", "Delores.mood" ]
-                            , warnings
-                            )
-                        )
-                    |> Expect.equal (Ok ( True, [ Ok (Bool True), Ok (String "happy") ], [] ))
-        , test "the fields the engine stamps come from the boot, even when the ids shift" <|
-            \_ ->
-                answersIn { scripts | characters = [ "Ghost", "Delores", "Dave" ] } "" [ "Delores._id" ]
-                    |> Expect.equal (Ok ( [ Number 1001 ], [] ))
-        , test "a _key a script set comes back, but not an engine id, on a table made during play" <|
-            \_ ->
-                answers "Delores.held = Table.clone(Items.glass)\nDelores.held._id = 3005" [ "Delores.held._key", "\"_id\" in Delores.held" ]
-                    |> Expect.equal (Ok ( [ String "glass", Bool False ], [] ))
-        , test "a field the save doesn't have keeps the booted one, and a table the scripts made comes back" <|
-            \_ ->
-                answersIn { scripts | main = mainScript ++ "\nDelores.badge = \"new\"" }
-                    "Delores.notebook = { page = 3 }"
-                    [ "Delores.badge", "Delores.notebook.page" ]
-                    |> Expect.equal (Ok ( [ String "new", Number 3 ], [] ))
-        , test "two names that share a table at boot, and not when saved, come back as two tables" <|
-            \_ ->
-                answers "b = { n = 2 }\na.m = 1" [ "a == b", "b.n", "\"n\" in a", "a.m" ]
-                    |> Expect.equal (Ok ( [ Bool False, Number 2, Bool False, Number 1 ], [] ))
-        , test "an array is refilled in place, so a closure holding it sees the saved items" <|
-            \_ ->
-                answers "Array.push(numbers, 3)" [ "held_numbers() == numbers", "Array.length(held_numbers())" ]
-                    |> Expect.equal (Ok ( [ Bool True, Number 3 ], [] ))
-        , test "a field set to nil comes back nil, not as the booted value" <|
-            \_ ->
-                answers "Delores.hat = nil" [ "Delores.hat", "\"hat\" in Delores" ]
-                    |> Expect.equal (Ok ( [ Nil, Bool True ], [] ))
-        , test "a function in an array comes back as nil, with a warning" <|
-            \_ ->
-                answers "handlers = [function(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
-                    |> Expect.equal (Ok ( [ Nil, Number 2 ], [ "globals.handlers[0] is a function, which a save can't keep: it comes back as nil" ] ))
+    describe "Engine.SaveGame"
+        [ describe "the scripts' data" scriptsData
+        , describe "load" loading
         ]
+
+
+loading : List Test
+loading =
+    [ test "the saved scene is entered: its enter runs, and no exit does" <|
+        \_ ->
+            loadAfter (deloresInTheDiner "Diner") identity
+                |> Result.map (\( loaded, warnings ) -> ( (Zipper.current (Zak.game loaded).scenes).name, events loaded, warnings ))
+                |> Expect.equal (Ok ( "Diner", [ String "Diner.enter" ], [] ))
+    , test "the camera follows the selected actor when she's in the saved scene" <|
+        \_ ->
+            loadAfter (deloresInTheDiner "Diner") identity
+                |> Result.map (\( loaded, _ ) -> (Zak.game loaded).camera)
+                |> Expect.equal (Ok (Camera.init dinerScene |> Camera.at (vec2 100 50) |> Camera.follow 1000))
+    , test "a close-up she isn't in is entered with the camera at its center, and the player can leave it for her scene" <|
+        \_ ->
+            loadAfter (deloresInTheDiner "Notebook") identity
+                |> Result.map (\( loaded, _ ) -> ( events loaded, (Zak.game loaded).camera == Camera.init notebookScene, Game.canLeaveCloseUp loaded ))
+                |> Expect.equal (Ok ( [ String "Notebook.enter" ], True, True ))
+    , test "a save whose scene the game no longer has leaves the game in the void, with a warning, and enters nothing" <|
+        \_ ->
+            loadAfter (deloresInTheDiner "Diner") (String.replace "\"scene\":\"Diner\"" "\"scene\":\"Attic\"")
+                |> Result.map (\( loaded, warnings ) -> ( Scene.isVoid (Zipper.current (Zak.game loaded).scenes), events loaded, warnings ))
+                |> Expect.equal (Ok ( True, [], [ "Delores is in a scene the game has no more: Attic", "the game has no scene Attic to be in" ] ))
+    ]
+
+
+scriptsData : List Test
+scriptsData =
+    [ test "what the scripts changed comes back: globals, and the engine's tables" <|
+        \_ ->
+            answers "Delores.mood = \"happy\"\nDiner.door.opened = true\nscore = 7\npick_up(Items.glass)"
+                [ "Delores.mood", "Diner.door.opened", "score", "holds(Items.glass)" ]
+                |> Expect.equal (Ok ( [ String "happy", Bool True, Number 7, Bool True ], [] ))
+    , test "top-level _ names aren't saved: a file's private ones and the main script's keep what the boot gave them" <|
+        \_ ->
+            answers "pick_up(Items.glass)\n_secret = 2" [ "picked()", "_secret" ]
+                |> Expect.equal (Ok ( [ Number 0, Number 1 ], [] ))
+    , test "a table kept in two places comes back as one: the inventory still holds Items.glass" <|
+        \_ ->
+            answers "pick_up(Items.glass)" [ "holds(Items.glass)" ]
+                |> Expect.equal (Ok ( [ Bool True ], [] ))
+    , test "a table kept in two places is written once, and referred to by its path" <|
+        \_ ->
+            boot scripts
+                |> Result.andThen (run "pick_up(Items.glass)")
+                |> Result.map (SaveGame.capture (Time.millisToPosix 0) >> Tuple.first >> SaveGame.encode)
+                |> Result.map (String.contains "\"inventory\":{\"Delores\":[{\"$ref\":[\"globals\",\"Items\",\"glass\"]}]}")
+                |> Expect.equal (Ok True)
+    , test "a table that holds itself comes back holding itself" <|
+        \_ ->
+            answers "ring = {}\nring.self = ring" [ "ring.self == ring" ]
+                |> Expect.equal (Ok ( [ Bool True ], [] ))
+    , test "a function a script set comes back as the one the boot gave" <|
+        \_ ->
+            answers "Delores.greet = function(): return \"played\" end" [ "Delores.greet()" ]
+                |> Expect.equal (Ok ( [ String "booted" ], [] ))
+    , test "the engine's tables are filled in place, even when a global that sorts first holds one" <|
+        \_ ->
+            reload scripts "Alias = Delores\nDelores.mood = \"happy\"" scripts
+                |> Result.map
+                    (\( loaded, warnings ) ->
+                        ( (Dict.get 1000 (Zak.game loaded).actors |> Maybe.andThen .zakBehavior) == Zak.getGlobal "Alias" loaded
+                        , List.map (ask loaded) [ "Alias == Delores", "Delores.mood" ]
+                        , warnings
+                        )
+                    )
+                |> Expect.equal (Ok ( True, [ Ok (Bool True), Ok (String "happy") ], [] ))
+    , test "the fields the engine stamps come from the boot, even when the ids shift" <|
+        \_ ->
+            answersIn { scripts | characters = [ "Ghost", "Delores", "Dave" ] } "" [ "Delores._id" ]
+                |> Expect.equal (Ok ( [ Number 1001 ], [] ))
+    , test "a _key a script set comes back, but not an engine id, on a table made during play" <|
+        \_ ->
+            answers "Delores.held = Table.clone(Items.glass)\nDelores.held._id = 3005" [ "Delores.held._key", "\"_id\" in Delores.held" ]
+                |> Expect.equal (Ok ( [ String "glass", Bool False ], [] ))
+    , test "a field the save doesn't have keeps the booted one, and a table the scripts made comes back" <|
+        \_ ->
+            answersIn { scripts | main = mainScript ++ "\nDelores.badge = \"new\"" }
+                "Delores.notebook = { page = 3 }"
+                [ "Delores.badge", "Delores.notebook.page" ]
+                |> Expect.equal (Ok ( [ String "new", Number 3 ], [] ))
+    , test "two names that share a table at boot, and not when saved, come back as two tables" <|
+        \_ ->
+            answers "b = { n = 2 }\na.m = 1" [ "a == b", "b.n", "\"n\" in a", "a.m" ]
+                |> Expect.equal (Ok ( [ Bool False, Number 2, Bool False, Number 1 ], [] ))
+    , test "an array is refilled in place, so a closure holding it sees the saved items" <|
+        \_ ->
+            answers "Array.push(numbers, 3)" [ "held_numbers() == numbers", "Array.length(held_numbers())" ]
+                |> Expect.equal (Ok ( [ Bool True, Number 3 ], [] ))
+    , test "a field set to nil comes back nil, not as the booted value" <|
+        \_ ->
+            answers "Delores.hat = nil" [ "Delores.hat", "\"hat\" in Delores" ]
+                |> Expect.equal (Ok ( [ Nil, Bool True ], [] ))
+    , test "a function in an array comes back as nil, with a warning" <|
+        \_ ->
+            answers "handlers = [function(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
+                |> Expect.equal (Ok ( [ Nil, Number 2 ], [ "globals.handlers[0] is a function, which a save can't keep: it comes back as nil" ] ))
+    ]

@@ -1,9 +1,9 @@
-module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode)
+module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode, load)
 
 {-| A saved game: what scripts change in `Engine.Game.Game` that the boot
 doesn't build again, and the data the scripts themselves keep
-(`Engine.SaveGame.Zak`), as `design/Save Games.md` describes. Entering the
-saved scene comes later.
+(`Engine.SaveGame.Zak`), as `design/Save Games.md` describes. `load` lays
+it over a freshly booted game and enters the saved scene.
 
 Everything is keyed by name, never by engine id, since ids shift when a
 scene is added: a character by its name, an object by its scene's name and
@@ -26,7 +26,7 @@ import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId, Place, UsePlace(..))
 import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Direction as Direction exposing (Direction)
-import Engine.Game exposing (Game)
+import Engine.Game as Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
@@ -241,6 +241,26 @@ apply (SaveGame data) world =
             SavedZak.apply data.zak (Zak.updateGame (\_ -> game) world)
     in
     ( loaded, gameWarnings ++ zakWarnings )
+
+
+{-| `saveGame` loaded into `world`, which `Engine.Boot.run` booted without
+starting a new game: its data laid over the boot (`apply`), then the saved
+scene entered (`Engine.Game.enterCurrentScene`), so its `enter` runs and
+starts its music and threads again, and the camera finds the selected
+actor. The warnings are `apply`'s. A save whose scene the game no longer
+has leaves the game in `Scene.void`, where a new game is the way out.
+-}
+load : SaveGame -> World Game -> ( World Game, List String )
+load saveGame world =
+    let
+        ( applied, warnings ) =
+            apply saveGame world
+    in
+    if Scene.isVoid (Zipper.current (Zak.game applied).scenes) then
+        ( applied, warnings )
+
+    else
+        ( Game.enterCurrentScene applied, warnings )
 
 
 applyGame : Data -> Game -> ( Game, List String )

@@ -121,7 +121,7 @@ let active_photos_taken = []
 
 const Note = {
     # Real `createStories` (`Note.dinky:103-159`), called once from
-    # `Boot.zak`'s `main()`: deals this session's stories. `force_story`
+    # `Boot.zak`'s `new_game()`: deals the assignment's stories. `force_story`
     # is DeloresDev's `DEBUG(force_story)`, an extra sixth story to test
     # with (`Boot.zak`'s `FORCE_STORY`).
     create_stories = function(force_story = nil):

@@ -28,7 +28,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
 `Main.elm` does), and its own synthetic `"Boot.zak"` content needs to
-`include` them before `main()` runs, exactly like the real one does.
+`include` them before `boot()` runs, exactly like the real one does.
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
@@ -60,12 +60,12 @@ cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, _and_
 that a subfolder file's own include call names its real path, matching
 `Delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
-the now-required `main`.
+the now-required `boot`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
 themselves (`_create_actor`, `_register_global`) -- matching the real
 `Boot.zak`/`Diner.zak`, every actor/scene here is defined from _inside_ a
-function called from `main`, not via a bare top-level `let`. That's not
+function called from `boot`, not via a bare top-level `let`. That's not
 just style: a bare top-level `let Sheriff = define_actor(...)` would have
 `let`'s own binding and `_create_actor`'s land in the very same frame (the
 global one), so the second one to run collides with the first
@@ -110,7 +110,7 @@ testSources =
 
             include("Scenes/Diner.zak")
 
-            let main = function():
+            let boot = function():
                 defineActors()
                 defineDiner()
                 return nil
@@ -176,22 +176,28 @@ bootInto sources actors scenes world =
         |> Boot.run sources
         |> Result.map
             (\booted ->
-                { logs =
-                    Zak.takeEffects booted
-                        |> Tuple.first
-                        |> List.filterMap
-                            (\effect ->
-                                case effect of
-                                    Zak.Log _ message ->
-                                        Just message
-
-                                    Zak.Effect _ _ ->
-                                        Nothing
-                            )
+                { logs = logsOf booted
                 , actors = (Zak.game booted).actors
                 , scenes = (Zak.game booted).scenes
                 , state = booted
                 }
+            )
+
+
+{-| What `world` logged, in order.
+-}
+logsOf : World Game -> List String
+logsOf world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Zak.Log _ message ->
+                        Just message
+
+                    Zak.Effect _ _ ->
+                        Nothing
             )
 
 
@@ -562,7 +568,7 @@ suite =
 
                                 include("Extra.zak")
 
-                                let main = function():
+                                let boot = function():
                                     defineCoroner()
                                     defineDiner()
                                     placeCoroner()
@@ -627,14 +633,14 @@ suite =
                         _ ->
                             Expect.fail "expected YackErrors"
             ]
-        , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
+        , describe "include/boot -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
                     Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
-            , test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
+            , test "boot() is required: a Boot.zak with no boot fails the same way any undefined name would, not a silent no-op (as DeloresDev's _main() is just a bare main() call, no special-cased diagnostic)" <|
                 \_ ->
                     let
                         sources =
@@ -648,10 +654,10 @@ suite =
                     in
                     case bootInto sources Dict.empty scenes state of
                         Err (Boot.ScriptError error) ->
-                            Zak.errorProblem error |> Expect.equal (UndefinedName "main")
+                            Zak.errorProblem error |> Expect.equal (UndefinedName "boot")
 
                         other ->
-                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"main\", got: " ++ Debug.toString other)
+                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"boot\", got: " ++ Debug.toString other)
             , test "bootFile itself missing from the fetched map fails with BootFileNotFound, not a crash" <|
                 \_ ->
                     let
@@ -670,7 +676,7 @@ suite =
                             Dict.singleton "Boot.zak"
                                 """
                                 include("Nonexistent.zak")
-                                let main = function(): return nil end
+                                let boot = function(): return nil end
                                 """
 
                         state =
@@ -685,13 +691,13 @@ suite =
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)
-            , test "main() runs as a thread the game owns: it can wait, and what it queues before waiting is boot's" <|
+            , test "boot() runs as a thread the game owns: it can wait, and what it queues before waiting is boot's" <|
                 \_ ->
                     let
                         sources =
                             Dict.singleton "Boot.zak"
                                 """
-                                let main = function():
+                                let boot = function():
                                     Debug.log("before")
                                     Thread.wait_for(1)
                                     Debug.log("after")
@@ -709,7 +715,50 @@ suite =
 
                         Err error ->
                             Expect.fail ("expected boot to succeed, got: " ++ Debug.toString error)
-            , test "main() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
+            , test "new_game() runs after boot(), as a thread the game owns: it can wait, and what it queues before waiting is applied" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak"
+                                """
+                                let boot = function():
+                                    Debug.log("boot")
+                                    return nil
+                                end
+                                let new_game = function():
+                                    Debug.log("new game")
+                                    Thread.wait_for(1)
+                                    Debug.log("later")
+                                    return nil
+                                end
+                                """
+
+                        state =
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
+                    in
+                    case Boot.run sources state |> Result.andThen Boot.newGame of
+                        Ok started ->
+                            ( logsOf started, Zak.hasThreads Boot.gameThreadsOwner started )
+                                |> Expect.equal ( [ "boot", "new game" ], True )
+
+                        Err error ->
+                            Expect.fail ("expected the boot and the new game to succeed, got: " ++ Debug.toString error)
+            , test "new_game() is required too: a game with none fails the same way any undefined name would" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak" "let boot = function(): return nil end"
+
+                        state =
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
+                    in
+                    case Boot.run sources state |> Result.andThen Boot.newGame of
+                        Err (Boot.ScriptError error) ->
+                            Zak.errorProblem error |> Expect.equal (UndefinedName "new_game")
+
+                        other ->
+                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"new_game\", got: " ++ Debug.toString other)
+            , test "boot() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
                 \_ ->
                     let
                         sources =
@@ -727,7 +776,7 @@ suite =
                                 include("Shared/IdleHelpers.zak")
                                 include("Shared/InventoryHelpers.zak")
 
-                                let main = function():
+                                let boot = function():
                                     let extra = define_actor("Extra", {})
                                     return nil
                                 end

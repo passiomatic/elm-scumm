@@ -528,7 +528,8 @@ update msg model =
     case model of
         Loading loading ->
             -- Also drained here: the boot transition (`Boot.zak`'s own
-            -- `main()`) runs Zak and lands in `Playing` from this branch.
+            -- `boot()` and `new_game()`) runs Zak and lands in `Playing`
+            -- from this branch.
             loadingUpdate msg loading
                 |> withConsoleLogs
 
@@ -1197,7 +1198,7 @@ real start time, not the epoch, and it seeds Zak's and the sounds'
 random generators. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
 `Actor.place_at` could ever need is already real by the time boot's Zak
-`main()` runs, so `startPlaying` applies its `changes` immediately.
+`boot()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : Maybe Posix -> LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying startTime loading =
@@ -1263,11 +1264,13 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                         }
                    )
 
-        -- The yacks first, so `main()` could already start one.
+        -- The yacks first, so `new_game()` could already start one.
+        -- `boot()` defines everything, then `new_game()` starts the game.
         afterBoot =
             case
                 Boot.compileYacks yackTexts modelWithActors.world
                     |> Result.andThen (\( yacks, compiled ) -> Boot.run sourceTexts (Zak.updateGame (\g -> { g | conversations = Conversation.init yacks }) compiled))
+                    |> Result.andThen Boot.newGame
             of
                 Ok bootedWorld ->
                     drainZakLogs { modelWithActors | world = bootedWorld }
@@ -1306,12 +1309,11 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                     in
                     logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
 
-        -- Placing the starting actor into the starting scene is now
-        -- real content too -- `Boot.zak`'s own `main()` ends with a
-        -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-        -- enters it like any other door transition, before `Boot.run`
-        -- returns. Nothing left to synthesize here --
-        -- `afterBoot` already reflects it. Only the "did boot even
+        -- Placing the starting actor into the starting scene is
+        -- real content too -- `Boot.zak`'s own `new_game()` enters the
+        -- first scene (the opening's, or a debug scenario's) like any
+        -- other scene change, before `Boot.newGame` returns. Nothing left
+        -- to synthesize here -- `afterBoot` already reflects it. Only the "did boot even
         -- select someone" warning survives, unrelated to placement
         -- itself: a broken boot script can still skip `Actor.select`
         -- (in which case `Scene.enter_from` would have failed loudly
@@ -1323,13 +1325,13 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                     afterBoot
 
                 Nothing ->
-                    logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting scene" afterBoot
+                    logMessage LogWarning "Zak boot warning: new_game() never called Actor.select -- no actor is placed in the starting scene" afterBoot
     in
     -- Boot has to enter a scene: the scripts alone decide where the game
     -- starts. What it logged (a script error, say) still reaches the
     -- console.
     if Scene.isVoid (Zipper.current (game newModel).scenes) then
-        ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from or Scene.show). See the console."
+        ( BootFailed "Oops! Boot.zak's new_game() never entered a scene (Scene.enter_from or Scene.show). See the console."
         , logToConsole (List.map consoleEntry newModel.consoleLogs)
         )
 

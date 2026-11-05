@@ -1,6 +1,6 @@
 # Save Games
 
-How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phases 1 and 2, the engine data and the scripts' data, are done; the rest isn't yet.
+How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phases 1 to 3, the engine data, the scripts' data and the load path, are done; the rest isn't yet.
 
 **Sources:**
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
@@ -184,14 +184,15 @@ A save must keep what the yacks remember (`design/Yack.md`). A yack has three ki
 
 ### Loading, step by step
 
-1. Boot the scripts and define every actor and scene, **without starting a new game** (open decision 1).
-2. Apply the saved engine data (`Engine.SaveGame`), then the saved Zak data.
-3. Enter the saved scene, without a door. This runs its `enter` (the music, the scene's threads) and arms its triggers. The selected actor stays where the save put it. It replaces the ToDo "run Scene.enter for the scene just restored".
-4. Center the camera on the selected actor.
-5. Call the game's `post_load()` if it defines one (open decision 2).
-6. Reseed the world's random generator from the current time. The saved sequence can't be resumed, and doesn't need to be.
+`Engine.SaveGame.load` does steps 2 and 3, over the world `Engine.Boot.run` gives back.
 
-**Lost on purpose:** threads (`main()`'s continuation included), an action half-done, sounds, effects.
+1. Boot the scripts: `boot()` defines every actor and scene, **without starting a new game** (decision 1). The game is still in `Scene.void`.
+2. Apply the saved engine data, then the saved Zak data (`apply`).
+3. Enter the saved scene, without a door and without leaving another (`Engine.Game.enterCurrentScene`): the game has never been in it, so no `exit` runs. This runs its `enter` (the music, the scene's threads) and arms its triggers. The selected actor stays where the save put it. The camera snaps onto her and follows her when she's in that scene, as `Scene.show` does; on a close-up she isn't in, it's at the scene's center, and ESC still leads back to her. A save whose scene the game no longer has leaves the game in `Scene.void`, and enters nothing.
+
+There's no load hook (decision 2), and no reseeding: `Main` seeds the random generator from the boot's time before `boot()` runs, and the saved sequence doesn't need to be resumed.
+
+**Lost on purpose:** threads (`new_game()`'s continuation included), an action half-done, sounds, effects.
 
 ### Saving, step by step
 
@@ -211,17 +212,16 @@ The scripts don't register or mark anything: whatever is reachable from a public
 - **Numbers that point outside Zak,** kept in a table field: a sound handle (`Bathroom.water_sid`, a radio's `_radio_sid`), a thread handle (an actor's `_idle_thread`), an engine id copied into a field. They come back as numbers that mean nothing, or worse, that name a new sound or thread (decision 5).
 - **Fields removed at runtime.** A field taken out with `Table.remove` comes back with its booted value (decision 3).
 
-So the rule is: what must survive a load goes in a public global or a table, never only in a `_` name, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `main()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
+So the rule is: what must survive a load goes in a public global or a table, never only in a `_` name, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `boot()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
 
 ## Open decisions
 
-1. **Boot without a new game.** `main()` currently defines everything and also starts a new game:
-   - it deals the stories (`Note.create_stories`, which is random);
-   - it runs the debug scenarios;
-   - it enters the Diner.
+1. **Boot without a new game.** Settled (2026-11-05). DeloresDev's `main()` defines everything and also starts a new game: it selects Delores, deals the stories (`Note.create_stories`, which is random), and runs the opening or a debug scenario. Loading needs only the first part, as TWP runs `Boot` and then loads instead of `start(1)`. So a game defines two functions:
+   - **`boot()`**, which `Engine.Boot.run` calls on every start, a load included. It only defines.
+   - **`new_game()`**, which `Engine.Boot.newGame` calls only when nothing is loaded. It starts the game, and has to enter a scene before it first waits.
 
-   Loading needs only the first part, as TWP runs `Boot` and then loads instead of `start(1)`. *Proposal:* `main()` keeps defining everything, and the new-game part moves to a `new_game()` the engine calls after `main()` only when nothing is loaded. The "boot must enter a scene" check moves with it. This touches the parked "`main()` as a language concept" idea.
-2. **`pre_load()`/`post_load()` hooks.** These are game-defined globals, called if present, as TWP's root ones are. Per-scene `post_load`s are probably not needed at first, since the scene's `enter` runs anyway. *Proposal:* only a global `post_load()`, added when the first script needs one.
+   Both run as threads the game owns, and a missing one fails as `UndefinedName`. `main()` was renamed `boot()`, since it no longer starts the game. This leaves the parked "`main()` as a language concept" idea to Zak programs in general. ManiacMansion's `Boot.zak`, on the `maniac` branch, needs the same split when it's merged.
+2. **Load hooks.** Settled (2026-11-05): none for now. TWP's `preLoad`/`postLoad` mostly repair state its saves get wrong; the music, the first case here, no longer needs one, since its variables are private `_` names a save doesn't keep, and the engine is to own the music anyway. A hook gets added when a real need shows up.
 3. **Fields removed at runtime.**
    - Merging (TWP's way) keeps any booted field the save lacks. That's good for a field added by a newer script, wrong for one a script removed (`Table.remove`): it comes back after a load.
    - Exact restore fixes the second case but drops new defaults, which `post_load` would then have to set.
@@ -266,11 +266,11 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
      - an array refilled in place, seen by a closure that holds it;
      - a field set to nil;
      - a function in an array, with its warning.
-3. **Load path.**
-   - Split the boot (decision 1).
-   - Enter a scene without a door.
-   - Add the load sequence above, in Elm, behind a function `Main` can call: after `main()`, load the stored save if there is one, else call `new_game()`.
-   - Test it by loading a save built in a test from a booted world.
+3. **Load path. Done.**
+   - The boot is split (decision 1): `Delores/Boot.zak` has `boot()` and `new_game()`, and `Main.startPlaying` runs `Boot.run`, then `Boot.newGame`.
+   - `Engine.Game.enterCurrentScene` enters the current scene without leaving another, aiming the camera as `showScene` does.
+   - `Engine.SaveGame.load` is the load sequence above. Nothing calls it yet: phase 4 does, with the stored save, and starts a new game if the save's scene can't be entered.
+   - Tests: `new_game()` runs after `boot()` as a game thread, and a missing one fails (`tests/Test/Engine/Boot.elm`); a load enters the saved scene and runs no `exit`, the camera follows the selected actor, a close-up she isn't in can be left, and a save whose scene is gone stays in the void (`tests/Test/Engine/SaveGame/Zak.elm`).
 4. **Browser.**
    - Add the port pair and the `localStorage` handling in `game.html`, keyed per game.
    - At boot, read the save before the Elm app starts, as SceneStudio and AnimationStudio already do with their `localStorage` flags; `?new` skips it.

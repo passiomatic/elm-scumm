@@ -1,6 +1,6 @@
 # Event API cleanup: what the engine calls in the game
 
-The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Six steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, calling a trigger's own hooks, moving the click, hover text and verb menu into an `Input` table, and one way for the engine to call any of them, `Engine.Callback`.
+The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Game` and `Inventory` tables, `main()` (now `boot()` and `new_game()`) and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Six steps are done: entering and leaving a scene the same way, naming the drag and drop of an item as one thing, moving the world events into a `Game` table, calling a trigger's own hooks, moving the click, hover text and verb menu into an `Input` table, and one way for the engine to call any of them, `Engine.Callback`.
 
 Natives were cleaned up before this (2026-10-22): defining a character or a scene is `Actor.define` and `Scene.define`, not underscored system functions.
 
@@ -47,7 +47,8 @@ Threads. The scene rows changed in step 1, and the `Game` names in step 3, below
 
 | Called | When | Kind | Owner | Required? | Delores uses it for |
 |---|---|---|---|---|---|
-| `main()` | boot | global | game | yes | defining actors, entering the first scene |
+| `boot()` | every start, a load included | global | game | yes | defining actors and scenes |
+| `new_game()` | a new game, not a load | global | game | yes | selecting Delores, dealing the stories, entering the first scene |
 | `scene.enter(self, door)` | scene entered, first | the scene's hook | scene | no | per-scene setup |
 | `Game.on_entered_scene(scene)` | scene entered, after `enter` | game notification | scene | no | music pool, ambience |
 | `scene.exit(self)` | scene left, first | the scene's hook | scene, stopped right after | no | per-scene cleanup |
@@ -66,7 +67,7 @@ That suggests two separate designs instead of one handler table:
 1. **Groups 3 and 4:** hooks of the scene, actor or trigger, plus optional game notifications.
 2. **Groups 1 and 2:** a registered verb-interface table.
 
-`main()` stays as it is: making it a language concept is deferred.
+`main()` stays as it is: making it a language concept is deferred. (Since renamed `boot()` and split from `new_game()`, for save games: `design/Save Games.md`.)
 
 ## Step 1: enter and exit a scene the same way (done, 2026-10-22)
 
@@ -118,7 +119,7 @@ That suggests two separate designs instead of one handler table:
 
 **Left out.**
 - `_on_trigger`: Delores only passes it on to the trigger's `trigger_enter`/`trigger_leave`, so it belongs on the trigger, as a hook the engine calls (step 4).
-- `main()`: deferred as a language concept.
+- `main()`: deferred as a language concept. Now `boot()` and `new_game()`.
 - The click, hover text and verb menu calls (`_on_object_clicked`, `_on_verb_chosen`, `_create_hover_name`, `_verbs_for`): a widget's contract, as `Inventory` is the inventory row's, for a widget table of their own (step 5).
 
 **The engine provides the tables, the game fills them in.**

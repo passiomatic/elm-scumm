@@ -70,7 +70,7 @@ Most puzzles exist to make a story's subject photographable.
 - **`String.split(string, separator)`** (elm-zak) splits the comma lists. Dinky's `strsplit` takes a single-character marker; ours takes any separator.
 - **`Delores/Boot.zak`:**
   - `include("Note.zak")`;
-  - `main()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
+  - `new_game()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
 - **`FORCE_STORY`** (DeloresDev's `DEBUG(force_story)`) adds a sixth story, to test a story that isn't dealt. A misspelled name stops boot with `FORCE_STORY: '<name>' is not a valid story.`
 - **Reading the assignment** (`Items.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
 

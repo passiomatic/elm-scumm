@@ -541,7 +541,8 @@ objectKindCodec =
 
 {-| The scene the game is in before any other: current from the start
 until a script enters a real one (`Scene.enter_from`, from `Boot.zak`'s
-`main()`), so the scripts alone decide where the game starts. TWP's null
+`new_game()`) or a save is loaded, so the scripts alone decide where the
+game starts. TWP's null
 `_room` before its first `enterRoom`.
 
 It's empty: no layers, objects, walkboxes, lights or Zak table. So

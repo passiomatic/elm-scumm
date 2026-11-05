@@ -6,6 +6,7 @@ module Engine.Game exposing
     , conversationHost
     , createObject
     , cutsceneHost
+    , enterCurrentScene
     , enterSceneFrom
     , findActor
     , hasInputOffThreads
@@ -418,20 +419,43 @@ showScene sceneId world =
     let
         exited =
             leaveScene world
-
-        aim =
-            case selectedActor (Zak.game exited) of
-                Just selected ->
-                    if selected.sceneId == Just sceneId then
-                        Camera.at selected.position >> Camera.follow selected.id
-
-                    else
-                        identity
-
-                Nothing ->
-                    identity
     in
-    enterScene sceneId aim exited
+    enterScene sceneId (aimAtSelected sceneId (Zak.game exited)) exited
+
+
+{-| The current scene is entered without leaving another first: after a
+load (`Engine.SaveGame.load`), the save has made it current, and the game
+has never been in it, so its `exit` mustn't run. The camera is aimed as
+`showScene` aims it.
+-}
+enterCurrentScene : World Game -> World Game
+enterCurrentScene world =
+    let
+        game =
+            Zak.game world
+
+        sceneId =
+            (Zipper.current game.scenes).id
+    in
+    enterScene sceneId (aimAtSelected sceneId game) world
+
+
+{-| The camera onto the selected actor, following her, if she's in the
+scene `sceneId`; otherwise where `Camera.init` puts it, the scene's
+center.
+-}
+aimAtSelected : SceneId -> Game -> (Camera -> Camera)
+aimAtSelected sceneId game =
+    case selectedActor game of
+        Just selected ->
+            if selected.sceneId == Just sceneId then
+                Camera.at selected.position >> Camera.follow selected.id
+
+            else
+                identity
+
+        Nothing ->
+            identity
 
 
 {-| The first half of a scene change: every sound not started as global

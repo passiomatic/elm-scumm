@@ -24,7 +24,7 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `CoronersOffice`
 # as a global itself.
 let defineCoronersOffice = function():

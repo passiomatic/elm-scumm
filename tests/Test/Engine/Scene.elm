@@ -1572,7 +1572,7 @@ suite =
                         """
                         |> Result.map (\( _, state ) -> ( (Zipper.current (Zak.game state).scenes).id, SceneFx.coverAmount (Zak.game state).fx ))
                         |> Expect.equal (Ok ( 2, 1 ))
-            , test "leaves the void scene, as Boot.zak's main() has to" <|
+            , test "leaves the void scene, as Boot.zak's new_game() has to" <|
                 \_ ->
                     runPrepared (Zak.updateGame (\g -> { g | scenes = Zipper.fromCons Scene.void (Zipper.toList g.scenes) })) "Scene.show({ _id = 1 })\nreturn nil"
                         |> Result.map (\( _, state ) -> Scene.isVoid (Zipper.current (Zak.game state).scenes))

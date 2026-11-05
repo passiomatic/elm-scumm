@@ -70,7 +70,7 @@ Most puzzles exist to make a story's subject photographable.
 - **`String.split(string, separator)`** (elm-zak) splits the comma lists. Dinky's `strsplit` takes a single-character marker; ours takes any separator.
 - **`Delores/Boot.zak`:**
   - `include("Note.zak")`;
-  - `main()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
+  - `new_game()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
 - **`FORCE_STORY`** (DeloresDev's `DEBUG(force_story)`) adds a sixth story, to test a story that isn't dealt. A misspelled name stops boot with `FORCE_STORY: '<name>' is not a valid story.`
 - **Reading the assignment** (`Items.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
 
@@ -82,7 +82,7 @@ Most puzzles exist to make a story's subject photographable.
   - **scoring:** each story of `for_story` goes to `Note.take_photo`. An active one says a "good shot" line. Otherwise she says the first `bad_story` hint (one pair or a list, told apart with `is_string`) whose story is active and not photographed yet;
   - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
 - **`Items.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
-- **`is_actor(value)`** (`Shared/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
+- **`is_actor(value)`** (`Shared/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `is_inventory`.
 
 ### Phase 3: what's where
 - **The four scenes** carry DeloresDev's story fields on every object that has them. The full list is in each scene's file, next to the object.
@@ -97,12 +97,12 @@ Most puzzles exist to make a story's subject photographable.
   - `_call_verb`: `noun1` runs a two-object verb when it has no `can_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `can_*`.
 
 ### Divergences, deliberate
-- **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.
+- **No sessions** (`design/Save Games.md`). DeloresDev's turn-in ends a session by quitting the game (`Natalie.yack:139-176`), and the next launch deals 5 new stories from two private prefs, `completed_stories` and `bathroom_power` (items 3-5 above). Sessions are Delores's own, and the engine's save is for any game, so here the turn-in will deal the next 5 stories and play goes on. `completed_stories` is a public global, which the save keeps, and there are no prefs. When the turn-in is ported, Natalie's "The prototype is now over." choice loop and her quit lines ("Play again and I'll have more photos for you to take.") get rewritten. Until then, nothing calls `save_game`.
 - **Forcing an already-dealt story** leaves the assignment alone. DeloresDev appends it anyway and lists it twice.
 - **Arrays.** DeloresDev's `arrayresize` (only ever used to keep the first 5) and its four `arrayremovefirst` calls are `Array.slice`; `arrayfindremove` is `Array.remove`.
 
 ### Not ported
-- `bathroom_power`, saved and restored with the stories: no Bathroom yet.
+- `bathroom_power`, the pref that keeps the Bathroom's power on in a later session: with no sessions, `Bathroom.has_power` is plain scene state, which the save keeps.
 - `DEBUG(watch_ending)`, `DEBUG(unlimited_photos)`, `DEBUG(retake_photos)`.
 - `debugCompleteAllAssignments`.
 - **From the camera:**

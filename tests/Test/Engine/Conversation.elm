@@ -242,7 +242,11 @@ suite : Test
 suite =
     describe "Engine.Conversation"
         [ describe "Yack.start (Engine.Natives.Yack)"
-            [ test "doesn't run anything itself: the frame's update does" <|
+            [ test "no save is taken while a conversation runs (Engine.Game.canSave)" <|
+                \_ ->
+                    Game.canSave started
+                        |> Expect.equal False
+            , test "doesn't run anything itself: the frame's update does" <|
                 \_ ->
                     ( isRunning started, lines started )
                         |> Expect.equal ( True, [] )

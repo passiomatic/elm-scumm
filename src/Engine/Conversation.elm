@@ -1,6 +1,6 @@
 module Engine.Conversation exposing
     ( Conversations, Choice, OnceKey, Host
-    , init, isRunning, menu, onceFlags
+    , init, isRunning, menu, onceFlags, restoreOnceFlags
     , start, stop, update, choose
     , yackThreadsOwner
     )
@@ -24,7 +24,7 @@ had ended: telling the two apart needs `Zak` to say which thread
 failed.
 
 @docs Conversations, Choice, OnceKey, Host
-@docs init, isRunning, menu, onceFlags
+@docs init, isRunning, menu, onceFlags, restoreOnceFlags
 @docs start, stop, update, choose
 @docs yackThreadsOwner
 
@@ -201,6 +201,35 @@ menu (Conversations conversations) =
 onceFlags : Conversations -> Set OnceKey
 onceFlags (Conversations conversations) =
     conversations.once
+
+
+{-| The `[once]` and `[showonce]` flags of a saved game
+(`Engine.SaveGame`), set in place of these: the boot's, which are none. A
+flag whose yack, or label, the game no longer has is dropped, with one
+warning for each yack and label gone. The statements before a yack's
+first label are under the label `""`, which every yack has.
+-}
+restoreOnceFlags : Set OnceKey -> Conversations -> ( Conversations, List String )
+restoreOnceFlags saved (Conversations conversations) =
+    let
+        problem ( yackName, _, ( label, _ ) ) =
+            case Dict.get yackName conversations.yacks of
+                Nothing ->
+                    Just ("the game has no yack " ++ yackName)
+
+                Just yack ->
+                    if label == "" || Dict.member label yack.labels then
+                        Nothing
+
+                    else
+                        Just (yackName ++ " has no label " ++ label)
+
+        ( kept, dropped ) =
+            Set.partition (\key -> problem key == Nothing) saved
+    in
+    ( Conversations { conversations | once = kept }
+    , dropped |> Set.toList |> List.filterMap problem |> Set.fromList |> Set.toList
+    )
 
 
 

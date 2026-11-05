@@ -1,6 +1,6 @@
 # Game
 
-The engine gives the game a `Game` table. It holds `Game.time()`, and the game sets its handlers in it: the functions the engine calls when something happens in the world, such as a scene being entered, an actor arriving or a conversation starting.
+The engine gives the game a `Game` table. It holds `Game.time()`, `Game.is_input_off()` and `Game.save()`, and the game sets its handlers in it: the functions the engine calls when something happens in the world, such as a scene being entered, an actor arriving or a conversation starting.
 
 ```
 Game.on_entered_scene = function(scene):
@@ -15,7 +15,7 @@ Set the handlers one by one, as above. Don't replace the table itself (`const Ga
 
 ## Game.time()
 
-The seconds the game has been running: the same clock `Thread.wait_for` counts, so a time read now plus 10 is reached on the same frame a `Thread.wait_for(10)` started now ends. It starts at 0 each time the game is started, and isn't saved.
+The seconds the game has been running: the same clock `Thread.wait_for` counts, so a time read now plus 10 is reached on the same frame a `Thread.wait_for(10)` started now ends. It starts at 0 with a new game, and a saved game brings it back.
 
 ```
 Diner.leave_at = Game.time() + 30
@@ -32,6 +32,19 @@ True while the player's input is off: during a cutscene (see [Cutscene](Cutscene
 ```
 if not Game.is_input_off():
     Actor.play_animation(Hero, "shift_weight")
+end
+```
+
+## Game.save()
+
+Saves the game, as a checkpoint. The browser keeps one saved game, and loads it the next time the page opens; with none, a new game starts. It returns at once, and the engine takes the save as soon as nothing holds the player's input: not during a cutscene, a conversation or a `Thread.with_input_off` block. So it can be called in the middle of a scripted moment, and the save has everything the moment did.
+
+A save keeps the engine's state and everything reachable from the scripts' public globals. A name that starts with `_` at the top of a file, a table's `_` fields (but `_key`), a running thread, and what only a closure sees start afresh on a load.
+
+```
+if Note.is_active_story(story):
+    Actor.say_line(actor, "That's a good shot!")
+    Game.save()
 end
 ```
 

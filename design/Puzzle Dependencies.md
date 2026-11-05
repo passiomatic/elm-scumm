@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-11-02.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-11-05.
 
 ## How the game is won
 
@@ -63,7 +63,7 @@ flowchart TB
     STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::done
     STAMP["Put the stamps on the letter"]:::done
     MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::done
-    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>missing: keeping it between sessions"]:::partial
+    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>the saved game keeps the power on"]:::done
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
@@ -219,7 +219,7 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Ported steps (green):**
 - picking up the bottle;
-- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop;
+- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop. It stays on, as DeloresDev's `bathroom_power` pref keeps it into later sessions: there are no sessions here, and the saved game keeps `Bathroom.has_power` (`design/Save Games.md`);
 - Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
 - dissolving the glue;
@@ -237,7 +237,6 @@ These need the subject's scene and the story to be active, nothing else.
 
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
-- the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
 - taking a photo doesn't bounce the assignment's icon (`bounceInventory`);
 - 26 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job), but not turned in yet.
 

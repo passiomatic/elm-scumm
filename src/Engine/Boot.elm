@@ -4,6 +4,7 @@ module Engine.Boot exposing
     , compileYacks
     , gameThreadsOwner
     , natives
+    , newGame
     , run
     )
 
@@ -30,21 +31,26 @@ doc). A file missing from the fetched
 map is never silent: an `include` that resolves against it produces a real
 `IncludeNotFound` error, not a quiet gap.
 
-**A required `main()`, matching real `Boot.dinky`'s own convention.**
-Once `bootFile`'s own source (and everything it transitively imports)
-has run, this module runs `main()` (`callMain`, below) -- if it's
-missing, that's an ordinary `UndefinedName "main"` failure, not a special
-case (see `callMain`'s own doc for why, confirmed against the real
-reference architecture directly). Every real `define_actor`/`define_scene`
-call now happens from _inside_ `main()`, not at `include` time -- each
-`.zak` file's own top-level code (`Boot.zak`/`Diner.zak`/`AStreet.zak`/
-`MainStreet.zak`) only _defines_ a function (`defineHero`/`defineDiner`/
-...) when included; `main()` is what actually calls them, in a
-deliberate order, matching real `DefineActors.dinky`'s own
+**Two required functions, `boot()` and `new_game()`.** Once `bootFile`'s
+own source (and everything it includes) has run, `run` calls `boot()`,
+which defines every actor and scene and starts nothing. Then the game
+either loads a save over that world (`Engine.SaveGame.load`) or starts a
+new one: `newGame` calls `new_game()`, which selects the first actor,
+deals what's random and enters the first scene. Since a load runs
+`boot()` too, whatever starts a game goes in `new_game()`. DeloresDev's
+`Boot.dinky` does both in one `main()`; the split is what lets a save be
+loaded (`design/Save Games.md`). A missing one is the ordinary
+`UndefinedName` failure, as a missing `main()` is in DeloresDev, where
+`_main()` just calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
+
+Every `define_actor`/`define_scene` call happens from inside `boot()`, not
+at `include` time: each `.zak` file's own top-level code only defines a
+function (`defineHero`/`defineDiner`/...) when included, and `boot()` calls
+them in a deliberate order, matching real `DefineActors.dinky`'s own
 "`DEFINE_ACTOR` calls live inside `defineAllActors()`, not at the top of
 the file" shape. `define_actor`/`define_scene` bind their own result into
-the shared world frame themselves (`Actor.define`, `Scene.define`) --
-the only reason a name defined _inside_ one of these functions is still
+the shared world frame themselves (`Actor.define`, `Scene.define`) -- the
+only reason a name defined _inside_ one of these functions is still
 resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 
@@ -66,9 +72,9 @@ bootFile =
 
 
 {-| Everything that can go wrong running the boot chain, beyond an
-ordinary `Zak.Error` (a `.zak` file, including a missing
-`main()`, failing to parse/run -- see `callMain`'s own doc for why a
-missing `main` deliberately isn't its own case here). `BootFileNotFound`
+ordinary `Zak.Error` (a `.zak` file, including a missing `boot()` or
+`new_game()`, failing to parse/run -- see `callGameFunction`'s own doc for
+why a missing one deliberately isn't its own case here). `BootFileNotFound`
 (`bootFile` itself wasn't in the fetched map, a `Main.elm`-side wiring
 bug) is the one real failure mode that's genuinely this module's own,
 not the interpreter's. `YackErrors` are a `.yack` file's mistakes
@@ -103,7 +109,7 @@ natives sourceTexts =
 
 {-| Reads and compiles every `.yack` file in `yackTexts`, by name
 (`Manifest.yacks`), into `world` (`Engine.Yack.Compiler`). Run before `run`, so
-`main()` could already start a conversation. The first yack with
+`new_game()` could already start a conversation. The first yack with
 mistakes fails the boot, with all of them.
 -}
 compileYacks : Dict String String -> World game -> Result BootError ( Dict String (Yack Value), World game )
@@ -127,8 +133,9 @@ compileYacks yackTexts world =
 its owner (`design/Cutscene.md`, "every thread has an owner"). A thread a
 script starts gets the owner of the code that starts it.
 
-The game owns `main()` and whatever lives for the whole game; it's also
-the owner of code run outside any thread, set once at `Zak.init`.
+The game owns `boot()`, `new_game()` and whatever lives for the whole
+game; it's also the owner of code run outside any thread, set once at
+`Zak.init`.
 
 -}
 gameThreadsOwner : Zak.ThreadOwner
@@ -136,20 +143,19 @@ gameThreadsOwner =
     "game"
 
 
-{-| Runs `main()` as a thread the game owns (`gameThreadsOwner`),
-so it can wait, and the threads it starts live for the whole game. What it
-queues before its first wait is what boot applies; the first scene must be
-entered by then (`Scene.void`).
+{-| Runs the function `name` as a thread the game owns
+(`gameThreadsOwner`), so it can wait, and the threads it starts live for
+the whole game. What it queues before its first wait is applied at once.
 
-`main` is looked up by running `return main`, so a missing one is the
-ordinary `UndefinedName "main"` error, as in DeloresDev, where `_main()`
-just calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
+`name` is looked up by running `return <name>`, so a missing one is the
+ordinary `UndefinedName` error, as in DeloresDev, where `_main()` just
+calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
 
 -}
-callMain : World game -> Result BootError (World game)
-callMain state =
-    Zak.run "return main" state
-        |> Result.andThen (\( main, state1 ) -> Zak.startThread gameThreadsOwner main [] state1)
+callGameFunction : String -> World game -> Result BootError (World game)
+callGameFunction name state =
+    Zak.run ("return " ++ name) state
+        |> Result.andThen (\( function, state1 ) -> Zak.startThread gameThreadsOwner function [] state1)
         |> Result.map Tuple.second
         |> Result.mapError ScriptError
 
@@ -158,7 +164,7 @@ callMain state =
 by this point -- see `natives`' own doc for why this module's one native
 goes through the ordinary `initialWorld` path instead of anything special
 here), so its own top-level `include(...)` calls can actually pull in
-everything else, then calls the required `main()` (which is where every
+everything else, then calls the required `boot()` (which is where every
 real `define_actor`/`define_scene` call actually happens -- see
 `Delores/Boot.zak`'s own doc). `sourceTexts` is expected to be every file
 named by `Manifest.sources`, already fetched, keyed by that same
@@ -166,8 +172,9 @@ relative-to-`Delores/` path (e.g. `"Scenes/Diner.zak"`, matching a real
 `include("Scenes/Diner.zak")` call verbatim) -- this function itself does
 no fetching and knows nothing about HTTP.
 
-Gives back the world after `main()`: what it did is in the game already,
-and what it logged is still in the world, for `Main` to show.
+Gives back the world after `boot()`: everything is defined, nothing has
+started, and the game is still in `Scene.void`. What it logged is still in
+the world, for `Main` to show.
 
 -}
 run : Dict String String -> World game -> Result BootError (World game)
@@ -179,4 +186,13 @@ run sourceTexts state =
         Just bootSource ->
             Zak.run bootSource state
                 |> Result.mapError ScriptError
-                |> Result.andThen (\( _, state1 ) -> callMain state1)
+                |> Result.andThen (\( _, state1 ) -> callGameFunction "boot" state1)
+
+
+{-| Starts a new game in `world`, which `run` booted: calls the required
+`new_game()`, as a thread the game owns. The first scene must be entered
+before its first wait (`Scene.void`).
+-}
+newGame : World game -> Result BootError (World game)
+newGame world =
+    callGameFunction "new_game" world

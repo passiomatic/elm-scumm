@@ -394,7 +394,7 @@ main {
 
 .options__actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     margin-top: 1.5rem;
 }
 

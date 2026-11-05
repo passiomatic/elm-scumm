@@ -20,8 +20,9 @@
 # ----------------------------------------------------------------------------
 
 # Real `photos_taken` (`Inventory.dinky:8`): a key per subject the camera
-# has photographed, so none is photographed twice.
-const _photos_taken = []
+# has photographed, so none is photographed twice. Public, not `_`, so a
+# saved game keeps it.
+const photos_taken = []
 
 # What a photo of `subject` shows: its `photo_name`, or else its `name`,
 # either one possibly computed.
@@ -127,9 +128,16 @@ const Items = {
 
             # Real `photos_taken`: the same subject (same key, scene, name
             # and story) is only photographed once. A changed name or
-            # story makes it a new subject.
-            let taken_key = String.format("%s/%s/%s/%s", [subject._key, Table.get_default(subject, "_scene_id", 0), subject_name, story])
-            if taken_key in _photos_taken:
+            # story makes it a new subject. The scene is a scene object's
+            # (the current one: a subject is always on screen), by name:
+            # the real one uses its engine id, which shifts when a scene
+            # is added, so a saved key wouldn't match any more.
+            let scene_name = ""
+            if "_scene_id" in subject:
+                scene_name = Scene.current()._key
+            end
+            let taken_key = String.format("%s/%s/%s/%s", [subject._key, scene_name, subject_name, story])
+            if taken_key in photos_taken:
                 if is_actor(subject):
                     Actor.say_line(actor, "I already took a photo of them.")
                 else:
@@ -137,7 +145,7 @@ const Items = {
                 end
                 return nil
             end
-            Array.push(_photos_taken, taken_key)
+            Array.push(photos_taken, taken_key)
 
             let photo = Table.clone(Items.photo)
             photo.photo_of_key = subject._key
@@ -220,6 +228,9 @@ const Items = {
                         "Natalie will love this one!",
                         "This is perfect for the story!"
                     ]))
+                    # A checkpoint: the engine takes the save once nothing
+                    # holds the input any more (`design/Save Games.md`).
+                    Game.save()
                 end
             end
 

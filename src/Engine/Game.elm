@@ -3,9 +3,11 @@ module Engine.Game exposing
     , Input(..)
     , actorSize
     , canLeaveCloseUp
+    , canSave
     , conversationHost
     , createObject
     , cutsceneHost
+    , enterCurrentScene
     , enterSceneFrom
     , findActor
     , hasInputOffThreads
@@ -14,6 +16,7 @@ module Engine.Game exposing
     , inputOffThreadsOwner
     , isInputOff
     , leaveCloseUp
+    , setTriggerEnabled
     , showScene
     , shutUpEveryone
     , skipLines
@@ -95,6 +98,7 @@ type alias Game =
     , conversations : Conversations
     , cutscene : Maybe Cutscene
     , textSpeed : Float
+    , saveRequested : Bool
     }
 
 
@@ -103,7 +107,7 @@ characters yet, seen through this camera, with these costumes and their
 sizes: nothing selected, the objects scripts make numbered after the
 scenes' own, no trigger armed,
 no effect, no sound playing and none to play, the time at 0, no
-conversation, no cutscene, the text at normal speed.
+conversation, no cutscene, the text at normal speed, no save asked for.
 -}
 init : Zipper Scene -> Camera -> Dict String Costume -> Dict String Vec2 -> Game
 init scenes camera costumes costumeSizes =
@@ -127,6 +131,7 @@ init scenes camera costumes costumeSizes =
     , conversations = Conversation.init Dict.empty
     , cutscene = Nothing
     , textSpeed = 1
+    , saveRequested = False
     }
 
 
@@ -335,6 +340,32 @@ isAway game =
             False
 
 
+{-| Whether a save may be taken now (`Engine.SaveGame.capture`): not
+while a `Thread.with_input_off` block, a cutscene or a conversation runs,
+since a save can't keep a script that's half run, and not before the game
+is in a scene (`Scene.void`). A close-up is fine: a load shows it again.
+A save a script asked for (`Game.save()`, `saveRequested`) waits for this.
+-}
+canSave : World Game -> Bool
+canSave world =
+    let
+        game =
+            Zak.game world
+
+        inCutscene =
+            case game.cutscene of
+                Just _ ->
+                    True
+
+                Nothing ->
+                    False
+    in
+    not (hasInputOffThreads world)
+        && not inCutscene
+        && not (Conversation.isRunning game.conversations)
+        && not (Scene.isVoid (Zipper.current game.scenes))
+
+
 {-| Whether the player's input is off (`input`), anything but `InputOn`.
 `Main` ignores the player's clicks on the scene and the inventory then,
 and scripts ask it with `Game.is_input_off()`.
@@ -418,20 +449,82 @@ showScene sceneId world =
     let
         exited =
             leaveScene world
-
-        aim =
-            case selectedActor (Zak.game exited) of
-                Just selected ->
-                    if selected.sceneId == Just sceneId then
-                        Camera.at selected.position >> Camera.follow selected.id
-
-                    else
-                        identity
-
-                Nothing ->
-                    identity
     in
-    enterScene sceneId aim exited
+    enterScene sceneId (aimAtSelected sceneId (Zak.game exited)) exited
+
+
+{-| The current scene is entered without leaving another first: after a
+load (`Engine.SaveGame.load`), the save has made it current, and the game
+has never been in it, so its `exit` mustn't run. The camera is aimed as
+`showScene` aims it.
+-}
+enterCurrentScene : World Game -> World Game
+enterCurrentScene world =
+    let
+        game =
+            Zak.game world
+
+        sceneId =
+            (Zipper.current game.scenes).id
+    in
+    enterScene sceneId (aimAtSelected sceneId game) world
+
+
+{-| `trigger`, an object of the `Trigger` kind, enabled or disabled
+(`Scene.set_trigger_enabled`). Its scene keeps that until a script
+switches it again, across visits and saves (`Scene.enableTrigger`). When
+the player is in that scene, it's also armed or disarmed at once
+(`Trigger.enable`, `Trigger.disable`); otherwise the next entry arms it or
+not. An actor in no scene changes nothing.
+-}
+setTriggerEnabled : Actor -> Bool -> World Game -> World Game
+setTriggerEnabled trigger enabled world =
+    case trigger.sceneId of
+        Just sceneId ->
+            Zak.updateGame
+                (\game ->
+                    let
+                        scenes =
+                            Scene.enableTrigger sceneId trigger.name enabled game.scenes
+
+                        current =
+                            Zipper.current scenes
+                    in
+                    { game
+                        | scenes = scenes
+                        , triggers =
+                            if current.id /= sceneId then
+                                game.triggers
+
+                            else if enabled then
+                                Trigger.enable world current trigger game.triggers
+
+                            else
+                                Trigger.disable trigger.id game.triggers
+                    }
+                )
+                world
+
+        Nothing ->
+            world
+
+
+{-| The camera onto the selected actor, following her, if she's in the
+scene `sceneId`; otherwise where `Camera.init` puts it, the scene's
+center.
+-}
+aimAtSelected : SceneId -> Game -> (Camera -> Camera)
+aimAtSelected sceneId game =
+    case selectedActor game of
+        Just selected ->
+            if selected.sceneId == Just sceneId then
+                Camera.at selected.position >> Camera.follow selected.id
+
+            else
+                identity
+
+        Nothing ->
+            identity
 
 
 {-| The first half of a scene change: every sound not started as global

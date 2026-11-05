@@ -9,6 +9,7 @@ module Engine.Scene exposing
     , clearTexts
     , codec
     , enableLight
+    , enableTrigger
     , enableWalkbox
     , entitiesWithZOrder
     , find
@@ -28,6 +29,7 @@ module Engine.Scene exposing
     , setLayerVisible
     , setZakBehavior
     , shownLayerMeshes
+    , triggerWarning
     , void
     , walkboxWarning
     )
@@ -268,6 +270,12 @@ type alias Scene =
     -}
     , disabledWalkboxes : Set String
 
+    {- The triggers a script has disabled (`Scene.set_trigger_enabled`), by
+       their object's name. Runtime state, not in the scene's file: every
+       trigger starts enabled, and `Engine.Trigger.arm` leaves these out.
+    -}
+    , disabledTriggers : Set String
+
     {- The texts drawn over it (`Scene.draw_text`), in the order they were
        drawn. Runtime state, not in the scene's file: leaving the scene
        clears them (`clearTexts`), and its `enter` draws them again.
@@ -428,6 +436,7 @@ codec =
             , isCloseUp = Maybe.withDefault False closeUp
             , hiddenLayers = Set.empty
             , disabledWalkboxes = Set.empty
+            , disabledTriggers = Set.empty
             , texts = []
             }
         )
@@ -541,7 +550,8 @@ objectKindCodec =
 
 {-| The scene the game is in before any other: current from the start
 until a script enters a real one (`Scene.enter_from`, from `Boot.zak`'s
-`main()`), so the scripts alone decide where the game starts. TWP's null
+`new_game()`) or a save is loaded, so the scripts alone decide where the
+game starts. TWP's null
 `_room` before its first `enterRoom`.
 
 It's empty: no layers, objects, walkboxes, lights or Zak table. So
@@ -591,6 +601,7 @@ make name =
     , isCloseUp = False
     , hiddenLayers = Set.empty
     , disabledWalkboxes = Set.empty
+    , disabledTriggers = Set.empty
     , texts = []
     }
 
@@ -806,6 +817,39 @@ walkboxWarning name scene =
 
     else
         Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
+
+
+{-| The scene `id`'s trigger `name` is enabled or disabled
+(`Scene.set_trigger_enabled`) until a script switches it again. Like a
+walkbox, it isn't reset when the scene is entered again, and saves keep
+it (`Engine.SaveGame`). This is only the scene's record of it: the
+triggers armed now are the game's (`Engine.Game.setTriggerEnabled`).
+-}
+enableTrigger : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
+enableTrigger id name enabled =
+    updateScene id
+        (\scene ->
+            { scene
+                | disabledTriggers =
+                    if enabled then
+                        Set.remove name scene.disabledTriggers
+
+                    else
+                        Set.insert name scene.disabledTriggers
+            }
+        )
+
+
+{-| A warning for a name `scene` has no trigger called (an object of kind
+`Trigger` in its file). `Nothing` when it has one.
+-}
+triggerWarning : String -> Scene -> Maybe String
+triggerWarning name scene =
+    if List.any (\object -> object.kind == Trigger && object.name == name) scene.objects then
+        Nothing
+
+    else
+        Just (scene.name ++ " has no trigger named \"" ++ name ++ "\"")
 
 
 {-| The scene `id` draws `text` over itself, on top of the texts it

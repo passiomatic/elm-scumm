@@ -27,7 +27,7 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` --
+# Deferred into a function, called from `Boot.zak`'s own `boot()` --
 # same reasoning as `Diner.zak`'s own `defineDiner` (see its header):
 # `define_scene` registers its own result as a global itself
 # (`Engine.Natives`' own `bindGlobal`), so `MainStreet` stays resolvable

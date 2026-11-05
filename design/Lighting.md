@@ -125,7 +125,7 @@ Checked in our game (Chromium, 20 screenshots inside the QuickiePal): the same t
 DeloresDev's `roomLightEnable(id, YES/NO)` is `Scene.enable_light(scene, id)` / `Scene.disable_light(scene, id)` here (`Engine.Scene.enableLight`, `Engine.Lighting.enableLight`):
 
 - **The scene is an argument**, as in `Scene.set_ambient_light`. DeloresDev's call has no room argument and acts on the current room; every real call runs in the room's own `enter` or in a thread it starts, so the ported calls pass `Scene.current()`: `Scene.enable_light(Scene.current(), 1)`. That's always the right scene there: a scene's threads stop as soon as a scene change is asked for, and the current scene is set before the new scene's `enter` runs.
-- **The state is `Light.on`**, kept on the scene like the ambient: it lasts until a script switches the light again, isn't reset when the scene is entered again, and saves don't keep it. The scene's file doesn't have it, so SceneStudio's saves never change it.
+- **The state is `Light.on`**, kept on the scene like the ambient: it lasts until a script switches the light again, isn't reset when the scene is entered again, and saves keep it. The scene's file doesn't have it, so SceneStudio's saves never change it.
 - **An id the scene has no light for changes nothing.** Scripts can't see a scene's lights (they're loaded from its file), so the native only checks that the id is a whole number of 0 or more. Every call in DeloresDev names a real light.
 - **What it shows:** a light that's off drops out of `tintAt`. Lights never tint the background art, so only the lit characters standing in that light change.
 

@@ -375,7 +375,7 @@ let asked_for_coroner_time = 0
 
 * **Reading** (`Engine.Yack.Compiler.parse`): elm/parser, modeled on elm-zak's own; the grammar is in `Engine.Yack.Parser`, the statements it makes in `Engine.Yack.Script`. It keeps the Zak inside each line as source, skipping over strings, comments and brackets. A line that can't be read stops the reading, as a syntax error does in Zak; mistakes in how the lines fit together are all reported at once, by line.
 * **A `Yack code`** is `{ name, statements : Array (Statement code), labels : Dict String Int }`. Statements are one flat list, the way the conversation runs; a label is a statement of its own. `if` and `else` become `If { otherwise }` and `Else { endif }` jumps by index. `-> exit` jumps one past the last statement. A statement knows its line, its label and its position there (the label's own line is 0), the stable part of its once flag's key.
-* **Compiling** (`Engine.Yack.Compiler.compile`) turns `Yack String` into `Yack Value`. elm-zak's API has `run`, `call` and `startThread`, and no way to parse a fragment, which is enough: each condition, text and speaker becomes `return function(): return (<expr>) end`, each code block `return function():\n<code>\nend`, run once to get the function back. Each piece is padded with newlines so it starts on its `.yack` line, so Zak's positions are the `.yack` lines, at compile time and when the function runs. Zak looks names up only when the code runs, so the pieces compile before `main()` has defined `Sheriff` and the rest.
+* **Compiling** (`Engine.Yack.Compiler.compile`) turns `Yack String` into `Yack Value`. elm-zak's API has `run`, `call` and `startThread`, and no way to parse a fragment, which is enough: each condition, text and speaker becomes `return function(): return (<expr>) end`, each code block `return function():\n<code>\nend`, run once to get the function back. Each piece is padded with newlines so it starts on its `.yack` line, so Zak's positions are the `.yack` lines, at compile time and when the function runs. Zak looks names up only when the code runs, so the pieces compile before `boot()` has defined `Sheriff` and the rest.
 * **Loading:** the manifest has a `yacks` bucket (`Yacks/*.yack`, by name), fetched as text. `Boot.compileYacks` parses and compiles them before `Boot.run`. A mistake is `BootError.YackErrors`, which skips `Boot.run`, so the game stops at boot.
 
 The first design ran the dialog itself as a Zak thread and emitted the whole file as one Zak source to include back. It was built and reverted (`df4b196`, reverted in `4fa6db5`): the source round trip and the runner's state in Zak globals were workarounds for that choice.
@@ -459,7 +459,7 @@ type Waiting
 
 * **Conditions** are called left to right and ANDed, stopping at the first `false`, as TWP's `acceptConditions` does. One giving anything but `true` or `false` is an error: Zak has no truthiness.
 * **Picking** (`choose`, keys 1–9 or a click) spends the choice's `[once]`, has the player say its text if parrot is on, and jumps to its target. The next say, pause or menu waits for the parroted line. A slot the menu doesn't have does nothing.
-* **Once flags:** `once` is spent when the statement runs (a choice's when it's picked), `showonce` and `temponce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`; `temponce` ones live in it.
+* **Once flags:** a saved game keeps the `once` and `showonce` ones (`Engine.SaveGame`, `Conversation.restoreOnceFlags`), not the `temponce` ones. `once` is spent when the statement runs (a choice's when it's picked), `showonce` and `temponce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`; `temponce` ones live in it.
 * **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending clears it, stops `Engine.Conversation.yackThreadsOwner`'s threads (so a thread a code block started stops too: one that must outlive the conversation is started with `Scene.start_thread`), and starts `Game.on_yack_ended` as a thread of the current scene.
 * **A runtime error** in a condition, text, speaker or code block before its first wait is logged with the yack's name and the statement's line, and ends the conversation.
 * **Input:** while a conversation runs, `Main` ignores clicks, hover and drags on the scene and hides the inventory (`Main.isInputOff`), but the menu still takes clicks, and keys 1–9 go through `shortcutKey`. `Engine.Game.hasInputOffThreads` stays as it is.
@@ -501,7 +501,6 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 ## Known limitations
 
 * **A code block that fails after its first wait** is dropped by `Zak.tick`, and `Main.tickZak` logs its error with the `.yack` line but not the file: a thread's error carries no file. The conversation then carries on as if the block had ended, since `Zak.isThreadRunning` can't tell a failure from an end. Fixing it needs `Zak` to say which thread failed (`design/Unimplemented.md`, Issues).
-* **The once flags aren't saved:** `Engine.SaveGame` doesn't capture them yet (`Conversation.onceFlags`), which waits for save games to be hooked up.
 
 # 9. The Delores port
 
@@ -541,9 +540,9 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-27:** Natalie's opening (`start_assignment`, `games`, `excited`), started by `Boot.zak`'s `start_opening` inside its cutscene. It changes scene partway, through the AStreet door's `verb_use`: the conversation's threads and the cutscene's survive the change, as only the scene's own stop. Its camera zoom isn't ported (`design/Unimplemented.md`).
 * **2026-10-27:** Morena's yack, with the BookStore. Its `[showonce]` see-loop choices drop out once the menu has shown them, so picking anything else ends the loop, as in DeloresDev.
 * **2026-11-03:** a pause and the menu wait for the line before them, as a say does (section 6, question 1). The menu showed during Natalie's first line of the opening, and picking a choice put the player's line on screen next to hers.
+* **2026-11-05:** the `once` and `showonce` flags are saved with the game, keyed by yack, actor, label and position (`design/Save Games.md`, "Yacks"); `temponce` ones aren't.
 
 # 11. What's still waiting
 
 * **Natalie's turn-in** (`assignment_done` onward): the completed stories kept between sessions, quitting (`ok_quit`) and the ending.
-* **Saving the once flags,** with save games.
 * **The Coroner's fast walk** (`design/Unimplemented.md`).

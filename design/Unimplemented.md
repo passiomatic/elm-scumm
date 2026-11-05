@@ -84,13 +84,20 @@ The speck is an object made at runtime (`_create_dust`, `:9-44`): `createObject(
 
 **What we do.** Only `createObject`, as `Actor.create(table, sheet, frame)` (a working name, to be bettered). The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
 
-**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` and `Scene.size` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Actor.create`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back from `_speck_of_dust_pos` on entry. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
+**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` and `Scene.size` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Actor.create`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back on entry from the position its scene keeps. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|
 | `objectAlpha(object, alpha)` | the object's opacity | nothing: actors have no alpha |
 | `clampInWalkbox(actor, pos)` | the closest point inside the actor's walkboxes | `Walkbox.clampToWalkable`, Elm only |
 | `findObjectAt(pos)` | the object at a point | `Actor.findAt`, Elm only (the hover's hit-test) |
+
+**Saving** (`design/Save Games.md`). The speck itself needs nothing. An object made at runtime isn't saved, and its verbs are made with it (`_create_dust` writes them there), so after a load the scene's entry makes it again, verbs and all. What it's made from has to survive a load, though, and a save keeps no `_` name and no `_` field but `_key`. So the port drops the `_` from DeloresDev's three:
+
+- `speck_of_dust_pos` and `speck_expire_time`, on the scene. With the `_`, every load would roll each scene a new speck, a way to farm them by reloading. `Game.time()` comes back with a save, so the 5 minutes carry over.
+- `first_speck_of_dust`, a public global: a file-local in DeloresDev. With the `_`, the first speck's default verb would be look at again after a load.
+
+The `specksOfDust` item is defined at boot, so a load fills its table in place: its `dust_count` is saved, and `addDust` and its verbs stay the boot's.
 
 DeloresDev's own code has a slip: when all 10 tries land on an object, `createSpeckOfDust` hides `dust` (`DustHelpers.dinky:63`), a local of `_create_dust` that doesn't exist there. The port just makes no speck for that visit.
 
@@ -187,7 +194,7 @@ Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (De
 - The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
 - The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
 
-**What it takes.** A settings store in `localStorage`, through the port pair `design/Save Games.md` plans, read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
+**What it takes.** A settings store in `localStorage`, through a port pair, as the saved game is (`design/Save Games.md`), read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
 
 ### Lighting an object (`objectUseLighting`)
 

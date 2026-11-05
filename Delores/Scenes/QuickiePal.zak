@@ -28,7 +28,7 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `QuickiePal` as a
 # global itself.
 let defineQuickiePal = function():
@@ -176,7 +176,7 @@ let defineQuickiePal = function():
             initial_state = "stop_snapping",
             photo_no_move = true,
             poisoned = false,
-            snapping_sound = nil,
+            _snapping_sound = nil,
 
             name = function(self):
                 if Actor.state(self) == "start_snapping":
@@ -201,13 +201,13 @@ let defineQuickiePal = function():
             # Real `objectState(plant, ...)` with its `stateChange`: the
             # snapping sound plays while it snaps.
             set_snapping = function(self, snapping):
-                if self.snapping_sound != nil:
-                    Sound.stop(self.snapping_sound)
-                    self.snapping_sound = nil
+                if self._snapping_sound != nil:
+                    Sound.stop(self._snapping_sound)
+                    self._snapping_sound = nil
                 end
                 if snapping:
                     Actor.set_state(self, "start_snapping")
-                    self.snapping_sound = Sound.loop(Sounds.plant_snapping)
+                    self._snapping_sound = Sound.loop(Sounds.plant_snapping)
                 else:
                     Actor.set_state(self, "stop_snapping")
                 end

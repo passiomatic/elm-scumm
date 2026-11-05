@@ -31,7 +31,7 @@ Their model (see "Background" below) works, but each rule patches the one before
 
 | Owner | Lives until |
 |---|---|
-| **the game** | the end (`main()`, the intro) |
+| **the game** | the end (`boot()`, `new_game()`, the intro) |
 | **a scene** | that scene is left |
 | **an actor's current action** (a verb) | the actor gets a new action |
 | **a cutscene**, or an `inputOff` block | it ends, or is skipped |
@@ -39,7 +39,7 @@ Their model (see "Background" below) works, but each rule patches the one before
 ### The two rules
 
 1. **Every entry point runs as a thread with an obvious owner.**
-   - `main()` belongs to the game, a scene's `enter` to that scene, and a verb to the acting actor's action.
+   - `boot()` and `new_game()` belong to the game, a scene's `enter` to that scene, and a verb to the acting actor's action.
    - So any of them can simply wait. `Thread.start` is only for real parallel work, and the new thread **inherits** the owner of the code that starts it.
 2. **When an owner goes away, its threads stop**, every thread it started included.
 
@@ -250,7 +250,7 @@ One phase at a time, with a review after each.
 
 | Entry point | Owner |
 |---|---|
-| `main()` (`Engine.Boot.callMain`) | `Boot.gameThreadsOwner` (`"game"`) |
+| `boot()` and `new_game()` (`Engine.Boot.run`, `Engine.Boot.newGame`) | `Boot.gameThreadsOwner` (`"game"`) |
 | a scene's `enter`, the game's `Game.on_entered_scene` and `Game.on_actor_entered` (`Scene.runEnter`, `Actor.runEnter`) | `Scene.sceneThreadsOwner id` (`"scene:4"`) |
 | `Input.on_click`, `Input.on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `Actor.actionThreadsOwner id` (`"action:1000"`) |
 | a trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`) | the current scene |

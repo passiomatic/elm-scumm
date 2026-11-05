@@ -14,8 +14,44 @@
   <script src="./build/app.js"></script>
   <script src="./build/elm-audio.js"></script>
   <script>
+    // Each game's one saved game, under its folder's name (Main.elm's
+    // writeSave): "scumm:save:Delores". They go to Elm as flags,
+    // and Elm picks its own game's. "?new" in the address skips them, to
+    // start a new game without deleting the save. Storage can throw (a
+    // private window, blocked site data): then there's no save.
+    var savePrefix = "scumm:save:";
+    var saves = {};
+    if (!new URLSearchParams(location.search).has("new")) {
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = localStorage.key(i);
+          if (key.indexOf(savePrefix) === 0) {
+            saves[key.slice(savePrefix.length)] = localStorage.getItem(key);
+          }
+        }
+      } catch (error) {
+        console.warn("The saved games can't be read: " + error);
+      }
+    }
     var app = Elm.Main.init({
-      node: document.getElementById("app")
+      node: document.getElementById("app"),
+      flags: saves
+    });
+    app.ports.writeSave.subscribe(function (save) {
+      try {
+        localStorage.setItem(savePrefix + save.game, save.json);
+      } catch (error) {
+        console.warn("The game can't be saved: " + error);
+      }
+    });
+    // "Restart game": the save goes, and the page starts a new game.
+    app.ports.restartGame.subscribe(function (game) {
+      try {
+        localStorage.removeItem(savePrefix + game);
+      } catch (error) {
+        console.warn("The saved game can't be deleted: " + error);
+      }
+      location.reload();
     });
 
     // elm-audio's side of the audioPortToJS/audioPortFromJS ports

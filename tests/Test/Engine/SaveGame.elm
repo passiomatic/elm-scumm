@@ -1,22 +1,26 @@
 module Test.Engine.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import Array
 import Color
 import Dict
 import Engine.Actor as Actor exposing (UsePlace(..))
 import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Camera as Camera
+import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Yack.Script exposing (Yack)
 import Expect
 import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Time
+import Zak
 
 
 {-| Delores's costume, and the one she changes into while playing.
@@ -33,7 +37,8 @@ wetCostume =
 
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light
 that's off, a named walkbox) and the Street (its own `star1`), Delores
-in her costume and Dave in the Diner, Delores selected.
+in her costume and Dave in the Diner, Delores selected, and two yacks,
+Natalie's and Sandy's, with no once flag set.
 -}
 booted : Game
 booted =
@@ -60,6 +65,7 @@ booted =
                                 [ { name = Just "counter", polygon = square 0 0 }
                                 , { name = Nothing, polygon = square 100 0 }
                                 ]
+                            , objects = [ Scene.ObjectEntry "alarm" Scene.Trigger (vec2 0 0) Nothing Nothing Nothing Nothing [] Nothing ]
                         }
                    )
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
@@ -81,7 +87,27 @@ booted =
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
+        , conversations = Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water" ] ])
     }
+
+
+{-| A yack with these labels and no statements: all a once flag's check
+looks at.
+-}
+yackNamed : String -> List String -> ( String, Yack Zak.Value )
+yackNamed name labels =
+    ( name, { name = name, statements = Array.empty, labels = Dict.fromList (List.map (\label -> ( label, 0 )) labels) } )
+
+
+{-| The once flags `played` has spent: one before Natalie's first label,
+one under it, and one in Sandy's.
+-}
+spentFlags : List OnceKey
+spentFlags =
+    [ ( "Natalie", "Delores", ( "", 1 ) )
+    , ( "Natalie", "Delores", ( "main", 5 ) )
+    , ( "Sandy", "Delores", ( "water", 2 ) )
+    ]
 
 
 scene : Int -> String -> Scene
@@ -136,6 +162,7 @@ played =
             game.scenes
                 |> Scene.setLayerVisible 1 0 False
                 |> Scene.enableWalkbox 1 "counter" False
+                |> Scene.enableTrigger 1 "alarm" False
                 |> Scene.setAmbientLight 1 (Color.rgb255 161 137 147)
                 |> Scene.enableLight 1 1 True
     in
@@ -144,17 +171,44 @@ played =
         , scenes = Zipper.findFirst (\s -> s.name == "Street") scenes |> Maybe.withDefault scenes
         , currentActorId = Just 1001
         , gameTime = 42.5
+        , conversations = Conversation.restoreOnceFlags (Set.fromList spentFlags) game.conversations |> Tuple.first
     }
 
 
-{-| `game` saved, written, read back and laid over `booted`.
+{-| The triggers the Diner has disabled in `game`.
+-}
+dinerTriggers : Game -> List String
+dinerTriggers game =
+    game.scenes
+        |> Zipper.toList
+        |> List.filter (\s -> s.name == "Diner")
+        |> List.concatMap (.disabledTriggers >> Set.toList)
+
+
+{-| `game` saved, written, read back and laid over `booted`, each in a
+world with no scripts.
 -}
 reload : Game -> Result String ( Game, List String )
 reload game =
-    SaveGame.capture (Time.millisToPosix 1000) game
+    SaveGame.capture (Time.millisToPosix 1000) (Zak.init game [])
+        |> Tuple.first
         |> SaveGame.encode
         |> SaveGame.decode
-        |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+        |> Result.map (\saveGame -> applyTo booted saveGame)
+
+
+applyTo : Game -> SaveGame.SaveGame -> ( Game, List String )
+applyTo game saveGame =
+    SaveGame.apply saveGame (Zak.init game [])
+        |> Tuple.mapFirst Zak.game
+
+
+{-| The Zak part of a save with nothing in it, for the saves written by
+hand below.
+-}
+noZak : String
+noZak =
+    """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {} }"""
 
 
 suite : Test
@@ -202,6 +256,7 @@ suite =
                                             if s.name == "Diner" then
                                                 { s
                                                     | hiddenLayers = Set.insert 7 s.hiddenLayers
+                                                    , disabledTriggers = Set.insert "ghostTrigger" s.disabledTriggers
                                                     , lighting = { ambient = s.lighting.ambient, lights = s.lighting.lights ++ List.map (\light -> { light | id = 9 }) s.lighting.lights }
                                                 }
 
@@ -222,6 +277,7 @@ suite =
                         (Ok
                             ( [ "the game has no scene Attic"
                               , "Diner has no layer 7 (its layers: 0)"
+                              , "Diner has no trigger named \"ghostTrigger\""
                               , "Diner has no light 9"
                               , "the game has no character Ghost"
                               , "Diner has no object ghostObject"
@@ -229,6 +285,20 @@ suite =
                             , Just (vec2 140 52)
                             )
                         )
+        , test "a once flag of a yack or a label the game no longer has is dropped, with a warning, and the others come back" <|
+            \_ ->
+                let
+                    withMoreYacks =
+                        { played
+                            | conversations =
+                                Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water", "gone" ], yackNamed "Willie" [ "main" ] ])
+                                    |> Conversation.restoreOnceFlags (Set.fromList (spentFlags ++ [ ( "Sandy", "Delores", ( "gone", 2 ) ), ( "Willie", "Delores", ( "main", 1 ) ) ]))
+                                    |> Tuple.first
+                        }
+                in
+                reload withMoreYacks
+                    |> Result.map (\( game, warnings ) -> ( Conversation.onceFlags game.conversations, warnings ))
+                    |> Expect.equal (Ok ( Set.fromList spentFlags, [ "Sandy has no label gone", "the game has no yack Willie" ] ))
         , test "an object a script made isn't saved, so loading doesn't look for it" <|
             \_ ->
                 let
@@ -241,7 +311,7 @@ suite =
         , test "a costume the game no longer has is warned about, and the character keeps the booted one" <|
             \_ ->
                 SaveGame.decode
-                    """{
+                    ("""{
                         "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
                         "characters": {
                             "Delores": { "scene": "Diner", "actor": {
@@ -250,9 +320,12 @@ suite =
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
-                        "objects": {}, "scenes": {}
-                    }"""
-                    |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo booted)
                     |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.map .costume, warnings ))
                     |> Expect.equal (Ok ( Just deloresCostume, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
         , test "a save in another format is refused" <|
@@ -265,10 +338,26 @@ suite =
                 SaveGame.decode "not json"
                     |> Result.map (\_ -> ())
                     |> Expect.err
+        , test "a disabled trigger comes back disabled" <|
+            \_ ->
+                reload played
+                    |> Result.map (\( game, _ ) -> dinerTriggers game)
+                    |> Expect.equal (Ok [ "alarm" ])
+        , test "a scene saved before triggers were saved has none disabled" <|
+            \_ ->
+                SaveGame.capture (Time.millisToPosix 1000) (Zak.init played [])
+                    |> Tuple.first
+                    |> SaveGame.encode
+                    |> String.replace "\"disabledTriggers\":[\"alarm\"]," ""
+                    |> String.replace "\"disabledTriggers\":[]," ""
+                    |> SaveGame.decode
+                    |> Result.map (applyTo played)
+                    |> Result.map (\( game, warnings ) -> ( dinerTriggers game, warnings ))
+                    |> Expect.equal (Ok ( [], [] ))
         , test "a save without the optional fields reads, and what it doesn't mention keeps the booted state" <|
             \_ ->
                 SaveGame.decode
-                    """{
+                    ("""{
                         "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
                         "characters": {
                             "Delores": { "actor": {
@@ -277,9 +366,12 @@ suite =
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
-                        "objects": {}, "scenes": {}
-                    }"""
-                    |> Result.map (\saveGame -> SaveGame.apply saveGame played)
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo played)
                     |> Result.map
                         (\( game, warnings ) ->
                             ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.costume ))

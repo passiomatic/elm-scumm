@@ -18,9 +18,11 @@
 #
 #  Not ported, and why:
 #    - keeping the power on in a later session (DeloresDev's
-#      `bathroom_power` pref). Mailing Leonard's electricity bill turns
-#      it on (`Items.letter`), as do the "Bathroom Power On" and
-#      "Photograph Ransome Poster" debug scenarios (`Boot.zak`).
+#      `bathroom_power` pref): there are no sessions here
+#      (`design/Stories.md`), and `has_power` is scene state, which a
+#      saved game keeps. Mailing Leonard's electricity bill turns it on
+#      (`Items.letter`), as do the "Bathroom Power On" and "Photograph
+#      Ransome Poster" debug scenarios (`Boot.zak`).
 #    - `twinkleStar` on `star1`, `no_speck_of_dust`, and `lights_off`
 #      (read only by the dust, which isn't ported).
 #    - DeloresDev's cutscene for the faucet repair: it runs with input
@@ -34,7 +36,7 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Bathroom` as a
 # global itself.
 let defineBathroom = function():
@@ -303,7 +305,7 @@ let defineBathroom = function():
             default_verb = "verb_turn_on",
             for_story = "disgusting",
             isWaterSource = false,
-            water_sid = nil,
+            _water_sid = nil,
             broken = true,
             bad_story = nil,
             verb_look_at = function(self):
@@ -340,11 +342,11 @@ let defineBathroom = function():
                 let sink = Bathroom.sink
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
-                    self.water_sid = Sound.stop(self.water_sid)
-                    self.water_sid = Sound.loop_at(Sounds.water_running, self)
+                    self._water_sid = Sound.stop(self._water_sid)
+                    self._water_sid = Sound.loop_at(Sounds.water_running, self)
                 else:
                     self.default_verb = "verb_turn_on"
-                    self.water_sid = Sound.stop(self.water_sid)
+                    self._water_sid = Sound.stop(self._water_sid)
                 end
                 if Bathroom.lights_on:
                     if Actor.state(self) == ON:

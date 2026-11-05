@@ -120,7 +120,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
+| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty (`Actor.remap_animations`), `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
 | Each character, too | `sceneId`, as a scene name |
 | Each scene | `hiddenLayers`, `disabledWalkboxes`, `disabledTriggers` (optional: a save without it has none), `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
@@ -300,8 +300,11 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
    - Deferred: saves taken on a close-up, which bring the Newspaper back blank (decision 8).
    - Done: the LIGHTS node of `design/Puzzle Dependencies.md`. The save keeps `Bathroom.has_power`, `lights_on` and `tried_switch`, the switch's state and the lit layer, and the Bathroom's `enter` relights it from the switch. Checked in the browser: a load into the lit Bathroom shows it lit, and its switch still works, though the boot starts with the power off.
    - Found: the entry checkpoint is taken before the door Delores arrives at closes behind her (`exit_scene_from_door`'s `autoclose`, 0.1 s later), so the save has that door, and its other side, open. After a load right then, the door is open, with "open" as its default verb, so the first click does nothing visible. To look at with the play-through.
-   - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
-   - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
-   - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.
+   - Done (2026-11-05): the audit of the scripts and of every scene.
+     - **The scripts.** Every top-level `_` name is a function, a constant or a sound handle (the music's, which each scene's `music_pool` restarts). Every `_` field a script changes during play is working state: a thread or sound handle, a timer (`_check_again_at`), the verb under way (`_exec`), `_arrived_time`, `_dancing`. The progress flags are public globals (`Globals.zak`, `once_checks`, the stories). No scene's `enter` reads `from_door`, which a load leaves `nil`, and its first-visit flags are public fields (`Diner.first_time`). Every thread that keeps a scene going (signs, flickers, Dave, George, Leonard, the rats, the Sheriff's routines) belongs to its scene and is started by its `enter`, so a load restarts it as an entry does. The engine half keeps what every `Actor.*` and `Scene.*` native changes. Sounds started by a verb don't come back (the Bathroom faucet's water), as they don't on entering the scene again, in DeloresDev too (`Bathroom.dinky:188`, commented out).
+     - **Every scene** with a script but the close-ups and the title cards, 15 of them: the game started in it, its entry save was kept, the page reloaded, and the save the load writes compared with it. None differs but in what its animation threads move (MainStreet's neon, George's walk, Dave, the Diner's `flame_spot`, the BookStore's rats), and no load logs an error. Rerun with progress: the Diner with the valve cranked comes back with its wild fireballs, and the Bank with Lenore hired comes back with her at the counter.
+     - **Low risk, left:** a flashback (AStreet's Willie, MainStreet's green hydrant) flickers actors' visibility for 0.7 s and then restores it; a save taken in between keeps what it caught. Only a good shot's checkpoint could fall there, and its shot outlasts the flicker.
+   - Open: saves on a close-up (decision 8); the arrival door saved open (above).
+   - `design/Puzzle Dependencies.md`: no puzzle step found that a load doesn't restore.
 
 **Yack once-flags. Done** (step 0 of phase 5): `onceFlags` in the save file, `Conversation.restoreOnceFlags`, and tests in `tests/Test/Engine/SaveGame.elm` (they come back; a gone yack's or label's are dropped, with a warning). Checked in the browser: a spent `[once]` choice of Natalie's stays spent after a reload, and her `[temponce]` ones come back.

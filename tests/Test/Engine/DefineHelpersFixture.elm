@@ -410,13 +410,13 @@ helpersSource =
         return value
     end
 
-    let _once_checks = {}
+    let once_checks = {}
 
     let once = function(key, thing, default = nil):
-        if key in _once_checks:
+        if key in once_checks:
             return default
         end
-        Table.set(_once_checks, key, true)
+        Table.set(once_checks, key, true)
         return thing
     end
 
@@ -1124,7 +1124,7 @@ idleHelpersSource =
 inventoryHelpersSource : String
 inventoryHelpersSource =
     """
-    const _inventory = {}
+    const inventory = {}
 
     const _inventory_names = []
 
@@ -1143,14 +1143,14 @@ inventoryHelpersSource =
     end
 
     let get_inventory = function(actor):
-        if not Table.contains(_inventory, actor._key):
-            Table.set(_inventory, actor._key, [])
+        if not Table.contains(inventory, actor._key):
+            Table.set(inventory, actor._key, [])
         end
-        return Table.get(_inventory, actor._key)
+        return Table.get(inventory, actor._key)
     end
 
     let set_inventory = function(actor, items):
-        Table.set(_inventory, actor._key, items)
+        Table.set(inventory, actor._key, items)
         return nil
     end
 

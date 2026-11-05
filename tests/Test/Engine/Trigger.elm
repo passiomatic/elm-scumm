@@ -32,10 +32,11 @@ import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
 import Expect
 import List.Zipper as Zipper
+import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Test.Engine.GameState exposing (lines)
-import Zak exposing (Problem(..), Value(..), World)
+import Test.Engine.GameState exposing (lines, logged)
+import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
 setupSource : String
@@ -114,6 +115,33 @@ inDiner =
     withSceneData
         |> DefineHelpersFixture.inScene 3
         |> Zak.updateGame (\g -> { g | triggers = Trigger.none })
+
+
+{-| `state` with the player gone to the Diner, and MainStreet's triggers
+dropped, as leaving it drops them.
+-}
+toDiner : World Game -> World Game
+toDiner state =
+    state
+        |> DefineHelpersFixture.inScene 3
+        |> Zak.updateGame (\g -> { g | triggers = Trigger.none })
+
+
+{-| Delores walks into MainStreet, which arms its triggers.
+-}
+backToMainStreet : String
+backToMainStreet =
+    "Actor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)"
+
+
+{-| The triggers MainStreet has disabled in `state`.
+-}
+disabledIn : World Game -> List String
+disabledIn state =
+    (Zak.game state).scenes
+        |> Zipper.toList
+        |> List.filter (\scene -> scene.id == mainStreetId)
+        |> List.concatMap (.disabledTriggers >> Set.toList)
 
 
 {-| Runs `source` in `world`.
@@ -250,6 +278,10 @@ suite =
                 \_ ->
                     walk [ vec2 300 100, vec2 400 100 ] armed
                         |> Expect.equal [ [], [] ]
+            , test "leaves out a trigger its scene has disabled" <|
+                \_ ->
+                    walk [ vec2 100 100, vec2 200 100 ] (Trigger.arm world { mainStreet | disabledTriggers = Set.singleton "gasOffTrigger" } actors)
+                        |> Expect.equal [ [ Entered 3200 ], [ Left 3200 ] ]
             ]
         , describe "Trigger.update"
             [ test "an actor already inside enters on the first update" <|
@@ -307,6 +339,12 @@ suite =
                     Zak.run "Scene.enable_trigger(MainStreet.gasOffTrigger)" inDiner
                         |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
                         |> Expect.equal (Ok [])
+            , test "a trigger enabled from another scene is armed when its scene is entered" <|
+                \_ ->
+                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" withSceneData
+                        |> Result.andThen (\( _, state ) -> Zak.run ("Scene.enable_trigger(MainStreet.gasOffTrigger)\n" ++ backToMainStreet) (toDiner state))
+                        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, disabledIn state ))
+                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
             , test "enabled has to be a boolean" <|
                 \_ ->
                     run "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, 1)"
@@ -318,6 +356,22 @@ suite =
                 \_ ->
                     afterRun "Scene.disable_trigger(MainStreet.gasOffTrigger)"
                         |> Expect.equal (Ok ( [ 3200 ], [] ))
+            , test "it stays disabled when its scene is entered again" <|
+                \_ ->
+                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" withSceneData
+                        |> Result.andThen (\( _, state ) -> Zak.run backToMainStreet (toDiner state))
+                        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, disabledIn state ))
+                        |> Expect.equal (Ok ( [ 3200 ], [ "gasOffTrigger" ] ))
+            , test "one disabled from another scene isn't armed when its scene is entered" <|
+                \_ ->
+                    Zak.run ("Scene.disable_trigger(MainStreet.gasOffTrigger)\n" ++ backToMainStreet) inDiner
+                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
+                        |> Expect.equal (Ok [ 3200 ])
+            , test "an object that isn't one of its scene's triggers is a warning, and changes nothing" <|
+                \_ ->
+                    Zak.run "Scene.disable_trigger(MainStreet.fireHydrant)" withSceneData
+                        |> Result.map (\( _, state ) -> ( logged LogWarning state, disabledIn state ))
+                        |> Expect.equal (Ok ( [ "Scene.disable_trigger: MainStreet has no trigger named \"fireHydrant\"" ], [] ))
             , test "it takes the trigger only" <|
                 \_ ->
                     run "Scene.disable_trigger(MainStreet.gasOffTrigger, false)"

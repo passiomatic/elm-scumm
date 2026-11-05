@@ -104,6 +104,7 @@ type alias ActorState =
 type alias SceneState =
     { hiddenLayers : Set Int
     , disabledWalkboxes : Set String
+    , disabledTriggers : Set String
     , ambient : Color
     , lights : Dict Int Bool
     }
@@ -218,6 +219,7 @@ sceneState : Scene -> SceneState
 sceneState scene =
     { hiddenLayers = scene.hiddenLayers
     , disabledWalkboxes = scene.disabledWalkboxes
+    , disabledTriggers = scene.disabledTriggers
     , ambient = scene.lighting.ambient
     , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
     }
@@ -332,6 +334,9 @@ applySceneState saved scene =
         ( walkboxes, walkboxWarnings ) =
             keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
 
+        ( triggers, triggerWarnings ) =
+            keepKnown (\name -> Scene.triggerWarning name scene) (Set.toList saved.disabledTriggers)
+
         lightIds =
             Set.fromList (List.map .id scene.lighting.lights)
 
@@ -351,10 +356,11 @@ applySceneState saved scene =
     in
     ( { scene
         | hiddenLayers = Set.fromList layers
+        , disabledTriggers = Set.fromList triggers
         , lighting = { lighting | ambient = saved.ambient }
       }
         |> Scene.rebuildWalkRegions (Set.fromList walkboxes)
-    , layerWarnings ++ walkboxWarnings ++ lightWarnings
+    , layerWarnings ++ walkboxWarnings ++ triggerWarnings ++ lightWarnings
     )
 
 
@@ -613,11 +619,23 @@ placeCodec =
         |> Codec.buildObject
 
 
+{-| `disabledTriggers` is optional: a save written before triggers were
+saved has none.
+-}
 sceneStateCodec : Codec SceneState
 sceneStateCodec =
-    Codec.object SceneState
+    Codec.object
+        (\hiddenLayers disabledWalkboxes disabledTriggers ambient lights ->
+            { hiddenLayers = hiddenLayers
+            , disabledWalkboxes = disabledWalkboxes
+            , disabledTriggers = Maybe.withDefault Set.empty disabledTriggers
+            , ambient = ambient
+            , lights = lights
+            }
+        )
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.int)
         |> Codec.field "disabledWalkboxes" .disabledWalkboxes (Codec.set Codec.string)
+        |> Codec.optionalField "disabledTriggers" (.disabledTriggers >> Just) (Codec.set Codec.string)
         |> Codec.field "ambient" .ambient Color.Extra.codec
         |> Codec.field "lights" .lights (intKeyed Codec.bool)
         |> Codec.buildObject

@@ -84,7 +84,7 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
   "actor": "Delores",
   "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "direction": "Left", "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
-  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
+  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "disabledTriggers": [], "ambient": "#ffffffff", "lights": { "1": true } } },
   "zak": {
     "characters": { "Delores": { "tried_door": true } },
     "objects": { "Bathroom": { "lightswitch": { "flipped": 3 } } },
@@ -122,7 +122,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 |---|---|
 | Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
 | Each character, too | `sceneId`, as a scene name |
-| Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, `disabledTriggers` (optional: a save without it has none), `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
 | Yacks | the once-flags (`onceFlags`); see "Yacks" below |
 
@@ -130,7 +130,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 - `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
 - `walkRegions`, rebuilt from `disabledWalkboxes`;
 - the camera, which centers on the actor;
-- `triggers`, rearmed on every entry (`Trigger.arm`). This also means `Scene.disable_trigger` doesn't survive leaving the scene today, which looks like a separate bug;
+- `triggers`, the ones armed now, rearmed on every entry (`Trigger.arm`) but the scene's `disabledTriggers`;
 - `fx` and `sounds`. Music comes back from the scene's `enter`, as in TWP;
 - `soundTable` and `costumeSizes`, which are assets;
 - `lastFrameTime`.
@@ -293,7 +293,8 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
 5. **Script audit.**
    - Done: the yack once-flags (step 0); a checkpoint on every scene entry; a table's `_` fields not saved, but `_key` (decision 5), with `is_inventory`, `_water_sid` and `_snapping_sound` renamed, a test, and a browser check that a save holds no `_` field but `_key`.
    - Done: a photo comes back with its verbs (decision 7). Tests: a copy comes back with the boot's functions, an edited one too; the file refers to them with `$function`; a field the boot gave a function keeps it; a function first reached where the boot puts `nil` leaves the boot's alone; a function in an array that a field holds too. Checked in the browser: a photo of the Nickel's map, saved and reloaded, says "It's a photo of a map.", and a scene change with the save is no slower.
-   - Still to do: disabled triggers kept in the scene, so they survive leaving it and a save; the Newspaper close-up drawing its article in `enter`; the LIGHTS node of `design/Puzzle Dependencies.md`, now kept by the save.
+   - Done: disabled triggers are kept in the scene (`Scene.disabledTriggers`), so they survive leaving it and a save (`design/Triggers.md`, "Decisions"). MainStreet's `WillieMeetTrigger` needed it: its disable used to last only until the scene was entered again. Tests: arming leaves a disabled trigger out; it stays disabled when its scene is entered again; one switched from another scene is switched when its scene is entered; an object that isn't a trigger gives a warning; the save keeps them, warns about a gone one, and reads a save without them. Checked in the browser: after meeting Willie and a good shot's save, a reload puts Delores back in his trigger, and he doesn't meet her again; from a save taken before the meeting, he does.
+   - Still to do: the Newspaper close-up drawing its article in `enter`; the LIGHTS node of `design/Puzzle Dependencies.md`, now kept by the save.
    - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
    - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
    - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.

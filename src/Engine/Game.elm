@@ -16,6 +16,7 @@ module Engine.Game exposing
     , inputOffThreadsOwner
     , isInputOff
     , leaveCloseUp
+    , setTriggerEnabled
     , showScene
     , shutUpEveryone
     , skipLines
@@ -467,6 +468,45 @@ enterCurrentScene world =
             (Zipper.current game.scenes).id
     in
     enterScene sceneId (aimAtSelected sceneId game) world
+
+
+{-| `trigger`, an object of the `Trigger` kind, enabled or disabled
+(`Scene.set_trigger_enabled`). Its scene keeps that until a script
+switches it again, across visits and saves (`Scene.enableTrigger`). When
+the player is in that scene, it's also armed or disarmed at once
+(`Trigger.enable`, `Trigger.disable`); otherwise the next entry arms it or
+not. An actor in no scene changes nothing.
+-}
+setTriggerEnabled : Actor -> Bool -> World Game -> World Game
+setTriggerEnabled trigger enabled world =
+    case trigger.sceneId of
+        Just sceneId ->
+            Zak.updateGame
+                (\game ->
+                    let
+                        scenes =
+                            Scene.enableTrigger sceneId trigger.name enabled game.scenes
+
+                        current =
+                            Zipper.current scenes
+                    in
+                    { game
+                        | scenes = scenes
+                        , triggers =
+                            if current.id /= sceneId then
+                                game.triggers
+
+                            else if enabled then
+                                Trigger.enable world current trigger game.triggers
+
+                            else
+                                Trigger.disable trigger.id game.triggers
+                    }
+                )
+                world
+
+        Nothing ->
+            world
 
 
 {-| The camera onto the selected actor, following her, if she's in the

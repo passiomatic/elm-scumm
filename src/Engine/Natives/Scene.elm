@@ -19,7 +19,6 @@ import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.SceneText as SceneText exposing (SceneText)
-import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
@@ -36,9 +35,9 @@ natives =
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
             , ( "draw_text", Zak.nativeFunction drawText )
-            , ( "set_trigger_enabled", Zak.nativeFunction setTriggerEnabled )
-            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True setTriggerEnabled) )
-            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False setTriggerEnabled) )
+            , ( "set_trigger_enabled", Zak.nativeFunction (setTriggerEnabled "Scene.set_trigger_enabled") )
+            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True (setTriggerEnabled "Scene.enable_trigger")) )
+            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False (setTriggerEnabled "Scene.disable_trigger")) )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
             , ( "set_light_enabled", Zak.nativeFunction (setLightEnabled "Scene.set_light_enabled") )
             , ( "enable_light", Zak.nativeFunction (withValue 2 True (setLightEnabled "Scene.enable_light")) )
@@ -640,38 +639,33 @@ alignment name =
 {-| `Scene.set_trigger_enabled(trigger, enabled)`, and
 `Scene.enable_trigger(trigger)` and `Scene.disable_trigger(trigger)` with
 `enabled` fixed: DeloresDev's `enableTrigger(trigger, state)`, with
-`state` a boolean.
+`state` a boolean (`Engine.Game.setTriggerEnabled`). `native` is the name
+the script called, for its warnings.
 
-Disabling stops `trigger` reporting until it's enabled or the scene is
-entered again (`Engine.Trigger.disable`); `_on_trigger` uses it for a
-`once` trigger. Enabling arms it again with the actor outside, so one
-standing in it enters it on the next frame (`Engine.Trigger.enable`).
-The BookStore's ladders switch theirs as they move. Both act on the
-scene the player is in: a trigger of another scene isn't armed, and
-entering it arms its triggers afresh.
+A disabled trigger stays off until it's enabled, across visits and saves,
+like a disabled walkbox: a trigger that fires once disables itself
+(MainStreet's `WillieMeetTrigger`). Enabling arms it again with the actor
+outside, so one standing in it enters it on the next frame. The
+BookStore's ladders switch theirs as they move. A trigger of another
+scene is switched for the next time its scene is entered.
+
+Anything but one of its scene's triggers is a console warning, as an
+unknown walkbox is (`Scene.triggerWarning`), and changes nothing.
 
 -}
-setTriggerEnabled : List Value -> World Game -> Result Problem ( Value, World Game )
-setTriggerEnabled args world =
+setTriggerEnabled : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+setTriggerEnabled native args world =
     case args of
         [ triggerValue, Bool enabled ] ->
             Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
-                        ( Nil
-                        , Zak.updateGame
-                            (\game ->
-                                { game
-                                    | triggers =
-                                        if enabled then
-                                            Trigger.enable world (Zipper.current game.scenes) trigger game.triggers
+                        case notATrigger (Zak.game world) trigger of
+                            Just warning ->
+                                ( Nil, warn native (Just warning) world )
 
-                                        else
-                                            Trigger.disable trigger.id game.triggers
-                                }
-                            )
-                            world
-                        )
+                            Nothing ->
+                                ( Nil, Game.setTriggerEnabled trigger enabled world )
                     )
 
         [ _, other ] ->
@@ -679,6 +673,18 @@ setTriggerEnabled args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Why `actor` isn't one of its scene's triggers, if it isn't.
+-}
+notATrigger : Game -> Actor -> Maybe String
+notATrigger game actor =
+    case actor.sceneId |> Maybe.andThen (\id -> Scene.find id game.scenes) of
+        Just scenes ->
+            Scene.triggerWarning actor.name (Zipper.current scenes)
+
+        Nothing ->
+            Just (actor.name ++ " is in no scene, so it isn't a trigger")
 
 
 {-| `Scene.set_ambient_light(scene, color)`: DeloresDev's

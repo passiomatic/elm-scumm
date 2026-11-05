@@ -250,7 +250,7 @@ A trigger is an invisible area of a scene that reacts when the player's actor wa
 
 `self` is the trigger, and `actor` the one who crossed it. Only the player's actor (see `Actor.select`) sets triggers off. Each one runs as a thread the scene owns, so it can wait, and it stops when the scene is left.
 
-A trigger with neither hook is just an area (see `Actor.in_trigger`). Every trigger is turned on again, with the actor outside it, whenever its scene is entered: an actor who arrives standing in one walks into it on the next frame.
+A trigger with neither hook is just an area (see `Actor.in_trigger`). Whenever its scene is entered, every trigger that's on starts with the actor outside it: an actor who arrives standing in one walks into it on the next frame.
 
 ```
 Scene.define("Lobby", {
@@ -267,7 +267,7 @@ Scene.define("Lobby", {
 
 ## Scene.disable_trigger(trigger)
 
-Turns `trigger` off: it stops reacting to actors walking in and out of it until it's turned on again, or the scene is entered again. A trigger that should go off only once disables itself at the start of its `trigger_enter`.
+Turns `trigger` off: it stops reacting to actors walking in and out of it until it's turned on again, however often its scene is left and entered, and a saved game keeps it off. A trigger that should go off only once disables itself at the start of its `trigger_enter`. An object that isn't a trigger changes nothing, with a warning in the browser console.
 
 ```
 Scene.disable_trigger(Lobby.doormat)
@@ -275,7 +275,7 @@ Scene.disable_trigger(Lobby.doormat)
 
 ## Scene.enable_trigger(trigger)
 
-Turns `trigger` back on, counting the player's actor as outside it: if she's standing in it, its `trigger_enter` runs on the next frame. A trigger that's already on is left as it is. Only the triggers of the scene the player is in react, so turning on one of another scene does nothing.
+Turns `trigger` back on, counting the player's actor as outside it: if she's standing in it, its `trigger_enter` runs on the next frame. A trigger that's already on is left as it is. A trigger of another scene is on when that scene is entered.
 
 ```
 Scene.disable_trigger(Library.ladderLeft)

@@ -65,6 +65,7 @@ booted =
                                 [ { name = Just "counter", polygon = square 0 0 }
                                 , { name = Nothing, polygon = square 100 0 }
                                 ]
+                            , objects = [ Scene.ObjectEntry "alarm" Scene.Trigger (vec2 0 0) Nothing Nothing Nothing Nothing [] Nothing ]
                         }
                    )
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
@@ -161,6 +162,7 @@ played =
             game.scenes
                 |> Scene.setLayerVisible 1 0 False
                 |> Scene.enableWalkbox 1 "counter" False
+                |> Scene.enableTrigger 1 "alarm" False
                 |> Scene.setAmbientLight 1 (Color.rgb255 161 137 147)
                 |> Scene.enableLight 1 1 True
     in
@@ -171,6 +173,16 @@ played =
         , gameTime = 42.5
         , conversations = Conversation.restoreOnceFlags (Set.fromList spentFlags) game.conversations |> Tuple.first
     }
+
+
+{-| The triggers the Diner has disabled in `game`.
+-}
+dinerTriggers : Game -> List String
+dinerTriggers game =
+    game.scenes
+        |> Zipper.toList
+        |> List.filter (\s -> s.name == "Diner")
+        |> List.concatMap (.disabledTriggers >> Set.toList)
 
 
 {-| `game` saved, written, read back and laid over `booted`, each in a
@@ -244,6 +256,7 @@ suite =
                                             if s.name == "Diner" then
                                                 { s
                                                     | hiddenLayers = Set.insert 7 s.hiddenLayers
+                                                    , disabledTriggers = Set.insert "ghostTrigger" s.disabledTriggers
                                                     , lighting = { ambient = s.lighting.ambient, lights = s.lighting.lights ++ List.map (\light -> { light | id = 9 }) s.lighting.lights }
                                                 }
 
@@ -264,6 +277,7 @@ suite =
                         (Ok
                             ( [ "the game has no scene Attic"
                               , "Diner has no layer 7 (its layers: 0)"
+                              , "Diner has no trigger named \"ghostTrigger\""
                               , "Diner has no light 9"
                               , "the game has no character Ghost"
                               , "Diner has no object ghostObject"
@@ -324,6 +338,22 @@ suite =
                 SaveGame.decode "not json"
                     |> Result.map (\_ -> ())
                     |> Expect.err
+        , test "a disabled trigger comes back disabled" <|
+            \_ ->
+                reload played
+                    |> Result.map (\( game, _ ) -> dinerTriggers game)
+                    |> Expect.equal (Ok [ "alarm" ])
+        , test "a scene saved before triggers were saved has none disabled" <|
+            \_ ->
+                SaveGame.capture (Time.millisToPosix 1000) (Zak.init played [])
+                    |> Tuple.first
+                    |> SaveGame.encode
+                    |> String.replace "\"disabledTriggers\":[\"alarm\"]," ""
+                    |> String.replace "\"disabledTriggers\":[]," ""
+                    |> SaveGame.decode
+                    |> Result.map (applyTo played)
+                    |> Result.map (\( game, warnings ) -> ( dinerTriggers game, warnings ))
+                    |> Expect.equal (Ok ( [], [] ))
         , test "a save without the optional fields reads, and what it doesn't mention keeps the booted state" <|
             \_ ->
                 SaveGame.decode

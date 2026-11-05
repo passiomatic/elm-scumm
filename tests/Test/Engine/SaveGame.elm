@@ -1,17 +1,20 @@
 module Test.Engine.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import Array
 import Color
 import Dict
 import Engine.Actor as Actor exposing (UsePlace(..))
 import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Camera as Camera
+import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Yack.Script exposing (Yack)
 import Expect
 import List.Zipper as Zipper
 import Set
@@ -34,7 +37,8 @@ wetCostume =
 
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light
 that's off, a named walkbox) and the Street (its own `star1`), Delores
-in her costume and Dave in the Diner, Delores selected.
+in her costume and Dave in the Diner, Delores selected, and two yacks,
+Natalie's and Sandy's, with no once flag set.
 -}
 booted : Game
 booted =
@@ -82,7 +86,27 @@ booted =
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
+        , conversations = Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water" ] ])
     }
+
+
+{-| A yack with these labels and no statements: all a once flag's check
+looks at.
+-}
+yackNamed : String -> List String -> ( String, Yack Zak.Value )
+yackNamed name labels =
+    ( name, { name = name, statements = Array.empty, labels = Dict.fromList (List.map (\label -> ( label, 0 )) labels) } )
+
+
+{-| The once flags `played` has spent: one before Natalie's first label,
+one under it, and one in Sandy's.
+-}
+spentFlags : List OnceKey
+spentFlags =
+    [ ( "Natalie", "Delores", ( "", 1 ) )
+    , ( "Natalie", "Delores", ( "main", 5 ) )
+    , ( "Sandy", "Delores", ( "water", 2 ) )
+    ]
 
 
 scene : Int -> String -> Scene
@@ -145,6 +169,7 @@ played =
         , scenes = Zipper.findFirst (\s -> s.name == "Street") scenes |> Maybe.withDefault scenes
         , currentActorId = Just 1001
         , gameTime = 42.5
+        , conversations = Conversation.restoreOnceFlags (Set.fromList spentFlags) game.conversations |> Tuple.first
     }
 
 
@@ -246,6 +271,20 @@ suite =
                             , Just (vec2 140 52)
                             )
                         )
+        , test "a once flag of a yack or a label the game no longer has is dropped, with a warning, and the others come back" <|
+            \_ ->
+                let
+                    withMoreYacks =
+                        { played
+                            | conversations =
+                                Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water", "gone" ], yackNamed "Willie" [ "main" ] ])
+                                    |> Conversation.restoreOnceFlags (Set.fromList (spentFlags ++ [ ( "Sandy", "Delores", ( "gone", 2 ) ), ( "Willie", "Delores", ( "main", 1 ) ) ]))
+                                    |> Tuple.first
+                        }
+                in
+                reload withMoreYacks
+                    |> Result.map (\( game, warnings ) -> ( Conversation.onceFlags game.conversations, warnings ))
+                    |> Expect.equal (Ok ( Set.fromList spentFlags, [ "Sandy has no label gone", "the game has no yack Willie" ] ))
         , test "an object a script made isn't saved, so loading doesn't look for it" <|
             \_ ->
                 let

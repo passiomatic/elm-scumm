@@ -119,7 +119,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 | Each character, too | `sceneId`, as a scene name |
 | Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
-| Yacks (once yacks exist) | the once-flags; see "Yacks" below |
+| Yacks | the once-flags (`onceFlags`); see "Yacks" below |
 
 **Not saved**, because the boot or the scene entry rebuilds it:
 - `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
@@ -174,7 +174,7 @@ A save must keep what the yacks remember (`design/Yack.md`). A yack has three ki
 - TWP saves them under `dialog`, one string key per flag: the mode, the dialog name, the source line and the actor key, e.g. `#ChetAgentStreetDialog14reyes` (`savegame.cpp:884-903`, 528-546).
 - Ours are typed engine state in `Game`, not a Zak global: `Conversation.onceFlags` (`Engine.Conversation`), for `Engine.SaveGame` to save in its own `yacks` section of the file. Only `[once]` and `[showonce]` exist; no yack uses the `ever` modes.
 - **The key survives edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it, and our files have no text ids (`SAY(12006, …)` is plain text). So the key is the yack's name, the actor's name, and the statement's label and position in that label (`Conversation.OnceKey`): editing a yack only moves the flags of the label edited.
-- Not saved yet: `Engine.SaveGame` doesn't capture them.
+- **Saved** (2026-11-05) as `onceFlags`, one `{ "yack", "actor", "label", "position" }` per flag. A load sets them in place of the boot's (`Conversation.restoreOnceFlags`) and drops, with a warning, a flag whose yack or label the game no longer has. The statements before a yack's first label are under the label `""`, which every yack has. The field is optional, so a save written before it reads as having no flags.
 
 **`[temponce]` flags are not saved,** as in TWP (`savegame.cpp:909`). They last one conversation.
 
@@ -230,7 +230,7 @@ So the rule is: what must survive a load goes in a public global or a table, nev
 5. **Handles kept in table fields.** The music helpers' handles and pools are private `_` names, so they aren't saved, and the engine is to own the music anyway (a separate step). That leaves the handles kept in table fields, which are saved: sound handles (`Bathroom.water_sid`, the radios' `_radio_sid`) and thread handles (the actors' `_idle_thread`, `_blink_thread`, `_typing_thread`, `_ramble_thread`). The engine numbers sounds from 1 on every boot, and Zak numbers threads the same way, so after a load a stale handle can name a live sound or thread, and stopping it stops the wrong one.
    - Option: save the two counters, so a stale handle names nothing.
    - Option: skip `_` fields, as TWP does, after renaming `_key` and `_is_inventory`, which photos need.
-6. **Yack once-flag keys.** Proposed: dialog name, text id, mode and actor, with label plus position as the fallback (see "Yacks"). It's decided together with the yack runtime.
+6. **Yack once-flag keys.** Settled (2026-11-05): the yack's name, the actor's name, and the statement's label and its position there (`Conversation.OnceKey`). The yack files have no text ids, so there's no text-id key, and the mode isn't part of the key, since a statement has one.
 
 ## Order of work
 
@@ -286,4 +286,4 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
    - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
    - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.
 
-**Yack once-flags** (not a phase here; the next step after phase 2): the yacks have landed, but nothing saves `Conversation.onceFlags` yet. They go in a `yacks` section of the save file, with their own codec in `Engine.SaveGame`, a setter in `Engine.Conversation` and a round-trip test.
+**Yack once-flags. Done** (step 0 of phase 5): `onceFlags` in the save file, `Conversation.restoreOnceFlags`, and tests in `tests/Test/Engine/SaveGame.elm` (they come back; a gone yack's or label's are dropped, with a warning). Checked in the browser: a spent `[once]` choice of Natalie's stays spent after a reload, and her `[temponce]` ones come back.

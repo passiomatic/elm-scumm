@@ -25,6 +25,7 @@ import Color.Extra
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId, Place, UsePlace(..))
 import Engine.Animation exposing (Costume, Playback(..))
+import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Lighting as Lighting
@@ -60,6 +61,7 @@ type alias Data =
     , characters : Dict String Character
     , objects : Dict String (Dict String ActorState)
     , scenes : Dict String SceneState
+    , onceFlags : Set OnceKey
     , zak : SavedZak.Data
     }
 
@@ -160,6 +162,7 @@ capture time world =
                 |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
                 |> List.foldl addObject Dict.empty
         , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
+        , onceFlags = Conversation.onceFlags game.conversations
         , zak = zak
         }
     , warnings
@@ -288,9 +291,12 @@ applyGame data game =
 
         ( withSelection, selectionWarnings ) =
             applySelection data characterIds withObjects
+
+        ( conversations, onceWarnings ) =
+            Conversation.restoreOnceFlags data.onceFlags withSelection.conversations
     in
-    ( { withSelection | gameTime = data.gameTime }
-    , sceneWarnings ++ List.reverse characterWarnings ++ List.reverse objectWarnings ++ selectionWarnings
+    ( { withSelection | gameTime = data.gameTime, conversations = conversations }
+    , sceneWarnings ++ List.reverse characterWarnings ++ List.reverse objectWarnings ++ selectionWarnings ++ onceWarnings
     )
 
 
@@ -526,9 +532,25 @@ decode json =
             Err (Decode.errorToString error)
 
 
+{-| `onceFlags` is optional: a save written before yacks were saved has
+none.
+-}
 codec : Codec Data
 codec =
-    Codec.object Data
+    Codec.object
+        (\version savedAt gameTime currentScene currentActor characters objects scenes onceFlags zak ->
+            { format = version
+            , savedAt = savedAt
+            , gameTime = gameTime
+            , scene = currentScene
+            , actor = currentActor
+            , characters = characters
+            , objects = objects
+            , scenes = scenes
+            , onceFlags = Maybe.withDefault Set.empty onceFlags
+            , zak = zak
+            }
+        )
         |> Codec.field "format" .format Codec.int
         |> Codec.field "savedAt" .savedAt Codec.int
         |> Codec.field "gameTime" .gameTime Codec.float
@@ -537,7 +559,21 @@ codec =
         |> Codec.field "characters" .characters (Codec.dict characterCodec)
         |> Codec.field "objects" .objects (Codec.dict (Codec.dict actorStateCodec))
         |> Codec.field "scenes" .scenes (Codec.dict sceneStateCodec)
+        |> Codec.optionalField "onceFlags" (.onceFlags >> Just) (Codec.set onceKeyCodec)
         |> Codec.field "zak" .zak SavedZak.codec
+        |> Codec.buildObject
+
+
+{-| A yack's once flag (`Engine.Conversation.OnceKey`), as
+`{ "yack", "actor", "label", "position" }`.
+-}
+onceKeyCodec : Codec OnceKey
+onceKeyCodec =
+    Codec.object (\yack actor label position -> ( yack, actor, ( label, position ) ))
+        |> Codec.field "yack" (\( yack, _, _ ) -> yack) Codec.string
+        |> Codec.field "actor" (\( _, actor, _ ) -> actor) Codec.string
+        |> Codec.field "label" (\( _, _, ( label, _ ) ) -> label) Codec.string
+        |> Codec.field "position" (\( _, _, ( _, position ) ) -> position) Codec.int
         |> Codec.buildObject
 
 

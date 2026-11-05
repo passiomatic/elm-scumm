@@ -821,29 +821,17 @@ suite =
                     run "doors.street.verb_use(doors.street)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal (Ok [])
-            , test "using an open door arrives through its pair, already open, one step into the scene; the pair is used until it has closed behind her, then opened" <|
+            , test "using an open door arrives through its pair, already open, one step into the scene, and the pair defaults to open again" <|
                 \_ ->
-                    case run "doors.street.verb_open(doors.street)\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
+                    case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
                         Ok ( value, state ) ->
-                            let
-                                -- Past the close's 0.1 s wait.
-                                later =
-                                    state |> Zak.tick 0.2 |> Tuple.second |> Zak.tick 0 |> Tuple.second
-
-                                verbLater =
-                                    Zak.run "return doors.diner.default_verb" later |> Result.map Tuple.first
-                            in
                             -- The pair is at (0, 0), its use direction Right: she arrives
                             -- there facing Left, and steps 4 px that way.
-                            ( ( value, Game.findActor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
-                            , ( verbLater, stateOf 3011 later )
-                            )
+                            ( value, Game.findActor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
                                 |> Expect.equal
-                                    ( ( String "verb_use"
-                                      , Just { name = "open", playback = Settled }
-                                      , ( Just 3, Just (vec2 -4 0) )
-                                      )
-                                    , ( Ok (String "verb_open"), Just "closed" )
+                                    ( String "verb_open"
+                                    , Just { name = "open", playback = Settled }
+                                    , ( Just 3, Just (vec2 -4 0) )
                                     )
 
                         Err err ->

@@ -172,12 +172,13 @@ let exit_scene_from_door = function(from, to):
         Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
     end
     if Table.get_default(to, "autoclose", false):
+        if no_animation:
+            to.default_verb = "verb_use"
+        else:
+            to.default_verb = "verb_open"
+        end
         # Closes in parallel with what follows, in a thread of the scene
-        # just entered, so a click during its wait doesn't cancel it. Its
-        # default verb stays `verb_use` until then, and `verb_close` sets
-        # it: the scene's entry checkpoint is taken before the door closes,
-        # so a load from it finds the door open, and usable. DeloresDev
-        # sets `verb_open` at once, which it can, having no saves.
+        # just entered, so a click during its wait doesn't cancel it.
         Scene.start_thread(function():
             Thread.wait_for(0.1)
             to.verb_close(to)

@@ -1,4 +1,25 @@
-module Engine.Game exposing (Game, Input(..), actorSize, canLeaveCloseUp, conversationHost, createObject, cutsceneHost, enterSceneFrom, findActor, hasInputOffThreads, init, input, inputOffThreadsOwner, isInputOff, leaveCloseUp, showScene, shutUpEveryone, skipLines, updateActor, walkRegionsFor)
+module Engine.Game exposing
+    ( Game
+    , Input(..)
+    , actorSize
+    , canLeaveCloseUp
+    , conversationHost
+    , createObject
+    , cutsceneHost
+    , enterSceneFrom
+    , findActor
+    , hasInputOffThreads
+    , init
+    , input
+    , inputOffThreadsOwner
+    , isInputOff
+    , leaveCloseUp
+    , showScene
+    , shutUpEveryone
+    , skipLines
+    , updateActor
+    , walkRegionsFor
+    )
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
 triggers, the effects and the sounds. Zak's world carries it (`Zak.World

@@ -18,9 +18,11 @@
 #
 #  Not ported, and why:
 #    - keeping the power on in a later session (DeloresDev's
-#      `bathroom_power` pref). Mailing Leonard's electricity bill turns
-#      it on (`Items.letter`), as do the "Bathroom Power On" and
-#      "Photograph Ransome Poster" debug scenarios (`Boot.zak`).
+#      `bathroom_power` pref): there are no sessions here
+#      (`design/Stories.md`), and `has_power` is scene state, which a
+#      saved game keeps. Mailing Leonard's electricity bill turns it on
+#      (`Items.letter`), as do the "Bathroom Power On" and "Photograph
+#      Ransome Poster" debug scenarios (`Boot.zak`).
 #    - `twinkleStar` on `star1`, `no_speck_of_dust`, and `lights_off`
 #      (read only by the dust, which isn't ported).
 #    - DeloresDev's cutscene for the faucet repair: it runs with input

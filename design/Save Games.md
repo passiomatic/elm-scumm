@@ -21,6 +21,7 @@ Points marked *(inferred)* are readings of the code, not something stated in it.
 - **Restarting deletes the save.** The options dialog gets DeloresDev's "Delete all progress and quit" (`Options.dinky:362-397`), restarting instead of quitting, since a page can't quit. It asks first, in DeloresDev's words, then deletes this game's save (no other `localStorage` entry) and reloads the page. Scripts get the same action as `Game.restart()`, for a game's ending.
 - **`game.html?new` skips the stored save,** for development: the new game then runs the debug scenario, if one is set.
 - **No sessions.** DeloresDev plays in sessions: the turn-in quits the game, and the next launch deals five new stories from two private prefs. That's Delores's own design, and this save is for any game, so here the turn-in deals the next five stories and play goes on (`design/Stories.md`). There's no prefs store.
+- **Top-level `_` names aren't saved** (2026-11-05). In an included file they're private to it: its own working state, such as caches and sound handles, which a file can rename or rework without breaking saves. What a game must keep goes in a public name. Delores's six that held game state (`inventory`, `once_checks`, `photos_taken`, `completed_stories`, `active_stories`, `active_photos_taken`) lost their `_` for this. The risk is silent: state a script keeps in a `_` name is lost on a load, with no warning (see "What scripts must know").
 - **Script edits don't reach old saves.** A save holds the scripts' data as it was, text and constants included (an object's `name`, its `*_desc` lines), so an edit shows only in a new game. During development, `?new` and the debug scenarios start from the edited scripts; after a release, `post_load` migrates what has to change. Diffing against the booted world, to save only what play changed, was considered and dropped as too complex for this case.
 
 ## What a game is made of
@@ -87,8 +88,12 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
     "characters": { "Delores": { "tried_door": true } },
     "objects": { "Bathroom": { "lightswitch": { "flipped": 3 } } },
     "scenes": { "Bathroom": { "has_power": true, "lightswitch": { "$ref": ["objects", "Bathroom", "lightswitch"] } } },
-    "globals": { "Bathroom": { "$ref": ["scenes", "Bathroom"] }, "hired_lenore_state": 1, "Items": { "glass": { "name": "glass" } } },
-    "files": { "Shared/InventoryHelpers.zak": { "_inventory": { "Delores": [ { "$ref": ["globals", "Items", "glass"] } ] } } }
+    "globals": {
+      "Bathroom": { "$ref": ["scenes", "Bathroom"] },
+      "hired_lenore_state": 1,
+      "Items": { "glass": { "name": "glass", "_key": "glass" } },
+      "inventory": { "Delores": [ { "$ref": ["globals", "Items", "glass"] } ] }
+    }
   }
 }
 ```
@@ -131,8 +136,9 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 
 **The roots,** in the order the walk starts from them, each keyed by name:
 1. **The engine's tables:** the script table (`zakBehavior`) of each character, of each object (by scene, then name; not the ones scripts made) and of each scene. They come first so that each one is written at its own root, never somewhere a script happened to keep it. A load then always fills the very tables the engine holds. Without this, a global such as `Alias = Delores` that sorts before `Delores` would take Delores's table, and a load would put her data in a new table the engine doesn't know.
-2. **The globals:** the world frame (`Zak.globals`, which leaves out the natives).
-3. **Each included file's private `_` names** (`Zak.fileGlobals`), by the file's path. Much of the game's state lives there: `_inventory`, `_once_checks`, `_completed_stories`, `_photos_taken`, the sound handles. `Zak.globals` doesn't see any of it.
+2. **The globals:** the world frame (`Zak.globals`, which leaves out the natives), except the `_` names the boot script itself defines.
+
+A file's private `_` names aren't roots, and `Zak.globals` doesn't list them anyway (see "Settled").
 
 **Saving** walks from the roots breadth-first, in sorted key order.
 - **Numbers, strings, bools and nil** are written as they are, nil as `null`. A field set to nil stays a field.
@@ -142,7 +148,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
   - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
   - Breadth-first gives each table its shortest path, so a table is written where it's defined (`Items.glass`), not somewhere deep inside the inventory.
   - The walk tells tables apart by `Zak.refId`, so it can keep the ones already met in a `Dict`. Checking a list instead wouldn't scale: every object in the scene files has a table, about 1000 in Delores.
-- **`_id`, `_key` and `_scene_id`** are skipped: they're stamped by the engine and always come from the boot, and ids shift when a scene is added. Other `_` fields are saved, because in Zak `_` means "private to the game" (`_inventory`, `_once_checks`), not "owned by the engine" as in TWP.
+- **`_id` and `_scene_id`, the engine's ids,** are skipped on every table: the boot stamps them again on its own tables, and they shift when a scene is added. `_key` is a name, so it's saved: scripts set it on tables of their own (`define_inventory`, doors, drawers), and `Table.clone` copies it, so a photo taken during play keeps it. Other `_` fields are saved too; TWP skips every `_` key, but here that would drop `_key` and `_is_inventory` from the photos.
 - A table with a field named `$ref` can't be told apart from a reference, so it doesn't come back right.
 
 **Loading** runs in two passes over the freshly booted world.
@@ -153,13 +159,11 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
    - a plain value is set.
 2. **References.** Each `$ref` is set to whatever its path holds after pass 1. A path only ever goes through what pass 1 placed, so their order doesn't matter.
 
-What can't be placed is skipped, with a warning: a file the game no longer includes; a reference to a path the game doesn't have; a saved global that's a native now. A character, object or scene the game no longer has is skipped without one, since the engine side already warns about the name.
+What can't be placed is skipped, with a warning: a reference to a path the game doesn't have; a saved global that's a native now. A character, object or scene the game no longer has is skipped without one, since the engine side already warns about the name.
 
-**Where it lives.** The walk and the merge use only elm-zak's public API, so they sit in the engine, in `Engine.SaveGame.Zak`, which `Engine.SaveGame` calls. Five additions to elm-zak made that possible:
+**Where it lives.** The walk and the merge use only elm-zak's public API, so they sit in the engine, in `Engine.SaveGame.Zak`, which `Engine.SaveGame` calls. Three additions to elm-zak made that possible:
 - `Zak.newArray : List Value -> World game -> ( Value, World game )`;
 - `Zak.setItems : List Value -> Value -> World game -> World game`, which refills an array in place;
-- `Zak.fileGlobals : World game -> Dict String (Dict String Value)`, each included file's private names by path;
-- `Zak.setFileGlobal : String -> String -> Value -> World game -> World game`;
 - `Zak.refId : Value -> Maybe Int`, the same number for two references exactly when they're `==`.
 
 ### Yacks
@@ -196,17 +200,18 @@ A save must keep what the yacks remember (`design/Yack.md`). A yack has three ki
 3. **Encode** the engine data and the Zak data into one JSON value. Log the warnings to the console.
 4. **Store it** through the port. `game.html` writes it to `localStorage`, under the game's key, over the one before.
 
-`Note.save_game` in the scripts is not this. In DeloresDev it's `saveGame`, which writes the completed stories as private prefs at the turn-in. There are no sessions here (see "Settled"), so it only moves the photographed stories into `_completed_stories`, which this save keeps.
+`Note.save_game` in the scripts is not this. In DeloresDev it's `saveGame`, which writes the completed stories as private prefs at the turn-in. There are no sessions here (see "Settled"), so it only moves the photographed stories into `completed_stories`, which this save keeps.
 
 ### What scripts must know
 
-The scripts don't register or mark anything: whatever is reachable from a global or a file's private name is saved, in any shape. What isn't:
+The scripts don't register or mark anything: whatever is reachable from a public global is saved, in any shape. What isn't:
+- **Top-level `_` names.** A file's private state is its own working state, and it starts afresh on a load. Game state goes in a public name, or in a table one reaches.
 - **State inside running code.** A thread's local variables and the thread itself (a counter kept in a loop, a wandering character), and a variable only a closure sees. After a load, only what the scene's `enter` or `post_load` starts runs again.
 - **Functions set at runtime.** A field a script switches to another function mid-game goes back to the one the boot gave it.
-- **Numbers that point outside Zak.** A sound handle (`_music_sid` and the others), a thread handle, an engine id copied into a variable. They come back as numbers that mean nothing (decision 5).
+- **Numbers that point outside Zak,** kept in a table field: a sound handle (`Bathroom.water_sid`, a radio's `_radio_sid`), a thread handle (an actor's `_idle_thread`), an engine id copied into a field. They come back as numbers that mean nothing, or worse, that name a new sound or thread (decision 5).
 - **Fields removed at runtime.** A field taken out with `Table.remove` comes back with its booted value (decision 3).
 
-So the rule is: what must survive a load goes in a global or a table, never only in a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `main()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
+So the rule is: what must survive a load goes in a public global or a table, never only in a `_` name, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `main()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
 
 ## Open decisions
 
@@ -222,7 +227,9 @@ So the rule is: what must survive a load goes in a global or a table, never only
    - Exact restore fixes the second case but drops new defaults, which `post_load` would then have to set.
    - *Proposal:* merge, as TWP does. Revisit when a real case shows up (`_sounds_playing` holds sound handles, which are dead after a load anyway). Phase 2 merges.
 4. **Slots and triggers.** Settled (2026-11-05): one save, written at the scripts' checkpoints and restored on page load, with a restart in the options dialog (see "Settled").
-5. **Sound handles kept in Zak** (`_music_sid`, `_ambient_sid`, `_room_music_sid`, `SoundHelpers.zak`) point at sounds that don't exist after a load. *Proposal:* `post_load` (or the scene's `enter`) resets them. Check each one in phase 5.
+5. **Handles kept in table fields.** The music helpers' handles and pools are private `_` names, so they aren't saved, and the engine is to own the music anyway (a separate step). That leaves the handles kept in table fields, which are saved: sound handles (`Bathroom.water_sid`, the radios' `_radio_sid`) and thread handles (the actors' `_idle_thread`, `_blink_thread`, `_typing_thread`, `_ramble_thread`). The engine numbers sounds from 1 on every boot, and Zak numbers threads the same way, so after a load a stale handle can name a live sound or thread, and stopping it stops the wrong one.
+   - Option: save the two counters, so a stale handle names nothing.
+   - Option: skip `_` fields, as TWP does, after renaming `_key` and `_is_inventory`, which photos need.
 6. **Yack once-flag keys.** Proposed: dialog name, text id, mode and actor, with label plus position as the fallback (see "Yacks"). It's decided together with the yack runtime.
 
 ## Order of work
@@ -243,21 +250,22 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
      - a save without the optional fields.
    - Nothing in `Main` calls it yet.
 2. **Zak data. Done.**
-   - elm-zak gained `newArray`, `setItems`, `fileGlobals`, `setFileGlobal` and `refId`, with tests.
+   - elm-zak gained `newArray`, `setItems` and `refId`, with tests. (`fileGlobals` and `setFileGlobal` came and went: top-level `_` names stopped being saved.)
    - `Engine.SaveGame.Zak` holds the walk and the two-pass load; `Engine.SaveGame` saves it as the file's `zak` part. `capture` and `apply` now take the world, and both return warnings.
    - Tests (`tests/Test/Engine/SaveGame/Zak.elm`), on a small game booted from Zak source with an included file:
-     - what the scripts changed comes back: a global, the engine's tables, a file's private names;
+     - what the scripts changed comes back: globals, and the engine's tables;
+     - top-level `_` names aren't saved, a file's private ones and the main script's;
      - the inventory still holds `Items.glass`, and the file says so with a `$ref`;
      - a table that holds itself;
      - a function set at runtime comes back as the booted one;
      - the engine's tables stay the engine's, even with an alias that sorts first;
      - `_id` comes from the boot when the ids shift;
+     - a `_key` a script set comes back on a table made during play, but not an engine id;
      - a field the save lacks keeps its booted value, and a table made at runtime comes back;
      - two names that shared a table at boot, and not when saved, come back as two tables;
      - an array refilled in place, seen by a closure that holds it;
      - a field set to nil;
-     - a function in an array, with its warning;
-     - a file the game no longer includes, with its warning.
+     - a function in an array, with its warning.
 3. **Load path.**
    - Split the boot (decision 1).
    - Enter a scene without a door.

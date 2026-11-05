@@ -97,12 +97,12 @@ Most puzzles exist to make a story's subject photographable.
   - `_call_verb`: `noun1` runs a two-object verb when it has no `can_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `can_*`.
 
 ### Divergences, deliberate
-- **No sessions** (`design/Save Games.md`). DeloresDev's turn-in ends a session by quitting the game (`Natalie.yack:139-176`), and the next launch deals 5 new stories from two private prefs, `completed_stories` and `bathroom_power` (items 3-5 above). Sessions are Delores's own, and the engine's save is for any game, so here the turn-in will deal the next 5 stories and play goes on. `_completed_stories` is plain script state, which the save keeps, and there are no prefs. When the turn-in is ported, Natalie's "The prototype is now over." choice loop and her quit lines ("Play again and I'll have more photos for you to take.") get rewritten. Until then, nothing calls `save_game`, and `_completed_stories` lasts until the page reloads.
+- **No sessions** (`design/Save Games.md`). DeloresDev's turn-in ends a session by quitting the game (`Natalie.yack:139-176`), and the next launch deals 5 new stories from two private prefs, `completed_stories` and `bathroom_power` (items 3-5 above). Sessions are Delores's own, and the engine's save is for any game, so here the turn-in will deal the next 5 stories and play goes on. `completed_stories` is a public global, which the save keeps, and there are no prefs. When the turn-in is ported, Natalie's "The prototype is now over." choice loop and her quit lines ("Play again and I'll have more photos for you to take.") get rewritten. Until then, nothing calls `save_game`.
 - **Forcing an already-dealt story** leaves the assignment alone. DeloresDev appends it anyway and lists it twice.
 - **Arrays.** DeloresDev's `arrayresize` (only ever used to keep the first 5) and its four `arrayremovefirst` calls are `Array.slice`; `arrayfindremove` is `Array.remove`.
 
 ### Not ported
-- `bathroom_power`: no Bathroom yet. With no sessions, the Bathroom's power is plain scene state, which the save keeps.
+- `bathroom_power`, the pref that keeps the Bathroom's power on in a later session: with no sessions, `Bathroom.has_power` is plain scene state, which the save keeps.
 - `DEBUG(watch_ending)`, `DEBUG(unlimited_photos)`, `DEBUG(retake_photos)`.
 - `debugCompleteAllAssignments`.
 - **From the camera:**

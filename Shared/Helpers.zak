@@ -82,13 +82,14 @@ end
 #
 # ----------------------------------------------------------------------------
 
-let _once_checks = {}
+# Every key `once` has seen. Public, not `_`, so a saved game keeps it.
+let once_checks = {}
 
 let once = function(key, thing, default = nil):
-    if key in _once_checks:
+    if key in once_checks:
         return default
     end
-    Table.set(_once_checks, key, true)
+    Table.set(once_checks, key, true)
     return thing
 end
 

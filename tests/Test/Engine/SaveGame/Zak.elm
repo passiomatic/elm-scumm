@@ -39,8 +39,9 @@ mainScript =
         [ "let Delores = { mood = \"calm\", hat = \"red\", greet = function(): return \"booted\" end }"
         , "let Dave = {}"
         , "let Diner = { door = { opened = false } }"
-        , "let Items = { glass = { name = \"glass\" } }"
+        , "let Items = { glass = { name = \"glass\", _key = \"glass\" } }"
         , "let score = 0"
+        , "let _secret = 1"
         , "let Alias = nil"
         , "let ring = nil"
         , "let a = {}"
@@ -56,18 +57,19 @@ mainScript =
         ]
 
 
-{-| A file whose state is all private `_` names.
+{-| A file that keeps its inventory public, and a count of its own
+private.
 -}
 inventoryScript : String
 inventoryScript =
     String.join "\n"
-        [ "let _inventory = { Delores = [] }"
+        [ "let inventory = { Delores = [] }"
         , "let _picked = 0"
         , "let pick_up = function(item):"
-        , "    Array.push(_inventory.Delores, item)"
+        , "    Array.push(inventory.Delores, item)"
         , "    _picked = _picked + 1"
         , "end"
-        , "let holds = function(item): return Array.contains(_inventory.Delores, item) end"
+        , "let holds = function(item): return Array.contains(inventory.Delores, item) end"
         , "let picked = function(): return _picked end"
         ]
 
@@ -211,11 +213,15 @@ answers =
 suite : Test
 suite =
     describe "Engine.SaveGame, the scripts' data"
-        [ test "what the scripts changed comes back: a global, the engine's tables, a file's private names" <|
+        [ test "what the scripts changed comes back: globals, and the engine's tables" <|
             \_ ->
                 answers "Delores.mood = \"happy\"\nDiner.door.opened = true\nscore = 7\npick_up(Items.glass)"
-                    [ "Delores.mood", "Diner.door.opened", "score", "picked()" ]
-                    |> Expect.equal (Ok ( [ String "happy", Bool True, Number 7, Number 1 ], [] ))
+                    [ "Delores.mood", "Diner.door.opened", "score", "holds(Items.glass)" ]
+                    |> Expect.equal (Ok ( [ String "happy", Bool True, Number 7, Bool True ], [] ))
+        , test "top-level _ names aren't saved: a file's private ones and the main script's keep what the boot gave them" <|
+            \_ ->
+                answers "pick_up(Items.glass)\n_secret = 2" [ "picked()", "_secret" ]
+                    |> Expect.equal (Ok ( [ Number 0, Number 1 ], [] ))
         , test "a table kept in two places comes back as one: the inventory still holds Items.glass" <|
             \_ ->
                 answers "pick_up(Items.glass)" [ "holds(Items.glass)" ]
@@ -225,7 +231,7 @@ suite =
                 boot scripts
                     |> Result.andThen (run "pick_up(Items.glass)")
                     |> Result.map (SaveGame.capture (Time.millisToPosix 0) >> Tuple.first >> SaveGame.encode)
-                    |> Result.map (String.contains "\"_inventory\":{\"Delores\":[{\"$ref\":[\"globals\",\"Items\",\"glass\"]}]}")
+                    |> Result.map (String.contains "\"inventory\":{\"Delores\":[{\"$ref\":[\"globals\",\"Items\",\"glass\"]}]}")
                     |> Expect.equal (Ok True)
         , test "a table that holds itself comes back holding itself" <|
             \_ ->
@@ -250,6 +256,10 @@ suite =
             \_ ->
                 answersIn { scripts | characters = [ "Ghost", "Delores", "Dave" ] } "" [ "Delores._id" ]
                     |> Expect.equal (Ok ( [ Number 1001 ], [] ))
+        , test "a _key a script set comes back, but not an engine id, on a table made during play" <|
+            \_ ->
+                answers "Delores.held = Table.clone(Items.glass)\nDelores.held._id = 3005" [ "Delores.held._key", "\"_id\" in Delores.held" ]
+                    |> Expect.equal (Ok ( [ String "glass", Bool False ], [] ))
         , test "a field the save doesn't have keeps the booted one, and a table the scripts made comes back" <|
             \_ ->
                 answersIn { scripts | main = mainScript ++ "\nDelores.badge = \"new\"" }
@@ -272,10 +282,4 @@ suite =
             \_ ->
                 answers "handlers = [function(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
                     |> Expect.equal (Ok ( [ Nil, Number 2 ], [ "globals.handlers[0] is a function, which a save can't keep: it comes back as nil" ] ))
-        , test "a file the game no longer includes is warned about, and the rest still comes back" <|
-            \_ ->
-                answersIn { scripts | main = String.replace "include(\"Inventory.zak\")" "" mainScript, files = [] }
-                    "pick_up(Items.glass)\nDelores.mood = \"happy\""
-                    [ "Delores.mood" ]
-                    |> Expect.equal (Ok ( [ String "happy" ], [ "the game no longer includes Inventory.zak, so its saved names are skipped" ] ))
         ]

@@ -8,7 +8,7 @@
 #  object hiding itself -- the caller's job, exactly as in the real game).
 #  Items live in each game's `Items.zak`, in its `Items` table.
 #
-#  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
+#  Ownership is per actor: `inventory` maps an actor's `_key` to an array
 #  of item tables. The engine draws the *current* actor's items, asking
 #  every frame through `Inventory.items` (below) -- so, unlike DeloresDev,
 #  there is no `refreshInventory()` to remember to call after a change.
@@ -27,9 +27,10 @@
 # ----------------------------------------------------------------------------
 
 # Actor `_key` (its name) -> array of item tables. Only touch it through the functions
-# below (real `GLOBAL(inventory)`'s own rule). `const`: the table itself is
-# never replaced, only its entries.
-const _inventory = {}
+# below (real `GLOBAL(inventory)`'s own rule). Public, not `_`, so a saved
+# game keeps it. `const`: the table itself is never replaced, only its
+# entries.
+const inventory = {}
 
 # Every name `define_inventory` has seen -- rejects a second definition
 # under the same name (real `master_inventory_list`).
@@ -52,16 +53,16 @@ end
 
 # Real `getInventory` -- the actor's own array, created on first use.
 let get_inventory = function(actor):
-    if not Table.contains(_inventory, actor._key):
-        Table.set(_inventory, actor._key, [])
+    if not Table.contains(inventory, actor._key):
+        Table.set(inventory, actor._key, [])
     end
-    return Table.get(_inventory, actor._key)
+    return Table.get(inventory, actor._key)
 end
 
 # Real `setInventory` -- replaces the actor's whole array (e.g. after
 # filtering it).
 let set_inventory = function(actor, items):
-    Table.set(_inventory, actor._key, items)
+    Table.set(inventory, actor._key, items)
     return nil
 end
 

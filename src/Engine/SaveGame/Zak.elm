@@ -6,9 +6,8 @@ values, not as a heap, so a save outlives an edit to the scripts
 
 The walk starts from the roots, in this order: the script tables of the
 characters, the objects and the scenes, by name, which the engine holds
-(`zakBehavior`); the scripts' globals; and the `_` names each included
-file keeps private, by file. From there it goes breadth-first, in sorted
-key order. A table or an array is written whole at the first place the
+(`zakBehavior`); then the scripts' globals. From there it goes
+breadth-first, in sorted key order. A table or an array is written whole at the first place the
 walk reaches it, and everywhere else as a reference to that place
 (`{"$ref": path}`, the path in this part of the save). So a table kept in
 two places comes back as one table, and a table that holds itself comes
@@ -17,12 +16,14 @@ its own root, and a load always fills the very tables the engine holds.
 
 Not saved:
 
+  - top-level `_` names: in an included file they're private to it, its
+    own working state, so a file can rename or rework them without
+    breaking saves. What a game must keep goes in a public name;
   - functions, which always come from the scripts: a field keeps the
     function the boot gave it. A function in an array is saved as `nil`,
     with a warning, since dropping it would shift the items after it;
-  - the fields the engine stamps on its tables (`_id`, `_key`,
-    `_scene_id`): the boot stamps them again, and ids shift when a scene
-    is added;
+  - the engine's ids on a table (`_id`, `_scene_id`): the boot stamps
+    them again on its own tables, and they shift when a scene is added;
   - anything only a closure or a running thread can see.
 
 A table with a field named `$ref` can't be told from a reference, so it
@@ -43,24 +44,25 @@ import Set exposing (Set)
 import Zak exposing (Value, World)
 
 
-{-| The fields the engine stamps on its own tables, which the boot stamps
-again.
+{-| The engine's ids, which it stamps on its own tables, and the boot
+stamps again. `_key` is a name, so it's saved like any field: scripts set
+it on tables of their own too (`define_inventory`), and `Table.clone`
+copies it.
 -}
-engineFields : Set String
-engineFields =
-    Set.fromList [ "_id", "_key", "_scene_id" ]
+engineIds : Set String
+engineIds =
+    Set.fromList [ "_id", "_scene_id" ]
 
 
 {-| What a walk starts from, by name: the engine's tables (characters,
-objects by scene, scenes), the globals, and each file's private names. A
-world has values there (`roots`); a save has what was saved from them.
+objects by scene, scenes) and the globals. A world has values there
+(`roots`); a save has what was saved from them.
 -}
 type alias Roots a =
     { characters : Dict String a
     , objects : Dict String (Dict String a)
     , scenes : Dict String a
     , globals : Dict String a
-    , files : Dict String (Dict String a)
     }
 
 
@@ -80,7 +82,7 @@ type Saved
 
 
 {-| Where something is in the save, from its root: `["globals", "Items",
-"glass"]`, `["files", "Inventory.zak", "_inventory", "Delores", 0]`.
+"glass"]`, `["globals", "inventory", "Delores", 0]`.
 -}
 type alias Path =
     List Step
@@ -125,8 +127,7 @@ roots world =
             |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
             |> List.foldl addObject Dict.empty
     , scenes = Dict.fromList (List.filterMap scriptTable scenes)
-    , globals = Zak.globals world
-    , files = Zak.fileGlobals world
+    , globals = Dict.filter (\name _ -> not (String.startsWith "_" name)) (Zak.globals world)
     }
 
 
@@ -188,12 +189,9 @@ capture world =
 
         ( globals, globalWarnings ) =
             saveAll (\name -> [ Key "globals", Key name ]) live.globals
-
-        ( files, fileWarnings ) =
-            saveNested "files" live.files
     in
-    ( { characters = characters, objects = objects, scenes = scenes, globals = globals, files = files }
-    , characterWarnings ++ objectWarnings ++ sceneWarnings ++ globalWarnings ++ fileWarnings
+    ( { characters = characters, objects = objects, scenes = scenes, globals = globals }
+    , characterWarnings ++ objectWarnings ++ sceneWarnings ++ globalWarnings
     )
 
 
@@ -210,7 +208,7 @@ rootList r =
             Dict.toList values
                 |> List.concatMap (\( outer, inner ) -> Dict.toList inner |> List.map (\( name, value ) -> ( [ Key section, Key outer, Key name ], value )))
     in
-    one "characters" r.characters ++ two "objects" r.objects ++ one "scenes" r.scenes ++ one "globals" r.globals ++ two "files" r.files
+    one "characters" r.characters ++ two "objects" r.objects ++ one "scenes" r.scenes ++ one "globals" r.globals
 
 
 {-| Where each table and array is first reached, breadth-first from
@@ -263,7 +261,7 @@ children world path value =
             Zak.fields value world
                 |> Maybe.withDefault Dict.empty
                 |> Dict.toList
-                |> List.filter (\( key, _ ) -> not (Set.member key engineFields))
+                |> List.filter (\( key, _ ) -> not (Set.member key engineIds))
                 |> List.map (\( key, field ) -> ( path ++ [ Key key ], field ))
 
         Zak.Array _ ->
@@ -289,7 +287,7 @@ save world homes path value =
                 \() ->
                     Zak.fields value world
                         |> Maybe.withDefault Dict.empty
-                        |> Dict.filter (\key _ -> not (Set.member key engineFields))
+                        |> Dict.filter (\key _ -> not (Set.member key engineIds))
                         |> Dict.foldr
                             (\key field ( saved, warnings ) ->
                                 let
@@ -381,21 +379,20 @@ type alias Load =
 
 
 {-| Where a saved value goes: a field of a table, an item of an array, a
-global, a file's private name, or an engine table, which a load fills but
-can't replace.
+global, or an engine table, which a load fills but can't replace.
 -}
 type Slot
     = Field Value String
     | Item Value Int
     | Global String
-    | FileGlobal String String
     | EngineTable
 
 
 {-| Lays `data` over `world`, a freshly booted one, and gives back a
 warning for each saved value it can't place. An engine table whose
 character, object or scene the game no longer has is skipped quietly:
-`Engine.SaveGame` already warns about the name.
+`Engine.SaveGame` already warns about the name. So is a global that's a
+top-level `_` name now: the scripts made it private since the save.
 -}
 apply : Data -> World Game -> ( World Game, List String )
 apply data world =
@@ -425,7 +422,10 @@ apply data world =
         globals load =
             Dict.foldl
                 (\name one acc ->
-                    if not (Dict.member name booted.globals) && Zak.getGlobal name acc.world /= Nothing then
+                    if String.startsWith "_" name then
+                        acc
+
+                    else if not (Dict.member name booted.globals) && Zak.getGlobal name acc.world /= Nothing then
                         warn ("the save's global " ++ name ++ " is a native now, so it's skipped") acc
 
                     else
@@ -434,26 +434,12 @@ apply data world =
                 load
                 data.globals
 
-        files load =
-            Dict.foldl
-                (\path names acc ->
-                    case Dict.get path booted.files of
-                        Just live ->
-                            Dict.foldl (\name one acc1 -> place (FileGlobal path name) [ Key "files", Key path, Key name ] (Dict.get name live) one acc1) acc names
-
-                        Nothing ->
-                            warn ("the game no longer includes " ++ path ++ ", so its saved names are skipped") acc
-                )
-                load
-                data.files
-
         filledIn =
             { world = world, filled = Set.empty, references = [], warnings = [] }
                 |> engine [ Key "characters" ] data.characters booted.characters
                 |> objects
                 |> engine [ Key "scenes" ] data.scenes booted.scenes
                 |> globals
-                |> files
 
         done =
             resolveReferences filledIn
@@ -610,9 +596,6 @@ set slot path value load =
         Global name ->
             { load | world = Zak.setGlobal name value load.world }
 
-        FileGlobal file name ->
-            { load | world = Zak.setFileGlobal file name value load.world }
-
         EngineTable ->
             warn (pathToString path ++ " is a table the engine holds, and the save has something else there, so it's skipped") load
 
@@ -680,9 +663,6 @@ resolve live world path =
         (Key "globals") :: (Key name) :: rest ->
             from live.globals name rest
 
-        (Key "files") :: (Key file) :: (Key name) :: rest ->
-            fromNested live.files file name rest
-
         _ ->
             Nothing
 
@@ -698,7 +678,6 @@ codec =
         |> Codec.field "objects" .objects (Codec.dict (Codec.dict savedCodec))
         |> Codec.field "scenes" .scenes (Codec.dict savedCodec)
         |> Codec.field "globals" .globals (Codec.dict savedCodec)
-        |> Codec.field "files" .files (Codec.dict (Codec.dict savedCodec))
         |> Codec.buildObject
 
 

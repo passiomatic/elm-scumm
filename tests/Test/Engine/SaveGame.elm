@@ -171,7 +171,7 @@ hand below.
 -}
 noZak : String
 noZak =
-    """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {}, "files": {} }"""
+    """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {} }"""
 
 
 suite : Test

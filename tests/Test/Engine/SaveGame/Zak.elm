@@ -38,11 +38,12 @@ scripts =
 mainScript : String
 mainScript =
     String.join "\n"
-        [ "let Delores = { mood = \"calm\", hat = \"red\", greet = function(): return \"booted\" end }"
+        [ "let Delores = { mood = \"calm\", hat = \"red\", pocket = nil, greet = function(): return \"booted\" end }"
         , "let Dave = {}"
         , "let _events = []"
         , "let Diner = {"
-        , "    door = { opened = false },"
+        , "    door = { opened = false, look = function(): return \"a door\" end },"
+        , "    burnt_look = function(): return \"burnt\" end,"
         , "    enter = function(self, door):"
         , "        Array.push(_events, \"Diner.enter\")"
         , "        return nil"
@@ -58,7 +59,10 @@ mainScript =
         , "        return nil"
         , "    end"
         , "}"
-        , "let Items = { glass = { name = \"glass\", _key = \"glass\" } }"
+        , "let Items = {"
+        , "    glass = { name = \"glass\", _key = \"glass\" },"
+        , "    photo = { photo_of = \"nothing\", look = function(): return \"booted look\" end }"
+        , "}"
         , "let score = 0"
         , "let _secret = 1"
         , "let Alias = nil"
@@ -378,4 +382,40 @@ scriptsData =
         \_ ->
             answers "handlers = [function(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
                 |> Expect.equal (Ok ( [ Nil, Number 2 ], [ "globals.handlers[0] is a function, which a save can't keep: it comes back as nil" ] ))
+    , test "a function in an array that a field holds too comes back as the boot's" <|
+        \_ ->
+            answers "handlers = [Items.photo.look, 2]" [ "handlers[0] == Items.photo.look", "handlers[1]" ]
+                |> Expect.equal (Ok ( [ Bool True, Number 2 ], [] ))
+    , test "a copy of a booted table made during play comes back with the boot's functions, so an edited one reaches it" <|
+        \_ ->
+            answersIn { scripts | main = String.replace "\"booted look\"" "\"edited look\"" mainScript }
+                "pick_up(Table.clone(Items.photo))"
+                [ "inventory.Delores[0].look()", "inventory.Delores[0].look == Items.photo.look", "inventory.Delores[0] == Items.photo" ]
+                |> Expect.equal (Ok ( [ String "edited look", Bool True, Bool False ], [] ))
+    , test "a function is referred to by where the walk first reached it, and not written there" <|
+        \_ ->
+            boot scripts
+                |> Result.andThen (run "pick_up(Table.clone(Items.photo))")
+                |> Result.map (SaveGame.capture (Time.millisToPosix 0) >> Tuple.first >> SaveGame.encode)
+                |> Result.map
+                    (\json ->
+                        ( String.contains "\"photo\":{\"photo_of\":\"nothing\"}" json
+                        , String.contains "\"inventory\":{\"Delores\":[{\"look\":{\"$function\":[\"globals\",\"Items\",\"photo\",\"look\"]},\"photo_of\":\"nothing\"}]}" json
+                        )
+                    )
+                |> Expect.equal (Ok ( True, True ))
+    , test "a field the boot gave a function keeps it, though the walk first reached that function in another field" <|
+        \_ ->
+            answers "Diner.door.look = Diner.burnt_look" [ "Diner.burnt_look()", "Diner.door.look()" ]
+                |> Expect.equal (Ok ( [ String "burnt", String "a door" ], [] ))
+    , test "a function first reached where the boot puts something else leaves the boot's functions alone: a copy loses it, with a warning" <|
+        \_ ->
+            answers "Delores.pocket = Items.photo.look\npick_up(Table.clone(Items.photo))"
+                [ "Items.photo.look()", "Delores.pocket", "\"look\" in inventory.Delores[0]" ]
+                |> Expect.equal
+                    (Ok
+                        ( [ String "booted look", Nil, Bool False ]
+                        , [ "globals.inventory.Delores[0].look refers to the function at characters.Delores.pocket, which the game doesn't have, so it's skipped" ]
+                        )
+                    )
     ]

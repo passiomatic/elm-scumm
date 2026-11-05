@@ -92,8 +92,12 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
     "globals": {
       "Bathroom": { "$ref": ["scenes", "Bathroom"] },
       "hired_lenore_state": 1,
-      "Items": { "glass": { "name": "glass", "_key": "glass" } },
-      "inventory": { "Delores": [ { "$ref": ["globals", "Items", "glass"] } ] }
+      "Items": { "glass": { "name": "glass", "_key": "glass" }, "photo": { "name": "photo", "_key": "photo" } },
+      "inventory": { "Delores": [
+        { "$ref": ["globals", "Items", "glass"] },
+        { "name": "photo", "_key": "photo", "photo_of": "a map",
+          "verb_look_at": { "$function": ["globals", "Items", "photo", "verb_look_at"] } }
+      ] }
     }
   }
 }
@@ -143,14 +147,17 @@ A file's private `_` names aren't roots, and `Zak.globals` doesn't list them any
 
 **Saving** walks from the roots breadth-first, in sorted key order.
 - **Numbers, strings, bools and nil** are written as they are, nil as `null`. A field set to nil stays a field.
-- **Functions** are skipped. A function always comes from the scripts, so after a load the field holds the booted one. TWP does the same; its `postLoad`s reset function fields by hand (`DefineActors.nut:365-368`). A function inside an array is written as `null`, since dropping it would shift the items after it, and saving warns about it.
+- **Functions** are never written whole, since a function always comes from the scripts (decision 7).
+  - **Where the walk first reaches one,** in a field or a global, it's skipped, and after a load that place holds the booted one. TWP does the same; its `postLoad`s reset function fields by hand (`DefineActors.nut:365-368`).
+  - **Everywhere else** it's `{"$function": path}`, the path where the walk first reached it. So a copy of a booted table made during play, such as a photo (`Table.clone(Items.photo)`), comes back with the boot's verbs, edited ones included.
+  - **An array item can't be that place,** since it can't be skipped. A function there is a `$function` reference when a field holds it too, else `null`, with a warning, since dropping it would shift the items after it.
 - **A table or array** is written whole the first time the walk reaches it. Every later time it's written as `{"$ref": path}`, the path in the `zak` part of the save where it's written whole.
   - So shared references and cycles survive.
   - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
   - Breadth-first gives each table its shortest path, so a table is written where it's defined (`Items.glass`), not somewhere deep inside the inventory.
   - The walk tells tables apart by `Zak.refId`, so it can keep the ones already met in a `Dict`. Checking a list instead wouldn't scale: every object in the scene files has a table, about 1000 in Delores.
 - **A table's `_` fields are skipped, but `_key`** (`savedField`), as TWP skips every `_` key. They're the table's working state, and the engine's ids (`_id`, `_scene_id`), which the boot stamps again on its own tables and which shift when a scene is added. `_key` is a name, so it's saved: scripts set it on tables of their own (`define_inventory`, doors, drawers), and `Table.clone` copies it, so a photo taken during play keeps it.
-- A table with a field named `$ref` can't be told apart from a reference, so it doesn't come back right.
+- A table with a field named `$ref` or `$function` can't be told apart from a reference, so it doesn't come back right.
 
 **Loading** runs in two passes over the freshly booted world.
 
@@ -158,7 +165,9 @@ A file's private `_` names aren't roots, and `Zak.globals` doesn't list them any
    - a table merges its fields into the table the boot put there, so its identity is kept: the engine and the scripts' closures still see it. A field the save doesn't have keeps its booted value (decision 3). If there's no table there, or the one there was already filled from another path (two names the boot gave one table, which play split), a new table takes the place;
    - an array is refilled in place, by the same rule. A table or array inside it merges into the booted item at the same position;
    - a plain value is set.
-2. **References.** Each `$ref` is set to whatever its path holds after pass 1. A path only ever goes through what pass 1 placed, so their order doesn't matter.
+2. **References.** Each `$ref` is set to whatever its path holds after pass 1. A path only ever goes through what pass 1 placed, so their order doesn't matter. A `$function` is set the same way, but only where there's no function already, and only to a function:
+   - a field the boot gave a function keeps it, even one a script changed during play. The place the walk first reaches isn't always where a function is defined: after `Diner.hot_dog.verb_look_at = Diner.burnt_look`, it reaches `burnt_look` first in the hot dog, whose own verb the boot puts back there, and `Diner.burnt_look` must keep its own;
+   - so a function a script put during play in a place the walk reaches first, where the boot puts something else, is lost to the copies, with a warning. The boot's own places keep theirs.
 
 What can't be placed is skipped, with a warning: a reference to a path the game doesn't have; a saved global that's a native now. A character, object or scene the game no longer has is skipped without one, since the engine side already warns about the name.
 
@@ -211,7 +220,7 @@ The scripts don't register or mark anything: whatever is reachable from a public
 - **State inside running code.** A thread's local variables and the thread itself (a counter kept in a loop, a wandering character), and a variable only a closure sees. After a load, only what the scene's `enter` or `post_load` starts runs again.
 - **Functions set at runtime.** A field a script switches to another function mid-game goes back to the one the boot gave it.
 - **Numbers that point outside Zak:** a sound handle, a thread handle, an engine id. In a `_` field (`_radio_sid`, `_idle_thread`) they aren't saved. In a public field or name they come back as numbers that mean nothing, or worse, that name a new sound or thread (decision 5).
-- **The functions of a table made during play.** A table a script makes at runtime comes back with its data but without its function fields, since functions aren't saved and the boot has no table there to keep them. A photo (`Table.clone(Items.photo)`) comes back without its verbs (decision 7).
+- **A function only tables made during play hold.** A copy of a booted table comes back with the boot's functions (a photo, `Table.clone(Items.photo)`, decision 7). But a function made during play, such as a closure built at runtime, and kept only in new tables has no place in the boot to come back from, and is lost.
 - **Fields removed at runtime.** A field taken out with `Table.remove` comes back with its booted value (decision 3).
 
 So the rule is: what must survive a load goes in a public global or a public field of a table, never only in a `_` name or field, a thread, a closure or a function swapped at runtime. And code that runs again on a load must be safe to run again: `boot()` runs on every load, so it only defines things, and starting a new game goes in `new_game()` (decision 1); the saved scene's `enter` runs again, so a first-time-only action checks a flag.
@@ -230,7 +239,7 @@ So the rule is: what must survive a load goes in a public global or a public fie
    - *Proposal:* merge, as TWP does. Revisit when a real case shows up (`_sounds_playing` holds sound handles, which are dead after a load anyway). Phase 2 merges.
 4. **Slots and triggers.** Settled (2026-11-05): one save, written at the scripts' checkpoints and restored on page load, with a restart in the options dialog (see "Settled").
 5. **Handles kept in table fields.** Settled (2026-11-05): a table's `_` fields aren't saved, but `_key` (see "Settled"). The engine numbers sounds from 1 on every boot, and Zak numbers threads the same way, so after a load a saved handle could name a live sound or thread; in `_` fields, they start afresh. The other option, saving the two counters so that a stale handle names nothing, needed Zak's thread counter, which a host can't reach, and still saved dead numbers.
-7. **Functions of a table made during play.** A photo is `Table.clone(Items.photo)`: a shallow copy, whose verbs are `Items.photo`'s own functions. A save skips functions, and on a load the photo is a new table, with no booted one to keep them, so it comes back without verbs. *Proposal:* the walk reaches functions too, and saves one as a reference to where it first reached it, `{"$ref": ["globals", "Items", "photo", "verb_look_at"]}`, which a load resolves in the fresh boot. A function first reached at its own place is still skipped, keeping the boot's, as now. A function made during play and kept only in a new table stays lost.
+7. **Functions of a table made during play.** Settled (2026-11-05). A photo is `Table.clone(Items.photo)`: a shallow copy, whose verbs are `Items.photo`'s own functions. On a load it's a new table, with no booted one to keep them. So the walk reaches functions too, and saves each place but the first as a reference to the first, `{"$function": ["globals", "Items", "photo", "verb_look_at"]}`, which a load resolves in the fresh boot (see the Zak side). A function where the walk first reaches it is still skipped, keeping the boot's. The marker isn't `$ref`, because a load puts the two back differently: a `$function` only goes where there's no function, and only as a function. Otherwise a function the walk first reached in a field the boot leaves `nil` would come back as `nil` everywhere, `Items.photo.verb_look_at` included. A function made during play and kept only in new tables stays lost.
 6. **Yack once-flag keys.** Settled (2026-11-05): the yack's name, the actor's name, and the statement's label and its position there (`Conversation.OnceKey`). The yack files have no text ids, so there's no text-id key, and the mode isn't part of the key, since a statement has one.
 
 ## Order of work
@@ -283,7 +292,7 @@ Each phase ends with a review stop. On the feature branch, each phase is committ
    - Not saved, still: the options' volumes and text speed, which are preferences, not progress. They'd need a `localStorage` key of their own.
 5. **Script audit.**
    - Done: the yack once-flags (step 0); a checkpoint on every scene entry; a table's `_` fields not saved, but `_key` (decision 5), with `is_inventory`, `_water_sid` and `_snapping_sound` renamed, a test, and a browser check that a save holds no `_` field but `_key`.
-   - Found: a photo comes back without its verbs (decision 7).
+   - Done: a photo comes back with its verbs (decision 7). Tests: a copy comes back with the boot's functions, an edited one too; the file refers to them with `$function`; a field the boot gave a function keeps it; a function first reached where the boot puts `nil` leaves the boot's alone; a function in an array that a field holds too. Checked in the browser: a photo of the Nickel's map, saved and reloaded, says "It's a photo of a map.", and a scene change with the save is no slower.
    - Still to do: disabled triggers kept in the scene, so they survive leaving it and a save; the Newspaper close-up drawing its article in `enter`; the LIGHTS node of `design/Puzzle Dependencies.md`, now kept by the save.
    - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
    - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.

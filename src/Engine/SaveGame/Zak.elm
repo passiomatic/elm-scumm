@@ -14,22 +14,31 @@ two places comes back as one table, and a table that holds itself comes
 back holding itself. The engine's tables come first, so each is written at
 its own root, and a load always fills the very tables the engine holds.
 
+A function always comes from the scripts, so it's never written. Where the
+walk first reaches it in a field or a global, the boot puts it again;
+everywhere else it's a reference to that place (`{"$function": path}`).
+So a copy of a booted table made during play (`Table.clone(Items.photo)`)
+comes back with the boot's functions. A reference only fills a place with
+no function in it, and only with a function: a field keeps the function
+the boot gave it, even one a script changed during play.
+
 Not saved:
 
   - top-level `_` names: in an included file they're private to it, its
     own working state, so a file can rename or rework them without
     breaking saves. What a game must keep goes in a public name;
-  - functions, which always come from the scripts: a field keeps the
-    function the boot gave it. A function in an array is saved as `nil`,
-    with a warning, since dropping it would shift the items after it;
+  - a function where the walk first reaches it, which the boot puts
+    there again, so one that only tables made during play hold is lost.
+    One that only arrays hold is saved as `nil`, with a warning, since
+    dropping it would shift the items after it;
   - a table's `_` fields, but `_key` (`savedField`): a table's own
     working state, such as a thread or a sound handle, which means nothing
     after a load, and the engine's ids (`_id`, `_scene_id`), which the
     boot stamps again on its own tables;
   - anything only a closure or a running thread can see.
 
-A table with a field named `$ref` can't be told from a reference, so it
-doesn't come back right.
+A table with a field named `$ref` or `$function` can't be told from a
+reference, so it doesn't come back right.
 
 -}
 
@@ -77,14 +86,17 @@ type alias Data =
 
 
 {-| A saved value: a plain one (nil, a boolean, a number or a string), a
-table's fields, an array's items, or a reference to where a table or an
-array is written whole.
+table's fields, an array's items, a reference to where a table or an array
+is written whole, or a reference to where the walk first reached a
+function. A load puts the two references back differently, so they're
+told apart.
 -}
 type Saved
     = Plain Value
     | Fields (Dict String Saved)
     | Items (List Saved)
     | Ref Path
+    | FunctionRef Path
 
 
 {-| Where something is in the save, from its root: `["globals", "Items",
@@ -217,8 +229,9 @@ rootList r =
     one "characters" r.characters ++ two "objects" r.objects ++ one "scenes" r.scenes ++ one "globals" r.globals
 
 
-{-| Where each table and array is first reached, breadth-first from
-`level`, by its `Zak.refId`.
+{-| Where each table, array and function is first reached, breadth-first
+from `level`, by its `Zak.refId`. A function has nothing to walk into, and
+an array item isn't a place for one: it's saved as nil there.
 -}
 walk : World game -> List ( Path, Value ) -> Dict Int Path -> Dict Int Path
 walk world level homes =
@@ -228,9 +241,9 @@ walk world level homes =
     else
         let
             visit ( path, value ) ( found, next ) =
-                case containerId value of
+                case Zak.refId value of
                     Just id ->
-                        if Dict.member id found then
+                        if Dict.member id found || (isFunction value && isItem path) then
                             ( found, next )
 
                         else
@@ -245,19 +258,14 @@ walk world level homes =
         walk world (List.reverse nextLevel) reached
 
 
-{-| The `Zak.refId` of a table or an array. Functions aren't walked.
--}
-containerId : Value -> Maybe Int
-containerId value =
-    case value of
-        Zak.Table _ ->
-            Zak.refId value
-
-        Zak.Array _ ->
-            Zak.refId value
+isItem : Path -> Bool
+isItem path =
+    case List.reverse path of
+        (Index _) :: _ ->
+            True
 
         _ ->
-            Nothing
+            False
 
 
 children : World game -> Path -> Value -> List ( Path, Value )
@@ -280,13 +288,14 @@ children world path value =
 
 
 {-| `value`, saved at `path`: whole if `path` is where the walk first
-reached it, a reference otherwise. `Nothing` for a function.
+reached it, a reference otherwise. A function where the walk first reached
+it is `Nothing`: the boot puts it there again.
 -}
 save : World game -> Dict Int Path -> Path -> Value -> ( Maybe Saved, List String )
 save world homes path value =
     case value of
         Zak.Function _ ->
-            ( Nothing, [] )
+            ( Maybe.map FunctionRef (elsewhere homes path value), [] )
 
         Zak.Table _ ->
             whole homes path value <|
@@ -337,16 +346,28 @@ it, else a reference to where it did.
 -}
 whole : Dict Int Path -> Path -> Value -> (() -> ( Saved, List String )) -> ( Maybe Saved, List String )
 whole homes path value written =
-    case containerId value |> Maybe.andThen (\id -> Dict.get id homes) of
+    case elsewhere homes path value of
         Just home ->
-            if home == path then
-                Tuple.mapFirst Just (written ())
-
-            else
-                ( Just (Ref home), [] )
+            ( Just (Ref home), [] )
 
         Nothing ->
             Tuple.mapFirst Just (written ())
+
+
+{-| Where the walk first reached `value`, unless that's `path`.
+-}
+elsewhere : Dict Int Path -> Path -> Value -> Maybe Path
+elsewhere homes path value =
+    Zak.refId value
+        |> Maybe.andThen (\id -> Dict.get id homes)
+        |> Maybe.andThen
+            (\home ->
+                if home == path then
+                    Nothing
+
+                else
+                    Just home
+            )
 
 
 pathToString : Path -> String
@@ -373,13 +394,15 @@ pathToString path =
 
 
 {-| A load in progress: the world, the tables and arrays already filled
-(by `Zak.refId`), the references left for the second pass (where each one
-goes, and what it points at), and the warnings so far, newest first.
+(by `Zak.refId`), the references to tables and arrays and those to
+functions left for the second pass (where each one goes, and what it
+points at), and the warnings so far, newest first.
 -}
 type alias Load =
     { world : World Game
     , filled : Set Int
     , references : List ( Path, Slot, Path )
+    , functions : List ( Path, Slot, Path )
     , warnings : List String
     }
 
@@ -441,7 +464,7 @@ apply data world =
                 data.globals
 
         filledIn =
-            { world = world, filled = Set.empty, references = [], warnings = [] }
+            { world = world, filled = Set.empty, references = [], functions = [], warnings = [] }
                 |> engine [ Key "characters" ] data.characters booted.characters
                 |> objects
                 |> engine [ Key "scenes" ] data.scenes booted.scenes
@@ -466,6 +489,9 @@ place slot path current saved load =
 
         Ref target ->
             { load | references = ( path, slot, target ) :: load.references }
+
+        FunctionRef target ->
+            { load | functions = ( path, slot, target ) :: load.functions }
 
         Fields fields ->
             let
@@ -502,6 +528,9 @@ place slot path current saved load =
                                 Ref _ ->
                                     Zak.Nil
 
+                                FunctionRef _ ->
+                                    Zak.Nil
+
                                 _ ->
                                     oldItem index |> Maybe.withDefault Zak.Nil
                         )
@@ -531,10 +560,10 @@ reuse : (Value -> Bool) -> (World Game -> ( Value, World Game )) -> Slot -> Path
 reuse isKind make slot path current load =
     let
         mark value acc =
-            { acc | filled = containerId value |> Maybe.map (\id -> Set.insert id acc.filled) |> Maybe.withDefault acc.filled }
+            { acc | filled = Zak.refId value |> Maybe.map (\id -> Set.insert id acc.filled) |> Maybe.withDefault acc.filled }
 
         isFilled value =
-            containerId value |> Maybe.map (\id -> Set.member id load.filled) |> Maybe.withDefault False
+            Zak.refId value |> Maybe.map (\id -> Set.member id load.filled) |> Maybe.withDefault False
     in
     case current of
         Just found ->
@@ -577,6 +606,34 @@ isArray value =
             False
 
 
+isFunction : Value -> Bool
+isFunction value =
+    case value of
+        Zak.Function _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| What `slot` holds now.
+-}
+holds : Slot -> World Game -> Maybe Value
+holds slot world =
+    case slot of
+        Field table key ->
+            Zak.getField key table world
+
+        Item array index ->
+            Zak.items array world |> Maybe.andThen (List.drop index >> List.head)
+
+        Global name ->
+            Zak.getGlobal name world
+
+        EngineTable ->
+            Nothing
+
+
 set : Slot -> Path -> Value -> Load -> Load
 set slot path value load =
     case slot of
@@ -614,24 +671,49 @@ warn message load =
 {-| The second pass: each reference gets whatever its path holds now. A
 path only ever goes through what the first pass filled, so the order
 doesn't matter.
+
+A reference to a function only fills a slot with no function in it, such
+as a field of a table made during play, and only with a function. A slot
+with one keeps what the boot put there. The place a function is saved at
+is only where the walk first reached it, not where the scripts made it:
+after `Diner.hot_dog.verb_look_at = Diner.burnt_look`, the walk reaches
+`burnt_look` first in the hot dog, whose own verb the boot puts back, and
+`Diner.burnt_look` must keep its own.
+
 -}
 resolveReferences : Load -> Load
 resolveReferences load =
     let
         live =
             roots load.world
-    in
-    List.foldr
-        (\( path, slot, target ) acc ->
+
+        notThere path what target acc =
+            warn (pathToString path ++ " refers to " ++ what ++ pathToString target ++ ", which the game doesn't have, so it's skipped") acc
+
+        toValue ( path, slot, target ) acc =
             case resolve live acc.world target of
                 Just value ->
                     set slot path value acc
 
                 Nothing ->
-                    warn (pathToString path ++ " refers to " ++ pathToString target ++ ", which the game doesn't have, so it's skipped") acc
-        )
-        { load | references = [] }
-        load.references
+                    notThere path "" target acc
+
+        toFunction ( path, slot, target ) acc =
+            if Maybe.map isFunction (holds slot acc.world) == Just True then
+                acc
+
+            else
+                case resolve live acc.world target of
+                    Just ((Zak.Function _) as function) ->
+                        set slot path function acc
+
+                    _ ->
+                        notThere path "the function at " target acc
+
+        withValues =
+            List.foldr toValue { load | references = [] } load.references
+    in
+    List.foldr toFunction { withValues | functions = [] } load.functions
 
 
 resolve : Roots Value -> World game -> Path -> Maybe Value
@@ -688,7 +770,8 @@ codec =
 
 
 {-| A plain value as JSON (`nil` as `null`), a table as an object, an
-array as an array, a reference as `{"$ref": path}`.
+array as an array, a reference as `{"$ref": path}`, or `{"$function":
+path}` to a function.
 -}
 savedCodec : Codec Saved
 savedCodec =
@@ -719,6 +802,9 @@ encodeSaved saved =
         Ref path ->
             Encode.object [ ( "$ref", Encode.list encodeStep path ) ]
 
+        FunctionRef path ->
+            Encode.object [ ( "$function", Encode.list encodeStep path ) ]
+
 
 encodeStep : Step -> Encode.Value
 encodeStep step =
@@ -739,6 +825,7 @@ decodeSaved =
         , Decode.map (Plain << Zak.String) Decode.string
         , Decode.map Items (Decode.list (Decode.lazy (\_ -> decodeSaved)))
         , Decode.map Ref (Decode.field "$ref" (Decode.list stepDecoder))
+        , Decode.map FunctionRef (Decode.field "$function" (Decode.list stepDecoder))
         , Decode.map Fields (Decode.dict (Decode.lazy (\_ -> decodeSaved)))
         ]
 

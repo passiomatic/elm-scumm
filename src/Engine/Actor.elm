@@ -1,8 +1,11 @@
 module Engine.Actor exposing
     ( Actor
     , ActorId
+    , Crossing(..)
+    , Kind(..)
     , Place
     , SheetAssets
+    , TriggerState
     , UsePlace(..)
     , absAnchor
     , absHotspot
@@ -10,6 +13,7 @@ module Engine.Actor exposing
     , actorZOrder
     , actorsInScene
     , approach
+    , crossTriggers
     , findAt
     , firstCharacterId
     , firstObjectId
@@ -19,13 +23,16 @@ module Engine.Actor exposing
     , isAnimating
     , isCharacter
     , isCloseTo
-    , isObject
+    , isTemporary
+    , isTrigger
     , make
     , objectZOrder
     , placeIntoScene
     , renderScale
+    , resetTriggers
     , resolveAnimation
     , resolveUsePlace
+    , runCrossing
     , runEnter
     , sceneObject
     , setAnimation
@@ -40,6 +47,7 @@ module Engine.Actor exposing
     , setPosition
     , setScene
     , setState
+    , setTriggerEnabled
     , setUsePlace
     , setVisible
     , setZakBehavior
@@ -96,10 +104,10 @@ import Zak exposing (Problem(..), Value(..), World)
 
 
 {-| An actor's engine id: a number, allocated by the engine, never a name
-(the name is `Actor.name`, `_key` on the Zak side). Partitioned by kind,
-as in TWP (`engines/twp/resmanager.h`): characters from
-`firstCharacterId`, scene objects from `firstObjectId`, so `isCharacter`/
-`isObject` are plain range checks. Scene objects' names repeat across scenes
+(the name is `Actor.name`, `_key` on the Zak side). Numbered in two
+ranges, as in TWP (`engines/twp/resmanager.h`): characters from
+`firstCharacterId`, scene objects from `firstObjectId`. What an actor is
+is its `kind`, not its range. Scene objects' names repeat across scenes
 (`star1`, `streetLight1`, ...); their ids never do.
 -}
 type alias ActorId =
@@ -119,31 +127,6 @@ load): 3000 and up.
 firstObjectId : ActorId
 firstObjectId =
     3000
-
-
-isCharacter : ActorId -> Bool
-isCharacter id =
-    id >= firstCharacterId && id < firstObjectId
-
-
-isObject : ActorId -> Bool
-isObject id =
-    id >= firstObjectId
-
-
-{-| The engine id stamped onto an actor's or an object's Zak table as
-`_id` (by `Actor.define` and `Scene.define`). Leading underscore so it
-doesn't collide with a game-authored `id` field. `Nothing` if `value`
-isn't a table, or has no numeric `_id`.
--}
-idOf : World game -> Value -> Maybe ActorId
-idOf world value =
-    case Zak.getField "_id" value world of
-        Just (Number id) ->
-            Just (round id)
-
-        _ ->
-            Nothing
 
 
 
@@ -201,6 +184,79 @@ talkingHeads =
 mouthBeatMs : Int
 mouthBeatMs =
     110
+
+
+
+-- KIND
+
+
+{-| What an actor is, as TWP keeps an `_objType` on every object: a
+character a script defines (`Actor.define`), or one of a scene's objects,
+of the kind its scene's file gives it (`Engine.Scene.ObjectKind`):
+
+  - `Object`: something to click, DeloresDev's default kind. `temporary`
+    when a script made it (`Actor.create`), TWP's `_temporary`: gone when
+    its scene is left, and never saved.
+  - `Prop`: scenery that's drawn, never clicked.
+  - `Spot`: a place to stand.
+  - `Trigger`: a zone that runs script code when the selected actor walks
+    in or out of it.
+
+-}
+type Kind
+    = Character
+    | Object { temporary : Bool }
+    | Prop
+    | Spot
+    | Trigger TriggerState
+
+
+{-| A trigger's own state: `enabled` until a script disables it
+(`Scene.disable_trigger`), across visits and saves; `inside` is whether
+the selected actor is inside it, TWP's `_triggerActive`.
+-}
+type alias TriggerState =
+    { enabled : Bool
+    , inside : Bool
+    }
+
+
+isCharacter : Actor -> Bool
+isCharacter actor =
+    actor.kind == Character
+
+
+isTrigger : Actor -> Bool
+isTrigger actor =
+    case actor.kind of
+        Trigger _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| An object a script made (`Actor.create`): gone when its scene is
+left, and never saved.
+-}
+isTemporary : Actor -> Bool
+isTemporary actor =
+    actor.kind == Object { temporary = True }
+
+
+{-| The engine id stamped onto an actor's or an object's Zak table as
+`_id` (by `Actor.define` and `Scene.define`). Leading underscore so it
+doesn't collide with a game-authored `id` field. `Nothing` if `value`
+isn't a table, or has no numeric `_id`.
+-}
+idOf : World game -> Value -> Maybe ActorId
+idOf world value =
+    case Zak.getField "_id" value world of
+        Just (Number id) ->
+            Just (round id)
+
+        _ ->
+            Nothing
 
 
 
@@ -376,11 +432,8 @@ type alias Actor =
     -}
     , fastWalk : Bool
 
-    {- An object a script made (`Actor.create`), TWP's `_temporary`: gone
-       when its scene is left (`Engine.Game`'s `leaveScene`), and never
-       saved.
-    -}
-    , temporary : Bool
+    -- What the actor is (`Kind`), and what only that kind has.
+    , kind : Kind
     }
 
 
@@ -509,7 +562,7 @@ runEnter : SceneId -> Actor -> World game -> World game
 runEnter sceneId actor world =
     case actor.zakBehavior of
         Just selfValue ->
-            if isCharacter actor.id then
+            if isCharacter actor then
                 Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Game "on_actor_entered") [ selfValue ] world
 
             else
@@ -710,7 +763,7 @@ positions are already top-down, as `Actor.position` is
 -}
 sceneObject : ActorId -> Scene -> ObjectEntry -> Actor
 sceneObject id scene object =
-    make id object.name
+    make (kindOf object.kind) id object.name
         |> setPosition object.position
         |> setScene scene.id
         |> setInteractive (object.kind == Scene.Default)
@@ -728,6 +781,25 @@ sceneObject id scene object =
                     , animation = Animation.resting "default" object.animations
                 }
            )
+
+
+{-| An object's kind, from the kind its scene's file gives it. A trigger
+starts enabled, with the actor outside.
+-}
+kindOf : Scene.ObjectKind -> Kind
+kindOf kind =
+    case kind of
+        Scene.Default ->
+            Object { temporary = False }
+
+        Scene.Prop ->
+            Prop
+
+        Scene.Spot ->
+            Spot
+
+        Scene.Trigger ->
+            Trigger { enabled = True, inside = False }
 
 
 {-| An object a script makes (`Actor.create`), TWP's `Room::createObject`:
@@ -750,14 +822,13 @@ temporaryObject id name sceneId sheet frame =
             , triggers = []
             }
     in
-    make id name
+    make (Object { temporary = True }) id name
         |> setScene sceneId
         |> setZOrder (objectZOrder 1)
         |> (\actor ->
                 { actor
                     | costume = { sheet = sheet, animations = [ default ] }
                     , animation = Animation.resting "default" [ default ]
-                    , temporary = True
                 }
            )
 
@@ -798,8 +869,12 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
-make : ActorId -> String -> Actor
-make id name =
+{-| A new actor of the kind `kind`, numbered `id`, named `name`, in no
+scene, with nothing set yet: what `Actor.define`, `sceneObject` and
+`temporaryObject` build on.
+-}
+make : Kind -> ActorId -> String -> Actor
+make kind id name =
     { id = id
     , name = name
     , position = Vector2.zero
@@ -820,10 +895,10 @@ make id name =
     , ignoresWalkboxes = False
     , facingLock = Nothing
     , animationRemap = Dict.empty
-    , useLighting = isCharacter id
+    , useLighting = kind == Character
     , offset = Vector2.zero
     , fastWalk = False
-    , temporary = False
+    , kind = kind
     }
 
 
@@ -1073,7 +1148,7 @@ always draw at 1, whatever their animations look like.
 -}
 renderScale : Float -> Actor -> Float
 renderScale scale actor =
-    if isCharacter actor.id then
+    if isCharacter actor then
         scale
 
     else
@@ -1258,7 +1333,7 @@ approach walkerFeet targetSize target =
         feet =
             absAnchor targetSize target
     in
-    if isCharacter target.id then
+    if isCharacter target then
         let
             dx =
                 feet.x - walkerFeet.x
@@ -1353,3 +1428,149 @@ angleToFacing degrees =
 
     else
         Right
+
+
+
+-- TRIGGERS
+
+
+{-| The two hooks a trigger's Zak table can have: what it does when the
+selected actor walks in, and out (DeloresDev's `triggerEnter`/
+`triggerLeave`).
+-}
+enterHook : String
+enterHook =
+    "trigger_enter"
+
+
+leaveHook : String
+leaveHook =
+    "trigger_leave"
+
+
+{-| The selected actor has just walked into or out of the trigger with
+this id.
+-}
+type Crossing
+    = Entered ActorId
+    | Exited ActorId
+
+
+{-| Enables or disables `actor`, a trigger (`Scene.set_trigger_enabled`);
+any other actor is left as it is. Disabled, it reports nothing and
+forgets the selected actor was inside, running no leave. Enabled again,
+it starts with her outside, as on entering its scene (`resetTriggers`):
+TWP's `enableTrigger` keeps the old inside state instead; ours is gone
+with the disable (`design/Triggers.md`, "Decisions"). Enabling one that's
+enabled changes nothing, so enabling it twice enters it once.
+-}
+setTriggerEnabled : Bool -> Actor -> Actor
+setTriggerEnabled enabled actor =
+    case actor.kind of
+        Trigger trigger ->
+            if trigger.enabled == enabled then
+                actor
+
+            else
+                { actor | kind = Trigger { enabled = enabled, inside = False } }
+
+        _ ->
+            actor
+
+
+{-| The triggers of the scene `sceneId` with the selected actor outside
+them, as on entering the scene: every one starts outside, as TWP's
+`addTrigger` does, so an actor who arrives standing in one enters it on
+the first `crossTriggers`. Whether each is enabled stays as it was.
+-}
+resetTriggers : SceneId -> Dict ActorId Actor -> Dict ActorId Actor
+resetTriggers sceneId =
+    Dict.map
+        (\_ actor ->
+            case actor.kind of
+                Trigger trigger ->
+                    if actor.sceneId == Just sceneId then
+                        { actor | kind = Trigger { trigger | inside = False } }
+
+                    else
+                        actor
+
+                _ ->
+                    actor
+        )
+
+
+{-| Tests `feet`, the selected actor's, against every trigger of the
+scene `sceneId` that's enabled and has a `trigger_enter` or
+`trigger_leave` (DeloresDev's `_enterObject` arms only those; MainStreet's
+scaling zones have neither), and reports the ones she has just walked
+into or out of, as TWP's `updateTriggers` does: once on the way in and
+once on the way out, never while she stays on one side. Gives the actors
+back with each trigger's `inside` up to date.
+-}
+crossTriggers : World game -> Vec2 -> SceneId -> Dict ActorId Actor -> ( List Crossing, Dict ActorId Actor )
+crossTriggers world feet sceneId actors =
+    let
+        hasHook table =
+            List.any (\hook -> Callback.find (Callback.Hook table hook) world /= Nothing) [ enterHook, leaveHook ]
+
+        cross id actor ( crossings, updated ) =
+            case actor.kind of
+                Trigger trigger ->
+                    let
+                        isInside =
+                            Rect.isPointInside feet (absHotspot actor)
+
+                        counts =
+                            actor.sceneId
+                                == Just sceneId
+                                && trigger.enabled
+                                && isInside
+                                /= trigger.inside
+                                && (actor.zakBehavior |> Maybe.map hasHook |> Maybe.withDefault False)
+                    in
+                    if counts then
+                        ( (if isInside then
+                            Entered id
+
+                           else
+                            Exited id
+                          )
+                            :: crossings
+                        , Dict.insert id { actor | kind = Trigger { trigger | inside = isInside } } updated
+                        )
+
+                    else
+                        ( crossings, updated )
+
+                _ ->
+                    ( crossings, updated )
+    in
+    Dict.foldl cross ( [], actors ) actors
+        |> Tuple.mapFirst List.reverse
+
+
+{-| Runs what a trigger does when `actor` crosses it: its own
+`trigger_enter(self, actor)` on the way in, `trigger_leave(self, actor)`
+on the way out, as a thread of the scene `sceneId`, so it can wait and
+stops when the scene is left (TWP's `callTrigger`). A trigger without the
+hook, or a trigger or actor with no Zak table, changes nothing. An error
+is logged.
+-}
+runCrossing : SceneId -> Dict ActorId Actor -> Actor -> Crossing -> World game -> World game
+runCrossing sceneId actors actor crossing world =
+    let
+        ( triggerId, hook ) =
+            case crossing of
+                Entered id ->
+                    ( id, enterHook )
+
+                Exited id ->
+                    ( id, leaveHook )
+    in
+    case ( Dict.get triggerId actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
+        ( Just triggerValue, Just actorValue ) ->
+            Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Hook triggerValue hook) [ triggerValue, actorValue ] world
+
+        _ ->
+            world

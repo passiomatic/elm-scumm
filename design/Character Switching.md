@@ -89,7 +89,7 @@ Whether that's still `Actor.select` or a new native is open (see the end).
 These follow from what the engine does today. Each one is a bug if left out.
 
 1. **The old character's action stops.** A click-walk-react thread for kid A that runs on after the switch would see kid B in `Actor.current()`. The switch stops kid A's action threads, as a new click does (`cancelAction` in `Main.elm`), and TWP's `resetVerb`. It also closes the verb pop-up, drops a drag in progress, and clears the hover text.
-2. **The triggers are armed again for the new character.** Triggers follow only the selected character (`Main.elm`, `Trigger.update`). `Trigger.arm` arms every trigger as "outside", so switching to a kid who stands inside a trigger zone would fire its `trigger_enter` on the next frame. The switch arms each trigger as inside or outside from the new character's position, in the same scene too.
+2. **The triggers are armed again for the new character.** Triggers follow only the selected character (`Game.runTriggers`). Entering a scene puts her outside every trigger (`Actor.resetTriggers`), so switching to a kid who stands inside a trigger zone would fire its `trigger_enter` on the next frame. The switch sets each trigger inside or outside from the new character's position, in the same scene too.
 3. **Leaving and entering the scene runs `exit` and `enter` again.** Sounds that aren't global stop, the ambient sound starts again, and Maniac's `update_objects` runs. That's correct, and TWP's `setRoom` does the same, but every scene's `enter` must be safe to run any number of times. Maniac's scenes need a check for this.
 
 ## Known limits

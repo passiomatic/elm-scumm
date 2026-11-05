@@ -30,7 +30,6 @@ import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.Button as Button
 import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
@@ -1486,7 +1485,7 @@ playingUpdate msg model =
                         -- `Engine.Actor.actorZOrder`'s own doc for
                         -- the numeric scheme.
                         newActor =
-                            if Actor.isCharacter updatedActor.id then
+                            if Actor.isCharacter updatedActor then
                                 let
                                     size =
                                         Game.actorSize accum.world updatedActor
@@ -1521,7 +1520,7 @@ playingUpdate msg model =
                         (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)
                         actorIds
                         |> updateGame (SceneFx.update dt)
-                        |> updateTriggers
+                        |> (\moved -> { moved | world = Game.runTriggers moved.world })
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
                         |> updateGame (Camera.update dt (Game.actorSize model.world))
@@ -1863,44 +1862,6 @@ verbMenuRows value world =
                     Nothing
     in
     Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap row)
-
-
-{-| Runs the current scene's triggers (`Engine.Trigger`) against the
-selected actor's feet, and runs the `trigger_enter` or `trigger_leave` of
-each one they just walked into or out of (`Trigger.runCrossing`). Runs after the actors' motors, so it
-sees where the actor is now.
-
-Only the selected actor counts, as in TWP, and only while it's in the
-current scene.
-
--}
-updateTriggers : PlayingModel -> PlayingModel
-updateTriggers model =
-    let
-        scene =
-            Zipper.current (game model).scenes
-    in
-    case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
-        Just actor ->
-            if actor.sceneId == Just scene.id then
-                let
-                    ( crossings, triggers ) =
-                        Trigger.update (Actor.absAnchor (Game.actorSize model.world actor) actor) (game model).actors (game model).triggers
-                in
-                List.foldl (callTrigger actor) (updateGame (\g -> { g | triggers = triggers }) model) crossings
-
-            else
-                model
-
-        Nothing ->
-            model
-
-
-{-| Runs what one `Trigger.Crossing` does (`Trigger.runCrossing`).
--}
-callTrigger : Actor -> Trigger.Crossing -> PlayingModel -> PlayingModel
-callTrigger actor crossing model =
-    { model | world = Trigger.runCrossing (Zipper.current (game model).scenes).id (game model).actors actor crossing model.world }
 
 
 {-| Calls the game's `Game.on_animation_triggered(actor, name)` for every

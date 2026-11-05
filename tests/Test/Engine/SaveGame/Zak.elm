@@ -108,8 +108,8 @@ boot { characters, main, files } =
             Game.init (Zipper.fromCons Scene.void [ dinerScene, notebookScene ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
 
         actors =
-            List.indexedMap (\index name -> Actor.make (1000 + index) name) characters
-                ++ [ Actor.make 3000 "door" |> Actor.setScene 1 ]
+            List.indexedMap (\index name -> Actor.make Actor.Character (1000 + index) name) characters
+                ++ [ Actor.make (Actor.Object { temporary = False }) 3000 "door" |> Actor.setScene 1 ]
     in
     Zak.init { game | actors = Dict.fromList (List.map (\actor -> ( actor.id, actor )) actors) }
         [ ( "include", Zak.nativeInclude (\path -> Dict.get path (Dict.fromList files)) ) ]
@@ -142,7 +142,7 @@ bindTables world =
             Zak.game world
 
         tableOf actor =
-            if Actor.isCharacter actor.id then
+            if Actor.isCharacter actor then
                 Zak.getGlobal actor.name world
 
             else

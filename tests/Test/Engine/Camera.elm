@@ -30,7 +30,7 @@ updateFor : Float -> Vec2 -> Camera -> Camera
 updateFor dt position camera =
     let
         actor =
-            Actor.make 1000 "Delores" |> Actor.setPosition position
+            Actor.make Actor.Character 1000 "Delores" |> Actor.setPosition position
     in
     Camera.update dt noSize { actors = Dict.singleton 1000 actor, camera = camera }
         |> .camera

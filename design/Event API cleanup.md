@@ -137,7 +137,7 @@ That suggests two separate designs instead of one handler table:
 **The references.** TWP's engine calls the trigger's own enter or leave closure, in a thread of its own, with the trigger as `this` and the actor as the argument (`twp.cpp:1969-2018`). DeloresDev's `_triggerCallback` adds `once`, `any_actor` and a combined `trigger(actor, state)` in script; no ported scene uses any of them, and only one unported trigger, MainStreet's `WillieMeetTrigger`, has `once`.
 
 **What changed.**
-- The engine calls `trigger_enter(self, actor)` and `trigger_leave(self, actor)` itself, as a thread of the current scene (`Engine.Trigger.runCrossing`), as it calls a scene's `enter`/`exit`. A trigger without the hook changes nothing. No new `Engine.*` helper: it uses `Engine.startThread`.
+- The engine calls `trigger_enter(self, actor)` and `trigger_leave(self, actor)` itself, as a thread of the current scene (`Engine.Actor.runCrossing`), as it calls a scene's `enter`/`exit`. A trigger without the hook changes nothing. No new `Engine.*` helper: it uses `Engine.startThread`.
 - `_on_trigger` is gone, from Delores and the test fixture.
 - `once` is gone: a trigger that fires once calls `Scene.disable_trigger(self)` first, in its `trigger_enter`. `any_actor` and `trigger(actor, state)` stay unported: only the selected actor sets a trigger off.
 - The names stay DeloresDev's `trigger_enter`/`trigger_leave` (decided 2026-10-23): a trigger is an object, and objects have an `enter` of their own in DeloresDev, and the hooks of things (`scene.enter`, `scene.exit`) have no `on_` prefix.

@@ -55,7 +55,7 @@ testGame =
 
         objects =
             sceneData
-                |> List.concatMap (\data -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene data.id )) data.objects)
+                |> List.concatMap (\data -> List.map (\( name, id, kind ) -> ( id, Actor.make kind id name |> Actor.setScene data.id )) data.objects)
                 |> Dict.fromList
     in
     { game
@@ -114,16 +114,28 @@ loadHelpers world =
            )
 
 
+{-| The kinds the fixture's objects have, as in the scenes' files.
+-}
+object : Actor.Kind
+object =
+    Actor.Object { temporary = False }
+
+
+trigger : Actor.Kind
+trigger =
+    Actor.Trigger { enabled = True, inside = False }
+
+
 {-| The scenes `testGame` holds and their objects: scene ids in name order,
 object ids from 3000, as the game numbers them. Only the scenes and
 objects the tests actually define are listed.
 -}
-sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) }
+sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId, Actor.Kind ) }
 sceneData =
     [ { name = "AStreet", id = 1, objects = [] }
-    , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
-    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
-    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
+    , { name = "Bank", id = 2, objects = [ ( "radio", 3100, object ) ] }
+    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, object ), ( "radio", 3001, object ), ( "daveSpot1", 3002, Actor.Spot ) ] }
+    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200, trigger ), ( "gasOffTrigger", 3201, trigger ), ( "cricketsArea1", 3202, trigger ), ( "fireHydrant", 3203, object ) ] }
     , { name = "TestScene", id = 5, objects = [] }
     ]
 

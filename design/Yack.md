@@ -382,7 +382,7 @@ The first design ran the dialog itself as a Zak thread and emitted the whole fil
 
 ## Where conversations live, and who runs them: `Engine.Conversation`
 
-`Yack.start` is a native, and natives only see `World Game`, so the conversations live in `Engine.Game`, which the Zak world carries, as one field, `conversations : Conversations`, the way `triggers` holds `Engine.Trigger`'s state. `Engine.Conversation` holds that state and the runtime that plays it, generic over `World game`, as `Engine.Trigger` and `Engine.Scene` are, so `Engine.Game` can import it. What it needs from the game comes through a `Host`; `Game.conversationHost` is the one for `Game`. `Engine.Natives.Yack` only gives scripts `Yack.start`, `Yack.stop` and `Yacks`.
+`Yack.start` is a native, and natives only see `World Game`, so the conversations live in `Engine.Game`, which the Zak world carries, as one field, `conversations : Conversations`. `Engine.Conversation` holds that state and the runtime that plays it, generic over `World game`, as `Engine.Actor` and `Engine.Scene` are, so `Engine.Game` can import it. What it needs from the game comes through a `Host`; `Game.conversationHost` is the one for `Game`. `Engine.Natives.Yack` only gives scripts `Yack.start`, `Yack.stop` and `Yacks`.
 
 ```elm
 module Engine.Conversation exposing

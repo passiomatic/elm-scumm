@@ -85,7 +85,7 @@ handStamped =
     -- scene: the street door and the B exit on MainStreet (4), the Diner
     -- door in the Diner (3), the A exit on AStreet (1).
     [ ( 3010, 4 ), ( 3011, 3 ), ( 3020, 1 ), ( 3021, 4 ) ]
-        |> List.map (\( id, sceneId ) -> ( id, Actor.make id "stamped" |> Actor.setScene sceneId ))
+        |> List.map (\( id, sceneId ) -> ( id, Actor.make (Actor.Object { temporary = False }) id "stamped" |> Actor.setScene sceneId ))
         |> Dict.fromList
 
 
@@ -219,7 +219,7 @@ suite =
                         |> Result.map
                             (Maybe.map
                                 (\object ->
-                                    ( ( object.sceneId, object.temporary )
+                                    ( ( object.sceneId, Actor.isTemporary object )
                                     , ( object.costume.sheet, List.map .content object.costume.animations )
                                     , object.animation
                                     )
@@ -965,7 +965,7 @@ suite =
                     [ flat "climb_walk_back", flat "walk_back", flat "stand_back", flat "climb_stand_back" ]
 
                 onLadder =
-                    Actor.make 1000 "Hero"
+                    Actor.make Actor.Character 1000 "Hero"
                         |> Actor.setFacingLock (Just Back)
                         |> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ), ( "climb_walk", "walk" ) ])
 
@@ -1189,14 +1189,14 @@ suite =
         , describe "Actor.setLayerVisible (backs set_layer_visible, show_layer, hide_layer)" <|
             [ test "visible = False adds the layer to hiddenLayers" <|
                 \_ ->
-                    Actor.make 1000 "Taylor"
+                    Actor.make Actor.Character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
                         |> .hiddenLayers
                         |> Set.member "pirate_hat"
                         |> Expect.equal True
             , test "visible = True removes it again" <|
                 \_ ->
-                    Actor.make 1000 "Taylor"
+                    Actor.make Actor.Character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
                         |> Actor.setLayerVisible "pirate_hat" True
                         |> .hiddenLayers
@@ -1208,7 +1208,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make 1000 "Taylor" |> Actor.setLayerVisible "pirate_hat" False
+                            Actor.make Actor.Character 1000 "Taylor" |> Actor.setLayerVisible "pirate_hat" False
 
                         layers =
                             [ testLayer "body", testLayer "pirate_hat" ]
@@ -1220,7 +1220,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make 1000 "Taylor" |> Actor.setAnimation "kick" Settled
+                            Actor.make Actor.Character 1000 "Taylor" |> Actor.setAnimation "kick" Settled
 
                         layers =
                             [ testLayer "body", testLayer "blink" ]
@@ -1235,7 +1235,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make 1000 "Taylor" |> Actor.setLayerVisible "head1" False
+                            Actor.make Actor.Character 1000 "Taylor" |> Actor.setLayerVisible "head1" False
 
                         layers =
                             [ testLayer "body", testLayer "head1", testLayer "pirate_hat" ]
@@ -1256,7 +1256,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.make id "Taylor" |> resting |> Motor.say Color.white 1 "Hello there, how are you?" []
+                        Actor.make Actor.Character id "Taylor" |> resting |> Motor.say Color.white 1 "Hello there, how are you?" []
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList
@@ -1319,7 +1319,7 @@ suite =
                             |> Expect.equal ( True, True )
                 , test "a silent actor shows the scripts' heads: head1" <|
                     \_ ->
-                        shown 500 (Actor.make 1000 "Taylor" |> resting) layers
+                        shown 500 (Actor.make Actor.Character 1000 "Taylor" |> resting) layers
                             |> Expect.equal [ "body", "head1" ]
                 , test "when the scripts hid head1 (another head set), the heads keep following hiddenLayers" <|
                     \_ ->
@@ -1334,11 +1334,11 @@ suite =
         , describe "Actor.renderScale (the scene's scale curve applies by kind, not by the animation's shape)"
             [ test "a character follows the scene's scale" <|
                 \_ ->
-                    Actor.renderScale 0.6 (Actor.make 1000 "Taylor")
+                    Actor.renderScale 0.6 (Actor.make Actor.Character 1000 "Taylor")
                         |> Expect.within (Expect.Absolute 0.0001) 0.6
             , test "a scene object always draws at 1" <|
                 \_ ->
-                    Actor.renderScale 0.6 (Actor.make 3000 "radio")
+                    Actor.renderScale 0.6 (Actor.make (Actor.Object { temporary = False }) 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
         , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
@@ -1442,13 +1442,13 @@ suite =
             in
             [ test "a character starts on a looping stand" <|
                 \_ ->
-                    (Actor.make 1000 "Taylor").animation
+                    (Actor.make Actor.Character 1000 "Taylor").animation
                         |> Expect.equal (Just { name = "stand", playback = Playing { startTime = Time.millisToPosix 0, loop = True } })
             , test "starting a walk plays walk, arriving plays stand again" <|
                 \_ ->
                     let
                         walking =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                            Actor.make Actor.Character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Motor.update 1.0 |> Tuple.second |> Motor.update 1.0
@@ -1457,14 +1457,14 @@ suite =
                         |> Expect.equal ( Just "walk", Just "stand" )
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
-                    Actor.make 1000 "Taylor"
+                    Actor.make Actor.Character 1000 "Taylor"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
                         |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
             , test "stop_walking when not walking leaves a played animation alone" <|
                 \_ ->
-                    Actor.make 1000 "Taylor"
+                    Actor.make Actor.Character 1000 "Taylor"
                         |> Actor.setAnimation "kick" Settled
                         |> Motor.stopWalking
                         |> currentName
@@ -1473,7 +1473,7 @@ suite =
                 \_ ->
                     let
                         door =
-                            Actor.make 3002 "door"
+                            Actor.make (Actor.Object { temporary = False }) 3002 "door"
                                 |> (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
@@ -1482,7 +1482,7 @@ suite =
             , describe "stateWarning (a state the object's costume has no animation for)"
                 (let
                     poster =
-                        Actor.make 3000 "poster" |> wearing [ flat "on" False, flat "off" False ]
+                        Actor.make (Actor.Object { temporary = False }) 3000 "poster" |> wearing [ flat "on" False, flat "off" False ]
                  in
                  [ test "a state its costume has: no warning" <|
                     \_ -> Actor.stateWarning "on" poster |> Expect.equal Nothing
@@ -1491,24 +1491,24 @@ suite =
                         Actor.stateWarning "lit" poster
                             |> Expect.equal (Just "poster has no \"lit\" animation, so it shows nothing (its art has: on, off)")
                  , test "an object with no animations at all: its state is plain data, no warning" <|
-                    \_ -> Actor.stateWarning "open" (Actor.make 3001 "exit") |> Expect.equal Nothing
+                    \_ -> Actor.stateWarning "open" (Actor.make (Actor.Object { temporary = False }) 3001 "exit") |> Expect.equal Nothing
                  ]
                 )
             , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
                 \_ ->
                     let
                         bottle =
-                            Actor.make 3003 "bottle" |> Actor.setState "gone" Settled
+                            Actor.make (Actor.Object { temporary = False }) 3003 "bottle" |> Actor.setState "gone" Settled
                     in
                     ( bottle.interactive, (Actor.setState "here" Settled bottle).interactive )
                         |> Expect.equal ( False, False )
             , test "any other state leaves interactive alone" <|
                 \_ ->
-                    (Actor.make 3002 "door" |> Actor.setState "open" Settled).interactive
+                    (Actor.make (Actor.Object { temporary = False }) 3002 "door" |> Actor.setState "open" Settled).interactive
                         |> Expect.equal True
             , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->
-                    Actor.make 3004 "poster"
+                    Actor.make (Actor.Object { temporary = False }) 3004 "poster"
                         |> (\a -> { a | animation = Nothing })
                         |> Actor.setState "on" Settled
                         |> (\a -> ( a.state, a.animation ))
@@ -1534,7 +1534,7 @@ suite =
                     Animation "gone" Nothing Nothing False (Frames []) Nothing []
 
                 showing name loop =
-                    Actor.make 3005 "fireball"
+                    Actor.make (Actor.Object { temporary = False }) 3005 "fireball"
                         |> Actor.setAnimation name (Playing { startTime = at 1000, loop = loop })
 
                 playback actor =
@@ -1566,7 +1566,7 @@ suite =
                         |> Expect.equal ( Just Settled, Just Settled )
             , test "the name resolves with the facing suffix, as when drawing" <|
                 \_ ->
-                    Actor.make 1000 "Dave"
+                    Actor.make Actor.Character 1000 "Dave"
                         |> Actor.setDirection Front
                         |> Actor.setAnimation "cooking" (Playing { startTime = at 1000, loop = False })
                         |> wearing [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
@@ -1580,7 +1580,7 @@ suite =
                         { gone | name = "walk_front", content = Frames [ "a", "b" ], triggers = [ Nothing, Just "step" ] }
 
                     walking =
-                        Actor.make 1000 "Dave"
+                        Actor.make Actor.Character 1000 "Dave"
                             |> Actor.setDirection Front
                             |> Actor.setAnimation "walk" Animation.looping
                 in
@@ -1598,7 +1598,7 @@ suite =
                             |> Expect.equal []
                 , test "an animation played since before counts from its own start" <|
                     \_ ->
-                        Actor.make 1000 "Dave"
+                        Actor.make Actor.Character 1000 "Dave"
                             |> Actor.setDirection Front
                             |> Actor.setAnimation "walk" (Playing { startTime = at 1000, loop = False })
                             |> wearing [ walk ]
@@ -2004,7 +2004,7 @@ the `findAt` tests are copied from `Delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =
-    Actor.make (Actor.firstObjectId + index) name
+    Actor.make (Actor.Object { temporary = False }) (Actor.firstObjectId + index) name
         |> Actor.setPosition (vec2 x y)
         |> Actor.setHotspot hotspot
         |> (\actor -> { actor | zOrder = Actor.objectZOrder zsort })
@@ -2031,7 +2031,7 @@ costumed actor every frame (`Actor.actorZOrder`).
 -}
 dinerCharacter : Float -> Actor
 dinerCharacter feetY =
-    Actor.make Actor.firstCharacterId "dave"
+    Actor.make Actor.Character Actor.firstCharacterId "dave"
         |> Actor.setPosition (vec2 299 75.5)
         |> Actor.setHotspot { x = -10, y = -10, width = 20, height = 20 }
         |> (\actor -> { actor | zOrder = Actor.actorZOrder 180 feetY })
@@ -2067,7 +2067,7 @@ isTypeError expected result =
 talkColorOf : String -> Result Problem Color.Color
 talkColorOf source =
     runWithState source
-        |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))
+        |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make Actor.Character 1000 "Taylor" |> Actor.setZakBehavior table))
 
 
 {-| `Actor.walkSpeed` for an actor whose table the script returns.
@@ -2075,7 +2075,7 @@ talkColorOf source =
 walkSpeedOf : String -> Result Problem Float
 walkSpeedOf source =
     runWithState source
-        |> Result.map (\( table, state ) -> Actor.walkSpeed state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))
+        |> Result.map (\( table, state ) -> Actor.walkSpeed state (Actor.make Actor.Character 1000 "Taylor" |> Actor.setZakBehavior table))
 
 
 {-| The `lock_facing`/`unlock_facing` effects a script queues, after `let

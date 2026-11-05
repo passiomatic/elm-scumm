@@ -65,7 +65,6 @@ booted =
                                 [ { name = Just "counter", polygon = square 0 0 }
                                 , { name = Nothing, polygon = square 100 0 }
                                 ]
-                            , objects = [ Scene.ObjectEntry "alarm" Scene.Trigger (vec2 0 0) Nothing Nothing Nothing Nothing [] Nothing ]
                         }
                    )
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
@@ -79,11 +78,12 @@ booted =
     { game
         | actors =
             Dict.fromList
-                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
-                , ( 1001, Actor.make 1001 "Dave" |> Actor.setScene 1 )
-                , ( 3000, Actor.make 3000 "door" |> Actor.setScene 1 )
-                , ( 3001, Actor.make 3001 "star1" |> Actor.setScene 1 )
-                , ( 3002, Actor.make 3002 "star1" |> Actor.setScene 2 )
+                [ ( 1000, Actor.make Actor.Character 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
+                , ( 1001, Actor.make Actor.Character 1001 "Dave" |> Actor.setScene 1 )
+                , ( 3000, Actor.make (Actor.Object { temporary = False }) 3000 "door" |> Actor.setScene 1 )
+                , ( 3001, Actor.make (Actor.Object { temporary = False }) 3001 "star1" |> Actor.setScene 1 )
+                , ( 3002, Actor.make (Actor.Object { temporary = False }) 3002 "star1" |> Actor.setScene 2 )
+                , ( 3003, Actor.make (Actor.Trigger { enabled = True, inside = False }) 3003 "alarm" |> Actor.setScene 1 )
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
@@ -157,12 +157,12 @@ played =
                         )
                     )
                 |> Dict.update 3002 (Maybe.map (Actor.setState "lit" Settled))
+                |> Dict.update 3003 (Maybe.map (Actor.setTriggerEnabled False))
 
         scenes =
             game.scenes
                 |> Scene.setLayerVisible 1 0 False
                 |> Scene.enableWalkbox 1 "counter" False
-                |> Scene.enableTrigger 1 "alarm" False
                 |> Scene.setAmbientLight 1 (Color.rgb255 161 137 147)
                 |> Scene.enableLight 1 1 True
     in
@@ -175,14 +175,13 @@ played =
     }
 
 
-{-| The triggers the Diner has disabled in `game`.
+{-| The Diner's disabled triggers in `game`, by name.
 -}
 dinerTriggers : Game -> List String
 dinerTriggers game =
-    game.scenes
-        |> Zipper.toList
-        |> List.filter (\s -> s.name == "Diner")
-        |> List.concatMap (.disabledTriggers >> Set.toList)
+    Dict.values game.actors
+        |> List.filter (\actor -> actor.sceneId == Just 1 && actor.kind == Actor.Trigger { enabled = False, inside = False })
+        |> List.map .name
 
 
 {-| `game` saved, written, read back and laid over `booted`, each in a
@@ -247,8 +246,8 @@ suite =
                         { played
                             | actors =
                                 played.actors
-                                    |> Dict.insert 1002 (Actor.make 1002 "Ghost" |> Actor.setScene 3)
-                                    |> Dict.insert 3003 (Actor.make 3003 "ghostObject" |> Actor.setScene 1)
+                                    |> Dict.insert 1002 (Actor.make Actor.Character 1002 "Ghost" |> Actor.setScene 3)
+                                    |> Dict.insert 3004 (Actor.make (Actor.Object { temporary = False }) 3004 "ghostObject" |> Actor.setScene 1)
                             , scenes =
                                 played.scenes
                                     |> Zipper.map
@@ -256,7 +255,6 @@ suite =
                                             if s.name == "Diner" then
                                                 { s
                                                     | hiddenLayers = Set.insert 7 s.hiddenLayers
-                                                    , disabledTriggers = Set.insert "ghostTrigger" s.disabledTriggers
                                                     , lighting = { ambient = s.lighting.ambient, lights = s.lighting.lights ++ List.map (\light -> { light | id = 9 }) s.lighting.lights }
                                                 }
 
@@ -277,7 +275,6 @@ suite =
                         (Ok
                             ( [ "the game has no scene Attic"
                               , "Diner has no layer 7 (its layers: 0)"
-                              , "Diner has no trigger named \"ghostTrigger\""
                               , "Diner has no light 9"
                               , "the game has no character Ghost"
                               , "Diner has no object ghostObject"
@@ -343,15 +340,15 @@ suite =
                 reload played
                     |> Result.map (\( game, _ ) -> dinerTriggers game)
                     |> Expect.equal (Ok [ "alarm" ])
-        , test "a scene saved before triggers were saved has none disabled" <|
+        , test "a save that disabled triggers on its scenes, as they were saved once, reads, and its triggers are enabled" <|
             \_ ->
                 SaveGame.capture (Time.millisToPosix 1000) (Zak.init played [])
                     |> Tuple.first
                     |> SaveGame.encode
-                    |> String.replace "\"disabledTriggers\":[\"alarm\"]," ""
-                    |> String.replace "\"disabledTriggers\":[]," ""
+                    |> String.replace ",\"triggerEnabled\":false" ""
+                    |> String.replace "\"disabledWalkboxes\":[\"counter\"]" "\"disabledWalkboxes\":[\"counter\"],\"disabledTriggers\":[\"alarm\"]"
                     |> SaveGame.decode
-                    |> Result.map (applyTo played)
+                    |> Result.map (applyTo booted)
                     |> Result.map (\( game, warnings ) -> ( dinerTriggers game, warnings ))
                     |> Expect.equal (Ok ( [], [] ))
         , test "a save without the optional fields reads, and what it doesn't mention keeps the booted state" <|

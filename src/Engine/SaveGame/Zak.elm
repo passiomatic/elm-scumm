@@ -137,12 +137,12 @@ roots world =
     in
     { characters =
         actors
-            |> List.filter (.id >> Actor.isCharacter)
+            |> List.filter Actor.isCharacter
             |> List.filterMap scriptTable
             |> Dict.fromList
     , objects =
         actors
-            |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
+            |> List.filter (\actor -> not (Actor.isCharacter actor || Actor.isTemporary actor))
             |> List.foldl addObject Dict.empty
     , scenes = Dict.fromList (List.filterMap scriptTable scenes)
     , globals = Dict.filter (\name _ -> not (String.startsWith "_" name)) (Zak.globals world)

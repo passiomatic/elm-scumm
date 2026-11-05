@@ -80,6 +80,8 @@ type alias Character =
 file still shows after a load. `animationRemap` only when it isn't empty.
 `costume` is the name of a character's costume file (`Game.costumes`); an
 object's costume comes from its scene's file, so it isn't saved.
+`triggerEnabled` is a trigger's own (`Actor.TriggerState`), and only a
+trigger's.
 -}
 type alias ActorState =
     { position : Vec2
@@ -96,6 +98,7 @@ type alias ActorState =
     , offset : Vec2
     , ignoresWalkboxes : Bool
     , useLighting : Bool
+    , triggerEnabled : Maybe Bool
     }
 
 
@@ -104,7 +107,6 @@ type alias ActorState =
 type alias SceneState =
     { hiddenLayers : Set Int
     , disabledWalkboxes : Set String
-    , disabledTriggers : Set String
     , ambient : Color
     , lights : Dict Int Bool
     }
@@ -155,12 +157,12 @@ capture time world =
         , actor = game.currentActorId |> Maybe.andThen (\id -> Dict.get id game.actors) |> Maybe.map .name
         , characters =
             actors
-                |> List.filter (.id >> Actor.isCharacter)
+                |> List.filter Actor.isCharacter
                 |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState game.costumes actor } ))
                 |> Dict.fromList
         , objects =
             actors
-                |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
+                |> List.filter (\actor -> not (Actor.isCharacter actor || Actor.isTemporary actor))
                 |> List.foldl addObject Dict.empty
         , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
         , onceFlags = Conversation.onceFlags game.conversations
@@ -197,6 +199,13 @@ actorState costumes actor =
     , offset = actor.offset
     , ignoresWalkboxes = actor.ignoresWalkboxes
     , useLighting = actor.useLighting
+    , triggerEnabled =
+        case actor.kind of
+            Actor.Trigger trigger ->
+                Just trigger.enabled
+
+            _ ->
+                Nothing
     }
 
 
@@ -205,7 +214,7 @@ costumes. `Nothing` for an object, and for a character with no costume.
 -}
 costumeName : Dict String Costume -> Actor -> Maybe String
 costumeName costumes actor =
-    if Actor.isCharacter actor.id then
+    if Actor.isCharacter actor then
         costumes
             |> Dict.filter (\_ costume -> costume == actor.costume)
             |> Dict.keys
@@ -219,7 +228,6 @@ sceneState : Scene -> SceneState
 sceneState scene =
     { hiddenLayers = scene.hiddenLayers
     , disabledWalkboxes = scene.disabledWalkboxes
-    , disabledTriggers = scene.disabledTriggers
     , ambient = scene.lighting.ambient
     , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
     }
@@ -278,7 +286,7 @@ applyGame data game =
 
         characterIds =
             Dict.values game.actors
-                |> List.filter (.id >> Actor.isCharacter)
+                |> List.filter Actor.isCharacter
                 |> List.map (\actor -> ( actor.name, actor.id ))
                 |> Dict.fromList
 
@@ -334,9 +342,6 @@ applySceneState saved scene =
         ( walkboxes, walkboxWarnings ) =
             keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
 
-        ( triggers, triggerWarnings ) =
-            keepKnown (\name -> Scene.triggerWarning name scene) (Set.toList saved.disabledTriggers)
-
         lightIds =
             Set.fromList (List.map .id scene.lighting.lights)
 
@@ -356,11 +361,10 @@ applySceneState saved scene =
     in
     ( { scene
         | hiddenLayers = Set.fromList layers
-        , disabledTriggers = Set.fromList triggers
         , lighting = { lighting | ambient = saved.ambient }
       }
         |> Scene.rebuildWalkRegions (Set.fromList walkboxes)
-    , layerWarnings ++ walkboxWarnings ++ triggerWarnings ++ lightWarnings
+    , layerWarnings ++ walkboxWarnings ++ lightWarnings
     )
 
 
@@ -428,7 +432,7 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
             let
                 objectIds =
                     Dict.values game.actors
-                        |> List.filter (\actor -> Actor.isObject actor.id && actor.sceneId == Just sceneId)
+                        |> List.filter (\actor -> not (Actor.isCharacter actor) && actor.sceneId == Just sceneId)
                         |> List.map (\actor -> ( actor.name, actor.id ))
                         |> Dict.fromList
 
@@ -476,6 +480,7 @@ applyActorState costumes saved actor =
         , useLighting = saved.useLighting
     }
         |> Motor.setOffset saved.offset
+        |> (saved.triggerEnabled |> Maybe.map Actor.setTriggerEnabled |> Maybe.withDefault identity)
 
 
 applySelection : Data -> Dict String ActorId -> Game -> ( Game, List String )
@@ -608,6 +613,7 @@ actorStateCodec =
         |> Codec.field "offset" .offset Vector2.codec
         |> Codec.field "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
         |> Codec.field "useLighting" .useLighting Codec.bool
+        |> Codec.optionalField "triggerEnabled" .triggerEnabled Codec.bool
         |> Codec.buildObject
 
 
@@ -619,23 +625,11 @@ placeCodec =
         |> Codec.buildObject
 
 
-{-| `disabledTriggers` is optional: a save written before triggers were
-saved has none.
--}
 sceneStateCodec : Codec SceneState
 sceneStateCodec =
-    Codec.object
-        (\hiddenLayers disabledWalkboxes disabledTriggers ambient lights ->
-            { hiddenLayers = hiddenLayers
-            , disabledWalkboxes = disabledWalkboxes
-            , disabledTriggers = Maybe.withDefault Set.empty disabledTriggers
-            , ambient = ambient
-            , lights = lights
-            }
-        )
+    Codec.object SceneState
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.int)
         |> Codec.field "disabledWalkboxes" .disabledWalkboxes (Codec.set Codec.string)
-        |> Codec.optionalField "disabledTriggers" (.disabledTriggers >> Just) (Codec.set Codec.string)
         |> Codec.field "ambient" .ambient Color.Extra.codec
         |> Codec.field "lights" .lights (intKeyed Codec.bool)
         |> Codec.buildObject

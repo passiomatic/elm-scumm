@@ -253,7 +253,7 @@ One phase at a time, with a review after each.
 | `boot()` and `new_game()` (`Engine.Boot.run`, `Engine.Boot.newGame`) | `Boot.gameThreadsOwner` (`"game"`) |
 | a scene's `enter`, the game's `Game.on_entered_scene` and `Game.on_actor_entered` (`Scene.runEnter`, `Actor.runEnter`) | `Scene.sceneThreadsOwner id` (`"scene:4"`) |
 | `Input.on_click`, `Input.on_verb_chosen`, `Inventory.on_drop`, `Game.on_actor_arrived` (the sentence and its verb) | `Actor.actionThreadsOwner id` (`"action:1000"`) |
-| a trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`) | the current scene |
+| a trigger's `trigger_enter`/`trigger_leave` (`Actor.runCrossing`) | the current scene |
 | the body of `Thread.with_input_off(body)` | `Game.inputOffThreadsOwner` (`"input_off"`) |
 | the body of `Cutscene.run(body, on_skip)`, then `on_skip` once skipped | `Cutscene.cutsceneThreadsOwner` (`"cutscene"`) |
 | a conversation's `Game.on_yack_started` and its `{ }` code blocks (`Engine.Conversation`) | `Conversation.yackThreadsOwner` (`"yack"`) |

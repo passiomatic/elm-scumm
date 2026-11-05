@@ -141,7 +141,7 @@ defineScene scene table world =
     let
         objects =
             Actor.actorsInScene (Just scene.id) (Zak.game world).actors
-                |> List.filter (.id >> Actor.isObject)
+                |> List.filter (not << Actor.isCharacter)
 
         fields =
             Zak.fields table world |> Maybe.withDefault Dict.empty
@@ -639,7 +639,7 @@ alignment name =
 {-| `Scene.set_trigger_enabled(trigger, enabled)`, and
 `Scene.enable_trigger(trigger)` and `Scene.disable_trigger(trigger)` with
 `enabled` fixed: DeloresDev's `enableTrigger(trigger, state)`, with
-`state` a boolean (`Engine.Game.setTriggerEnabled`). `native` is the name
+`state` a boolean (`Engine.Actor.setTriggerEnabled`). `native` is the name
 the script called, for its warnings.
 
 A disabled trigger stays off until it's enabled, across visits and saves,
@@ -649,8 +649,8 @@ outside, so one standing in it enters it on the next frame. The
 BookStore's ladders switch theirs as they move. A trigger of another
 scene is switched for the next time its scene is entered.
 
-Anything but one of its scene's triggers is a console warning, as an
-unknown walkbox is (`Scene.triggerWarning`), and changes nothing.
+Anything but a trigger is a console warning, as an unknown walkbox is,
+and changes nothing.
 
 -}
 setTriggerEnabled : String -> List Value -> World Game -> Result Problem ( Value, World Game )
@@ -660,12 +660,11 @@ setTriggerEnabled native args world =
             Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
-                        case notATrigger (Zak.game world) trigger of
-                            Just warning ->
-                                ( Nil, warn native (Just warning) world )
+                        if Actor.isTrigger trigger then
+                            ( Nil, Zak.updateGame (Game.updateActor trigger.id (Actor.setTriggerEnabled enabled)) world )
 
-                            Nothing ->
-                                ( Nil, Game.setTriggerEnabled trigger enabled world )
+                        else
+                            ( Nil, warn native (Just (trigger.name ++ " isn't a trigger")) world )
                     )
 
         [ _, other ] ->
@@ -673,18 +672,6 @@ setTriggerEnabled native args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| Why `actor` isn't one of its scene's triggers, if it isn't.
--}
-notATrigger : Game -> Actor -> Maybe String
-notATrigger game actor =
-    case actor.sceneId |> Maybe.andThen (\id -> Scene.find id game.scenes) of
-        Just scenes ->
-            Scene.triggerWarning actor.name (Zipper.current scenes)
-
-        Nothing ->
-            Just (actor.name ++ " is in no scene, so it isn't a trigger")
 
 
 {-| `Scene.set_ambient_light(scene, color)`: DeloresDev's

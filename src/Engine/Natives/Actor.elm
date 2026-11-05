@@ -129,7 +129,7 @@ defineCharacter name table costume world =
             nextCharacterId (Zak.game world)
 
         character =
-            Actor.make id name
+            Actor.make Actor.Character id name
                 |> Actor.setZakBehavior table
                 |> Actor.setCostume costume
     in
@@ -220,8 +220,9 @@ last character in the game.
 -}
 nextCharacterId : Game -> ActorId
 nextCharacterId game =
-    Dict.keys game.actors
+    Dict.values game.actors
         |> List.filter Actor.isCharacter
+        |> List.map .id
         |> List.maximum
         |> Maybe.map ((+) 1)
         |> Maybe.withDefault Actor.firstCharacterId
@@ -1173,7 +1174,7 @@ inScene args world =
 whether the actor's feet are inside the trigger's hotspot, where it is in
 the scene (`Actor.absHotspot`), as TWP's `actorInTrigger` tests them
 (`actorlib.cpp:306`, `Object::contains`). By the same rule as the trigger
-callbacks (`Engine.Trigger.update`, `Rect.isPointInside`), but for any
+callbacks (`Engine.Actor.crossTriggers`, `Rect.isPointInside`), but for any
 actor, and any trigger, armed or not, as in TWP.
 
 Unlike TWP, an actor in another scene than the trigger's, or in none, is

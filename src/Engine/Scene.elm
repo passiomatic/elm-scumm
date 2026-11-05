@@ -9,7 +9,6 @@ module Engine.Scene exposing
     , clearTexts
     , codec
     , enableLight
-    , enableTrigger
     , enableWalkbox
     , entitiesWithZOrder
     , find
@@ -29,7 +28,6 @@ module Engine.Scene exposing
     , setLayerVisible
     , setZakBehavior
     , shownLayerMeshes
-    , triggerWarning
     , void
     , walkboxWarning
     )
@@ -270,12 +268,6 @@ type alias Scene =
     -}
     , disabledWalkboxes : Set String
 
-    {- The triggers a script has disabled (`Scene.set_trigger_enabled`), by
-       their object's name. Runtime state, not in the scene's file: every
-       trigger starts enabled, and `Engine.Trigger.arm` leaves these out.
-    -}
-    , disabledTriggers : Set String
-
     {- The texts drawn over it (`Scene.draw_text`), in the order they were
        drawn. Runtime state, not in the scene's file: leaving the scene
        clears them (`clearTexts`), and its `enter` draws them again.
@@ -313,13 +305,12 @@ four (`ObjectType` in `engines/twp/object.h`).
     makes it interactive).
   - `Prop`: art drawn in the scene, never clickable.
   - `Trigger`: an invisible zone, its hotspot, that scripts react to when
-    the player walks in or out (`Engine.Trigger.arm` arms it, as
-    DeloresDev's `_enterObject` arms only `OBJECT_TRIGGER` objects).
+    the player walks in or out (an `Engine.Actor` of the `Trigger` kind,
+    as DeloresDev's `_enterObject` arms only `OBJECT_TRIGGER` objects).
   - `Spot`: a place scripts send actors to, facing a given way.
 
-The game reads it only for those two, clicking and arming; the rest is
-for `Tools.SceneStudio`. The fields each kind has, across every Delores
-scene:
+Each object's actor keeps it as its kind (`Engine.Actor.Kind`). The fields
+each kind has, across every Delores scene:
 
     Kind      hotspot  usePosition  useDirection  zOrder  animations
     Default      x          x            x           x       some
@@ -436,7 +427,6 @@ codec =
             , isCloseUp = Maybe.withDefault False closeUp
             , hiddenLayers = Set.empty
             , disabledWalkboxes = Set.empty
-            , disabledTriggers = Set.empty
             , texts = []
             }
         )
@@ -601,7 +591,6 @@ make name =
     , isCloseUp = False
     , hiddenLayers = Set.empty
     , disabledWalkboxes = Set.empty
-    , disabledTriggers = Set.empty
     , texts = []
     }
 
@@ -817,39 +806,6 @@ walkboxWarning name scene =
 
     else
         Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
-
-
-{-| The scene `id`'s trigger `name` is enabled or disabled
-(`Scene.set_trigger_enabled`) until a script switches it again. Like a
-walkbox, it isn't reset when the scene is entered again, and saves keep
-it (`Engine.SaveGame`). This is only the scene's record of it: the
-triggers armed now are the game's (`Engine.Game.setTriggerEnabled`).
--}
-enableTrigger : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
-enableTrigger id name enabled =
-    updateScene id
-        (\scene ->
-            { scene
-                | disabledTriggers =
-                    if enabled then
-                        Set.remove name scene.disabledTriggers
-
-                    else
-                        Set.insert name scene.disabledTriggers
-            }
-        )
-
-
-{-| A warning for a name `scene` has no trigger called (an object of kind
-`Trigger` in its file). `Nothing` when it has one.
--}
-triggerWarning : String -> Scene -> Maybe String
-triggerWarning name scene =
-    if List.any (\object -> object.kind == Trigger && object.name == name) scene.objects then
-        Nothing
-
-    else
-        Just (scene.name ++ " has no trigger named \"" ++ name ++ "\"")
 
 
 {-| The scene `id` draws `text` over itself, on top of the texts it

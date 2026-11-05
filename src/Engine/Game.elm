@@ -16,7 +16,7 @@ module Engine.Game exposing
     , inputOffThreadsOwner
     , isInputOff
     , leaveCloseUp
-    , setTriggerEnabled
+    , runTriggers
     , showScene
     , shutUpEveryone
     , skipLines
@@ -25,7 +25,7 @@ module Engine.Game exposing
     )
 
 {-| The game the scripts act on: the actors, the scenes, the camera, the
-triggers, the effects and the sounds. Zak's world carries it (`Zak.World
+effects and the sounds. Zak's world carries it (`Zak.World
 Game`), so a native (`Engine.Natives.*`) can read and change it while a
 script runs, and `Main` reads it to draw and play the game.
 
@@ -48,7 +48,6 @@ import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
-import Engine.Trigger as Trigger exposing (Triggers)
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
 import Zak exposing (Value, World)
@@ -62,8 +61,7 @@ The scenes are a zipper whose current scene is the one the player is in.
 `nextObjectId` is the id the next object a script makes gets
 (`createObject`): the one after the scenes' objects, then counting on,
 never reused, as TWP's `newObjId`.
-`triggers` are the current scene's armed triggers (`Engine.Trigger`),
-armed on entering it and run each frame. `sounds` are what's playing
+`sounds` are what's playing
 (`Engine.Sound`), pruned every frame and played by `Main`'s `audio`.
 `soundLengths` are the sounds the game has, with their lengths
 (`Manifest.sounds`). `gameTime` is the
@@ -87,7 +85,6 @@ type alias Game =
     , currentActorId : Maybe ActorId
     , nextObjectId : ActorId
     , camera : Camera
-    , triggers : Triggers
     , fx : SceneFx
     , sounds : Sound.Sounds
     , soundLengths : Sound.Lengths
@@ -120,7 +117,6 @@ init scenes camera costumes costumeSizes =
     , currentActorId = Nothing
     , nextObjectId = nextObjectId
     , camera = camera
-    , triggers = Trigger.none
     , fx = SceneFx.none
     , sounds = Sound.init
     , soundLengths = Dict.empty
@@ -250,7 +246,7 @@ anchor math (`Actor.absAnchor`) a no-op.
 -}
 actorSize : World Game -> Actor -> Vec2
 actorSize world subject =
-    if Actor.isCharacter subject.id then
+    if Actor.isCharacter subject then
         Dict.get subject.costume.sheet (Zak.game world).costumeSizes
             |> Maybe.withDefault (vec2 0 0)
 
@@ -470,45 +466,6 @@ enterCurrentScene world =
     enterScene sceneId (aimAtSelected sceneId game) world
 
 
-{-| `trigger`, an object of the `Trigger` kind, enabled or disabled
-(`Scene.set_trigger_enabled`). Its scene keeps that until a script
-switches it again, across visits and saves (`Scene.enableTrigger`). When
-the player is in that scene, it's also armed or disarmed at once
-(`Trigger.enable`, `Trigger.disable`); otherwise the next entry arms it or
-not. An actor in no scene changes nothing.
--}
-setTriggerEnabled : Actor -> Bool -> World Game -> World Game
-setTriggerEnabled trigger enabled world =
-    case trigger.sceneId of
-        Just sceneId ->
-            Zak.updateGame
-                (\game ->
-                    let
-                        scenes =
-                            Scene.enableTrigger sceneId trigger.name enabled game.scenes
-
-                        current =
-                            Zipper.current scenes
-                    in
-                    { game
-                        | scenes = scenes
-                        , triggers =
-                            if current.id /= sceneId then
-                                game.triggers
-
-                            else if enabled then
-                                Trigger.enable world current trigger game.triggers
-
-                            else
-                                Trigger.disable trigger.id game.triggers
-                    }
-                )
-                world
-
-        Nothing ->
-            world
-
-
 {-| The camera onto the selected actor, following her, if she's in the
 scene `sceneId`; otherwise where `Camera.init` puts it, the scene's
 center.
@@ -542,7 +499,7 @@ leaveScene world =
             Zipper.current (Zak.game world).scenes
 
         madeHere _ actor =
-            actor.temporary && actor.sceneId == Just scene.id
+            Actor.isTemporary actor && actor.sceneId == Just scene.id
     in
     world
         |> Zak.updateGame
@@ -557,8 +514,8 @@ leaveScene world =
 
 
 {-| The second half: the scene `sceneId` becomes the current one, with
-the camera `Camera.init` gives it, then `aim`ed, and its triggers armed,
-before its `enter` runs (`Scene.runEnter`), then each of its characters
+the camera `Camera.init` gives it, then `aim`ed, and the selected actor
+outside its triggers (`Actor.resetTriggers`), before its `enter` runs (`Scene.runEnter`), then each of its characters
 enters, in id order (`Actor.runEnter`), as DeloresDev's `_enterActor` runs
 after the room's `enter`.
 -}
@@ -580,7 +537,7 @@ enterScene sceneId aim world =
                             { g
                                 | scenes = scenes
                                 , camera = aim (Camera.init scene)
-                                , triggers = Trigger.arm world scene g.actors
+                                , actors = Actor.resetTriggers sceneId g.actors
                             }
                         )
                         world
@@ -588,6 +545,40 @@ enterScene sceneId aim world =
             List.foldl (Actor.runEnter sceneId)
                 (Scene.runEnter scene entering)
                 (Actor.actorsInScene (Just sceneId) game.actors)
+
+        Nothing ->
+            world
+
+
+{-| Each frame, after the actors' motors: the selected actor, if she's in
+the current scene, crosses its triggers (`Actor.crossTriggers`), and each
+one she has just walked into or out of runs its `trigger_enter` or
+`trigger_leave` (`Actor.runCrossing`). Only the selected actor counts, as
+in TWP.
+-}
+runTriggers : World Game -> World Game
+runTriggers world =
+    let
+        game =
+            Zak.game world
+
+        sceneId =
+            (Zipper.current game.scenes).id
+    in
+    case selectedActor game of
+        Just actor ->
+            if actor.sceneId == Just sceneId then
+                let
+                    ( crossings, actors ) =
+                        Actor.crossTriggers world (Actor.absAnchor (actorSize world actor) actor) sceneId game.actors
+
+                    crossed =
+                        Zak.updateGame (\g -> { g | actors = actors }) world
+                in
+                List.foldl (\crossing w -> Actor.runCrossing sceneId (Zak.game w).actors actor crossing w) crossed crossings
+
+            else
+                world
 
         Nothing ->
             world

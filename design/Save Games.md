@@ -35,7 +35,7 @@ There's no load hook, and the random generator isn't reseeded.
   "actor": "Delores",
   "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
-  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "disabledTriggers": [], "ambient": "#ffffffff", "lights": { "1": true } } },
+  "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
   "onceFlags": [ { "yack": "Natalie", "actor": "Natalie", "label": "main", "position": 2 } ],
   "zak": {
     "characters": { "Delores": { "tried_door": true } },
@@ -53,7 +53,7 @@ There's no load hook, and the random generator isn't reseeded.
 }
 ```
 
-`format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a scene's `disabledTriggers`) read as empty when absent, so older saves still load.
+`format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a trigger's `triggerEnabled`) read as empty when absent, so older saves still load. A field this engine no longer writes is ignored: the scenes' `disabledTriggers` of the saves from before triggers kept their own state, whose triggers come back enabled.
 
 ### The engine part (`Engine.SaveGame`)
 
@@ -61,12 +61,12 @@ Everything is keyed by name, never by engine id, since ids shift when a scene is
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
+| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; a trigger's `triggerEnabled` |
 | Each character, too | its scene, by name |
-| Each scene | `hiddenLayers`, `disabledWalkboxes`, `disabledTriggers`, the ambient light, which lights are on |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on |
 | The game | the current scene, the selected actor (by name), `gameTime`, the yacks' once-flags |
 
-Not saved, because the boot or the scene's entry rebuilds it: walks under way, animation progress, walk regions (rebuilt from `disabledWalkboxes`), the camera, the armed triggers (armed again on entry, but the scene's `disabledTriggers`), effects, sounds and music (the scene's `enter` and `music_pool` start them again).
+Not saved, because the boot or the scene's entry rebuilds it: walks under way, animation progress, walk regions (rebuilt from `disabledWalkboxes`), the camera, whether the actor is inside a trigger (entering the scene puts her outside), effects, sounds and music (the scene's `enter` and `music_pool` start them again).
 
 A load sets an object's state first, then its other fields, so a saved `interactive` wins over what a `"gone"` state turns off. Whatever the save doesn't mention keeps its booted value, and a name the game no longer has is skipped, with a warning.
 

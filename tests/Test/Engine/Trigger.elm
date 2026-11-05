@@ -1,9 +1,10 @@
 module Test.Engine.Trigger exposing (suite)
 
-{-| Triggers (`design/Triggers.md`): arming and crossing detection
-(`Engine.Trigger`), the `Scene.disable_trigger`/`Scene.enable_trigger`
-natives, and running a
-trigger's `trigger_enter`/`trigger_leave` (`Trigger.runCrossing`).
+{-| Triggers (`design/Triggers.md`): a trigger's own state and the
+crossings the selected actor makes (`Engine.Actor`'s triggers), the
+`Scene.disable_trigger`/`Scene.enable_trigger` natives, running a
+trigger's `trigger_enter`/`trigger_leave` (`Actor.runCrossing`), and the
+frame step that ties them together (`Game.runTriggers`).
 
 The scene is a small stand-in for MainStreet, with the object ids
 `DefineHelpersFixture.testGame` gives it, and the player in it:
@@ -20,19 +21,15 @@ Each zone is 20 x 20 px around its object's position.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine.Actor as Actor exposing (Actor, ActorId)
-import Engine.Game exposing (Game)
+import Engine.Actor as Actor exposing (Actor, ActorId, Crossing(..))
+import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Rect exposing (Rect)
-import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
-import Engine.Sound as Sound
-import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
+import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Expect
-import List.Zipper as Zipper
-import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines, logged)
@@ -71,8 +68,7 @@ setup()
 
 
 {-| The world after `setupSource`, with the helpers loaded and the
-`Actor.*`/`Scene.*` natives, and the player in MainStreet with its
-triggers armed in the game, as entering it arms them.
+`Actor.*`/`Scene.*` natives, and the player in MainStreet.
 -}
 world : World Game
 world =
@@ -84,64 +80,46 @@ world =
     in
     case Zak.run setupSource loaded of
         Ok ( _, setUp ) ->
-            Zak.updateGame (\g -> { g | triggers = Trigger.arm setUp mainStreet (actorsIn setUp) }) setUp
+            setUp
 
         Err problem ->
             Debug.todo ("setup failed: " ++ Debug.toString problem)
 
 
-{-| `world` with MainStreet in the game as it's loaded, its trigger
-objects included, which enabling a trigger looks up.
--}
-withSceneData : World Game
-withSceneData =
-    let
-        withObjects scene =
-            if scene.id == mainStreetId then
-                { mainStreet | zakBehavior = scene.zakBehavior }
-
-            else
-                scene
-    in
-    world
-        |> Zak.updateGame (\g -> { g | scenes = Zipper.map withObjects g.scenes })
-        |> DefineHelpersFixture.inScene mainStreetId
-
-
-{-| `withSceneData` with the player in the Diner and nothing armed.
+{-| `world` with the player in the Diner.
 -}
 inDiner : World Game
 inDiner =
-    withSceneData
-        |> DefineHelpersFixture.inScene 3
-        |> Zak.updateGame (\g -> { g | triggers = Trigger.none })
+    DefineHelpersFixture.inScene 3 world
 
 
-{-| `state` with the player gone to the Diner, and MainStreet's triggers
-dropped, as leaving it drops them.
--}
-toDiner : World Game -> World Game
-toDiner state =
-    state
-        |> DefineHelpersFixture.inScene 3
-        |> Zak.updateGame (\g -> { g | triggers = Trigger.none })
-
-
-{-| Delores walks into MainStreet, which arms its triggers.
+{-| Delores walks into MainStreet.
 -}
 backToMainStreet : String
 backToMainStreet =
     "Actor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)"
 
 
-{-| The triggers MainStreet has disabled in `state`.
+{-| MainStreet's enabled triggers in `state`, by id.
 -}
-disabledIn : World Game -> List String
-disabledIn state =
-    (Zak.game state).scenes
-        |> Zipper.toList
-        |> List.filter (\scene -> scene.id == mainStreetId)
-        |> List.concatMap (.disabledTriggers >> Set.toList)
+enabledIn : World Game -> List ActorId
+enabledIn state =
+    (Zak.game state).actors
+        |> Dict.values
+        |> List.filter (\actor -> actor.sceneId == Just mainStreetId)
+        |> List.filterMap
+            (\actor ->
+                case actor.kind of
+                    Actor.Trigger trigger ->
+                        if trigger.enabled then
+                            Just actor.id
+
+                        else
+                            Nothing
+
+                    _ ->
+                        Nothing
+            )
 
 
 {-| Runs `source` in `world`.
@@ -152,31 +130,13 @@ run source =
         |> Result.mapError Zak.errorProblem
 
 
-{-| The triggers still armed in the game after `source` runs in
-`withSceneData`
-(those an actor walking into each zone in turn enters), and who says what
-in it.
+{-| MainStreet's enabled triggers after `source` runs in `world`, and who
+says what in it.
 -}
 afterRun : String -> Result Problem ( List ActorId, List ( Int, String ) )
 afterRun source =
-    Zak.run source withSceneData
-        |> Result.mapError Zak.errorProblem
-        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, lines state ))
-
-
-stillArmed : Triggers -> List ActorId
-stillArmed triggers =
-    walk [ vec2 0 0, vec2 100 100, vec2 0 0, vec2 200 100, vec2 0 0, vec2 300 100, vec2 0 0, vec2 400 100 ] triggers
-        |> List.concat
-        |> List.filterMap
-            (\crossing ->
-                case crossing of
-                    Entered id ->
-                        Just id
-
-                    Left _ ->
-                        Nothing
-            )
+    run source
+        |> Result.map (\( _, state ) -> ( enabledIn state, lines state ))
 
 
 mainStreetId : Int
@@ -189,7 +149,7 @@ zone =
     Rect -10 -10 20 20
 
 
-entry : String -> ObjectKind -> Vec2 -> ObjectEntry
+entry : String -> Scene.ObjectKind -> Vec2 -> ObjectEntry
 entry name kind position =
     ObjectEntry name kind position Nothing (Just zone) Nothing Nothing [] Nothing
 
@@ -203,16 +163,16 @@ mainStreet =
     { scene
         | id = mainStreetId
         , objects =
-            [ entry "fireHydrantTrigger" Trigger (vec2 100 100)
-            , entry "gasOffTrigger" Trigger (vec2 200 100)
-            , entry "cricketsArea1" Trigger (vec2 300 100)
-            , entry "fireHydrant" Default (vec2 400 100)
+            [ entry "fireHydrantTrigger" Scene.Trigger (vec2 100 100)
+            , entry "gasOffTrigger" Scene.Trigger (vec2 200 100)
+            , entry "cricketsArea1" Scene.Trigger (vec2 300 100)
+            , entry "fireHydrant" Scene.Default (vec2 400 100)
             ]
     }
 
 
 {-| The scene's objects as actors, each with its Zak table, as
-`define_scene` attaches them (`_attach_scene`), and its zone.
+`define_scene` attaches them, and its zone.
 -}
 actors : Dict ActorId Actor
 actors =
@@ -232,119 +192,113 @@ actorsIn state =
         |> Dict.fromList
 
 
-{-| What `update` reports at each point of the actor's `path`.
+{-| What `Actor.crossTriggers` reports at each point of the actor's
+`path`, starting from `start`.
 -}
-walk : List Vec2 -> Triggers -> List (List Crossing)
-walk path triggers =
+walk : List Vec2 -> Dict ActorId Actor -> List (List Crossing)
+walk path start =
     List.foldl
         (\feet ( reports, current ) ->
             let
                 ( crossings, next ) =
-                    Trigger.update feet actors current
+                    Actor.crossTriggers world feet mainStreetId current
             in
             ( reports ++ [ crossings ], next )
         )
-        ( [], triggers )
+        ( [], start )
         path
         |> Tuple.first
 
 
-armed : Triggers
-armed =
-    Trigger.arm world mainStreet actors
-
-
-{-| `Trigger.enable` on the object with this id.
+{-| The actors once the actor has stood at `feet`.
 -}
-enable : ActorId -> Triggers -> Triggers
-enable id triggers =
-    case Dict.get id actors of
-        Just trigger ->
-            Trigger.enable world mainStreet trigger triggers
+after : Vec2 -> Dict ActorId Actor -> Dict ActorId Actor
+after feet current =
+    Actor.crossTriggers world feet mainStreetId current |> Tuple.second
 
-        Nothing ->
-            Debug.todo ("no actor " ++ String.fromInt id)
+
+{-| The actors with the one numbered `id` enabled or disabled
+(`Actor.setTriggerEnabled`).
+-}
+switch : ActorId -> Bool -> Dict ActorId Actor -> Dict ActorId Actor
+switch id enabled =
+    Dict.update id (Maybe.map (Actor.setTriggerEnabled enabled))
 
 
 suite : Test
 suite =
     describe "Triggers"
-        [ describe "Trigger.arm"
-            [ test "arms the triggers that have trigger_enter or trigger_leave" <|
+        [ describe "Actor.crossTriggers"
+            [ test "reports the triggers that have trigger_enter or trigger_leave" <|
                 \_ ->
-                    walk [ vec2 100 100, vec2 200 100 ] armed
-                        |> Expect.equal [ [ Entered 3200 ], [ Left 3200, Entered 3201 ] ]
+                    walk [ vec2 100 100, vec2 200 100 ] actors
+                        |> Expect.equal [ [ Entered 3200 ], [ Exited 3200, Entered 3201 ] ]
             , test "leaves out a trigger with no code, and an ordinary object with a trigger_enter" <|
                 \_ ->
-                    walk [ vec2 300 100, vec2 400 100 ] armed
+                    walk [ vec2 300 100, vec2 400 100 ] actors
                         |> Expect.equal [ [], [] ]
-            , test "leaves out a trigger its scene has disabled" <|
+            , test "an actor already inside enters on the first test" <|
                 \_ ->
-                    walk [ vec2 100 100, vec2 200 100 ] (Trigger.arm world { mainStreet | disabledTriggers = Set.singleton "gasOffTrigger" } actors)
-                        |> Expect.equal [ [ Entered 3200 ], [ Left 3200 ] ]
-            ]
-        , describe "Trigger.update"
-            [ test "an actor already inside enters on the first update" <|
-                \_ ->
-                    walk [ vec2 100 100 ] armed
+                    walk [ vec2 100 100 ] actors
                         |> Expect.equal [ [ Entered 3200 ] ]
             , test "enter is reported once, however long the actor stays inside" <|
                 \_ ->
-                    walk [ vec2 0 0, vec2 95 95, vec2 100 100, vec2 105 105 ] armed
+                    walk [ vec2 0 0, vec2 95 95, vec2 100 100, vec2 105 105 ] actors
                         |> Expect.equal [ [], [ Entered 3200 ], [], [] ]
             , test "leave is reported once, on the way out" <|
                 \_ ->
-                    walk [ vec2 100 100, vec2 0 0, vec2 50 50 ] armed
-                        |> Expect.equal [ [ Entered 3200 ], [ Left 3200 ], [] ]
+                    walk [ vec2 100 100, vec2 0 0, vec2 50 50 ] actors
+                        |> Expect.equal [ [ Entered 3200 ], [ Exited 3200 ], [] ]
             , test "a disabled trigger reports nothing" <|
                 \_ ->
-                    walk [ vec2 100 100, vec2 0 0 ] (Trigger.disable 3200 armed)
-                        |> Expect.equal [ [], [] ]
-            , test "a scene with no armed triggers reports nothing" <|
+                    walk [ vec2 100 100, vec2 200 100, vec2 0 0 ] (switch 3200 False actors)
+                        |> Expect.equal [ [], [ Entered 3201 ], [ Exited 3201 ] ]
+            , test "only the given scene's triggers count" <|
                 \_ ->
-                    walk [ vec2 100 100 ] Trigger.none
+                    Actor.crossTriggers world (vec2 100 100) 3 actors
+                        |> Tuple.first
+                        |> Expect.equal []
+            ]
+        , describe "Actor.setTriggerEnabled"
+            [ test "enabled again, a trigger starts with the actor outside: one standing in it enters it" <|
+                \_ ->
+                    walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> switch 3200 False |> switch 3200 True)
+                        |> Expect.equal [ [ Entered 3200 ] ]
+            , test "an enabled trigger keeps its state: enabling it again doesn't enter it twice" <|
+                \_ ->
+                    walk [ vec2 100 100, vec2 0 0 ] (actors |> after (vec2 100 100) |> switch 3200 True)
+                        |> Expect.equal [ [], [ Exited 3200 ] ]
+            , test "anything but a trigger stays as it is" <|
+                \_ ->
+                    Dict.get 3203 (switch 3203 False actors)
+                        |> Expect.equal (Dict.get 3203 actors)
+            ]
+        , describe "Actor.resetTriggers"
+            [ test "the scene's triggers start with the actor outside again" <|
+                \_ ->
+                    walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> Actor.resetTriggers mainStreetId)
+                        |> Expect.equal [ [ Entered 3200 ] ]
+            , test "a disabled one stays disabled" <|
+                \_ ->
+                    walk [ vec2 200 100 ] (actors |> switch 3201 False |> Actor.resetTriggers mainStreetId)
                         |> Expect.equal [ [] ]
             ]
-        , describe "Trigger.enable"
-            [ test "arms a disabled trigger again, with the actor outside: one standing in it enters it" <|
-                \_ ->
-                    walk [ vec2 100 100 ] (armed |> Trigger.disable 3200 |> enable 3200)
-                        |> Expect.equal [ [ Entered 3200 ] ]
-            , test "an armed trigger keeps its state: enabling it again doesn't enter it twice" <|
-                \_ ->
-                    let
-                        ( _, inside ) =
-                            Trigger.update (vec2 100 100) actors armed
-                    in
-                    walk [ vec2 100 100, vec2 0 0 ] (enable 3200 inside)
-                        |> Expect.equal [ [], [ Left 3200 ] ]
-            , test "one arm leaves out stays out: a trigger with no code, an ordinary object" <|
-                \_ ->
-                    walk [ vec2 300 100, vec2 400 100 ] (armed |> enable 3202 |> enable 3203)
-                        |> Expect.equal [ [], [] ]
-            ]
         , describe "Scene.enable_trigger(trigger) / Scene.set_trigger_enabled(trigger, enabled)"
-            [ test "enable_trigger arms a disabled trigger again" <|
+            [ test "enable_trigger enables a disabled trigger again" <|
                 \_ ->
                     afterRun "Scene.disable_trigger(MainStreet.gasOffTrigger)\nScene.enable_trigger(MainStreet.gasOffTrigger)"
-                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
+                        |> Expect.equal (Ok ( [ 3200, 3201, 3202 ], [] ))
             , test "set_trigger_enabled switches it both ways" <|
                 \_ ->
                     ( afterRun "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, false)"
                     , afterRun "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, false)\nScene.set_trigger_enabled(MainStreet.gasOffTrigger, true)"
                     )
-                        |> Expect.equal ( Ok ( [ 3200 ], [] ), Ok ( [ 3200, 3201 ], [] ) )
-            , test "a trigger of another scene isn't armed" <|
+                        |> Expect.equal ( Ok ( [ 3200, 3202 ], [] ), Ok ( [ 3200, 3201, 3202 ], [] ) )
+            , test "a trigger of another scene is switched all the same" <|
                 \_ ->
-                    Zak.run "Scene.enable_trigger(MainStreet.gasOffTrigger)" inDiner
-                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
-                        |> Expect.equal (Ok [])
-            , test "a trigger enabled from another scene is armed when its scene is entered" <|
-                \_ ->
-                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" withSceneData
-                        |> Result.andThen (\( _, state ) -> Zak.run ("Scene.enable_trigger(MainStreet.gasOffTrigger)\n" ++ backToMainStreet) (toDiner state))
-                        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, disabledIn state ))
-                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
+                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" inDiner
+                        |> Result.map (Tuple.second >> enabledIn)
+                        |> Expect.equal (Ok [ 3200, 3202 ])
             , test "enabled has to be a boolean" <|
                 \_ ->
                     run "Scene.set_trigger_enabled(MainStreet.gasOffTrigger, 1)"
@@ -352,26 +306,21 @@ suite =
                         |> Expect.equal (Err (TypeError { expected = "a boolean", got = Number 1 }))
             ]
         , describe "Scene.disable_trigger(trigger)"
-            [ test "disables it in the game at once" <|
+            [ test "disables it at once" <|
                 \_ ->
                     afterRun "Scene.disable_trigger(MainStreet.gasOffTrigger)"
-                        |> Expect.equal (Ok ( [ 3200 ], [] ))
+                        |> Expect.equal (Ok ( [ 3200, 3202 ], [] ))
             , test "it stays disabled when its scene is entered again" <|
                 \_ ->
-                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" withSceneData
-                        |> Result.andThen (\( _, state ) -> Zak.run backToMainStreet (toDiner state))
-                        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, disabledIn state ))
-                        |> Expect.equal (Ok ( [ 3200 ], [ "gasOffTrigger" ] ))
-            , test "one disabled from another scene isn't armed when its scene is entered" <|
+                    Zak.run "Scene.disable_trigger(MainStreet.gasOffTrigger)" inDiner
+                        |> Result.andThen (\( _, state ) -> Zak.run backToMainStreet state)
+                        |> Result.map (Tuple.second >> enabledIn)
+                        |> Expect.equal (Ok [ 3200, 3202 ])
+            , test "an object that isn't a trigger is a warning, and changes nothing" <|
                 \_ ->
-                    Zak.run ("Scene.disable_trigger(MainStreet.gasOffTrigger)\n" ++ backToMainStreet) inDiner
-                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
-                        |> Expect.equal (Ok [ 3200 ])
-            , test "an object that isn't one of its scene's triggers is a warning, and changes nothing" <|
-                \_ ->
-                    Zak.run "Scene.disable_trigger(MainStreet.fireHydrant)" withSceneData
-                        |> Result.map (\( _, state ) -> ( logged LogWarning state, disabledIn state ))
-                        |> Expect.equal (Ok ( [ "Scene.disable_trigger: MainStreet has no trigger named \"fireHydrant\"" ], [] ))
+                    Zak.run "Scene.disable_trigger(MainStreet.fireHydrant)" world
+                        |> Result.map (\( _, state ) -> ( logged LogWarning state, enabledIn state ))
+                        |> Expect.equal (Ok ( [ "Scene.disable_trigger: fireHydrant isn't a trigger" ], [ 3200, 3201, 3202 ] ))
             , test "it takes the trigger only" <|
                 \_ ->
                     run "Scene.disable_trigger(MainStreet.gasOffTrigger, false)"
@@ -388,18 +337,50 @@ suite =
                         |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
             ]
         , describe "Entering a scene (Scene.enter_from)"
-            [ test "arms its triggers before its enter: one enter disables stays disabled" <|
+            [ test "its enter can disable a trigger, which stays disabled" <|
                 \_ ->
-                    Zak.run "MainStreet.enter = function(self, from_door):\n    Scene.disable_trigger(MainStreet.gasOffTrigger)\n    return nil\nend\nActor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)" inDiner
-                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
-                        |> Expect.equal (Ok [ 3200 ])
+                    Zak.run ("MainStreet.enter = function(self, from_door):\n    Scene.disable_trigger(MainStreet.gasOffTrigger)\n    return nil\nend\n" ++ backToMainStreet) inDiner
+                        |> Result.map (Tuple.second >> enabledIn)
+                        |> Expect.equal (Ok [ 3200, 3202 ])
+            , test "the actor starts outside its triggers: one she was in, she enters again" <|
+                \_ ->
+                    inDiner
+                        |> Zak.updateGame (Game.updateActor 3200 (\trigger -> { trigger | kind = Actor.Trigger { enabled = True, inside = True } }))
+                        |> Zak.run backToMainStreet
+                        |> Result.map (\( _, state ) -> Game.findActor 3200 (Zak.game state) |> Maybe.map .kind)
+                        |> Expect.equal (Ok (Just (Actor.Trigger { enabled = True, inside = False })))
             ]
-        , describe "Trigger.runCrossing: the trigger's own trigger_enter / trigger_leave" <|
+        , describe "Game.runTriggers: each frame, the selected actor's crossings run" <|
+            let
+                -- Delores selected and standing at `feet` in the scene
+                -- `sceneId`, MainStreet's objects with their zones.
+                standingAt feet sceneId state =
+                    state
+                        |> Zak.updateGame (\g -> { g | actors = Dict.union (actorsIn state) g.actors, currentActorId = Just 1000 })
+                        |> Zak.updateGame (Game.updateActor 1000 (Actor.setPosition feet >> Actor.setScene sceneId))
+            in
+            [ test "walking into a trigger runs its trigger_enter, once" <|
+                \_ ->
+                    world
+                        |> standingAt (vec2 100 100) mainStreetId
+                        |> Game.runTriggers
+                        |> Game.runTriggers
+                        |> lines
+                        |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
+            , test "not in the scene on screen, she crosses nothing" <|
+                \_ ->
+                    world
+                        |> standingAt (vec2 100 100) 3
+                        |> Game.runTriggers
+                        |> lines
+                        |> Expect.equal []
+            ]
+        , describe "Actor.runCrossing: the trigger's own trigger_enter / trigger_leave" <|
             let
                 cross crossing =
                     case Dict.get 1000 (Zak.game world).actors of
                         Just delores ->
-                            Trigger.runCrossing mainStreetId (Dict.union actors (Zak.game world).actors) delores crossing world
+                            Actor.runCrossing mainStreetId (Dict.union actors (Zak.game world).actors) delores crossing world
 
                         Nothing ->
                             Debug.todo "no Delores"
@@ -410,13 +391,13 @@ suite =
                         |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
             , test "a trigger without the hook does nothing" <|
                 \_ ->
-                    ( cross (Entered 3201) == world, cross (Left 3200) == world )
+                    ( cross (Entered 3201) == world, cross (Exited 3200) == world )
                         |> Expect.equal ( True, True )
             , test "it runs as a thread the scene owns: trigger_leave can wait, and nothing is said until the wait ends" <|
                 \_ ->
                     let
                         started =
-                            cross (Left 3201)
+                            cross (Exited 3201)
                     in
                     ( ( lines started, Zak.hasThreads (Scene.sceneThreadsOwner mainStreetId) started )
                     , Zak.tick 1 started |> Tuple.second |> lines

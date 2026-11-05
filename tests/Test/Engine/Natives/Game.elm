@@ -397,7 +397,7 @@ suite =
 
                 defined =
                     worldWithDefineHelpers
-                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make 3001 "radio" |> Actor.setScene 3) g.actors })
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make (Actor.Object { temporary = False }) 3001 "radio" |> Actor.setScene 3) g.actors })
                         |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
                         |> Result.mapError Zak.errorProblem
             in

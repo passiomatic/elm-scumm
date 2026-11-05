@@ -375,12 +375,13 @@ suite : Test
 suite =
     describe "Engine.Scene"
         [ describe "engine ids (numbers; characters from 1000, scene objects from 3000, scenes in their own namespace)" <|
-            [ test "the id ranges tell a character from a scene object" <|
+            [ test "the kind, not the id, says what an actor is" <|
                 \_ ->
-                    ( ( EngineActor.isCharacter 1000, EngineActor.isCharacter 2999, EngineActor.isCharacter 3000 )
-                    , ( EngineActor.isObject 3000, EngineActor.isObject 1000 )
+                    ( EngineActor.isCharacter (EngineActor.make EngineActor.Character 1000 "Delores")
+                    , EngineActor.isCharacter (EngineActor.make (EngineActor.Object { temporary = False }) 1000 "radio")
+                    , EngineActor.isTrigger (EngineActor.make (EngineActor.Trigger { enabled = True, inside = False }) 3000 "alarm")
                     )
-                        |> Expect.equal ( ( True, True, False ), ( True, False ) )
+                        |> Expect.equal ( True, False, True )
             , test "Game.init numbers the scenes' objects from 3000, in file order, in their scene, keeping their names; the objects scripts make come after them" <|
                 \_ ->
                     decode BankFixture.json

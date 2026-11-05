@@ -17,6 +17,7 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Time
+import Zak
 
 
 {-| Delores's costume, and the one she changes into while playing.
@@ -147,14 +148,30 @@ played =
     }
 
 
-{-| `game` saved, written, read back and laid over `booted`.
+{-| `game` saved, written, read back and laid over `booted`, each in a
+world with no scripts.
 -}
 reload : Game -> Result String ( Game, List String )
 reload game =
-    SaveGame.capture (Time.millisToPosix 1000) game
+    SaveGame.capture (Time.millisToPosix 1000) (Zak.init game [])
+        |> Tuple.first
         |> SaveGame.encode
         |> SaveGame.decode
-        |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+        |> Result.map (\saveGame -> applyTo booted saveGame)
+
+
+applyTo : Game -> SaveGame.SaveGame -> ( Game, List String )
+applyTo game saveGame =
+    SaveGame.apply saveGame (Zak.init game [])
+        |> Tuple.mapFirst Zak.game
+
+
+{-| The Zak part of a save with nothing in it, for the saves written by
+hand below.
+-}
+noZak : String
+noZak =
+    """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {}, "files": {} }"""
 
 
 suite : Test
@@ -241,7 +258,7 @@ suite =
         , test "a costume the game no longer has is warned about, and the character keeps the booted one" <|
             \_ ->
                 SaveGame.decode
-                    """{
+                    ("""{
                         "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
                         "characters": {
                             "Delores": { "scene": "Diner", "actor": {
@@ -250,9 +267,12 @@ suite =
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
-                        "objects": {}, "scenes": {}
-                    }"""
-                    |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo booted)
                     |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.map .costume, warnings ))
                     |> Expect.equal (Ok ( Just deloresCostume, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
         , test "a save in another format is refused" <|
@@ -268,7 +288,7 @@ suite =
         , test "a save without the optional fields reads, and what it doesn't mention keeps the booted state" <|
             \_ ->
                 SaveGame.decode
-                    """{
+                    ("""{
                         "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
                         "characters": {
                             "Delores": { "actor": {
@@ -277,9 +297,12 @@ suite =
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
-                        "objects": {}, "scenes": {}
-                    }"""
-                    |> Result.map (\saveGame -> SaveGame.apply saveGame played)
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo played)
                     |> Result.map
                         (\( game, warnings ) ->
                             ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.costume ))

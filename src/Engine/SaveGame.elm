@@ -1,8 +1,9 @@
 module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode)
 
-{-| A saved game's engine side: what scripts change in `Engine.Game.Game`
-that the boot doesn't build again (`design/Save Games.md`). The Zak side,
-and entering the saved scene, come later.
+{-| A saved game: what scripts change in `Engine.Game.Game` that the boot
+doesn't build again, and the data the scripts themselves keep
+(`Engine.SaveGame.Zak`), as `design/Save Games.md` describes. Entering the
+saved scene comes later.
 
 Everything is keyed by name, never by engine id, since ids shift when a
 scene is added: a character by its name, an object by its scene's name and
@@ -29,11 +30,13 @@ import Engine.Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SaveGame.Zak as SavedZak
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Json.Decode as Decode
 import List.Zipper as Zipper
 import Set exposing (Set)
 import Time exposing (Posix)
+import Zak exposing (World)
 
 
 {-| The version of the file this module writes. A save in another one is
@@ -57,6 +60,7 @@ type alias Data =
     , characters : Dict String Character
     , objects : Dict String (Dict String ActorState)
     , scenes : Dict String SceneState
+    , zak : SavedZak.Data
     }
 
 
@@ -107,11 +111,18 @@ type alias SceneState =
 -- CAPTURE
 
 
-{-| What `game` holds now, saved at `time`.
+{-| What `world` holds now, saved at `time`, and a warning for each value
+the scripts keep that a save can't (`Engine.SaveGame.Zak`).
 -}
-capture : Posix -> Game -> SaveGame
-capture time game =
+capture : Posix -> World Game -> ( SaveGame, List String )
+capture time world =
     let
+        game =
+            Zak.game world
+
+        ( zak, warnings ) =
+            SavedZak.capture world
+
         scenes =
             Zipper.toList game.scenes
                 |> List.filter (not << Scene.isVoid)
@@ -133,7 +144,7 @@ capture time game =
                 Nothing ->
                     objects
     in
-    SaveGame
+    ( SaveGame
         { format = format
         , savedAt = Time.posixToMillis time
         , gameTime = game.gameTime
@@ -149,7 +160,10 @@ capture time game =
                 |> List.filter (\actor -> Actor.isObject actor.id && not actor.temporary)
                 |> List.foldl addObject Dict.empty
         , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
+        , zak = zak
         }
+    , warnings
+    )
 
 
 actorState : Dict String Costume -> Actor -> ActorState
@@ -210,13 +224,27 @@ sceneState scene =
 -- APPLY
 
 
-{-| Lays `saveGame` over `game`, a freshly booted one, and gives back a
-warning for each name `game` doesn't have (a character, an object, a
+{-| Lays `saveGame` over `world`, a freshly booted one, and gives back a
+warning for each name the game doesn't have (a character, an object, a
 scene, a layer, a walkbox or a light), whose entry is skipped, as TWP
-skips them. The current scene becomes the saved one, but isn't entered.
+skips them, and for each value of the scripts' that can't be put back
+(`Engine.SaveGame.Zak`). The current scene becomes the saved one, but
+isn't entered.
 -}
-apply : SaveGame -> Game -> ( Game, List String )
-apply (SaveGame data) game =
+apply : SaveGame -> World Game -> ( World Game, List String )
+apply (SaveGame data) world =
+    let
+        ( game, gameWarnings ) =
+            applyGame data (Zak.game world)
+
+        ( loaded, zakWarnings ) =
+            SavedZak.apply data.zak (Zak.updateGame (\_ -> game) world)
+    in
+    ( loaded, gameWarnings ++ zakWarnings )
+
+
+applyGame : Data -> Game -> ( Game, List String )
+applyGame data game =
     let
         sceneIds =
             Zipper.toList game.scenes
@@ -489,6 +517,7 @@ codec =
         |> Codec.field "characters" .characters (Codec.dict characterCodec)
         |> Codec.field "objects" .objects (Codec.dict (Codec.dict actorStateCodec))
         |> Codec.field "scenes" .scenes (Codec.dict sceneStateCodec)
+        |> Codec.field "zak" .zak SavedZak.codec
         |> Codec.buildObject
 
 

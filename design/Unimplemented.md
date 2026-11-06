@@ -211,7 +211,7 @@ Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (De
 
 Both are Peter's leather chair, by the burning trash can: lit, it takes the fire's glow, as Peter sitting in it does.
 
-**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.make`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
+**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.character`, `Actor.object`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
 
 **What it takes.**
 

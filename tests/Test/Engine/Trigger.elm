@@ -109,16 +109,11 @@ enabledIn state =
         |> List.filter (\actor -> actor.sceneId == Just mainStreetId)
         |> List.filterMap
             (\actor ->
-                case actor.kind of
-                    Actor.Trigger trigger ->
-                        if trigger.enabled then
-                            Just actor.id
+                if Actor.isTriggerEnabled actor then
+                    Just actor.id
 
-                        else
-                            Nothing
-
-                    _ ->
-                        Nothing
+                else
+                    Nothing
             )
 
 
@@ -345,10 +340,10 @@ suite =
             , test "the actor starts outside its triggers: one she was in, she enters again" <|
                 \_ ->
                     inDiner
-                        |> Zak.updateGame (Game.updateActor 3200 (\trigger -> { trigger | kind = Actor.Trigger { hotspot = Engine.Rect.zero, enabled = True, inside = True } }))
+                        |> Zak.updateGame (\g -> { g | actors = after (vec2 100 100) (Dict.union actors g.actors) })
                         |> Zak.run backToMainStreet
-                        |> Result.map (\( _, state ) -> Game.findActor 3200 (Zak.game state) |> Maybe.map .kind)
-                        |> Expect.equal (Ok (Just Actor.triggerKind))
+                        |> Result.map (\( _, state ) -> walk [ vec2 100 100 ] (Zak.game state).actors)
+                        |> Expect.equal (Ok [ [ Entered 3200 ] ])
             ]
         , describe "Game.runTriggers: each frame, the selected actor's crossings run" <|
             let

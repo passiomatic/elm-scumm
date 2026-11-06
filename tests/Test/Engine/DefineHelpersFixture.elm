@@ -23,11 +23,12 @@ these needs `Engine.Natives.Sound.natives` in its world.
 
 import AltMath.Vector2 exposing (vec2)
 import Dict
-import Engine.Actor as Actor exposing (ActorId)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
+import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.Sound as Sound
 import List.Zipper as Zipper exposing (Zipper)
@@ -56,7 +57,7 @@ testGame =
 
         objects =
             sceneData
-                |> List.concatMap (\data -> List.map (\( name, id, kind ) -> ( id, Actor.make kind id name |> Actor.setScene data.id )) data.objects)
+                |> List.concatMap (\data -> List.map (\object -> ( object.id, Actor.setScene data.id object )) data.objects)
                 |> Dict.fromList
     in
     { game
@@ -119,12 +120,12 @@ loadHelpers world =
 object ids from 3000, as the game numbers them. Only the scenes and
 objects the tests actually define are listed.
 -}
-sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId, Actor.Kind ) }
+sceneData : List { name : String, id : SceneId, objects : List Actor }
 sceneData =
     [ { name = "AStreet", id = 1, objects = [] }
-    , { name = "Bank", id = 2, objects = [ ( "radio", 3100, Actor.objectKind ) ] }
-    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, Actor.objectKind ), ( "radio", 3001, Actor.objectKind ), ( "daveSpot1", 3002, Actor.Spot { facing = Front } ) ] }
-    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200, Actor.triggerKind ), ( "gasOffTrigger", 3201, Actor.triggerKind ), ( "cricketsArea1", 3202, Actor.triggerKind ), ( "fireHydrant", 3203, Actor.objectKind ) ] }
+    , { name = "Bank", id = 2, objects = [ Actor.object 3100 "radio" ] }
+    , { name = "Diner", id = 3, objects = [ Actor.object 3000 "hotDog1", Actor.object 3001 "radio", Actor.spot 3002 "daveSpot1" Front ] }
+    , { name = "MainStreet", id = 4, objects = [ Actor.trigger 3200 "fireHydrantTrigger" Rect.zero, Actor.trigger 3201 "gasOffTrigger" Rect.zero, Actor.trigger 3202 "cricketsArea1" Rect.zero, Actor.object 3203 "fireHydrant" ] }
     , { name = "TestScene", id = 5, objects = [] }
     ]
 

@@ -89,7 +89,7 @@ lines : World Game -> List ( String, String )
 lines world =
     (Zak.game world).actors
         |> Dict.values
-        |> List.filterMap (\actor -> Actor.character actor |> Maybe.andThen Motor.sayLine |> Maybe.map (\line -> ( actor.name, line.text )))
+        |> List.filterMap (\actor -> Actor.characterData actor |> Maybe.andThen Motor.sayLine |> Maybe.map (\line -> ( actor.name, line.text )))
 
 
 {-| Everyone stops talking, as if their lines had ended.

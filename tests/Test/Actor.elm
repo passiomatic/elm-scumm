@@ -19,6 +19,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
+import Engine.Rect as Rect
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
 import Engine.Walkbox as Walkbox
@@ -154,8 +155,8 @@ clickTarget fields entryPoint extraArgs =
 
         actors =
             Dict.fromList
-                [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue )
-                , ( 1001, Actor.make Actor.characterKind 1001 "Cash Register" |> Actor.setZakBehavior targetValue |> useOffset (vec2 50 0) Right )
+                [ ( 1000, Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue )
+                , ( 1001, Actor.character 1001 "Cash Register" |> Actor.setZakBehavior targetValue |> useOffset (vec2 50 0) Right )
                 ]
 
         ( changes, world ) =
@@ -307,8 +308,8 @@ useWith extra =
     , value = value
     , actors =
         Dict.fromList
-            [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior (value "hero") |> Actor.setPosition (vec2 10 20) |> Actor.setDirection Front )
-            , ( 1001, Actor.make Actor.characterKind 1001 "Taylor" |> Actor.setZakBehavior (value "taylor") |> Actor.setPosition (vec2 100 20) |> useOffset (vec2 -10 0) Left )
+            [ ( 1000, Actor.character 1000 "Delores" |> Actor.setZakBehavior (value "hero") |> Actor.setPosition (vec2 10 20) |> Actor.setDirection Front )
+            , ( 1001, Actor.character 1001 "Taylor" |> Actor.setZakBehavior (value "taylor") |> Actor.setPosition (vec2 100 20) |> useOffset (vec2 -10 0) Left )
             ]
     }
 
@@ -549,7 +550,7 @@ runScriptSuite =
                             """
 
                     actor =
-                        Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setZakBehavior value
+                        Actor.character 1000 "Taylor" |> Actor.setZakBehavior value
 
                     actors =
                         Dict.singleton 1000 actor
@@ -600,7 +601,7 @@ runScriptSuite =
                             """
 
                     actor =
-                        Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setZakBehavior value
+                        Actor.character 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
                         callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
@@ -630,10 +631,10 @@ runScriptSuite =
                         Zak.getField "target" combined state0 |> Maybe.withDefault Nil
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue
+                        Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     target =
-                        Actor.make Actor.characterKind 1001 "Cash Register"
+                        Actor.character 1001 "Cash Register"
                             |> Actor.setZakBehavior targetValue
                             |> useOffset (vec2 50 0) Right
 
@@ -713,12 +714,12 @@ runScriptSuite =
                         Zak.getField "taylor" combined state0 |> Maybe.withDefault Nil
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.setPosition (vec2 10 20)
 
                     taylor =
-                        Actor.make Actor.characterKind 1001 "Taylor"
+                        Actor.character 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
                             |> useOffset (vec2 10 20) Back
 
@@ -758,12 +759,12 @@ runScriptSuite =
                         Zak.getField "taylor" combined state0 |> Maybe.withDefault Nil
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.setPosition (vec2 1000 1000)
 
                     taylor =
-                        Actor.make Actor.characterKind 1001 "Taylor"
+                        Actor.character 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
                             |> useOffset (vec2 10 20) Right
 
@@ -804,13 +805,13 @@ runScriptSuite =
                         Zak.getField "taylor" combined state0 |> Maybe.withDefault Nil
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.setPosition (vec2 1000 1000)
                             |> Actor.setDirection Front
 
                     taylor =
-                        Actor.make Actor.characterKind 1001 "Taylor"
+                        Actor.character 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
                             |> useOffset (vec2 10 20) Right
 
@@ -848,12 +849,12 @@ runScriptSuite =
                         Zak.getField "taylor" combined state0 |> Maybe.withDefault Nil
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.setPosition (vec2 10 20)
 
                     taylor =
-                        Actor.make Actor.characterKind 1001 "Taylor"
+                        Actor.character 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
                             |> useOffset (vec2 10 20) Right
                             |> Actor.setInteractive False
@@ -876,7 +877,7 @@ runScriptSuite =
                         runWithState "return define_actor(\"Delores\", {})"
 
                     hero =
-                        Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior value
+                        Actor.character 1000 "Delores" |> Actor.setZakBehavior value
 
                     ( changes, arrived ) =
                         callHandler (Callback.Game "on_actor_arrived") [ value ] (context state0 (Dict.singleton 1000 hero))
@@ -915,7 +916,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
+                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
                         Actor.updateMotors 1.0 walking
@@ -929,7 +930,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
+                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
 
                     ( arrived, after ) =
                         Actor.updateMotors 0.016 walking
@@ -946,10 +947,10 @@ approachSuite : Test
 approachSuite =
     let
         door =
-            Actor.make Actor.objectKind 3005 "door" |> Actor.setPosition (vec2 100 50)
+            Actor.object 3005 "door" |> Actor.setPosition (vec2 100 50)
 
         character =
-            Actor.make Actor.characterKind 1001 "Dave" |> Actor.setPosition (vec2 100 50)
+            Actor.character 1001 "Dave" |> Actor.setPosition (vec2 100 50)
     in
     describe "Actor.approach"
         [ test "an door: its use position, facing its use direction" <|
@@ -994,13 +995,13 @@ approachSuite =
                     |> Expect.equal (Just { position = vec2 252 120, facing = Back })
         , test "resolveUsePlace on a spot: its position, facing its facing" <|
             \_ ->
-                Actor.make (Actor.Spot { facing = Left }) 3006 "spot"
+                Actor.spot 3006 "spot" Left
                     |> Actor.setPosition (vec2 40 80)
                     |> Actor.resolveUsePlace (vec2 0 0)
                     |> Expect.equal (Just { position = vec2 40 80, facing = Left })
         , test "a prop and a trigger have no use place, so nothing walks to them" <|
             \_ ->
-                [ Actor.make Actor.propKind 3007 "flies", Actor.make Actor.triggerKind 3008 "gasOffTrigger" ]
+                [ Actor.prop 3007 "flies", Actor.trigger 3008 "gasOffTrigger" Rect.zero ]
                     |> List.map (\actor -> ( Actor.resolveUsePlace (vec2 0 0) actor, Actor.approach (vec2 0 0) (vec2 0 0) actor ))
                     |> Expect.equal [ ( Nothing, Nothing ), ( Nothing, Nothing ) ]
         ]
@@ -1015,7 +1016,7 @@ offsetSuite : Test
 offsetSuite =
     let
         fireball =
-            Actor.make Actor.objectKind 3005 "fireball"
+            Actor.object 3005 "fireball"
                 |> Actor.setPosition (vec2 100 50)
                 |> Actor.setHotspot { x = -5, y = -10, width = 10, height = 10 }
                 |> Actor.updateAppearance (Motor.setOffset (vec2 20 -3))
@@ -1107,18 +1108,18 @@ walkboxPathfindingSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.characterKind 1000 "Hero"
+                        Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.length
                     |> Expect.atLeast 2
         , test "walking that multi-leg path all the way through eventually arrives and stops, not stuck mid-route" <|
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.characterKind 1000 "Hero"
+                        Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
 
@@ -1134,28 +1135,28 @@ walkboxPathfindingSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.characterKind 1000 "Hero"
+                        Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
-                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.length
                     |> Expect.equal 1
         , test "an actor with ignoresWalkboxes set walks a direct line straight through the same obstacle, unconstrained" <|
             \_ ->
                 let
                     actor0 =
-                        Actor.make Actor.characterKind 1000 "Hero"
+                        Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.ignoreWalkboxes
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> Expect.equal [ vec2 90 90 ]
         , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
             \_ ->
-                Actor.make Actor.characterKind 1000 "Hero"
-                    |> Actor.character
+                Actor.character 1000 "Hero"
+                    |> Actor.characterData
                     |> Maybe.map .ignoresWalkboxes
                     |> Expect.equal (Just False)
         ]
@@ -1173,21 +1174,21 @@ anchorSuite =
     describe "Actor.defaultAnchor (the feet, resolved against a real costume size)"
         [ test "a fresh actor's absAnchor sits on the art's ground line, 45px below its position" <|
             \_ ->
-                Actor.make Actor.characterKind 1000 "Hero"
+                Actor.character 1000 "Hero"
                     |> Actor.absAnchor (vec2 64 100)
                     |> Expect.equal (vec2 0 45)
         , test "walkTo aims the Walking motor's target so absAnchor will land exactly on the click target, not raw position -- feet at the target, not sprite-center" <|
             \_ ->
                 let
                     actor =
-                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
+                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
                 in
-                (Actor.character actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                (Actor.characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.head
                     |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
-                Actor.make Actor.characterKind 1000 "Hero"
+                Actor.character 1000 "Hero"
                     |> Actor.placeIntoScene (vec2 64 100) (vec2 100 200) (Just Front) 3
                     |> Actor.absAnchor (vec2 64 100)
                     |> Expect.equal (vec2 100 200)
@@ -1198,16 +1199,16 @@ anchorSuite =
                         vec2 100 200
 
                     arrived =
-                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target (Just Front) 3
+                        Actor.character 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target (Just Front) 3
                 in
                 Expect.all
                     [ \_ -> Actor.isCloseTo (vec2 64 100) target arrived |> Expect.equal True
-                    , \_ -> Actor.isCloseTo (vec2 64 100) target (Actor.make Actor.characterKind 1000 "Hero") |> Expect.equal False
+                    , \_ -> Actor.isCloseTo (vec2 64 100) target (Actor.character 1000 "Hero") |> Expect.equal False
                     ]
                     ()
         , test "an actor with no costume (size (0,0)) sees no anchor adjustment at all" <|
             \_ ->
-                Actor.make Actor.characterKind 1000 "Hero"
+                Actor.character 1000 "Hero"
                     |> Actor.absAnchor (vec2 0 0)
                     |> Expect.equal (vec2 0 0)
         ]
@@ -1228,14 +1229,14 @@ queryStateSuite =
                         runWithState "return define_actor(\"Dave\", {})"
 
                     locked =
-                        Actor.make Actor.characterKind 1000 "Dave"
+                        Actor.character 1000 "Dave"
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 100 0)
                             |> Actor.setFacingLock (Just Front)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 100 0) [] (vec2 0 0) Nothing
                 in
                 Expect.all
-                    [ \_ -> Actor.character locked |> Maybe.map .direction |> Expect.equal (Just Left)
+                    [ \_ -> Actor.characterData locked |> Maybe.map .direction |> Expect.equal (Just Left)
                     , \_ -> Actor.shownDirection locked |> Expect.equal Front
                     , \_ -> askAbout [ locked ] "return Actor.facing(Dave)" state |> Expect.equal (Ok (String "Front"))
                     , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
@@ -1248,7 +1249,7 @@ queryStateSuite =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
                     actor =
-                        Actor.make Actor.characterKind 1000 "Taylor"
+                        Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.updateCharacter (Motor.say Color.white 1 "Hi" [])
@@ -1267,7 +1268,7 @@ queryStateSuite =
                     -- The default anchor puts a 100px-tall costume's
                     -- feet 45px below `position`, at (10, 65).
                     actor =
-                        Actor.make Actor.characterKind 1000 "Taylor"
+                        Actor.character 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
                             |> Actor.setCostume { sheet = "taylor", animations = [] }
@@ -1283,7 +1284,7 @@ queryStateSuite =
                         runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn door"
 
                     door =
-                        Actor.make Actor.objectKind 3002 "door" |> Actor.setZakBehavior value
+                        Actor.object 3002 "door" |> Actor.setZakBehavior value
 
                     stateOf actor =
                         state
@@ -1299,7 +1300,7 @@ queryStateSuite =
                         runWithState "let bankDoor = define_object(\"bankDoor\", {})\nbankDoor._id = 3005\nreturn bankDoor"
 
                     door =
-                        Actor.make Actor.objectKind 3005 "bankDoor" |> Actor.setZakBehavior value
+                        Actor.object 3005 "bankDoor" |> Actor.setZakBehavior value
 
                     ask actor =
                         state
@@ -1315,7 +1316,7 @@ queryStateSuite =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
                     taylor =
-                        Actor.make Actor.characterKind 1000 "Taylor"
+                        Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 10 20)
                 in
@@ -1335,7 +1336,7 @@ queryStateSuite =
                         askAbout [ actor ] "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", [use.x, use.y, use.direction])" state0
 
                     taylor =
-                        Actor.make Actor.characterKind 1000 "Taylor"
+                        Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 10 20)
                 in
@@ -1349,7 +1350,7 @@ queryStateSuite =
                     ( value, state ) =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
                 in
-                askAbout [ Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setZakBehavior value ] "return Actor.in_scene(Taylor, { _id = 3 })" state
+                askAbout [ Actor.character 1000 "Taylor" |> Actor.setZakBehavior value ] "return Actor.in_scene(Taylor, { _id = 3 })" state
                     |> Expect.equal (Ok (Bool False))
         , test "a question on an actor the game doesn't have is an error, as TWP's natives fail when sqactor finds none" <|
             \_ ->
@@ -1381,7 +1382,7 @@ queryStateSuite =
                             """
 
                     actor =
-                        Actor.make Actor.characterKind 1000 "Taylor"
+                        Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.setPosition (vec2 10 20)
@@ -1420,10 +1421,10 @@ queryStateSuite =
                         Zak.getField "coroner" combined state |> Maybe.withDefault Nil
 
                     taylorActor =
-                        Actor.make Actor.characterKind 1001 "Taylor" |> Actor.setZakBehavior taylorValue
+                        Actor.character 1001 "Taylor" |> Actor.setZakBehavior taylorValue
 
                     coronerActor =
-                        Actor.make Actor.characterKind 1000 "Coroner"
+                        Actor.character 1000 "Coroner"
                             |> Actor.setZakBehavior coronerValue
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
@@ -1446,6 +1447,10 @@ trigger is the SheriffsOffice's `inJailTrigger`: at
 inTriggerSuite : Test
 inTriggerSuite =
     let
+        -- The trigger's zone, relative to its position.
+        zone =
+            { x = 96, y = -25, width = 110, height = 8 }
+
         -- Taylor's feet at `feet` (no costume, so her position) in scene
         -- `scene`; the trigger in scene 3, then `adjust`ed.
         inTrigger feet scene adjust =
@@ -1457,16 +1462,15 @@ inTriggerSuite =
                     Zak.getGlobal name state |> Maybe.withDefault Nil
 
                 taylor =
-                    Actor.make Actor.characterKind 1000 "Taylor"
+                    Actor.character 1000 "Taylor"
                         |> Actor.setZakBehavior (global "taylor")
                         |> Actor.setPosition feet
                         |> Actor.setScene scene
 
                 trigger =
-                    Actor.make Actor.triggerKind 1001 "inJailTrigger"
+                    Actor.trigger 1001 "inJailTrigger" zone
                         |> Actor.setZakBehavior (global "trigger")
                         |> Actor.setPosition (vec2 300 90)
-                        |> Actor.setHotspot { x = 96, y = -25, width = 110, height = 8 }
                         |> Actor.setScene 3
                         |> adjust
             in
@@ -1496,7 +1500,15 @@ inTriggerSuite =
                     |> Expect.equal (Ok (Bool False))
         , test "anything but a trigger is an error" <|
             \_ ->
-                inTrigger (vec2 450 70) 3 (\trigger -> { trigger | kind = Actor.objectKind } |> Actor.setHotspot { x = 96, y = -25, width = 110, height = 8 })
+                inTrigger (vec2 450 70)
+                    3
+                    (\trigger ->
+                        Actor.object trigger.id trigger.name
+                            |> (trigger.zakBehavior |> Maybe.map Actor.setZakBehavior |> Maybe.withDefault identity)
+                            |> Actor.setPosition trigger.position
+                            |> Actor.setScene 3
+                            |> Actor.setHotspot zone
+                    )
                     |> Expect.equal (Err (Problem "Actor.in_trigger: inJailTrigger isn't a trigger"))
         , test "actors the game doesn't have are an error" <|
             \_ ->
@@ -1537,7 +1549,7 @@ reachAnimations setup verb =
             Zak.getField "target" combined state0 |> Maybe.withDefault Nil
 
         standing =
-            Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue
+            Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue
 
         ( _, dispatched ) =
             callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 (Dict.singleton 1000 standing))
@@ -1617,8 +1629,8 @@ reachSuite =
 
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior (field "hero") )
-                            , ( 3001, Actor.make Actor.objectKind 3001 "bottle" |> Actor.setZakBehavior (field "bottle") )
+                            [ ( 1000, Actor.character 1000 "Delores" |> Actor.setZakBehavior (field "hero") )
+                            , ( 3001, Actor.object 3001 "bottle" |> Actor.setZakBehavior (field "bottle") )
                             ]
 
                     ( _, pickedUp ) =
@@ -1674,7 +1686,7 @@ actorWaitsSuite =
                         Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
 
                     walkingHero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
@@ -1692,7 +1704,7 @@ actorWaitsSuite =
                     -- Next frame: the walk motor is gone (a fresh actor
                     -- record, never walked).
                     stoppedHero =
-                        Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue
+                        Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     ( _, resumedState ) =
                         tickWith (Dict.singleton 1000 stoppedHero) 1.0 stillWaitingState
@@ -1726,7 +1738,7 @@ actorWaitsSuite =
                         Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
 
                     walkingHero =
-                        Actor.make Actor.characterKind 1000 "Delores"
+                        Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
 
@@ -1762,7 +1774,7 @@ actorWaitsSuite =
 
                     -- Never walked: the snapshot says not walking.
                     standingHero =
-                        Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue
+                        Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     standingState =
                         state0
@@ -1802,7 +1814,7 @@ actorWaitsSuite =
                         Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
 
                     silentHero =
-                        Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue
+                        Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     silentState =
                         state0
@@ -1835,7 +1847,7 @@ actorWaitsSuite =
 
                     -- Resting: settled, not animating.
                     resting =
-                        Actor.make Actor.objectKind 3005 "fireball"
+                        Actor.object 3005 "fireball"
                             |> Actor.setZakBehavior fireballValue
                             |> Actor.setAnimation "gone" Animation.Settled
 
@@ -1898,8 +1910,8 @@ actorWaitsSuite =
 
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior heroValue )
-                            , ( 1001, Actor.make Actor.characterKind 1001 "Sandy" |> Actor.setZakBehavior otherValue )
+                            [ ( 1000, Actor.character 1000 "Delores" |> Actor.setZakBehavior heroValue )
+                            , ( 1001, Actor.character 1001 "Sandy" |> Actor.setZakBehavior otherValue )
                             ]
 
                     ( _, probedState ) =

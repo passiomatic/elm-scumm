@@ -99,7 +99,7 @@ handStamped =
     -- scene: the street door and the B exit on MainStreet (4), the Diner
     -- door in the Diner (3), the A exit on AStreet (1).
     [ ( 3010, 4 ), ( 3011, 3 ), ( 3020, 1 ), ( 3021, 4 ) ]
-        |> List.map (\( id, sceneId ) -> ( id, Actor.make Actor.objectKind id "stamped" |> Actor.setScene sceneId ))
+        |> List.map (\( id, sceneId ) -> ( id, Actor.object id "stamped" |> Actor.setScene sceneId ))
         |> Dict.fromList
 
 
@@ -709,7 +709,7 @@ suite =
             [ test "from then on the actor ignores the walkboxes" <|
                 \_ ->
                     taylorAfter "Actor.ignore_walkboxes(taylor)"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map .ignoresWalkboxes)
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map .ignoresWalkboxes)
                         |> Expect.equal (Ok (Just True))
             , test "it takes the actor only" <|
                 \_ ->
@@ -995,12 +995,12 @@ suite =
             [ test "lock_facing locks the facing at once" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.andThen .facingLock)
                         |> Expect.equal (Ok (Just Front))
             , test "unlock_facing unlocks it" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")\nActor.unlock_facing(taylor)"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.andThen .facingLock)
                         |> Expect.equal (Ok Nothing)
             , test "an unrecognized direction is a TypeError" <|
                 \_ ->
@@ -1036,14 +1036,14 @@ suite =
             [ test "sets the actor's remap at once" <|
                 \_ ->
                     taylorAfter "Actor.remap_animations(taylor, { stand = \"climb_stand\", walk = \"climb_walk\" })"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList))
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList))
                         |> Expect.equal (Ok (Just [ ( "stand", "climb_stand" ), ( "walk", "climb_walk" ) ]))
             , test "a new table replaces the old one, and {} clears it" <|
                 \_ ->
                     ( taylorAfter "Actor.remap_animations(taylor, { stand = \"a\", walk = \"b\" })\nActor.remap_animations(taylor, { walk = \"c\" })"
                     , taylorAfter "Actor.remap_animations(taylor, { stand = \"a\" })\nActor.remap_animations(taylor, {})"
                     )
-                        |> Tuple.mapBoth (Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList)))
+                        |> Tuple.mapBoth (Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList)))
                         |> Expect.equal ( Ok (Just [ ( "walk", "c" ) ]), Ok (Just []) )
             , test "a name that isn't a string, or remaps that aren't a table, are TypeErrors" <|
                 \_ ->
@@ -1074,7 +1074,7 @@ suite =
                     [ flat "climb_walk_back", flat "walk_back", flat "stand_back", flat "climb_stand_back" ]
 
                 onLadder =
-                    Actor.make Actor.characterKind 1000 "Hero"
+                    Actor.character 1000 "Hero"
                         |> Actor.setFacingLock (Just Back)
                         |> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ), ( "climb_walk", "walk" ) ])
 
@@ -1102,7 +1102,7 @@ suite =
             [ test "turns the actor at once" <|
                 \_ ->
                     taylorAfter "Actor.face(taylor, \"Back\")"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map .direction)
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map .direction)
                         |> Expect.equal (Ok (Just Back))
             , test "an unrecognized direction string is a TypeError, not a crash" <|
                 \_ ->
@@ -1247,20 +1247,20 @@ suite =
             [ test "set_layer_visible hides and shows" <|
                 \_ ->
                     [ taylorAfter "Actor.set_layer_visible(taylor, \"head1\", false)"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "head1"))
                     , taylorAfter "Actor.set_layer_visible(taylor, \"pirate_hat\", true)"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
                     ]
                         |> Expect.equal [ Ok (Just True), Ok (Just False) ]
             , test "hide_layer hides" <|
                 \_ ->
                     taylorAfter "Actor.hide_layer(taylor, \"head1\")"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "head1"))
                         |> Expect.equal (Ok (Just True))
             , test "show_layer shows" <|
                 \_ ->
                     taylorAfter "Actor.show_layer(taylor, \"pirate_hat\")"
-                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
                         |> Expect.equal (Ok (Just False))
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
@@ -1298,17 +1298,17 @@ suite =
         , describe "Actor.setLayerVisible (backs set_layer_visible, show_layer, hide_layer)" <|
             [ test "visible = False adds the layer to hiddenLayers" <|
                 \_ ->
-                    Actor.make Actor.characterKind 1000 "Taylor"
+                    Actor.character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
-                        |> Actor.character
+                        |> Actor.characterData
                         |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
                         |> Expect.equal (Just True)
             , test "visible = True removes it again" <|
                 \_ ->
-                    Actor.make Actor.characterKind 1000 "Taylor"
+                    Actor.character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
                         |> Actor.setLayerVisible "pirate_hat" True
-                        |> Actor.character
+                        |> Actor.characterData
                         |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
                         |> Expect.equal (Just False)
             ]
@@ -1317,7 +1317,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setLayerVisible "pirate_hat" False
+                            Actor.character 1000 "Taylor" |> Actor.setLayerVisible "pirate_hat" False
 
                         layers =
                             [ testLayer "body", testLayer "pirate_hat" ]
@@ -1329,7 +1329,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setAnimation "kick" Settled
+                            Actor.character 1000 "Taylor" |> Actor.setAnimation "kick" Settled
 
                         layers =
                             [ testLayer "body", testLayer "blink" ]
@@ -1344,7 +1344,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setLayerVisible "head1" False
+                            Actor.character 1000 "Taylor" |> Actor.setLayerVisible "head1" False
 
                         layers =
                             [ testLayer "body", testLayer "head1", testLayer "pirate_hat" ]
@@ -1365,7 +1365,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.make Actor.characterKind id "Taylor" |> resting |> Actor.updateCharacter (Motor.say Color.white 1 "Hello there, how are you?" [])
+                        Actor.character id "Taylor" |> resting |> Actor.updateCharacter (Motor.say Color.white 1 "Hello there, how are you?" [])
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList
@@ -1428,7 +1428,7 @@ suite =
                             |> Expect.equal ( True, True )
                 , test "a silent actor shows the scripts' heads: head1" <|
                     \_ ->
-                        shown 500 (Actor.make Actor.characterKind 1000 "Taylor" |> resting) layers
+                        shown 500 (Actor.character 1000 "Taylor" |> resting) layers
                             |> Expect.equal [ "body", "head1" ]
                 , test "when the scripts hid head1 (another head set), the heads keep following hiddenLayers" <|
                     \_ ->
@@ -1443,11 +1443,11 @@ suite =
         , describe "Actor.renderScale (the scene's scale curve applies by kind, not by the animation's shape)"
             [ test "a character follows the scene's scale" <|
                 \_ ->
-                    Actor.renderScale 0.6 (Actor.make Actor.characterKind 1000 "Taylor")
+                    Actor.renderScale 0.6 (Actor.character 1000 "Taylor")
                         |> Expect.within (Expect.Absolute 0.0001) 0.6
             , test "a scene object always draws at 1" <|
                 \_ ->
-                    Actor.renderScale 0.6 (Actor.make Actor.objectKind 3000 "radio")
+                    Actor.renderScale 0.6 (Actor.object 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
         , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
@@ -1551,13 +1551,13 @@ suite =
             in
             [ test "a character starts on a looping stand" <|
                 \_ ->
-                    shownBy (Actor.make Actor.characterKind 1000 "Taylor")
+                    shownBy (Actor.character 1000 "Taylor")
                         |> Expect.equal (Just { name = "stand", playback = Playing { startTime = Time.millisToPosix 0, loop = True } })
             , test "starting a walk plays walk, arriving plays stand again" <|
                 \_ ->
                     let
                         walking =
-                            Actor.make Actor.characterKind 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                            Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Actor.updateMotors 1.0 |> Tuple.second |> Actor.updateMotors 1.0
@@ -1566,14 +1566,14 @@ suite =
                         |> Expect.equal ( Just "walk", Just "stand" )
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
-                    Actor.make Actor.characterKind 1000 "Taylor"
+                    Actor.character 1000 "Taylor"
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
                         |> Actor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
             , test "stop_walking when not walking leaves a played animation alone" <|
                 \_ ->
-                    Actor.make Actor.characterKind 1000 "Taylor"
+                    Actor.character 1000 "Taylor"
                         |> Actor.setAnimation "kick" Settled
                         |> Actor.stopWalking
                         |> currentName
@@ -1582,7 +1582,7 @@ suite =
                 \_ ->
                     let
                         door =
-                            Actor.make Actor.objectKind 3002 "door"
+                            Actor.object 3002 "door"
                                 |> Actor.updateAppearance (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
@@ -1591,7 +1591,7 @@ suite =
             , describe "stateWarning (a state the object's costume has no animation for)"
                 (let
                     poster =
-                        Actor.make Actor.objectKind 3000 "poster" |> wearing [ flat "on" False, flat "off" False ]
+                        Actor.object 3000 "poster" |> wearing [ flat "on" False, flat "off" False ]
                  in
                  [ test "a state its costume has: no warning" <|
                     \_ -> Actor.stateWarning "on" poster |> Expect.equal Nothing
@@ -1600,35 +1600,35 @@ suite =
                         Actor.stateWarning "lit" poster
                             |> Expect.equal (Just "poster has no \"lit\" animation, so it shows nothing (its art has: on, off)")
                  , test "an object with no animations at all: its state is plain data, no warning" <|
-                    \_ -> Actor.stateWarning "open" (Actor.make Actor.objectKind 3001 "exit") |> Expect.equal Nothing
+                    \_ -> Actor.stateWarning "open" (Actor.object 3001 "exit") |> Expect.equal Nothing
                  ]
                 )
             , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
                 \_ ->
                     let
                         bottle =
-                            Actor.make Actor.objectKind 3003 "bottle" |> Actor.setState "gone" Settled
+                            Actor.object 3003 "bottle" |> Actor.setState "gone" Settled
                     in
                     ( Actor.isInteractive bottle, Actor.isInteractive (Actor.setState "here" Settled bottle) )
                         |> Expect.equal ( False, False )
             , test "a prop keeps a state too, gone included; a character, a spot or a trigger has none" <|
                 \_ ->
-                    [ Actor.make Actor.propKind 3004 "dollEyes"
-                    , Actor.make Actor.characterKind 1000 "Taylor"
-                    , Actor.make (Actor.Spot { facing = Front }) 3005 "daveSpot1"
-                    , Actor.make Actor.triggerKind 3006 "gasOffTrigger"
+                    [ Actor.prop 3004 "dollEyes"
+                    , Actor.character 1000 "Taylor"
+                    , Actor.spot 3005 "daveSpot1" Front
+                    , Actor.trigger 3006 "gasOffTrigger" Engine.Rect.zero
                     ]
                         |> List.map (Actor.setState "gone" Settled >> Actor.state)
                         |> Expect.equal [ Just "gone", Nothing, Nothing, Nothing ]
             , test "any other state leaves interactive alone" <|
                 \_ ->
-                    Actor.make Actor.objectKind 3002 "door"
+                    Actor.object 3002 "door"
                         |> Actor.setState "open" Settled
                         |> Actor.isInteractive
                         |> Expect.equal True
             , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->
-                    Actor.make Actor.objectKind 3004 "poster"
+                    Actor.object 3004 "poster"
                         |> Actor.updateAppearance (\a -> { a | animation = Nothing })
                         |> Actor.setState "on" Settled
                         |> (\a -> ( Actor.state a, shownBy a ))
@@ -1654,7 +1654,7 @@ suite =
                     Animation "gone" Nothing Nothing False (Frames []) Nothing []
 
                 showing name loop =
-                    Actor.make Actor.objectKind 3005 "fireball"
+                    Actor.object 3005 "fireball"
                         |> Actor.setAnimation name (Playing { startTime = at 1000, loop = loop })
 
                 playback actor =
@@ -1686,7 +1686,7 @@ suite =
                         |> Expect.equal ( Just Settled, Just Settled )
             , test "the name resolves with the facing suffix, as when drawing" <|
                 \_ ->
-                    Actor.make Actor.characterKind 1000 "Dave"
+                    Actor.character 1000 "Dave"
                         |> Actor.setDirection Front
                         |> Actor.setAnimation "cooking" (Playing { startTime = at 1000, loop = False })
                         |> wearing [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
@@ -1700,7 +1700,7 @@ suite =
                         { gone | name = "walk_front", content = Frames [ "a", "b" ], triggers = [ Nothing, Just "step" ] }
 
                     walking =
-                        Actor.make Actor.characterKind 1000 "Dave"
+                        Actor.character 1000 "Dave"
                             |> Actor.setDirection Front
                             |> Actor.setAnimation "walk" Animation.looping
                 in
@@ -1718,7 +1718,7 @@ suite =
                             |> Expect.equal []
                 , test "an animation played since before counts from its own start" <|
                     \_ ->
-                        Actor.make Actor.characterKind 1000 "Dave"
+                        Actor.character 1000 "Dave"
                             |> Actor.setDirection Front
                             |> Actor.setAnimation "walk" (Playing { startTime = at 1000, loop = False })
                             |> wearing [ walk ]
@@ -2124,7 +2124,7 @@ the `findAt` tests are copied from `Delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =
-    Actor.make Actor.objectKind (Actor.firstObjectId + index) name
+    Actor.object (Actor.firstObjectId + index) name
         |> Actor.setPosition (vec2 x y)
         |> Actor.setHotspot hotspot
         |> Actor.setZOrder (Actor.objectZOrder zsort)
@@ -2151,7 +2151,7 @@ costumed actor every frame (`Actor.actorZOrder`).
 -}
 dinerCharacter : Float -> Actor
 dinerCharacter feetY =
-    Actor.make Actor.characterKind Actor.firstCharacterId "dave"
+    Actor.character Actor.firstCharacterId "dave"
         |> Actor.setPosition (vec2 299 75.5)
         |> Actor.setHotspot { x = -10, y = -10, width = 20, height = 20 }
         |> Actor.setZOrder (Actor.actorZOrder 180 feetY)
@@ -2187,7 +2187,7 @@ isTypeError expected result =
 talkColorOf : String -> Result Problem Color.Color
 talkColorOf source =
     runWithState source
-        |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setZakBehavior table))
+        |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.character 1000 "Taylor" |> Actor.setZakBehavior table))
 
 
 {-| `Actor.walkSpeed` for an actor whose table the script returns.
@@ -2195,7 +2195,7 @@ talkColorOf source =
 walkSpeedOf : String -> Result Problem Float
 walkSpeedOf source =
     runWithState source
-        |> Result.map (\( table, state ) -> Actor.walkSpeed state (Actor.make Actor.characterKind 1000 "Taylor" |> Actor.setZakBehavior table))
+        |> Result.map (\( table, state ) -> Actor.walkSpeed state (Actor.character 1000 "Taylor" |> Actor.setZakBehavior table))
 
 
 {-| The `lock_facing`/`unlock_facing` effects a script queues, after `let

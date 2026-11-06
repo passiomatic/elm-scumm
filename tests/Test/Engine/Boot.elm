@@ -241,7 +241,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3999, Actor.make Actor.objectKind 3999 "bear" )
+                            [ ( 3999, Actor.object 3999 "bear" )
                             ]
                 in
                 case freshWorld actors of
@@ -261,7 +261,7 @@ suite =
                     -- (`_create_actor`), exactly as they do for the real
                     -- game's own Boot.zak/Diner.zak.
                     actors =
-                        Dict.singleton 3998 (Actor.make Actor.objectKind 3998 "note")
+                        Dict.singleton 3998 (Actor.object 3998 "note")
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -282,7 +282,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept Actor.make's zero-size hotspot despite define_actor visibly 'setting' one" <|
+        , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept its constructor's zero-size hotspot despite define_actor visibly 'setting' one" <|
             \_ ->
                 let
                     actors =
@@ -308,7 +308,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
-                            |> Maybe.andThen Actor.character
+                            |> Maybe.andThen Actor.characterData
                             |> Maybe.map .hiddenLayers
                             |> Expect.equal
                                 (Just
@@ -372,7 +372,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -405,8 +405,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
-                            , ( 3002, Actor.make Actor.objectKind 3002 "daveSpot1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
+                            , ( 3002, Actor.object 3002 "daveSpot1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -437,8 +437,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3001, Actor.make Actor.objectKind 3001 "radio" |> Actor.setScene 3 )
-                            , ( 3000, Actor.make Actor.objectKind 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3001, Actor.object 3001 "radio" |> Actor.setScene 3 )
+                            , ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of

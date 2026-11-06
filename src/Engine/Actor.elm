@@ -4,7 +4,7 @@ module Engine.Actor exposing
     , Appearance
     , CharacterData
     , Crossing(..)
-    , Kind(..)
+    , Kind
     , ObjectData
     , Place
     , PropData
@@ -21,7 +21,7 @@ module Engine.Actor exposing
     , appearance
     , approach
     , character
-    , characterKind
+    , characterData
     , crossTriggers
     , findAt
     , firstCharacterId
@@ -37,12 +37,12 @@ module Engine.Actor exposing
     , isTalking
     , isTemporary
     , isTrigger
+    , isTriggerEnabled
     , isWalking
-    , make
-    , objectKind
+    , object
     , objectZOrder
     , placeIntoScene
-    , propKind
+    , prop
     , renderScale
     , resetTriggers
     , resolveAnimation
@@ -69,6 +69,7 @@ module Engine.Actor exposing
     , setZakBehavior
     , settleIfFinished
     , shownDirection
+    , spot
     , state
     , stateWarning
     , stopWalking
@@ -76,7 +77,7 @@ module Engine.Actor exposing
     , target
     , temporaryObject
     , toEntity
-    , triggerKind
+    , trigger
     , triggersReached
     , updateAppearance
     , updateCharacter
@@ -433,38 +434,81 @@ blankTarget =
     }
 
 
-{-| The kinds a new actor is made of (`make`), with nothing set yet: a
-character, lit by the scene's lights; an object a scene's file has; a
-prop; a trigger, enabled, with the actor outside it.
+{-| A character numbered `id`, named `name`, in no scene, with nothing
+set yet (`Actor.define`): no costume, standing, facing right, lit by the
+scene's lights, with no hotspot and used from its feet.
 -}
-characterKind : Kind
-characterKind =
-    Character
-        { appearance = { blankAppearance | useLighting = True }
-        , target = blankTarget
-        , direction = Right
-        , facingLock = Nothing
-        , animationRemap = Dict.empty
-        , hiddenLayers = Set.empty
-        , motors = Motor.none
-        , isFastWalking = False
-        , ignoresWalkboxes = False
-        }
+character : ActorId -> String -> Actor
+character id name =
+    make id
+        name
+        (Character
+            { appearance = { blankAppearance | useLighting = True }
+            , target = blankTarget
+            , direction = Right
+            , facingLock = Nothing
+            , animationRemap = Dict.empty
+            , hiddenLayers = Set.empty
+            , motors = Motor.none
+            , isFastWalking = False
+            , ignoresWalkboxes = False
+            }
+        )
 
 
-objectKind : Kind
-objectKind =
-    Object { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = False }
+{-| An object numbered `id`, named `name`, in no scene, with nothing set
+yet: no art, no state, clickable but with no hotspot, used from its
+position.
+-}
+object : ActorId -> String -> Actor
+object id name =
+    make id name (Object blankObject)
 
 
-propKind : Kind
-propKind =
-    Prop { appearance = blankAppearance, state = Nothing }
+{-| A prop numbered `id`, named `name`, in no scene, with no art yet.
+-}
+prop : ActorId -> String -> Actor
+prop id name =
+    make id name (Prop { appearance = blankAppearance, state = Nothing })
 
 
-triggerKind : Kind
-triggerKind =
-    Trigger { hotspot = Rect.zero, enabled = True, inside = False }
+{-| A spot numbered `id`, named `name`, in no scene: an actor put there
+faces `facing`.
+-}
+spot : ActorId -> String -> Direction -> Actor
+spot id name facing =
+    make id name (Spot { facing = facing })
+
+
+{-| A trigger numbered `id`, named `name`, in no scene, whose zone is
+`zone`, relative to its position: enabled, with the selected actor
+outside it.
+-}
+trigger : ActorId -> String -> Rect -> Actor
+trigger id name zone =
+    make id name (Trigger { hotspot = zone, enabled = True, inside = False })
+
+
+{-| An object's own, with nothing set yet: `object`'s and
+`temporaryObject`'s.
+-}
+blankObject : ObjectData
+blankObject =
+    { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = False }
+
+
+{-| The core every actor has, numbered `id`, named `name`, in no scene,
+with what only its kind has: what the constructors build on.
+-}
+make : ActorId -> String -> Kind -> Actor
+make id name kind =
+    { id = id
+    , name = name
+    , position = Vector2.zero
+    , sceneId = Nothing
+    , zakBehavior = Nothing
+    , kind = kind
+    }
 
 
 isCharacter : Actor -> Bool
@@ -482,6 +526,19 @@ isTrigger actor =
     case actor.kind of
         Trigger _ ->
             True
+
+        _ ->
+            False
+
+
+{-| Whether the actor is a trigger that's enabled
+(`Scene.set_trigger_enabled`).
+-}
+isTriggerEnabled : Actor -> Bool
+isTriggerEnabled actor =
+    case actor.kind of
+        Trigger trigger_ ->
+            trigger_.enabled
 
         _ ->
             False
@@ -546,8 +603,8 @@ updateAppearance change actor =
 
 {-| What only a character has, if the actor is one.
 -}
-character : Actor -> Maybe CharacterData
-character actor =
+characterData : Actor -> Maybe CharacterData
+characterData actor =
     case actor.kind of
         Character data ->
             Just data
@@ -574,7 +631,7 @@ walks.
 -}
 isWalking : Actor -> Bool
 isWalking actor =
-    character actor |> Maybe.map Motor.isWalking |> Maybe.withDefault False
+    characterData actor |> Maybe.map Motor.isWalking |> Maybe.withDefault False
 
 
 {-| Whether the actor is saying a line, its queued ones included
@@ -582,7 +639,7 @@ isWalking actor =
 -}
 isTalking : Actor -> Bool
 isTalking actor =
-    character actor |> Maybe.map Motor.isTalking |> Maybe.withDefault False
+    characterData actor |> Maybe.map Motor.isTalking |> Maybe.withDefault False
 
 
 {-| How the actor is clicked, if it can be: `Nothing` for a prop, a spot
@@ -710,8 +767,8 @@ spot stays as it is.
 setHotspot : Rect -> Actor -> Actor
 setHotspot rect actor =
     case actor.kind of
-        Trigger trigger ->
-            { actor | kind = Trigger { trigger | hotspot = rect } }
+        Trigger trigger_ ->
+            { actor | kind = Trigger { trigger_ | hotspot = rect } }
 
         _ ->
             updateTarget (\target_ -> { target_ | hotspot = rect }) actor
@@ -762,7 +819,7 @@ setVisible value =
 {-| Attaches the Zak table `define_actor`/`define_object` returned for
 this actor -- what a click hands to `Input.on_click` and the verb
 pop-up, and what hover text is built from. `Nothing` (every actor's
-default, see `make`) means no Zak behavior at all: no hover text, no
+default, as every constructor makes it) means no Zak behavior at all: no hover text, no
 pop-up, and a click does nothing (`Main.clickedOutsideMenu`).
 -}
 setZakBehavior : Value -> Actor -> Actor
@@ -1031,8 +1088,7 @@ actorZOrder sceneHeight y =
 
 {-| An object of a scene's file (`ObjectEntry`), as the scenes load
 (`Engine.Game.init` numbers them): in `scene`, where the file puts it,
-of the kind it gives it (`kindOf`), with what that kind keeps of the
-entry: an object's hotspot, use position and draw order
+of the kind it gives it, with what that kind keeps of the entry: an object's hotspot, use position and draw order
 (`objectZOrder`), a trigger's hotspot, a prop's draw order. A drawn one
 wears its own animations, cut from the scene's sheet, starting on its
 `"default"` one; one with no animations (a hotspot-only street exit)
@@ -1044,45 +1100,43 @@ trigger, in DeloresDev or here.
 
 -}
 sceneObject : ActorId -> Scene -> ObjectEntry -> Actor
-sceneObject id scene object =
-    make (kindOf object) id object.name
-        |> setPosition object.position
+sceneObject id scene entry =
+    let
+        drawn =
+            setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder entry.zOrder))
+                >> updateAppearance
+                    (\look ->
+                        { look
+                            | costume = { sheet = scene.sheet, animations = entry.animations }
+                            , animation = Animation.resting "default" entry.animations
+                        }
+                    )
+
+        made =
+            case entry.kind of
+                Scene.Default ->
+                    object id entry.name
+                        |> setHotspot (Maybe.withDefault Rect.zero entry.hotspot)
+                        |> setUsePlace
+                            (Relative
+                                { offset = Maybe.withDefault Vector2.zero entry.usePosition
+                                , facing = Maybe.withDefault Right entry.useDirection
+                                }
+                            )
+                        |> drawn
+
+                Scene.Prop ->
+                    prop id entry.name |> drawn
+
+                Scene.Spot ->
+                    spot id entry.name (Maybe.withDefault Right entry.useDirection)
+
+                Scene.Trigger ->
+                    trigger id entry.name (Maybe.withDefault Rect.zero entry.hotspot)
+    in
+    made
+        |> setPosition entry.position
         |> setScene scene.id
-        |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
-        |> setUsePlace
-            (Relative
-                { offset = Maybe.withDefault Vector2.zero object.usePosition
-                , facing = Maybe.withDefault Right object.useDirection
-                }
-            )
-        |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
-        |> updateAppearance
-            (\look ->
-                { look
-                    | costume = { sheet = scene.sheet, animations = object.animations }
-                    , animation = Animation.resting "default" object.animations
-                }
-            )
-
-
-{-| An object's kind, from the kind its scene's file gives it. A spot
-faces its `useDirection`; a trigger starts enabled, with the actor
-outside.
--}
-kindOf : ObjectEntry -> Kind
-kindOf object =
-    case object.kind of
-        Scene.Default ->
-            objectKind
-
-        Scene.Prop ->
-            propKind
-
-        Scene.Spot ->
-            Spot { facing = Maybe.withDefault Right object.useDirection }
-
-        Scene.Trigger ->
-            triggerKind
 
 
 {-| An object a script makes (`Actor.create`), TWP's `Room::createObject`:
@@ -1105,7 +1159,7 @@ temporaryObject id name sceneId sheet frame =
             , triggers = []
             }
     in
-    make (Object { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = True }) id name
+    make id name (Object { blankObject | temporary = True })
         |> setScene sceneId
         |> setZOrder (objectZOrder 1)
         |> updateAppearance
@@ -1128,8 +1182,8 @@ absHotspot actor =
             { rect | x = actor.position.x + shift.x + rect.x, y = actor.position.y + shift.y + rect.y }
     in
     case actor.kind of
-        Trigger trigger ->
-            Just (placed Vector2.zero trigger.hotspot)
+        Trigger trigger_ ->
+            Just (placed Vector2.zero trigger_.hotspot)
 
         _ ->
             target actor |> Maybe.map (.hotspot >> placed (offsetOf actor))
@@ -1162,21 +1216,6 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize)
 
 
-{-| A new actor of the kind `kind`, numbered `id`, named `name`, in no
-scene, with nothing set yet: what `Actor.define`, `sceneObject` and
-`temporaryObject` build on.
--}
-make : Kind -> ActorId -> String -> Actor
-make kind id name =
-    { id = id
-    , name = name
-    , position = Vector2.zero
-    , sceneId = Nothing
-    , zakBehavior = Nothing
-    , kind = kind
-    }
-
-
 {-| Replaces a character's animation remap (`Actor.remap_animations`); an
 empty one clears it. See `CharacterData`'s `animationRemap`.
 -}
@@ -1194,7 +1233,7 @@ resolveAnimation : Actor -> String -> List Animation -> Maybe Animation
 resolveAnimation actor name =
     let
         remapped =
-            character actor
+            characterData actor
                 |> Maybe.andThen (\character_ -> Dict.get name character_.animationRemap)
                 |> Maybe.withDefault name
     in
@@ -1216,7 +1255,7 @@ Anything else is drawn as its art is, facing right.
 -}
 shownDirection : Actor -> Direction
 shownDirection actor =
-    case character actor of
+    case characterData actor of
         Just character_ ->
             Maybe.withDefault character_.direction character_.facingLock
 
@@ -1400,7 +1439,7 @@ visibleLayers : Posix -> Actor -> List Layer -> List ( Int, Layer )
 visibleLayers time actor layers =
     let
         hiddenLayers =
-            character actor |> Maybe.map .hiddenLayers |> Maybe.withDefault Set.empty
+            characterData actor |> Maybe.map .hiddenLayers |> Maybe.withDefault Set.empty
 
         shownByScripts layer =
             not (Set.member layer.name hiddenLayers)
@@ -1768,8 +1807,8 @@ resolveUsePlace targetSize target_ =
                     place
     in
     case target_.kind of
-        Spot spot ->
-            Just { position = target_.position, facing = spot.facing }
+        Spot spot_ ->
+            Just { position = target_.position, facing = spot_.facing }
 
         _ ->
             target target_ |> Maybe.map (.usePlace >> resolve)
@@ -1834,12 +1873,12 @@ enabled changes nothing, so enabling it twice enters it once.
 setTriggerEnabled : Bool -> Actor -> Actor
 setTriggerEnabled enabled actor =
     case actor.kind of
-        Trigger trigger ->
-            if trigger.enabled == enabled then
+        Trigger trigger_ ->
+            if trigger_.enabled == enabled then
                 actor
 
             else
-                { actor | kind = Trigger { trigger | enabled = enabled, inside = False } }
+                { actor | kind = Trigger { trigger_ | enabled = enabled, inside = False } }
 
         _ ->
             actor
@@ -1855,9 +1894,9 @@ resetTriggers sceneId =
     Dict.map
         (\_ actor ->
             case actor.kind of
-                Trigger trigger ->
+                Trigger trigger_ ->
                     if actor.sceneId == Just sceneId then
-                        { actor | kind = Trigger { trigger | inside = False } }
+                        { actor | kind = Trigger { trigger_ | inside = False } }
 
                     else
                         actor
@@ -1883,7 +1922,7 @@ crossTriggers world feet sceneId actors =
 
         cross id actor ( crossings, updated ) =
             case actor.kind of
-                Trigger trigger ->
+                Trigger trigger_ ->
                     let
                         isInside =
                             absHotspot actor |> Maybe.map (Rect.isPointInside feet) |> Maybe.withDefault False
@@ -1891,9 +1930,9 @@ crossTriggers world feet sceneId actors =
                         counts =
                             actor.sceneId
                                 == Just sceneId
-                                && trigger.enabled
+                                && trigger_.enabled
                                 && isInside
-                                /= trigger.inside
+                                /= trigger_.inside
                                 && (actor.zakBehavior |> Maybe.map hasHook |> Maybe.withDefault False)
                     in
                     if counts then
@@ -1904,7 +1943,7 @@ crossTriggers world feet sceneId actors =
                             Exited id
                           )
                             :: crossings
-                        , Dict.insert id { actor | kind = Trigger { trigger | inside = isInside } } updated
+                        , Dict.insert id { actor | kind = Trigger { trigger_ | inside = isInside } } updated
                         )
 
                     else

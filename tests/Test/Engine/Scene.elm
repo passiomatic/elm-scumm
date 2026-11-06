@@ -377,9 +377,9 @@ suite =
         [ describe "engine ids (numbers; characters from 1000, scene objects from 3000, scenes in their own namespace)" <|
             [ test "the kind, not the id, says what an actor is" <|
                 \_ ->
-                    ( EngineActor.isCharacter (EngineActor.make EngineActor.characterKind 1000 "Delores")
-                    , EngineActor.isCharacter (EngineActor.make EngineActor.objectKind 1000 "radio")
-                    , EngineActor.isTrigger (EngineActor.make EngineActor.triggerKind 3000 "alarm")
+                    ( EngineActor.isCharacter (EngineActor.character 1000 "Delores")
+                    , EngineActor.isCharacter (EngineActor.object 1000 "radio")
+                    , EngineActor.isTrigger (EngineActor.trigger 3000 "alarm" Rect.zero)
                     )
                         |> Expect.equal ( True, False, True )
             , test "Game.init numbers the scenes' objects from 3000, in file order, in their scene, keeping their names; the objects scripts make come after them" <|
@@ -1314,7 +1314,7 @@ suite =
                                     bank =
                                         Zipper.current game.scenes
                                 in
-                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, EngineActor.character hero |> Maybe.map .direction ))
+                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, EngineActor.characterData hero |> Maybe.map .direction ))
                                 , bank.id
                                 , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )

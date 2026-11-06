@@ -130,7 +130,7 @@ walkboxes { scaling, translation, actorSize } scene actors =
             actors
                 |> List.filterMap
                     (\actor ->
-                        case Actor.character actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [] of
+                        case Actor.characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [] of
                             [] ->
                                 Nothing
 

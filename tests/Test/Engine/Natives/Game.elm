@@ -150,14 +150,14 @@ suite =
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
                     runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
-                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen Actor.character |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen Actor.characterData |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "blink", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
             , test "start_blinking shows blink once in 3 to 4 seconds, for a quarter of a second; starting it again leaves one loop" <|
                 \_ ->
                     let
                         blinking world =
                             Game.findActor 1000 (Zak.game world)
-                                |> Maybe.andThen Actor.character
+                                |> Maybe.andThen Actor.characterData
                                 |> Maybe.map (\actor -> not (Set.member "blink" actor.hiddenLayers))
                                 |> Maybe.withDefault False
 
@@ -213,7 +213,7 @@ suite =
                         })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen Actor.character |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen Actor.characterData |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.singleton "only_this_one")))
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
@@ -398,7 +398,7 @@ suite =
 
                 defined =
                     worldWithDefineHelpers
-                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make Actor.objectKind 3001 "radio" |> Actor.setScene 3) g.actors })
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.object 3001 "radio" |> Actor.setScene 3) g.actors })
                         |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
                         |> Result.mapError Zak.errorProblem
             in

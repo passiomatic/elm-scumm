@@ -181,10 +181,10 @@ capture time world =
 actorState : Dict String Costume -> Actor -> ActorState
 actorState costumes actor =
     { position = actor.position
-    , direction = Actor.character actor |> Maybe.map .direction
-    , facingLock = Actor.character actor |> Maybe.andThen .facingLock
+    , direction = Actor.characterData actor |> Maybe.map .direction
+    , facingLock = Actor.characterData actor |> Maybe.andThen .facingLock
     , animationRemap =
-        Actor.character actor
+        Actor.characterData actor
             |> Maybe.map .animationRemap
             |> Maybe.andThen
                 (\remap ->
@@ -197,15 +197,16 @@ actorState costumes actor =
     , visible = Actor.appearance actor |> Maybe.map .visible
     , interactive = Actor.target actor |> Maybe.map .interactive
     , hotspot =
-        case actor.kind of
-            Actor.Trigger trigger ->
-                Just trigger.hotspot
+        if Actor.isTrigger actor then
+            -- Nothing shifts a trigger's zone, as it isn't drawn: where it
+            -- is in the scene, less the trigger's position, is the zone.
+            Actor.absHotspot actor |> Maybe.map (\zone -> { zone | x = zone.x - actor.position.x, y = zone.y - actor.position.y })
 
-            _ ->
-                Actor.target actor |> Maybe.map .hotspot
+        else
+            Actor.target actor |> Maybe.map .hotspot
     , state = Actor.state actor
     , costume = costumeName costumes actor
-    , hiddenLayers = Actor.character actor |> Maybe.map .hiddenLayers
+    , hiddenLayers = Actor.characterData actor |> Maybe.map .hiddenLayers
     , usePlace =
         case Actor.target actor |> Maybe.map .usePlace of
             Just (Fixed place) ->
@@ -214,15 +215,14 @@ actorState costumes actor =
             _ ->
                 Nothing
     , offset = Actor.appearance actor |> Maybe.map .offset
-    , ignoresWalkboxes = Actor.character actor |> Maybe.map .ignoresWalkboxes
+    , ignoresWalkboxes = Actor.characterData actor |> Maybe.map .ignoresWalkboxes
     , useLighting = Actor.appearance actor |> Maybe.map .useLighting
     , triggerEnabled =
-        case actor.kind of
-            Actor.Trigger trigger ->
-                Just trigger.enabled
+        if Actor.isTrigger actor then
+            Just (Actor.isTriggerEnabled actor)
 
-            _ ->
-                Nothing
+        else
+            Nothing
     }
 
 

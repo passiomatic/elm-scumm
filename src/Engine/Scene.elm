@@ -401,7 +401,7 @@ scalingCodec =
 
 {-| A scene file. `enter`/`exit`/`zakBehavior` aren't in it at all --
 they default here exactly as `make` does (no-op closures, no attached
-Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
+Zak table), the same two-step shape an actor's constructor and `Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
 (`Scene.define`, `Engine.Natives.Scene`).

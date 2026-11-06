@@ -129,7 +129,7 @@ defineCharacter name table costume world =
             nextCharacterId (Zak.game world)
 
         character =
-            Actor.make Actor.characterKind id name
+            Actor.character id name
                 |> Actor.setZakBehavior table
                 |> Actor.setCostume costume
     in

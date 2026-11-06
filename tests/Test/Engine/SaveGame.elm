@@ -12,6 +12,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
+import Engine.Rect as Rect
 import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Yack.Script exposing (Yack)
@@ -78,12 +79,12 @@ booted =
     { game
         | actors =
             Dict.fromList
-                [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
-                , ( 1001, Actor.make Actor.characterKind 1001 "Dave" |> Actor.setScene 1 )
-                , ( 3000, Actor.make Actor.objectKind 3000 "door" |> Actor.setScene 1 )
-                , ( 3001, Actor.make Actor.objectKind 3001 "star1" |> Actor.setScene 1 )
-                , ( 3002, Actor.make Actor.objectKind 3002 "star1" |> Actor.setScene 2 )
-                , ( 3003, Actor.make Actor.triggerKind 3003 "alarm" |> Actor.setScene 1 )
+                [ ( 1000, Actor.character 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
+                , ( 1001, Actor.character 1001 "Dave" |> Actor.setScene 1 )
+                , ( 3000, Actor.object 3000 "door" |> Actor.setScene 1 )
+                , ( 3001, Actor.object 3001 "star1" |> Actor.setScene 1 )
+                , ( 3002, Actor.object 3002 "star1" |> Actor.setScene 2 )
+                , ( 3003, Actor.trigger 3003 "alarm" Rect.zero |> Actor.setScene 1 )
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
@@ -182,12 +183,7 @@ dinerTriggers game =
     Dict.values game.actors
         |> List.filter
             (\actor ->
-                case actor.kind of
-                    Actor.Trigger trigger ->
-                        actor.sceneId == Just 1 && not trigger.enabled
-
-                    _ ->
-                        False
+                actor.sceneId == Just 1 && Actor.isTrigger actor && not (Actor.isTriggerEnabled actor)
             )
         |> List.map .name
 
@@ -254,8 +250,8 @@ suite =
                         { played
                             | actors =
                                 played.actors
-                                    |> Dict.insert 1002 (Actor.make Actor.characterKind 1002 "Ghost" |> Actor.setScene 3)
-                                    |> Dict.insert 3004 (Actor.make Actor.objectKind 3004 "ghostObject" |> Actor.setScene 1)
+                                    |> Dict.insert 1002 (Actor.character 1002 "Ghost" |> Actor.setScene 3)
+                                    |> Dict.insert 3004 (Actor.object 3004 "ghostObject" |> Actor.setScene 1)
                             , scenes =
                                 played.scenes
                                     |> Zipper.map

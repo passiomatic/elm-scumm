@@ -79,7 +79,10 @@ type alias Character =
 are how a character or an object is clicked (`Actor.Target`), and only
 theirs; `usePlace` only when it's `Fixed`: a `Relative` one comes from the
 scene's file, so an edit to the file still shows after a load. `hotspot`
-is a character's, an object's or a trigger's. `animationRemap` only when it isn't empty.
+is a character's, an object's or a trigger's. `direction`, `facingLock`,
+`animationRemap`, `hiddenLayers` and `ignoresWalkboxes` are a
+character's own (`Actor.CharacterData`), and only a character's;
+`animationRemap` only when it isn't empty.
 `costume` is the name of a character's costume file (`Game.costumes`); an
 object's costume comes from its scene's file, so it isn't saved.
 `visible`, `offset` and `useLighting` are how a drawn actor looks
@@ -88,7 +91,7 @@ trigger's own (`Actor.TriggerData`), and only a trigger's.
 -}
 type alias ActorState =
     { position : Vec2
-    , direction : Direction
+    , direction : Maybe Direction
     , facingLock : Maybe Direction
     , animationRemap : Maybe (Dict String String)
     , visible : Maybe Bool
@@ -96,10 +99,10 @@ type alias ActorState =
     , hotspot : Maybe Rect
     , state : Maybe String
     , costume : Maybe String
-    , hiddenLayers : Set String
+    , hiddenLayers : Maybe (Set String)
     , usePlace : Maybe Place
     , offset : Maybe Vec2
-    , ignoresWalkboxes : Bool
+    , ignoresWalkboxes : Maybe Bool
     , useLighting : Maybe Bool
     , triggerEnabled : Maybe Bool
     }
@@ -178,14 +181,19 @@ capture time world =
 actorState : Dict String Costume -> Actor -> ActorState
 actorState costumes actor =
     { position = actor.position
-    , direction = actor.direction
-    , facingLock = actor.facingLock
+    , direction = Actor.character actor |> Maybe.map .direction
+    , facingLock = Actor.character actor |> Maybe.andThen .facingLock
     , animationRemap =
-        if Dict.isEmpty actor.animationRemap then
-            Nothing
+        Actor.character actor
+            |> Maybe.map .animationRemap
+            |> Maybe.andThen
+                (\remap ->
+                    if Dict.isEmpty remap then
+                        Nothing
 
-        else
-            Just actor.animationRemap
+                    else
+                        Just remap
+                )
     , visible = Actor.appearance actor |> Maybe.map .visible
     , interactive = Actor.target actor |> Maybe.map .interactive
     , hotspot =
@@ -197,7 +205,7 @@ actorState costumes actor =
                 Actor.target actor |> Maybe.map .hotspot
     , state = Actor.state actor
     , costume = costumeName costumes actor
-    , hiddenLayers = actor.hiddenLayers
+    , hiddenLayers = Actor.character actor |> Maybe.map .hiddenLayers
     , usePlace =
         case Actor.target actor |> Maybe.map .usePlace of
             Just (Fixed place) ->
@@ -206,7 +214,7 @@ actorState costumes actor =
             _ ->
                 Nothing
     , offset = Actor.appearance actor |> Maybe.map .offset
-    , ignoresWalkboxes = actor.ignoresWalkboxes
+    , ignoresWalkboxes = Actor.character actor |> Maybe.map .ignoresWalkboxes
     , useLighting = Actor.appearance actor |> Maybe.map .useLighting
     , triggerEnabled =
         case actor.kind of
@@ -488,15 +496,18 @@ applyActorState costumes saved actor =
                 | interactive = Maybe.withDefault target.interactive saved.interactive
                 , usePlace = Maybe.withDefault target.usePlace (Maybe.map Fixed saved.usePlace)
             }
+
+        own character =
+            { character
+                | direction = Maybe.withDefault character.direction saved.direction
+                , facingLock = saved.facingLock
+                , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
+                , hiddenLayers = Maybe.withDefault character.hiddenLayers saved.hiddenLayers
+                , ignoresWalkboxes = Maybe.withDefault character.ignoresWalkboxes saved.ignoresWalkboxes
+            }
     in
-    { withState
-        | position = saved.position
-        , direction = saved.direction
-        , facingLock = saved.facingLock
-        , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
-        , hiddenLayers = saved.hiddenLayers
-        , ignoresWalkboxes = saved.ignoresWalkboxes
-    }
+    { withState | position = saved.position }
+        |> Actor.updateCharacter own
         |> Actor.updateAppearance looks
         |> Actor.updateTarget clicked
         |> (saved.hotspot |> Maybe.map Actor.setHotspot |> Maybe.withDefault identity)
@@ -620,7 +631,7 @@ actorStateCodec : Codec ActorState
 actorStateCodec =
     Codec.object ActorState
         |> Codec.field "position" .position Vector2.codec
-        |> Codec.field "direction" .direction Direction.codec
+        |> Codec.optionalField "direction" .direction Direction.codec
         |> Codec.optionalField "facingLock" .facingLock Direction.codec
         |> Codec.optionalField "animationRemap" .animationRemap (Codec.dict Codec.string)
         |> Codec.optionalField "visible" .visible Codec.bool
@@ -628,10 +639,10 @@ actorStateCodec =
         |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "state" .state Codec.string
         |> Codec.optionalField "costume" .costume Codec.string
-        |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.string)
+        |> Codec.optionalField "hiddenLayers" .hiddenLayers (Codec.set Codec.string)
         |> Codec.optionalField "usePlace" .usePlace placeCodec
         |> Codec.optionalField "offset" .offset Vector2.codec
-        |> Codec.field "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
+        |> Codec.optionalField "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
         |> Codec.optionalField "useLighting" .useLighting Codec.bool
         |> Codec.optionalField "triggerEnabled" .triggerEnabled Codec.bool
         |> Codec.buildObject

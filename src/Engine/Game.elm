@@ -184,7 +184,7 @@ cutsceneHost =
 -}
 shutUpEveryone : Game -> Game
 shutUpEveryone game =
-    { game | actors = Dict.map (\_ -> Motor.shutUp) game.actors }
+    { game | actors = Dict.map (\_ -> Actor.updateCharacter Motor.shutUp) game.actors }
 
 
 {-| The player's skip of the lines on screen (the `.` key): each actor in
@@ -203,7 +203,7 @@ skipLines game =
             Dict.map
                 (\_ a ->
                     if a.sceneId == sceneId then
-                        Motor.skipLine a
+                        Actor.updateCharacter Motor.skipLine a
 
                     else
                         a
@@ -431,7 +431,7 @@ enterSceneFrom actorId door sceneId world =
                 |> Maybe.withDefault { position = through.position, facing = Direction.Front }
 
         place walker =
-            Actor.placeIntoScene (actorSize exited walker) arrival.position (Direction.opposite arrival.facing) sceneId walker
+            Actor.placeIntoScene (actorSize exited walker) arrival.position (Just (Direction.opposite arrival.facing)) sceneId walker
     in
     exited
         |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })

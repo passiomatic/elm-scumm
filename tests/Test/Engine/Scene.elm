@@ -1314,12 +1314,12 @@ suite =
                                     bank =
                                         Zipper.current game.scenes
                                 in
-                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
+                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, EngineActor.character hero |> Maybe.map .direction ))
                                 , bank.id
                                 , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )
                             )
-                        |> Expect.equal (Ok ( Just ( Just 2, vec2 120 60, Right ), 2, True ))
+                        |> Expect.equal (Ok ( Just ( Just 2, vec2 120 60, Just Right ), 2, True ))
             , test "the old scene's exit runs, then the new one's enter, which sees itself as the current scene" <|
                 \_ ->
                     runPrepared (DefineHelpersFixture.inScene 3)

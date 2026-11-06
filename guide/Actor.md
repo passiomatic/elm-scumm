@@ -1,6 +1,14 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character. Spots and triggers aren't drawn, so what changes how an actor looks (`Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation`, `Actor.set_costume`) is an error on one. Only characters and objects are clicked, so `Actor.set_interactive` and `Actor.set_use_position` are an error on anything else, and `Actor.set_hotspot` on a prop or a spot. Props and triggers have no use position, so walking to one, placing an actor at one, or asking for its use position is an error. Only objects and props have a state, so `Actor.set_state` is an error on anything else.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`). Some only make sense for some kinds of actor, and are an error on the others:
+
+- Only characters walk, talk, turn, hide layers and are selected: `Actor.walk_to`, `Actor.walk_forward`, `Actor.stop_walking`, `Actor.say_line`, `Actor.face`, `Actor.lock_facing`, `Actor.unlock_facing`, `Actor.remap_animations`, the layer functions, `Actor.ignore_walkboxes` and `Actor.select`.
+- Spots and triggers aren't drawn: `Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation` and `Actor.set_costume` don't take them.
+- Only characters and objects are clicked: `Actor.set_interactive` and `Actor.set_use_position` take nothing else, and `Actor.set_hotspot` takes a trigger too, for its area.
+- Props and triggers have no use position: nothing walks to them, is placed at them or asks for theirs.
+- Only objects and props have a state: `Actor.set_state` takes nothing else.
+
+Asked of an actor that can't, `Actor.is_walking`, `Actor.is_talking` and `Actor.is_interactive` are false, and `Actor.facing` and `Actor.state` are `nil`. Any actor can be put somewhere with `Actor.place_at`, or taken out with `Actor.remove`.
 
 Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
 

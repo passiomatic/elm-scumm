@@ -448,7 +448,7 @@ step host dt conversation world =
         ActorIdle id ->
             case Dict.get id (host.actors (Zak.game world)) of
                 Just actor ->
-                    if Motor.isWalking actor || Motor.isTalking actor then
+                    if Actor.isWalking actor || Actor.isTalking actor then
                         Stop (save host conversation world)
 
                     else
@@ -465,7 +465,7 @@ step host dt conversation world =
                 Continue { conversation | waiting = Ready } world
 
         Silence ->
-            if List.any Motor.isTalking (Dict.values (host.actors (Zak.game world))) then
+            if List.any Actor.isTalking (Dict.values (host.actors (Zak.game world))) then
                 Stop (save host conversation world)
 
             else
@@ -783,7 +783,7 @@ say : Host game -> ActorId -> String -> World game -> World game
 say host id text world =
     case Dict.get id (host.actors (Zak.game world)) of
         Just actor ->
-            Zak.updateGame (host.updateActor id (Motor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text [])) world
+            Zak.updateGame (host.updateActor id (Actor.updateCharacter (Motor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text []))) world
 
         Nothing ->
             world

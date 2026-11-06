@@ -1,6 +1,7 @@
 module Test.Engine.Conversation exposing (suite)
 
 import Dict
+import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
@@ -88,7 +89,7 @@ lines : World Game -> List ( String, String )
 lines world =
     (Zak.game world).actors
         |> Dict.values
-        |> List.filterMap (\actor -> Motor.sayLine actor |> Maybe.map (\line -> ( actor.name, line.text )))
+        |> List.filterMap (\actor -> Actor.character actor |> Maybe.andThen Motor.sayLine |> Maybe.map (\line -> ( actor.name, line.text )))
 
 
 {-| Everyone stops talking, as if their lines had ended.

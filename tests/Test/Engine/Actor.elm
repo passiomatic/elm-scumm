@@ -130,7 +130,7 @@ walkAfter source =
             (\( _, world ) ->
                 ( walkTarget 1000 world
                 , Game.findActor 1000 (Zak.game world)
-                    |> Maybe.map (Motor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, arrived.direction )))
+                    |> Maybe.map (Actor.updateMotors 100 >> Tuple.second >> (\arrived -> ( arrived.position, Actor.shownDirection arrived )))
                 )
             )
 
@@ -623,6 +623,39 @@ suite =
                         , Err (Problem "Actor.set_use_position: daveSpot1 can't be clicked")
                         , Ok (Bool False)
                         ]
+        , test "only a character walks, talks, turns and is selected: the natives that do refuse an object" <|
+            \_ ->
+                [ ( "Actor.walk_to", "Actor.walk_to(radio, { x = 1, y = 1 })" )
+                , ( "Actor.walk_forward", "Actor.walk_forward(radio, 10)" )
+                , ( "Actor.stop_walking", "Actor.stop_walking(radio)" )
+                , ( "Actor.say_line", "Actor.say_line(radio, \"Hi\")" )
+                , ( "Actor.face", "Actor.face(radio, \"Left\")" )
+                , ( "Actor.lock_facing", "Actor.lock_facing(radio, \"Left\")" )
+                , ( "Actor.unlock_facing", "Actor.unlock_facing(radio)" )
+                , ( "Actor.remap_animations", "Actor.remap_animations(radio, {})" )
+                , ( "Actor.set_layer_visible", "Actor.set_layer_visible(radio, \"blink\", true)" )
+                , ( "Actor.show_layer", "Actor.show_layer(radio, \"blink\")" )
+                , ( "Actor.hide_layer", "Actor.hide_layer(radio, \"blink\")" )
+                , ( "Actor.ignore_walkboxes", "Actor.ignore_walkboxes(radio)" )
+                , ( "Actor.select", "Actor.select(radio)" )
+                ]
+                    |> List.map
+                        (\( native, call ) ->
+                            runWithState ("let radio = define_object(\"radio\", {})\nradio._id = 3001\nreturn " ++ call)
+                                |> Result.map Tuple.first
+                                |> Expect.equal (Err (Problem (native ++ ": radio isn't a character")))
+                        )
+                    |> (\expectations -> Expect.all (List.map always expectations) ())
+        , test "asked of an object, is_walking and is_talking are false and facing is nil" <|
+            \_ ->
+                [ "Actor.is_walking(radio)", "Actor.is_talking(radio)", "Actor.facing(radio)" ]
+                    |> List.map (\call -> runWithState ("let radio = define_object(\"radio\", {})\nradio._id = 3001\nreturn " ++ call) |> Result.map Tuple.first)
+                    |> Expect.equal [ Ok (Bool False), Ok (Bool False), Ok Nil ]
+        , test "place_at puts an object too, which doesn't turn" <|
+            \_ ->
+                objectAfter 3001 "let radio = define_object(\"radio\", {})\nradio._id = 3001\nActor.place_at(radio, Scene.define(\"Diner\", {}), { x = 5, y = 6 })"
+                    |> Result.map (Maybe.map (\radio -> ( radio.sceneId, radio.position, Actor.shownDirection radio )))
+                    |> Expect.equal (Ok (Just ( Just 3, vec2 5 6, Right )))
         , test "only an object or a prop has a state: set_state refuses a spot and a character, and state is nil for them" <|
             \_ ->
                 [ "Actor.set_state(spot, \"open\")"
@@ -675,8 +708,8 @@ suite =
         , describe "Actor.ignore_walkboxes(actor) -- DeloresDev's actorUseWalkboxSet(actor, NO)" <|
             [ test "from then on the actor ignores the walkboxes" <|
                 \_ ->
-                    objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.ignore_walkboxes(door)"
-                        |> Result.map (Maybe.map .ignoresWalkboxes)
+                    taylorAfter "Actor.ignore_walkboxes(taylor)"
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map .ignoresWalkboxes)
                         |> Expect.equal (Ok (Just True))
             , test "it takes the actor only" <|
                 \_ ->
@@ -962,12 +995,12 @@ suite =
             [ test "lock_facing locks the facing at once" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")"
-                        |> Result.map (Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.andThen .facingLock)
                         |> Expect.equal (Ok (Just Front))
             , test "unlock_facing unlocks it" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")\nActor.unlock_facing(taylor)"
-                        |> Result.map (Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.andThen .facingLock)
                         |> Expect.equal (Ok Nothing)
             , test "an unrecognized direction is a TypeError" <|
                 \_ ->
@@ -1003,14 +1036,14 @@ suite =
             [ test "sets the actor's remap at once" <|
                 \_ ->
                     taylorAfter "Actor.remap_animations(taylor, { stand = \"climb_stand\", walk = \"climb_walk\" })"
-                        |> Result.map (Maybe.map (.animationRemap >> Dict.toList))
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList))
                         |> Expect.equal (Ok (Just [ ( "stand", "climb_stand" ), ( "walk", "climb_walk" ) ]))
             , test "a new table replaces the old one, and {} clears it" <|
                 \_ ->
                     ( taylorAfter "Actor.remap_animations(taylor, { stand = \"a\", walk = \"b\" })\nActor.remap_animations(taylor, { walk = \"c\" })"
                     , taylorAfter "Actor.remap_animations(taylor, { stand = \"a\" })\nActor.remap_animations(taylor, {})"
                     )
-                        |> Tuple.mapBoth (Result.map (Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.map (.animationRemap >> Dict.toList)))
+                        |> Tuple.mapBoth (Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.andThen Actor.character >> Maybe.map (.animationRemap >> Dict.toList)))
                         |> Expect.equal ( Ok (Just [ ( "walk", "c" ) ]), Ok (Just []) )
             , test "a name that isn't a string, or remaps that aren't a table, are TypeErrors" <|
                 \_ ->
@@ -1069,7 +1102,7 @@ suite =
             [ test "turns the actor at once" <|
                 \_ ->
                     taylorAfter "Actor.face(taylor, \"Back\")"
-                        |> Result.map (Maybe.map .direction)
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map .direction)
                         |> Expect.equal (Ok (Just Back))
             , test "an unrecognized direction string is a TypeError, not a crash" <|
                 \_ ->
@@ -1214,20 +1247,20 @@ suite =
             [ test "set_layer_visible hides and shows" <|
                 \_ ->
                     [ taylorAfter "Actor.set_layer_visible(taylor, \"head1\", false)"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "head1"))
                     , taylorAfter "Actor.set_layer_visible(taylor, \"pirate_hat\", true)"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
                     ]
                         |> Expect.equal [ Ok (Just True), Ok (Just False) ]
             , test "hide_layer hides" <|
                 \_ ->
                     taylorAfter "Actor.hide_layer(taylor, \"head1\")"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "head1"))
                         |> Expect.equal (Ok (Just True))
             , test "show_layer shows" <|
                 \_ ->
                     taylorAfter "Actor.show_layer(taylor, \"pirate_hat\")"
-                        |> Result.map (Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen Actor.character >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
                         |> Expect.equal (Ok (Just False))
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
@@ -1267,17 +1300,17 @@ suite =
                 \_ ->
                     Actor.make Actor.characterKind 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
-                        |> .hiddenLayers
-                        |> Set.member "pirate_hat"
-                        |> Expect.equal True
+                        |> Actor.character
+                        |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
+                        |> Expect.equal (Just True)
             , test "visible = True removes it again" <|
                 \_ ->
                     Actor.make Actor.characterKind 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
                         |> Actor.setLayerVisible "pirate_hat" True
-                        |> .hiddenLayers
-                        |> Set.member "pirate_hat"
-                        |> Expect.equal False
+                        |> Actor.character
+                        |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
+                        |> Expect.equal (Just False)
             ]
         , describe "Actor.visibleLayers (pure -- which of a layered animation's own layers should draw, no SpriteSheet/WebGL involved)" <|
             [ test "a layer in hiddenLayers is excluded" <|
@@ -1332,7 +1365,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.make Actor.characterKind id "Taylor" |> resting |> Motor.say Color.white 1 "Hello there, how are you?" []
+                        Actor.make Actor.characterKind id "Taylor" |> resting |> Actor.updateCharacter (Motor.say Color.white 1 "Hello there, how are you?" [])
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList
@@ -2134,7 +2167,7 @@ placeAfter source =
         |> Result.map
             (\( value, world ) ->
                 ( value
-                , Game.findActor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
+                , Game.findActor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, Actor.shownDirection taylor ))
                 )
             )
 

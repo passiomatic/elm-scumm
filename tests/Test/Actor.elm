@@ -918,11 +918,11 @@ walkFacingSuite =
                         Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
-                        Motor.update 1.0 walking
+                        Actor.updateMotors 1.0 walking
                 in
                 Expect.all
-                    [ \_ -> walking.direction |> Expect.equal Right
-                    , \_ -> arrived.direction |> Expect.equal Back
+                    [ \_ -> Actor.shownDirection walking |> Expect.equal Right
+                    , \_ -> Actor.shownDirection arrived |> Expect.equal Back
                     ]
                     ()
         , test "a walk with a facing to where the actor already stands is still a walk: it turns, and arrives, on the next update" <|
@@ -932,9 +932,9 @@ walkFacingSuite =
                         Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
 
                     ( arrived, after ) =
-                        Motor.update 0.016 walking
+                        Actor.updateMotors 0.016 walking
                 in
-                ( ( walking.direction, Motor.isWalking walking ), ( arrived, after.direction, Motor.isWalking after ) )
+                ( ( Actor.shownDirection walking, Actor.isWalking walking ), ( arrived, Actor.shownDirection after, Actor.isWalking after ) )
                     |> Expect.equal ( ( Right, True ), ( True, Left, False ) )
         ]
 
@@ -1045,15 +1045,15 @@ offsetSuite =
                     inScene3 =
                         Actor.setScene 3 fireball
                 in
-                ( offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4 inScene3)
-                , offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 3 inScene3)
+                ( offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 4 inScene3)
+                , offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 3 inScene3)
                 )
                     |> Expect.equal ( Just (vec2 0 0), Just (vec2 20 -3) )
         , test "placing into another scene also stops a slide under way" <|
             \_ ->
                 Actor.setScene 3 fireball
                     |> Actor.updateAppearance (Motor.slide (vec2 -58 0) 1 Ease.linear)
-                    |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4
+                    |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 4
                     |> Actor.updateMotors 0.5
                     |> Tuple.second
                     |> offsetOf
@@ -1093,7 +1093,7 @@ for.
 -}
 walkUntilStopped : Int -> Actor -> Actor
 walkUntilStopped budget actor =
-    if budget <= 0 || not (Motor.isWalking actor) then
+    if budget <= 0 || not (Actor.isWalking actor) then
         actor
 
     else
@@ -1111,7 +1111,7 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                Motor.walkRoute actor0
+                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.length
                     |> Expect.atLeast 2
         , test "walking that multi-leg path all the way through eventually arrives and stops, not stuck mid-route" <|
@@ -1126,7 +1126,7 @@ walkboxPathfindingSuite =
                         walkUntilStopped 2000 actor0
                 in
                 Expect.all
-                    [ \_ -> Motor.isWalking finalActor |> Expect.equal False
+                    [ \_ -> Actor.isWalking finalActor |> Expect.equal False
                     , \_ -> Vector2.distance finalActor.position (vec2 90 90) |> Expect.lessThan 10
                     ]
                     ()
@@ -1138,7 +1138,7 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
-                Motor.walkRoute actor0
+                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.length
                     |> Expect.equal 1
         , test "an actor with ignoresWalkboxes set walks a direct line straight through the same obstacle, unconstrained" <|
@@ -1150,17 +1150,18 @@ walkboxPathfindingSuite =
                             |> Actor.ignoreWalkboxes
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                Motor.walkRoute actor0
+                (Actor.character actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> Expect.equal [ vec2 90 90 ]
         , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
             \_ ->
                 Actor.make Actor.characterKind 1000 "Hero"
-                    |> .ignoresWalkboxes
-                    |> Expect.equal False
+                    |> Actor.character
+                    |> Maybe.map .ignoresWalkboxes
+                    |> Expect.equal (Just False)
         ]
 
 
-{-| Exercises `Actor.anchor`'s default (the feet, 45px below the center)
+{-| Exercises `Actor.defaultAnchor` (the feet, 45px below the center)
 against a real costume size (`Delores/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's _feet_, not its
@@ -1169,7 +1170,7 @@ project's behavior before the anchor was ever given a real value.
 -}
 anchorSuite : Test
 anchorSuite =
-    describe "Actor.anchor (default at the feet, resolved against a real costume size)"
+    describe "Actor.defaultAnchor (the feet, resolved against a real costume size)"
         [ test "a fresh actor's absAnchor sits on the art's ground line, 45px below its position" <|
             \_ ->
                 Actor.make Actor.characterKind 1000 "Hero"
@@ -1181,13 +1182,13 @@ anchorSuite =
                     actor =
                         Actor.make Actor.characterKind 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
                 in
-                Motor.walkRoute actor
+                (Actor.character actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
                     |> List.head
                     |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
                 Actor.make Actor.characterKind 1000 "Hero"
-                    |> Actor.placeIntoScene (vec2 64 100) (vec2 100 200) Front 3
+                    |> Actor.placeIntoScene (vec2 64 100) (vec2 100 200) (Just Front) 3
                     |> Actor.absAnchor (vec2 64 100)
                     |> Expect.equal (vec2 100 200)
         , test "isCloseTo checks the resolved anchor point, not raw position" <|
@@ -1197,7 +1198,7 @@ anchorSuite =
                         vec2 100 200
 
                     arrived =
-                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target Front 3
+                        Actor.make Actor.characterKind 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target (Just Front) 3
                 in
                 Expect.all
                     [ \_ -> Actor.isCloseTo (vec2 64 100) target arrived |> Expect.equal True
@@ -1234,7 +1235,7 @@ queryStateSuite =
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 100 0) [] (vec2 0 0) Nothing
                 in
                 Expect.all
-                    [ \_ -> locked.direction |> Expect.equal Left
+                    [ \_ -> Actor.character locked |> Maybe.map .direction |> Expect.equal (Just Left)
                     , \_ -> Actor.shownDirection locked |> Expect.equal Front
                     , \_ -> askAbout [ locked ] "return Actor.facing(Dave)" state |> Expect.equal (Ok (String "Front"))
                     , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
@@ -1250,7 +1251,7 @@ queryStateSuite =
                         Actor.make Actor.characterKind 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Motor.say Color.white 1 "Hi" []
+                            |> Actor.updateCharacter (Motor.say Color.white 1 "Hi" [])
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
                             |> Actor.setDirection Back

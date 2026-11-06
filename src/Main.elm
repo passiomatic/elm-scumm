@@ -17,7 +17,6 @@ import Engine.Cutscene as Cutscene
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
-import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
@@ -1691,7 +1690,7 @@ playingUpdate msg model =
                             -- `_clickedDownAt` (`SystemHelpers.dinky:982`).
                             ( case (game model).currentActorId of
                                 Just actorId ->
-                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalk True) g.actors }) model
+                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalking True) g.actors }) model
 
                                 Nothing ->
                                     model

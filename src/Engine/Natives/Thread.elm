@@ -10,7 +10,6 @@ import Dict
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Conversation as Conversation
 import Engine.Game as Game exposing (Game)
-import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
 import Zak exposing (Problem(..), Value(..), World)
 
@@ -19,7 +18,7 @@ natives : List ( String, Zak.Native Game )
 natives =
     [ ( "Thread"
       , Zak.nativeTable
-            [ ( "wait_while_walking", waitWhile Motor.isWalking )
+            [ ( "wait_while_walking", waitWhile Actor.isWalking )
             , ( "wait_while_talking", Zak.nativeWaitingFunction waitWhileTalking )
             , ( "wait_while_animating", waitWhile Actor.isAnimating )
             , ( "wait_while_yacking", Zak.nativeWaitingFunction waitWhileYacking )
@@ -72,7 +71,7 @@ waitWhileTalking : List Value -> World Game -> Result Problem ( World Game -> Bo
 waitWhileTalking args world =
     let
         someoneTalking w =
-            List.any Motor.isTalking (Dict.values (Zak.game w).actors)
+            List.any Actor.isTalking (Dict.values (Zak.game w).actors)
     in
     case args of
         [] ->
@@ -82,7 +81,7 @@ waitWhileTalking args world =
             Ok ( someoneTalking, world )
 
         _ ->
-            waitWhileActor Motor.isTalking args world
+            waitWhileActor Actor.isTalking args world
 
 
 {-| `Thread.wait_while_yacking()`, DeloresDev's `breakwhileyacking()`: the

@@ -308,6 +308,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
+                            |> Maybe.andThen Actor.character
                             |> Maybe.map .hiddenLayers
                             |> Expect.equal
                                 (Just

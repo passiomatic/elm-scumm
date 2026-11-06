@@ -226,7 +226,7 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 
 **Where Delores uses it.** The Coroner hurrying out of his office to see the Sheriff (`Coroner.yack:69-75`).
 
-**What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalk`), with no native.
+**What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalking`), with no native.
 
 **What it takes.** A native over it, say `Actor.set_fast_walk(actor, fast)`, and the two calls in the Coroner's walk-out.
 

@@ -77,7 +77,7 @@ sayLineView screen scaling translation actor =
                     [ H.text text ]
                 ]
         )
-        (Motor.sayLine actor)
+        (Actor.character actor |> Maybe.andThen Motor.sayLine)
         (Actor.absHotspot actor)
 
 

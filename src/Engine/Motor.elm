@@ -1,6 +1,5 @@
 module Engine.Motor exposing
     ( Motors
-    , Moving
     , Slider
     , Sliding
     , Walker
@@ -27,9 +26,11 @@ TWP's motors (`engines/twp/motor.cpp`). An actor has at most one of each
 at once, and they can run together: Delores talks while she walks.
 
 The functions take the fields they need as an extensible record
-(`Walker`, `Slider`, `Moving`, or just `{ a | motors : Motors }`), so they
-work on an `Engine.Actor.Actor`, or a slide on its `Engine.Actor.Appearance`,
-without this module importing it. What needs more of the actor stays
+(`Walker`, `Slider`, or just `{ a | motors : Motors }`), so they work on
+an `Engine.Actor.CharacterData`, or a slide on an
+`Engine.Actor.Appearance`, without this module importing it. A walk moves
+the actor's position, which every kind of actor has, so it's given to
+the walk and handed back (`walk`, `update`). What needs more of the actor stays
 there: where a walk goes (`Engine.Actor.walkTo`, from the costume's anchor
 and the scene's walkboxes, then `walk`), the animations a walk plays
 (`Engine.Actor.walkTo`, `Engine.Actor.updateMotors`), its speed
@@ -63,7 +64,7 @@ defaultWalkSpeed =
     86
 
 
-{-| How much faster an actor walks while fast walking (`fastWalk`),
+{-| How much faster an actor walks while fast walking (`isFastWalking`),
 DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
 too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
 the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
@@ -155,16 +156,15 @@ type alias Sliding =
     }
 
 
-{-| The actor fields a walk reads and changes: where the actor is and
-faces, and whether it walks fast (`Engine.Actor.setFastWalk`, which a
-walk's end turns off).
+{-| The character fields a walk reads and changes: which way it faces,
+and whether it walks fast (`Engine.Actor.setFastWalking`, which a walk's
+end turns off). Where it is comes with the call.
 -}
 type alias Walker a =
     { a
         | motors : Motors
-        , position : Vec2
         , direction : Direction
-        , fastWalk : Bool
+        , isFastWalking : Bool
     }
 
 
@@ -179,13 +179,6 @@ type alias Slider a =
     }
 
 
-{-| The actor fields walking and talking together read and change:
-`update`'s.
--}
-type alias Moving a =
-    Walker a
-
-
 {-| Doing nothing: an actor's motors when it's made.
 -}
 none : Motors
@@ -197,27 +190,28 @@ none =
 -- UPDATE
 
 
-{-| Advances walking and talking by `dt` seconds. The `Bool` is `True` on
-the frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
+{-| Advances walking and talking by `dt` seconds, for a walker at
+`position`, giving back where it is then. `arrived` is `True` on the
+frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
 (`Shared/SystemHelpers.zak`), which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}
-update : Float -> Moving a -> ( Bool, Moving a )
-update dt actor =
+update : Float -> Vec2 -> Walker a -> { arrived : Bool, position : Vec2, walker : Walker a }
+update dt position walker =
     let
-        ( arrived, walked ) =
-            updateWalking dt actor
+        walked =
+            updateWalking dt position walker
     in
-    ( arrived, walked |> updateTalking dt )
+    { walked | walker = updateTalking dt walked.walker }
 
 
 
 -- WALKING
 
 
-{-| Starts walking `route`, a list of points for the actor's `position`,
-in order, at `speed` scene pixels per second, replacing any walk under
+{-| Starts a walker at `position` walking `route`, a list of points for
+its position, in order, at `speed` scene pixels per second, replacing any walk under
 way. The actor turns toward the first leg; at the end it turns to
 `facing`, if given (`updateWalking`). The `Bool` is whether it has a leg
 to walk, for `Engine.Actor.walkTo` to play `"walk"`.
@@ -230,15 +224,15 @@ arrival, as TWP's `Object::walk` always starts a `WalkTo` motor
 so it doesn't turn.
 
 -}
-walk : Float -> List Vec2 -> Maybe Direction -> Walker a -> ( Bool, Walker a )
-walk speed route facing actor =
-    case dropReached actor.position route of
+walk : Float -> Vec2 -> List Vec2 -> Maybe Direction -> Walker a -> ( Bool, Walker a )
+walk speed position route facing walker =
+    case dropReached position route of
         [] ->
-            ( False, setWalking (Just { target = actor.position, remaining = [], facing = facing, speed = speed }) actor )
+            ( False, setWalking (Just { target = position, remaining = [], facing = facing, speed = speed }) walker )
 
         firstLeg :: remaining ->
             ( True
-            , { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
+            , { walker | direction = Vector2.toDirection (Vector2.direction firstLeg position) }
                 |> setWalking (Just { target = firstLeg, remaining = remaining, facing = facing, speed = speed })
             )
 
@@ -247,13 +241,13 @@ walk speed route facing actor =
 (`Actor.stop_walking`). Does nothing when it isn't walking.
 -}
 stopWalking : Walker a -> Walker a
-stopWalking actor =
-    if isWalking actor then
-        { actor | fastWalk = False }
+stopWalking walker =
+    if isWalking walker then
+        { walker | isFastWalking = False }
             |> setWalking Nothing
 
     else
-        actor
+        walker
 
 
 isWalking : { a | motors : Motors } -> Bool
@@ -275,28 +269,28 @@ walkRoute actor =
 
 
 {-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
-motor.cpp`): the actor moves toward the leg's `target` at the walk's
+motor.cpp`): the walker, at `position`, moves toward the leg's `target` at the walk's
 `speed` (`fastWalkFactor` times that while fast walking), but never past it -- a
 step that would reach it lands exactly on it instead. On the target, the
 next waypoint in `remaining` starts a new leg (the actor turning toward
 it, as `walk` does for the first one); with none left the walk ends,
 fast walking with it, the actor turns to `facing` if there is one, and it
-reports `True` (`update`'s own doc). So a walk always ends exactly on its
-target, whatever the frame rate.
+reports `arrived` (`update`'s own doc). So a walk always ends exactly on
+its target, whatever the frame rate.
 -}
-updateWalking : Float -> Walker a -> ( Bool, Walker a )
-updateWalking dt actor =
-    case walking actor of
+updateWalking : Float -> Vec2 -> Walker a -> { arrived : Bool, position : Vec2, walker : Walker a }
+updateWalking dt position walker =
+    case walking walker of
         Just data ->
             let
                 toTarget =
-                    Vector2.sub data.target actor.position
+                    Vector2.sub data.target position
 
                 distance =
                     Vector2.length toTarget
 
                 speed =
-                    if actor.fastWalk then
+                    if walker.isFastWalking then
                         fastWalkFactor * data.speed
 
                     else
@@ -306,29 +300,32 @@ updateWalking dt actor =
                     dt * speed
             in
             if distance <= step || distance < arrivalDistance then
-                let
-                    onTarget =
-                        { actor | position = data.target }
-                in
                 case data.remaining of
                     next :: rest ->
-                        ( False
-                        , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
-                            |> setWalking (Just { data | target = next, remaining = rest })
-                        )
+                        { arrived = False
+                        , position = data.target
+                        , walker =
+                            { walker | direction = Vector2.toDirection (Vector2.direction next data.target) }
+                                |> setWalking (Just { data | target = next, remaining = rest })
+                        }
 
                     [] ->
-                        ( True
-                        , { onTarget | fastWalk = False }
-                            |> setWalking Nothing
-                            |> faceIfAny data.facing
-                        )
+                        { arrived = True
+                        , position = data.target
+                        , walker =
+                            { walker | isFastWalking = False }
+                                |> setWalking Nothing
+                                |> faceIfAny data.facing
+                        }
 
             else
-                ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
+                { arrived = False
+                , position = Vector2.add position (Vector2.scale (step / distance) toTarget)
+                , walker = walker
+                }
 
         Nothing ->
-            ( False, actor )
+            { arrived = False, position = position, walker = walker }
 
 
 {-| The waypoints left once those the actor already stands on (closer

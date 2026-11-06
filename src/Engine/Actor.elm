@@ -20,6 +20,7 @@ module Engine.Actor exposing
     , actorsInScene
     , appearance
     , approach
+    , character
     , characterKind
     , crossTriggers
     , findAt
@@ -33,8 +34,10 @@ module Engine.Actor exposing
     , isCharacter
     , isCloseTo
     , isInteractive
+    , isTalking
     , isTemporary
     , isTrigger
+    , isWalking
     , make
     , objectKind
     , objectZOrder
@@ -52,7 +55,7 @@ module Engine.Actor exposing
     , setCostume
     , setDirection
     , setFacingLock
-    , setFastWalk
+    , setFastWalking
     , setHotspot
     , setInteractive
     , setLayerVisible
@@ -76,6 +79,7 @@ module Engine.Actor exposing
     , triggerKind
     , triggersReached
     , updateAppearance
+    , updateCharacter
     , updateMotors
     , updateTarget
     , visibleLayers
@@ -231,11 +235,47 @@ type Kind
     | Trigger TriggerData
 
 
-{-| A character's own: how it looks, and how it's clicked.
+{-| A character's own: how it looks, how it's clicked, and everything
+about how it walks, faces and talks.
+
+  - `direction`: the way it faces, which walking and `Actor.face` change.
+  - `facingLock`: a direction it's always shown facing, whatever it does
+    (`Actor.lock_facing`), DeloresDev's `actorLockFacing`. `direction`
+    keeps changing underneath as it walks or turns, so unlocking shows
+    the latest one, as TWP's `Object::getFacing` does (`shownDirection`).
+  - `animationRemap`: animation names it shows other animations for,
+    DeloresDev's `actorRemapAnimation` (`Actor.remap_animations`): on the
+    BookStore's ladders, `"walk"` shows `"climb_walk"`. Applied when the
+    name is looked up (`resolveAnimation`), before the facing suffix, so
+    the appearance's `animation` keeps the name asked for, and an emptied
+    remap shows the usual animations from the next frame on, mid-walk
+    included. One level only: a remapped name isn't remapped again.
+  - `hiddenLayers`: the layers of its costume not drawn (`visibleLayers`),
+    DeloresDev's `actorHideLayer`/`actorShowLayer` (`Actor.hide_layer`,
+    `Actor.show_layer`, `Actor.set_layer_visible`). A costume carries
+    every layer it was authored with (every head, hats, eyes, `blink`),
+    and all of them draw unless hidden: `define_actor` hides the default
+    ones, as DeloresDev's `hide_default_layers()` does.
+  - `motors`: its walk and its line (`Engine.Motor`).
+  - `isFastWalking`: whether its walk goes faster (`Engine.Motor`),
+    DeloresDev's `actorFastWalk` (`setFastWalking`). Only ever on during
+    a walk: arriving or stopping turns it off, and a new destination
+    mid-walk keeps it.
+  - `ignoresWalkboxes`: whether it walks straight to where it's sent,
+    instead of through the scene's walkboxes (`walkTo`), DeloresDev's
+    `actorUseWalkboxSet(actor, NO)`, its only use (`Actor.ignore_walkboxes`).
+
 -}
 type alias CharacterData =
     { appearance : Appearance
     , target : Target
+    , direction : Direction
+    , facingLock : Maybe Direction
+    , animationRemap : Dict String String
+    , hiddenLayers : Set String
+    , motors : Motor.Motors
+    , isFastWalking : Bool
+    , ignoresWalkboxes : Bool
     }
 
 
@@ -399,7 +439,17 @@ prop; a trigger, enabled, with the actor outside it.
 -}
 characterKind : Kind
 characterKind =
-    Character { appearance = { blankAppearance | useLighting = True }, target = blankTarget }
+    Character
+        { appearance = { blankAppearance | useLighting = True }
+        , target = blankTarget
+        , direction = Right
+        , facingLock = Nothing
+        , animationRemap = Dict.empty
+        , hiddenLayers = Set.empty
+        , motors = Motor.none
+        , isFastWalking = False
+        , ignoresWalkboxes = False
+        }
 
 
 objectKind : Kind
@@ -494,6 +544,47 @@ updateAppearance change actor =
             actor
 
 
+{-| What only a character has, if the actor is one.
+-}
+character : Actor -> Maybe CharacterData
+character actor =
+    case actor.kind of
+        Character data ->
+            Just data
+
+        _ ->
+            Nothing
+
+
+{-| Changes what only a character has; any other kind stays as it is.
+-}
+updateCharacter : (CharacterData -> CharacterData) -> Actor -> Actor
+updateCharacter change actor =
+    case actor.kind of
+        Character data ->
+            { actor | kind = Character (change data) }
+
+        _ ->
+            actor
+
+
+{-| Whether the actor is walking (`Engine.Motor.isWalking`), a walk to
+where it already stands included, until it arrives. Only a character
+walks.
+-}
+isWalking : Actor -> Bool
+isWalking actor =
+    character actor |> Maybe.map Motor.isWalking |> Maybe.withDefault False
+
+
+{-| Whether the actor is saying a line, its queued ones included
+(`Engine.Motor.isTalking`). Only a character talks.
+-}
+isTalking : Actor -> Bool
+isTalking actor =
+    character actor |> Maybe.map Motor.isTalking |> Maybe.withDefault False
+
+
 {-| How the actor is clicked, if it can be: `Nothing` for a prop, a spot
 or a trigger.
 -}
@@ -568,78 +659,8 @@ type alias Actor =
     { id : ActorId
     , name : String
     , position : Vec2
-
-    {- A normalized 0..1 ratio (not pixels) describing where on the
-       actor's own rendered costume `position` is anchored -- default
-       `defaultAnchor`, the feet. Mirrors TWP's own
-       `Node::_anchorNorm` (DeloresDev's `actorOffset`/TWP's
-       `actorRenderOffset` is a different, dynamic render-nudge concept,
-       not this). Resolved against the costume's actual pixel size
-       (`Engine.Actor.anchorOffset`/`absAnchor`) only where that size is
-       known (`Main.elm`'s `actorSize`) -- an actor with no costume at all
-       resolves a `(0,0)` size, making the anchor a no-op, same as today.
-    -}
-    , anchor : Vec2
-    , direction : Direction
     , sceneId : Maybe SceneId
-    , motors : Motor.Motors
     , zakBehavior : Maybe Value
-
-    {- Named layers this actor's own costume rig should *not* draw this
-       frame, even though its resolved animation defines them -- every
-       layer draws by default unless named here (`Engine.Actor.
-       visibleLayers`, read only for a `Layers` animation). Mirrors DeloresDev's real
-       `actorHideLayer`/`actorShowLayer` pair directly: a costume rig
-       always carries every layer it was authored with (all head visemes,
-       hats, eyes, `blink`, ...), and nothing renders by default in the
-       real engine either -- `base_actor.hide_default_layers()` establishes
-       the actual baseline, once per actor at definition time. `Actor.make`'s
-       own default (`Set.empty`) would draw every layer at once if nothing
-       ever populated this -- `define_actor`'s own Zak source is what
-       actually keeps that from happening for a real, costumed actor. Set
-       by `Actor.hide_layer`, `Actor.show_layer` and
-       `Actor.set_layer_visible` (`Engine.Actor.setLayerVisible`).
-    -}
-    , hiddenLayers : Set String
-
-    {- `True` disables walkbox-constrained pathfinding for this actor --
-       `Engine.Actor.walkTo` falls back to a direct, unconstrained straight
-       line instead of routing through `Engine.Pathfinding.findPath`.
-       Mirrors DeloresDev's real `actorUseWalkboxSet(actor, set)` directly:
-       every one of its 4 real call sites is `actorUseWalkboxSet(actor,
-       NO)` ("disable walkboxes for this actor") -- no named-set form is
-       used anywhere in the real corpus, so this ships as the boolean
-       real usage actually needs, not a named-walkbox-set system nothing
-       calls for. `Actor.make`'s own default (`False`) matches every
-       actor being walkbox-constrained unless told otherwise, same as the
-       real engine's own default.
-    -}
-    , ignoresWalkboxes : Bool
-
-    {- A direction the actor is always shown facing, whatever it does
-       (`Actor.lock_facing`), DeloresDev's `actorLockFacing`. `direction`
-       keeps changing underneath as the actor walks or turns, so unlocking
-       shows the latest one, as TWP's `Object::getFacing` does. Read through
-       `Engine.Actor.shownDirection`.
-    -}
-    , facingLock : Maybe Direction
-
-    {- Animation names the actor shows other animations for, DeloresDev's
-       `actorRemapAnimation` (`Actor.remap_animations`): on the BookStore's
-       ladders, `"walk"` shows `"climb_walk"`. Applied when the name is
-       looked up (`resolveAnimation`), before the facing suffix, so
-       `animation` keeps the name asked for, and an emptied remap shows
-       the usual animations from the next frame on, mid-walk included.
-       One level only: a remapped name isn't remapped again.
-    -}
-    , animationRemap : Dict String String
-
-    {- Whether the actor walks faster (`Engine.Motor`), DeloresDev's
-       `actorFastWalk` (`Engine.Actor.setFastWalk`). It lasts until the
-       actor stops: arriving, or `Motor.stopWalking`. A new destination mid-walk
-       doesn't stop it, so it keeps going fast.
-    -}
-    , fastWalk : Bool
 
     -- What the actor is (`Kind`), and what only that kind has.
     , kind : Kind
@@ -675,9 +696,11 @@ setUsePlace value =
     updateTarget (\target_ -> { target_ | usePlace = value })
 
 
+{-| Turns a character to `direction`; any other kind stays as it is.
+-}
 setDirection : Direction -> Actor -> Actor
-setDirection direction actor =
-    { actor | direction = direction }
+setDirection direction =
+    updateCharacter (\character_ -> { character_ | direction = direction })
 
 
 {-| The clickable region of a character or an object (`Target`), or the
@@ -695,24 +718,27 @@ setHotspot rect actor =
 
 
 {-| Backs `Actor.set_layer_visible`, `Actor.show_layer` and
-`Actor.hide_layer`: `visible = False` hides `layer` (adds it to
-`hiddenLayers`), `visible = True` shows it (removes it).
+`Actor.hide_layer`: `visible = False` hides a character's `layer` (adds
+it to `hiddenLayers`), `visible = True` shows it (removes it).
 -}
 setLayerVisible : String -> Bool -> Actor -> Actor
-setLayerVisible layer visible actor =
-    if visible then
-        { actor | hiddenLayers = Set.remove layer actor.hiddenLayers }
+setLayerVisible layer visible =
+    updateCharacter
+        (\character_ ->
+            if visible then
+                { character_ | hiddenLayers = Set.remove layer character_.hiddenLayers }
 
-    else
-        { actor | hiddenLayers = Set.insert layer actor.hiddenLayers }
+            else
+                { character_ | hiddenLayers = Set.insert layer character_.hiddenLayers }
+        )
 
 
-{-| From now on the actor walks straight to wherever it's sent, through
-the scene's walkboxes (`walkTo`): `Actor.ignore_walkboxes`.
+{-| From now on the character walks straight to wherever it's sent,
+through the scene's walkboxes (`walkTo`): `Actor.ignore_walkboxes`.
 -}
 ignoreWalkboxes : Actor -> Actor
-ignoreWalkboxes actor =
-    { actor | ignoresWalkboxes = True }
+ignoreWalkboxes =
+    updateCharacter (\character_ -> { character_ | ignoresWalkboxes = True })
 
 
 setScene : SceneId -> Actor -> Actor
@@ -907,26 +933,26 @@ walkSpeed world actor =
             Motor.defaultWalkSpeed
 
 
-{-| Turns fast walking on or off (see the `fastWalk` field). Turned on,
-it also speeds up a walk already under way.
+{-| Turns a character's fast walking on or off (`CharacterData`'s
+`isFastWalking`). Turned on, it speeds up the walk under way.
 -}
-setFastWalk : Bool -> Actor -> Actor
-setFastWalk on actor =
-    { actor | fastWalk = on }
+setFastWalking : Bool -> Actor -> Actor
+setFastWalking on =
+    updateCharacter (\character_ -> { character_ | isFastWalking = on })
 
 
-{-| `sourceSize` is the actor's own rendered costume size (pixels), used to
-resolve `actor.anchor`'s normalized ratio -- see `anchorOffset`'s own doc.
-`vec2 0 0` for an actor with no costume, a no-op (matches this function's
-own pre-anchor behavior).
+{-| Puts the actor in the scene `sceneId`, its feet at `position`, and
+turns a character to `turn`, if given. `sourceSize` is the actor's own
+rendered costume size (pixels), where its feet are (`anchorOffset`):
+`vec2 0 0` for anything but a character, whose position is where it is.
 
 Going into a different scene clears `offset` and stops any slide of it,
 as TWP's `Object::setRoom` does (`stopObjectMotors`); placing it again in
 the same scene keeps both.
 
 -}
-placeIntoScene : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
-placeIntoScene sourceSize position direction sceneId actor =
+placeIntoScene : Vec2 -> Vec2 -> Maybe Direction -> SceneId -> Actor -> Actor
+placeIntoScene sourceSize position turn sceneId actor =
     let
         offsetReset =
             if actor.sceneId == Just sceneId then
@@ -935,8 +961,9 @@ placeIntoScene sourceSize position direction sceneId actor =
             else
                 updateAppearance (Motor.setOffset Vector2.zero) actor
     in
-    { offsetReset | sceneId = Just sceneId, direction = direction }
-        |> setPosition (Vector2.sub position (anchorOffset sourceSize actor))
+    { offsetReset | sceneId = Just sceneId }
+        |> (turn |> Maybe.map setDirection |> Maybe.withDefault identity)
+        |> setPosition (Vector2.sub position (anchorOffset sourceSize))
 
 
 {-| A scene object's own draw-order key -- moved here from `Engine.Scene`
@@ -1108,31 +1135,31 @@ absHotspot actor =
             target actor |> Maybe.map (.hotspot >> placed (offsetOf actor))
 
 
-{-| `actor.anchor` is a normalized 0..1 ratio, not a pixel offset -- see
-`Engine.Actor`'s own field doc. Resolved against `sourceSize` (the
-costume's own pixel dimensions, uniform across every frame of a given
-costume -- confirmed against real `SpriteSheets/Delores.json`), _not_
-against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered frame
+{-| How far a character's feet (`defaultAnchor`, a 0..1 ratio of its
+frame) are from its position, the center of its frame. Resolved against
+`sourceSize` (the costume's own pixel dimensions, uniform across every
+frame of a given costume -- confirmed against real
+`SpriteSheets/Delores.json`), _not_ against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered frame
 on `actor.position`, so the offset from that center to the ratio point is
-`sourceSize * anchor - sourceSize / 2` -- e.g. `defaultAnchor` on a 64x100
+`sourceSize * defaultAnchor - sourceSize / 2` -- e.g. on a 64x100
 costume works out to `(0, 45)`, the feet 45px _below_ `position` in this
 engine's Y-down scene space. Written that way round rather than as
-`sourceSize * (anchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
+`sourceSize * (defaultAnchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
 and would put the feet at `44.99999999999999`. `vec2 0 0`
-for `sourceSize` (no costume) always resolves to `(0,0)` regardless of
-`anchor`, matching this function's pre-anchor no-op behavior exactly.
+for `sourceSize` (anything but a character, `Engine.Game.actorSize`)
+resolves to `(0,0)`: its position is where it stands.
 -}
-anchorOffset : Vec2 -> Actor -> Vec2
-anchorOffset sourceSize actor =
-    vec2 (sourceSize.x * actor.anchor.x - sourceSize.x / 2) (sourceSize.y * actor.anchor.y - sourceSize.y / 2)
+anchorOffset : Vec2 -> Vec2
+anchorOffset sourceSize =
+    vec2 (sourceSize.x * defaultAnchor.x - sourceSize.x / 2) (sourceSize.y * defaultAnchor.y - sourceSize.y / 2)
 
 
-{-| Where `actor.anchor` currently sits in scene space -- see
-`anchorOffset`'s own doc for what `sourceSize` needs to be and why.
+{-| Where the actor's feet are in the scene -- see `anchorOffset`'s own
+doc for what `sourceSize` needs to be and why.
 -}
 absAnchor : Vec2 -> Actor -> Vec2
 absAnchor sourceSize actor =
-    Vector2.add actor.position (anchorOffset sourceSize actor)
+    Vector2.add actor.position (anchorOffset sourceSize)
 
 
 {-| A new actor of the kind `kind`, numbered `id`, named `name`, in no
@@ -1144,53 +1171,57 @@ make kind id name =
     { id = id
     , name = name
     , position = Vector2.zero
-    , anchor = defaultAnchor
-    , direction = Right
     , sceneId = Nothing
-    , motors = Motor.none
     , zakBehavior = Nothing
-    , hiddenLayers = Set.empty
-    , ignoresWalkboxes = False
-    , facingLock = Nothing
-    , animationRemap = Dict.empty
-    , fastWalk = False
     , kind = kind
     }
 
 
-{-| Replaces the actor's animation remap (`Actor.remap_animations`); an
-empty one clears it. See the `animationRemap` field of `Engine.Actor`.
+{-| Replaces a character's animation remap (`Actor.remap_animations`); an
+empty one clears it. See `CharacterData`'s `animationRemap`.
 -}
 setAnimationRemap : Dict String String -> Actor -> Actor
-setAnimationRemap remap actor =
-    { actor | animationRemap = remap }
+setAnimationRemap remap =
+    updateCharacter (\character_ -> { character_ | animationRemap = remap })
 
 
 {-| The animation the actor shows for `name`, from `animations` (its
-costume's, or its scene object's): `name` through its remap
+costume's, or its scene object's): `name` through a character's remap
 (`animationRemap`), then the facing it's shown with
 (`Animation.resolve`).
 -}
 resolveAnimation : Actor -> String -> List Animation -> Maybe Animation
 resolveAnimation actor name =
-    Animation.resolve (shownDirection actor) (Dict.get name actor.animationRemap |> Maybe.withDefault name)
+    let
+        remapped =
+            character actor
+                |> Maybe.andThen (\character_ -> Dict.get name character_.animationRemap)
+                |> Maybe.withDefault name
+    in
+    Animation.resolve (shownDirection actor) remapped
 
 
-{-| Locks the direction the actor is shown facing (`Just`), or unlocks it
-(`Nothing`). See the `facingLock` field of `Engine.Actor`.
+{-| Locks the direction a character is shown facing (`Just`), or unlocks
+it (`Nothing`). See `CharacterData`'s `facingLock`.
 -}
 setFacingLock : Maybe Direction -> Actor -> Actor
-setFacingLock lock actor =
-    { actor | facingLock = lock }
+setFacingLock lock =
+    updateCharacter (\character_ -> { character_ | facingLock = lock })
 
 
-{-| The direction the actor is shown facing: its lock if it has one
-(`Actor.lock_facing`), else its real `direction` -- TWP's
+{-| The direction the actor is shown facing: a character's lock if it has
+one (`Actor.lock_facing`), else its real `direction` -- TWP's
 `Object::getFacing`. What it's drawn with, and what `Actor.facing` reads.
+Anything else is drawn as its art is, facing right.
 -}
 shownDirection : Actor -> Direction
 shownDirection actor =
-    Maybe.withDefault actor.direction actor.facingLock
+    case character actor of
+        Just character_ ->
+            Maybe.withDefault character_.direction character_.facingLock
+
+        Nothing ->
+            Right
 
 
 
@@ -1368,11 +1399,14 @@ itself -- direct unit tests can hand this hand-built layers and an
 visibleLayers : Posix -> Actor -> List Layer -> List ( Int, Layer )
 visibleLayers time actor layers =
     let
+        hiddenLayers =
+            character actor |> Maybe.map .hiddenLayers |> Maybe.withDefault Set.empty
+
         shownByScripts layer =
-            not (Set.member layer.name actor.hiddenLayers)
+            not (Set.member layer.name hiddenLayers)
 
         draws =
-            if Motor.isTalking actor && not (Set.member (Tuple.first talkingHeads) actor.hiddenLayers) then
+            if isTalking actor && not (Set.member (Tuple.first talkingHeads) hiddenLayers) then
                 let
                     head =
                         talkingHead time actor (List.map .name layers)
@@ -1556,28 +1590,36 @@ right away. Otherwise it turns to `facing` once the walk ends.
 -}
 walkTo : Float -> Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
 walkTo speed sourceSize regions destination facing actor =
-    let
-        usableRegions =
-            if actor.ignoresWalkboxes then
-                []
+    case actor.kind of
+        Character data ->
+            let
+                usableRegions =
+                    if data.ignoresWalkboxes then
+                        []
+
+                    else
+                        regions
+
+                anchorPath =
+                    Pathfinding.findPath usableRegions (absAnchor sourceSize actor) destination
+
+                toPosition anchorPoint =
+                    Vector2.sub anchorPoint (anchorOffset sourceSize)
+
+                ( moves, walking ) =
+                    Motor.walk speed actor.position (List.map toPosition anchorPath) facing data
+
+                walked =
+                    { actor | kind = Character walking }
+            in
+            if moves then
+                setAnimation "walk" Animation.looping walked
 
             else
-                regions
+                walked
 
-        anchorPath =
-            Pathfinding.findPath usableRegions (absAnchor sourceSize actor) destination
-
-        toPosition anchorPoint =
-            Vector2.sub anchorPoint (anchorOffset sourceSize actor)
-
-        ( moves, walking ) =
-            Motor.walk speed (List.map toPosition anchorPath) facing actor
-    in
-    if moves then
-        setAnimation "walk" Animation.looping walking
-
-    else
-        walking
+        _ ->
+            actor
 
 
 {-| Ends a walk under way where the actor is, back to `"stand"` and
@@ -1586,8 +1628,8 @@ nothing when it isn't walking.
 -}
 stopWalking : Actor -> Actor
 stopWalking actor =
-    if Motor.isWalking actor then
-        Motor.stopWalking actor |> setAnimation "stand" Animation.looping
+    if isWalking actor then
+        updateCharacter Motor.stopWalking actor |> setAnimation "stand" Animation.looping
 
     else
         actor
@@ -1602,16 +1644,25 @@ updateMotors : Float -> Actor -> ( Bool, Actor )
 updateMotors dt actor =
     let
         ( arrived, moved ) =
-            Motor.update dt actor
+            case actor.kind of
+                Character data ->
+                    let
+                        step =
+                            Motor.update dt actor.position data
 
-        stood =
-            if arrived then
-                setAnimation "stand" Animation.looping moved
+                        stepped =
+                            { actor | position = step.position, kind = Character step.walker }
+                    in
+                    if step.arrived then
+                        ( True, setAnimation "stand" Animation.looping stepped )
 
-            else
-                moved
+                    else
+                        ( False, stepped )
+
+                _ ->
+                    ( False, actor )
     in
-    ( arrived, updateAppearance (Motor.updateSliding dt) stood )
+    ( arrived, updateAppearance (Motor.updateSliding dt) moved )
 
 
 {-| Where an actor whose feet are at `walkerFeet` walks to reach `target`

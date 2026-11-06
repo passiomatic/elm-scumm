@@ -34,14 +34,10 @@ let defineCityHall = function():
                 Scene.start_thread(function():
                     Thread.wait_for(0.5)
                     door.verb_close(door)
-                    return nil
                 end)
             end
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -60,7 +56,6 @@ let defineCityHall = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's been shut off.", once("CityHall.waterFountain.look_at", "Even if it was working, I wouldn't drink from it."))
-                return nil
             end,
             can_fill = function(self, noun2 = nil):
                 return noun2 == Items.glass
@@ -69,7 +64,6 @@ let defineCityHall = function():
                 if noun2 == Items.glass:
                     self.verb_look_at(self)
                 end
-                return nil
             end
         }),
 
@@ -79,7 +73,6 @@ let defineCityHall = function():
             for_story = "thimbleweed_county",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's the Thimbleweed tri-county seal!", once("CityHall.seal.look_at", "It's majestic!"))
-                return nil
             end
         }),
 
@@ -107,7 +100,6 @@ let defineCityHall = function():
             bad_story = ["jefferson", "He's definitely not an ex-president."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "That's some old dude who I'm pretty sure is dead. ")
-                return nil
             end
         }),
 
@@ -117,9 +109,7 @@ let defineCityHall = function():
             bad_story = ["jefferson", "I don't know who he is, but he doesn't look very presidential."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Pretty sure that came with the frame.")
-                return nil
             end
         })
     })
-    return nil
 end

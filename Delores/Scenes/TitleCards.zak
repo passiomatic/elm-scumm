@@ -23,12 +23,8 @@
 # global itself.
 let defineTitleCards = function():
     let TitleCards = define_scene("TitleCards", {
-        enter = function(self, from_door):
-            return nil
-        end,
-        exit = function(self):
-            return nil
-        end,
+        enter = function(self, from_door): end,
+        exit = function(self): end,
 
         # Real `showTitles`: shows the scene and plays the cards, in 19
         # seconds. The screen is uncovered when it returns, on the
@@ -61,8 +57,6 @@ let defineTitleCards = function():
             Actor.set_state(TitleCards.line, "hide")
             Actor.set_state(TitleCards.text, "hide")
             Scene.transition("fade_in", 0)
-            return nil
         end
     })
-    return nil
 end

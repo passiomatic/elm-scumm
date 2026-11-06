@@ -167,7 +167,6 @@ const Note = {
                 Array.push(active_stories, force_story)
             end
         end
-        return nil
     end,
 
     # This session's stories, in assignment order (a copy).
@@ -258,6 +257,5 @@ const Note = {
             Array.remove(completed_stories, story)
             Array.push(completed_stories, story)
         end
-        return nil
     end
 }

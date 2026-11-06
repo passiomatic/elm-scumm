@@ -35,7 +35,6 @@ let defineNewspaper = function():
                 align = "center",
                 width = width
             })
-            return nil
         end
     })
 end

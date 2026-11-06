@@ -44,11 +44,8 @@ let defineQuickiePal = function():
         enter = function(self, from_door):
             self.flash_fluorescent_light(self)
             self.start_ramble(self)
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `leonardGreeting`: Leonard welcomes Delores, then every so
         # often offers to help, unless she's talking, and moves to another
@@ -93,9 +90,7 @@ let defineQuickiePal = function():
                     end
                     Actor.walk_to(Leonard, Random.pick(spots))
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `stopthread(QuickiePal.leonard_rambleTID)`.
@@ -104,7 +99,6 @@ let defineQuickiePal = function():
                 Thread.stop(self._ramble_thread)
                 self._ramble_thread = nil
             end
-            return nil
         end,
 
         # Real `flashFlourescentLight`: the fluorescent tube over the counter
@@ -127,9 +121,7 @@ let defineQuickiePal = function():
                     Actor.set_state(light, OFF)
                     Scene.set_ambient_light(QuickiePal, "#cbfae3")
                 end
-                return nil
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -161,14 +153,12 @@ let defineQuickiePal = function():
                         Actor.say_line(Delores, "Yikes!")
                     end
                 end
-                return nil
             end,
             trigger_leave = function(self, actor):
                 let plant = QuickiePal.plant
                 if not plant.poisoned:
                     plant.set_snapping(plant, false)
                 end
-                return nil
             end
         }),
 
@@ -189,7 +179,6 @@ let defineQuickiePal = function():
                 if Actor.state(self) == "start_snapping":
                     return "wildlife"
                 end
-                return nil
             end,
             photo_dir = function(self):
                 if Actor.state(self) == "start_snapping":
@@ -211,12 +200,10 @@ let defineQuickiePal = function():
                 else:
                     Actor.set_state(self, "stop_snapping")
                 end
-                return nil
             end,
 
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Yikes!")
-                return nil
             end,
             can_empty = function(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with != nil and not self.poisoned
@@ -228,7 +215,6 @@ let defineQuickiePal = function():
                     Sound.play_at(Sounds.water_pour, self)
                     Actor.say_line(Delores, "Drink up!")
                 end
-                return nil
             end
         }),
 
@@ -238,7 +224,6 @@ let defineQuickiePal = function():
             accepts_mail = true,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a mail drop.")
-                return nil
             end
         }),
 
@@ -248,7 +233,6 @@ let defineQuickiePal = function():
             default_verb = "verb_read",
             verb_read = function(self):
                 Actor.say_line(Delores, "It says “Redeem bottles here, 5¢.”")
-                return nil
             end
         }),
 
@@ -258,7 +242,6 @@ let defineQuickiePal = function():
             bad_story = ["pillow_bears", "No one cares about a bunch of boxes."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "They all say, “1 Dozen PillowBears™.”", once("QuickiePal.pillowBearBoxes.look_at", "I'm so proud of Dad for thinking up this idea!"))
-                return nil
             end
         }),
 
@@ -279,7 +262,7 @@ let defineQuickiePal = function():
             verb_look_at = function(self):
                 if self.taken_one:
                     Items.ransomeCandy.verb_look_at(Items.ransomeCandy)
-                    return nil
+                    return
                 end
                 # A cutscene in the real game; here it runs with input off
                 # until cutscenes exist.
@@ -289,9 +272,7 @@ let defineQuickiePal = function():
                     Actor.say_line(Leonard, "Giving them away as a promotion for the Ransome the Clown House for Wayward Kids. Take one.")
                     self.looked_at = true
                     self.default_verb = "verb_take"
-                    return nil
                 end)
-                return nil
             end,
             can_take = function(self, noun2 = nil):
                 return self.looked_at
@@ -304,7 +285,6 @@ let defineQuickiePal = function():
                     Actor.set_state(QuickiePal.ransomeCandy, GONE)
                     self.taken_one = true
                 end
-                return nil
             end
         }),
 
@@ -314,7 +294,6 @@ let defineQuickiePal = function():
             for_story = "gambling",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "I'd play if it were a sure thing.")
-                return nil
             end
         })
     })
@@ -326,5 +305,4 @@ let defineQuickiePal = function():
     # DeloresDev finds `leonardPhotoSpot` by Leonard's key, `leonard`;
     # ours is `Leonard`.
     Leonard.photo_spot = QuickiePal.leonardPhotoSpot
-    return nil
 end

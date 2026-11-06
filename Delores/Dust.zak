@@ -54,7 +54,6 @@ let _create_dust = function(position):
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a speck of dust.")
-            return nil
         end,
         verb_pick_up = function(self):
             Scene.current().speck_of_dust_pos = nil
@@ -64,7 +63,6 @@ let _create_dust = function(position):
                 pickup_object(Items.specksOfDust)
             end
             Items.specksOfDust.add_dust(Items.specksOfDust)
-            return nil
         end
     }, "Inventory", "speck_of_dust_room")
     check_verbs(dust, "speck of dust")
@@ -86,7 +84,7 @@ end
 # without her.
 let create_speck_of_dust = function(scene):
     if not Actor.in_scene(Actor.current(), scene) or ("no_speck_of_dust" in scene):
-        return nil
+        return
     end
     if not ("speck_expire_time" in scene) or Game.time() > scene.speck_expire_time:
         let size = Scene.size(scene)
@@ -104,7 +102,7 @@ let create_speck_of_dust = function(scene):
         end
         if blocked:
             scene.speck_expire_time = 0
-            return nil
+            return
         end
         scene.speck_of_dust_pos = rolled
         scene.speck_expire_time = Game.time() + SPECK_LIFETIME
@@ -113,5 +111,4 @@ let create_speck_of_dust = function(scene):
     if spot != nil:
         _create_dust(spot)
     end
-    return nil
 end

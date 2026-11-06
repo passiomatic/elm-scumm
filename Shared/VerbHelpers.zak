@@ -39,19 +39,18 @@ let check_verbs = function(object, label):
             if not (verb in master_verb_list):
                 Debug.log_warning("%s: %s guards %s, which isn't in master_verb_list", label, key, verb)
             end
-            return nil
+            return
         end
         if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
-            return nil
+            return
         end
         if not (key in master_verb_list):
             Debug.log_warning("%s: verb %s isn't in master_verb_list", label, key)
         end
         Array.push(verbs, key)
-        return nil
     end)
     if Array.is_empty(verbs):
-        return nil
+        return
     end
     let default_verb = Table.get_default(object, "default_verb")
     if default_verb == nil:
@@ -62,7 +61,6 @@ let check_verbs = function(object, label):
     if is_string(default_verb) and not (default_verb in verbs):
         Debug.log_warning("Default verb for %s must be a defined verb.", label)
     end
-    return nil
 end
 
 # Whether `object` can run `verb` (with `other`, for a two-object verb):

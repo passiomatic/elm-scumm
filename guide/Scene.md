@@ -21,7 +21,6 @@ Scene.define("Kitchen", {
     radio = { _key = "radio", initial_state = "off" },
     enter = function(self, from_door):
         Actor.say_line(Cook, "Welcome back.")
-        return nil
     end
 })
 ```
@@ -94,7 +93,6 @@ let crumb = Scene.create_object({
     name = "crumb",
     verb_look_at = function(self):
         Actor.say_line(Hero, "Someone had toast.")
-        return nil
     end
 }, "Kitchen", "crumb")
 Actor.place(crumb, Kitchen, { x = 120, y = 150 })
@@ -134,7 +132,6 @@ verb_use = function(self):
             Thread.wait_for(Random.number(4, 8))
         end
     end)
-    return nil
 end
 ```
 
@@ -293,7 +290,6 @@ Scene.define("Lobby", {
         trigger_enter = function(self, actor):
             Scene.disable_trigger(self)
             Actor.say_line(actor, "Something squeaked.")
-            return nil
         end
     }
 })

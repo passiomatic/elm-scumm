@@ -37,7 +37,6 @@ let define_scene = function(name, table):
         if type(value) == "table" and "_key" in value:
             check_verbs(value, String.format("%s.%s", [name, value._key]))
         end
-        return nil
     end)
     return table
 end
@@ -142,7 +141,7 @@ const MIN_USE_DIST = 5
 # item, as high as its `reach` says (`REACH_MED` when it has none).
 let _reach_for = function(actor, verb, target, noun2):
     if Array.contains(verb_no_reach, verb):
-        return nil
+        return
     end
     let noun = nil
     if not in_inventory(target):
@@ -155,7 +154,6 @@ let _reach_for = function(actor, verb, target, noun2):
     if noun != nil:
         actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
     end
-    return nil
 end
 
 # ENGINE-CALLED -- asked on every mouse move over a scene object, an
@@ -207,7 +205,6 @@ Input.on_click = function(target):
     if verb != nil:
         exec_sentence(verb, target, nil)
     end
-    return nil
 end
 
 # ENGINE-CALLED -- a row of the verb pop-up clicked, as the selected
@@ -215,7 +212,6 @@ end
 # `execSentence(null, user.verb, user.object)`.
 Input.on_verb_chosen = function(target, verb):
     exec_sentence(verb, target, nil)
-    return nil
 end
 
 # Real `execSentence` (`SystemHelpers.dinky:680-712`): `noun1` runs
@@ -238,19 +234,18 @@ let exec_sentence = function(verb, noun1, noun2):
     let place = _scene_noun(noun1, noun2)
     if place == nil:
         _call_verb(actor, noun1, verb, noun2)
-        return nil
+        return
     end
     if Array.contains(verb_no_walk_to, verb):
         if verb != "verb_instant":
             face_toward(actor, place)
         end
         _call_verb(actor, noun1, verb, noun2)
-        return nil
+        return
     end
     actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
     let use = Actor.use_position(place)
     Actor.walk_to(actor, point(use.x, use.y))
-    return nil
 end
 
 # The noun of a sentence that's in the scene, where the actor walks to:
@@ -263,7 +258,6 @@ let _scene_noun = function(noun1, noun2):
     if noun2 != nil and not in_inventory(noun2):
         return noun2
     end
-    return nil
 end
 
 # ENGINE-CALLED -- the engine calls this when an actor's walk ends, a
@@ -284,22 +278,21 @@ Game.on_actor_arrived = function(actor):
     # real Squirrel's own null-safe `actor?._exec`.
     let exec = Table.get_default(actor, "_exec")
     if exec == nil:
-        return nil
+        return
     end
     actor._exec = nil
     if not Actor.is_interactive(exec.walk_to):
         # The noun became untouchable while the actor was walking there
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
-        return nil
+        return
     end
     let use = Actor.use_position(exec.walk_to)
     if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), use) > MIN_USE_DIST:
         Actor.say_line(actor, "I can't reach that.")
-        return nil
+        return
     end
     Actor.face(actor, use.direction)
     _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
-    return nil
 end
 
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
@@ -312,7 +305,6 @@ Game.on_actor_entered = function(actor):
     actor._arrived_time = Game.time()
     start_blinking(actor)
     start_actor_idle(actor)
-    return nil
 end
 
 # ENGINE-CALLED -- the engine calls this when an actor's animation
@@ -335,7 +327,6 @@ Game.on_animation_triggered = function(actor, name):
             handler(actor, name)
         end
     end
-    return nil
 end
 
 # Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
@@ -362,18 +353,17 @@ end
 # which evaluates its callee as any expression, not just a bare name).
 let _call_verb = function(actor, noun1, verb, noun2):
     if noun2 != nil and not can(noun1, verb, noun2):
-        return nil
+        return
     end
     _reach_for(actor, verb, noun1, noun2)
     let fn = Table.get_default(noun1, verb)
     if fn == nil:
         Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
-        return nil
+        return
     end
     if noun2 == nil:
         fn(noun1)
     else:
         fn(noun1, noun2)
     end
-    return nil
 end

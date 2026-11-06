@@ -58,11 +58,9 @@ let Diner = define_scene("Diner", {
             self.first_time = false
             Yack.start(Delores, Sandy, Yacks.Sandy, "start_first_time")
         end
-        return nil
     end,
     exit = function(self):
         leave_radio(self.radio)
-        return nil
     end,
 
     # DeloresDev's `flameSpot`: where the grill's flame is, so where Dave
@@ -89,7 +87,6 @@ let Diner = define_scene("Diner", {
             Thread.wait_for(Random.number(1, 2))
             Actor.play_animation(Dave, "stand")
         end
-        return nil
     end,
 
     # DeloresDev's `animateFireball`. With the gas valve normal
@@ -144,7 +141,6 @@ let Diner = define_scene("Diner", {
                 Thread.wait_while_talking(Dave)
             end
         end
-        return nil
     end,
 
     # DeloresDev's `crazyFireballs`: with the gas cranked, `fire` flares
@@ -155,7 +151,6 @@ let Diner = define_scene("Diner", {
             self.move_flame(self)
             self.flare(self, fire, Random.pick([2, 3, 3, 4]))
         end
-        return nil
     end,
 
     # A new `flame_spot`, somewhere along the grill.
@@ -163,7 +158,6 @@ let Diner = define_scene("Diner", {
         let min = Actor.position(self.flameMinSpot).x
         let max = Actor.position(self.flameMaxSpot).x
         self.flame_spot.x = Math.round(Random.number(min, max))
-        return nil
     end,
 
     # `fire` flares once at `flame_spot`, with a sizzle. DeloresDev's
@@ -185,7 +179,6 @@ let Diner = define_scene("Diner", {
             Sound.play_at(Sounds.sizzle_flare_up, fire)
             Thread.wait_while_animating(fire)
         end
-        return nil
     end,
 
     # DeloresDev's `deloresDance`, a cutscene, which the radios here and
@@ -224,7 +217,6 @@ let Diner = define_scene("Diner", {
             Actor.set_costume(Delores, Delores.default_costume)
             Table.remove(Delores, "_dancing")
         end)
-        return nil
     end,
 
     # ------------------------------------------------------------------
@@ -240,7 +232,6 @@ let Diner = define_scene("Diner", {
         article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Kobe beef hot dog.")
-            return nil
         end
     }),
 
@@ -250,7 +241,6 @@ let Diner = define_scene("Diner", {
         article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Swiss pork hot dog.")
-            return nil
         end
     }),
 
@@ -260,7 +250,6 @@ let Diner = define_scene("Diner", {
         article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a herb and chicken hot dog.")
-            return nil
         end
     }),
 
@@ -270,7 +259,6 @@ let Diner = define_scene("Diner", {
         article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a French mustard and kale veggie dog.")
-            return nil
         end
     }),
 
@@ -299,19 +287,16 @@ let Diner = define_scene("Diner", {
             else:
                 Actor.say_line(Delores, "Needs more KSCUM!")
             end
-            return nil
         end,
         can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
         verb_turn_on = function(self):
             Actor.set_state(self, ON)
             self.state_change(self)
-            return nil
         end,
         can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
         verb_turn_off = function(self):
             Actor.set_state(self, OFF)
             self.state_change(self)
-            return nil
         end,
 
         # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
@@ -327,7 +312,6 @@ let Diner = define_scene("Diner", {
                 self.verb_turn_off(self)
                 Items.screwdriver.verb_jab_with(Items.screwdriver)
             end
-            return nil
         end,
 
         # Real `VERB_OK(dance) {return state == "on" }` (Diner.dinky:292):
@@ -339,7 +323,6 @@ let Diner = define_scene("Diner", {
         # Real `VERB(dance) { startthread(deloresDance) }`.
         verb_dance = function(self):
             Diner.delores_dance()
-            return nil
         end,
 
         # Real `stateChange`, called by the verbs above: KSCUM instead of
@@ -351,7 +334,6 @@ let Diner = define_scene("Diner", {
                 self.default_verb = "verb_turn_on"
             end
             play_radio(self)
-            return nil
         end
     }),
 
@@ -360,7 +342,6 @@ let Diner = define_scene("Diner", {
         photo_name = "the Diner menu",
         verb_look_at = function(self):
             Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", once("Diner.menu.look_at", "Quality sure has gone up since Dave and Sandy won all those awards."))
-            return nil
         end
     }),
 
@@ -370,7 +351,6 @@ let Diner = define_scene("Diner", {
         for_story = "danger_job",
         verb_look_at = function(self):
             Actor.say_line(Delores, "That's a lot of fire!", once("Diner.fireballsObject.look_at", "Looks dangerous! Anything for a story."))
-            return nil
         end
     })
 })
@@ -387,5 +367,5 @@ Actor.set_use_position(Dave, Diner.daveTalkSpot)
 Actor.place(Sandy, Diner, Diner.sandyCashRegisterSpot)
 Actor.set_use_position(Sandy, Diner.spotPlayerSandyTalk)
 
-    return nil
+    return
 end

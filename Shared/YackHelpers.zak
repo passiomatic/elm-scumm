@@ -30,7 +30,6 @@ Game.on_yack_started = function(actor, other):
             face_toward(other, actor)
         end
     end
-    return nil
 end
 
 # ENGINE-CALLED -- when a conversation ends, as a thread of the current
@@ -44,5 +43,4 @@ Game.on_yack_ended = function(actor, other):
             who.end_yack(who)
         end
     end
-    return nil
 end

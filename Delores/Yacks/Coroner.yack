@@ -77,7 +77,6 @@ waitfor Coroner
         Thread.wait_for(0.5)
         Sound.play(Sounds.door_close)
         told_coroner_time = Game.time()
-        return nil
     end)
 }
 -> exit

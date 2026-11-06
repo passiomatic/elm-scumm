@@ -71,7 +71,6 @@ const Items = {
             else:
                 Scene.show(Assignment)
             end
-            return nil
         end
     }),
 
@@ -89,7 +88,6 @@ const Items = {
             # both, as intended.
             Actor.say_line(Actor.current(), "It's my trusting SnapTron3000™.",
                 String.format("I have %d shots left.", [self.shots_left]))
-            return nil
         end,
 
         # Real `VERB_OK(takephoto)`: anything without `no_photo`.
@@ -121,7 +119,7 @@ const Items = {
             let actor = Actor.current()
             if self.shots_left == 0:
                 Actor.say_line(actor, "I don't have any film left! Maybe I should go see Natalie.")
-                return nil
+                return
             end
 
             let subject_name = _photo_name(subject)
@@ -144,7 +142,7 @@ const Items = {
                 else:
                     Actor.say_line(actor, "I already took a photo of that.")
                 end
-                return nil
+                return
             end
             Array.push(photos_taken, taken_key)
 
@@ -212,7 +210,6 @@ const Items = {
                 if is_function(Table.get_default(subject, "done_taking_photo")):
                     subject.done_taking_photo(subject, photo)
                 end
-                return nil
             end)
 
             let said_good = false
@@ -262,7 +259,6 @@ const Items = {
                 Thread.wait_while_talking(actor)
                 Actor.say_line(actor, "I only have one shot left, I better make it count.")
             end
-            return nil
         end
     }),
 
@@ -287,7 +283,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), String.format("It's a photo of %s.", [self.photo_of]))
-            return nil
         end,
 
         # Real `VERB_OK(toss)`: into anything `is_trash`.
@@ -317,7 +312,6 @@ const Items = {
                 remove_inventory(self)
                 Sound.play_at(Sounds.toss_trash, noun2)
             end
-            return nil
         end
     }),
 
@@ -333,7 +327,6 @@ const Items = {
             if self.filled_with == "water":
                 return "bad_water"
             end
-            return nil
         end,
         bad_story = ["bad_water", "A photo of an empty glass isn't good enough."],
 
@@ -369,7 +362,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "It's an empty glass.")
             end
-            return nil
         end,
 
         can_drink = function(self, noun2 = nil):
@@ -388,7 +380,7 @@ const Items = {
                     "I can barely stand the smell!",
                     "That's not a good idea."
                 ]))
-                return nil
+                return
             end
             self.fill_with(self, nil)
             Thread.with_input_off(function():
@@ -417,9 +409,7 @@ const Items = {
                 Thread.wait_for(2)
                 Actor.face(actor, FRONT)
                 Actor.say_line(actor, "I feel better now.")
-                return nil
             end)
-            return nil
         end,
 
         # Real `filledWith(stuff)`: `nil` empties it. Renamed, since Zak
@@ -431,7 +421,6 @@ const Items = {
             else:
                 self.bad_story = ["bad_water", "A photo of an empty glass isn't good enough."]
             end
-            return nil
         end
     }),
 
@@ -445,7 +434,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I'm sure it will be a collectible in 30 years.")
-            return nil
         end
     }),
 
@@ -474,7 +462,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "It's the electricity bill from Leonard.", "It needs stamps.")
             end
-            return nil
         end,
 
         # Real `VERB(dropin)`, into anything that `accepts_mail` (the
@@ -493,7 +480,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "This needs stamps or it's not getting far.")
             end
-            return nil
         end
     }),
 
@@ -506,7 +492,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's some stamps from Natalie.")
-            return nil
         end,
         can_put_on = function(self, noun2 = nil):
             return noun2 == Items.letter
@@ -516,11 +501,9 @@ const Items = {
             Actor.say_line(Actor.current(), "It's stamped and ready to mail.")
             remove_inventory(self)
             Sound.play(Sounds.small_splat)
-            return nil
         end,
         verb_lick = function(self):
             Actor.say_line(Actor.current(), "Peppermint! Yum!")
-            return nil
         end
     }),
 
@@ -535,7 +518,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
-            return nil
         end,
         can_give_to = function(self, noun2 = nil):
             return noun2 == Leonard
@@ -553,9 +535,7 @@ const Items = {
                 remove_inventory(Items.bottle)
                 pickup_object(Items.nickel)
                 QuickiePal.start_ramble(QuickiePal)
-                return nil
             end)
-            return nil
         end
     }),
 
@@ -569,7 +549,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I wonder why they put presidents' heads on these and not cool people like Ada Lovelace.")
-            return nil
         end,
         can_give_to = function(self, noun2 = nil):
             return noun2 == Leonard
@@ -581,9 +560,7 @@ const Items = {
                 Thread.wait_while_walking(Leonard)
                 Actor.say_line(Leonard, "It's your nickel, you earned it by helping to clean up the environment!")
                 QuickiePal.start_ramble(QuickiePal)
-                return nil
             end)
-            return nil
         end
     }),
 
@@ -602,7 +579,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
-            return nil
         end,
         can_eat = function(self, noun2 = nil):
             return self.eaten < 2 and not ("on_ladder" in Actor.current())
@@ -611,7 +587,7 @@ const Items = {
             self.eaten = self.eaten + 1
             if self.eaten > 1:
                 Actor.say_line(Actor.current(), "No way. One broken tooth is enough.")
-                return nil
+                return
             end
             Thread.with_input_off(function():
                 Actor.face(Delores, BACK)
@@ -621,9 +597,7 @@ const Items = {
                 Sound.play_at(Sounds.candy_crunch, Delores)
                 Thread.wait_for(1.0)
                 Actor.say_line(Actor.current(), "Ouch!! My tooth!")
-                return nil
             end)
-            return nil
         end
     }),
 
@@ -637,7 +611,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a large key.")
-            return nil
         end
     }),
 
@@ -655,7 +628,6 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
-            return nil
         end,
         can_jab_with = function(self, noun2 = nil):
             return noun2 == Diner.radio or noun2 == SheriffsOffice.radio or noun2 == Bathroom.lightswitch
@@ -664,7 +636,7 @@ const Items = {
         verb_jab_with = function(self, noun2 = nil):
             if Scene.current() == Bathroom and not Bathroom.lights_on:
                 Actor.say_line(Actor.current(), "It's too dark to see.")
-                return nil
+                return
             end
             Cutscene.run(function():
                 Thread.wait_for(0.1)
@@ -679,7 +651,7 @@ const Items = {
                 if in_inventory(Items.strangeDevice) and not Items.strangeDevice.has_power:
                     Items.strangeDevice.has_power = true
                     Actor.say_line(Actor.current(), "Ouch! “Philipp's Dangerous Dövice” seems to have come alive.")
-                    return nil
+                    return
                 end
                 self.shock_count = self.shock_count + 1
                 if self.shock_count == 1:
@@ -691,9 +663,7 @@ const Items = {
                 else:
                     Actor.say_line(Actor.current(), "Ouch! Ouch! Ouch!")
                 end
-                return nil
             end)
-            return nil
         end
     }),
 
@@ -711,12 +681,10 @@ const Items = {
             else:
                 Scene.show(Book)
             end
-            return nil
         end,
         # So Morena doesn't mention the sale any more.
         done_taking_photo = function(self, photo):
             BookStore.fortranBook.seen = true
-            return nil
         end
     }),
 
@@ -741,7 +709,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
             end
-            return nil
         end,
 
         can_activate = function(self, noun2 = nil):
@@ -750,14 +717,13 @@ const Items = {
         verb_activate = function(self):
             if Vista.mansion.sploded:
                 Actor.say_line(Actor.current(), "I think I've blown up enough things for today.")
-                return nil
+                return
             end
             Actor.stop_walking(Actor.current())
             # One press of a button.
             let click = function():
                 Sound.play(Random.pick(Sounds.button_click))
                 actor_quick_reach(Delores, REACH_MED)
-                return nil
             end
             if not self.has_power:
                 Cutscene.run(function():
@@ -767,9 +733,8 @@ const Items = {
                         Thread.wait_for(0.5)
                     end
                     Actor.say_line(Delores, "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
-                    return nil
                 end)
-                return nil
+                return
             end
             Actor.face(Delores, BACK)
             Actor.say_line(Delores, "OK, here goes nothing. I'm going to activate it.")
@@ -804,9 +769,8 @@ const Items = {
                     Thread.wait_for(0.1)
                     Actor.play_animation(Delores, "stand")
                     Actor.say_line(Delores, "I guess it's the bank's problem now.")
-                    return nil
                 end)
-                return nil
+                return
             end
             Cutscene.run(function():
                 Thread.wait_while_talking()
@@ -835,9 +799,7 @@ const Items = {
                     Thread.wait_for(0.5)
                 end
                 Actor.say_line(Delores, "I give up.")
-                return nil
             end)
-            return nil
         end
     }),
 
@@ -863,7 +825,6 @@ const Items = {
                 frame = Random.number(7, 10)
             end
             self.icon = String.format("speck_of_dust_%d", [frame])
-            return nil
         end,
 
         # The `cleaning_up` story's photo: enough specks make it a good
@@ -887,7 +848,6 @@ const Items = {
                     Game.save()
                 end
             end
-            return nil
         end,
 
         verb_look_at = function(self):
@@ -896,7 +856,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), String.format("I have %d specks of dust.", [self.dust_count]))
             end
-            return nil
         end
     })
 }

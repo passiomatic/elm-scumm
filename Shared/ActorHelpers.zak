@@ -40,7 +40,6 @@ let _base_actor = {
         Actor.hide_layer(self, "head4")
         Actor.hide_layer(self, "head5")
         Actor.hide_layer(self, "head6")
-        return nil
     end
 }
 
@@ -100,7 +99,6 @@ let stop_blinking = function(actor):
         Thread.stop(actor._blink_thread)
         Table.remove(actor, "_blink_thread")
     end
-    return nil
 end
 
 let start_blinking = function(actor):
@@ -113,9 +111,7 @@ let start_blinking = function(actor):
             Thread.wait_for(0.25)
             Actor.hide_layer(actor, "blink")
         end
-        return nil
     end)
-    return nil
 end
 
 # Real `actorQuickReach` (`ActorHelpers.dinky:83-120`): the actor plays
@@ -127,7 +123,7 @@ end
 # `actor_stop_reach` cuts short (DeloresDev's `reach_tid`).
 let actor_quick_reach = function(actor, reach):
     if Actor.is_walking(actor):
-        return nil
+        return
     end
     let animation = nil
     if reach == REACH_LOW:
@@ -140,7 +136,7 @@ let actor_quick_reach = function(actor, reach):
         animation = "reach_high"
     end
     if animation == nil:
-        return nil
+        return
     end
     let current = {}
     current.thread = Thread.start(function():
@@ -152,10 +148,8 @@ let actor_quick_reach = function(actor, reach):
         if Table.get_default(actor, "_reach") == current:
             Table.remove(actor, "_reach")
         end
-        return nil
     end)
     actor._reach = current
-    return nil
 end
 
 # Real `actorStopReach` (`ActorHelpers.dinky:74-81`): the actor's reach
@@ -168,7 +162,6 @@ let actor_stop_reach = function(actor):
         Table.remove(actor, "_reach")
         Actor.play_animation(actor, "stand")
     end
-    return nil
 end
 
 # Real `actorTurnTo(actor, object)`, by TWP's rule (`getFacingToFaceTo`,
@@ -193,5 +186,4 @@ let face_toward = function(actor, object):
             Actor.face(actor, LEFT)
         end
     end
-    return nil
 end

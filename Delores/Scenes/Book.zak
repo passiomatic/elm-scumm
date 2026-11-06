@@ -38,7 +38,6 @@ let defineBook = function():
         enter = function(self, from_door):
             Scene.draw_text({ x = 40, y = 90 }, _book_page1, _book_page_look)
             Scene.draw_text({ x = 335, y = 70 }, _book_page2, _book_page_look)
-            return nil
         end
     })
 end

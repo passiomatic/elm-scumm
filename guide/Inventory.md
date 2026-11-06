@@ -55,14 +55,12 @@ Inventory.on_drag = function(item, target):
     if item == key and target == door:
         return "Use key with door"
     end
-    return nil
 end
 
 Inventory.on_drop = function(item, target):
     Actor.walk_to(Actor.current(), target)
     Thread.wait_while_walking(Actor.current())
     Actor.set_state(target, "open")
-    return nil
 end
 ```
 
@@ -80,7 +78,6 @@ const Items = {
         icon = "key",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It opens something, somewhere.")
-            return nil
         end
     }
 }
@@ -107,12 +104,10 @@ let pick_up = function(item):
     if not Array.contains(carried, item):
         Array.push(carried, item)
     end
-    return nil
 end
 
 let drop = function(item):
     Array.remove(carried, item)
-    return nil
 end
 
 let has = function(item):
@@ -132,7 +127,6 @@ Picking something up from a scene is two separate things: the item goes into the
 verb_pick_up = function(self):
     Actor.set_visible(self, false)
     pick_up(Items.key)
-    return nil
 end
 ```
 

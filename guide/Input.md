@@ -43,7 +43,6 @@ Input.on_click = function(object):
     Actor.walk_to(Actor.current(), object)
     Thread.wait_while_walking(Actor.current())
     Actor.say_line(Actor.current(), "Nice.")
-    return nil
 end
 
 Input.verb_menu = function(object):
@@ -54,7 +53,6 @@ Input.on_verb_chosen = function(object, verb):
     if verb == "push":
         Actor.say_line(Actor.current(), "It won't move.")
     end
-    return nil
 end
 ```
 

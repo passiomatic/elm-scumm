@@ -10,7 +10,6 @@ Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove t
 Table.merge = function(table, other):
     Table.each(other, function(key, value):
         Table.set(table, key, value)
-        return nil
     end)
     return table
 end
@@ -36,7 +35,6 @@ Array.find = function(array, predicate):
             return element
         end
     end
-    return nil
 end
 
 # `Math.distance`, tried here before it goes in the stdlib too: the

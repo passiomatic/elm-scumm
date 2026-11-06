@@ -84,7 +84,6 @@ let defineNickel = function():
                     Nickel.seen_story = 1
                 end
                 Newspaper.show_article(String.upper(self.note[1]))
-                return nil
             end
         })
     end
@@ -116,11 +115,8 @@ let defineNickel = function():
                 Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 30, y = 0 })
             end
             Actor.set_offset(self.starB1, { x = 30, y = 0 })
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `startTyping`: Natalie types, and the paper moves on: each
         # line takes her 3 to 6 seconds and ends with the carriage return;
@@ -148,9 +144,7 @@ let defineNickel = function():
                         Thread.wait_for(0.05)
                     end
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `stopTyping`.
@@ -165,7 +159,6 @@ let defineNickel = function():
             end
             Natalie.typing = false
             Actor.play_animation(Natalie, "stand_front")
-            return nil
         end,
 
         # Real `checkPhotos`: Natalie looks through Delores's photos, says
@@ -232,7 +225,6 @@ let defineNickel = function():
                 Actor.say_line(Natalie, "Better get out there and take some more photos, we've got a deadline.")
             end
             self.start_typing(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -249,10 +241,9 @@ let defineNickel = function():
             verb_open = function(self, noun2 = nil):
                 if not in_inventory(Items.camera):
                     Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
-                    return nil
+                    return
                 end
                 base_door.verb_open(self, noun2)
-                return nil
             end
         }),
 
@@ -261,7 +252,6 @@ let defineNickel = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "That sign must be as old as the Nickel News!")
-                return nil
             end
         }),
 
@@ -281,7 +271,6 @@ let defineNickel = function():
                         "And Natalie will be out of business.",
                         "But that's OK because social media will take over as the trusted source of news.")
                 end
-                return nil
             end
         }),
 
@@ -293,7 +282,6 @@ let defineNickel = function():
             bad_story = ["birdeye_view", "This is not how the town would look to a bird."],
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "It's a map of Thimbleweed County.", once("Nickel.thimbleweedMap.look_at", "I think I can see my house."))
-                return nil
             end
         }),
 
@@ -303,7 +291,6 @@ let defineNickel = function():
             for_story = "thimbleweed_county,old_timey",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Those are old photos from the Nickel News.", once("Nickel.historicPhotos.look_at", "There is a lot of history in those."))
-                return nil
             end
         }),
 
@@ -328,7 +315,6 @@ let defineNickel = function():
                     pickup_object(Items.camera, Delores)
                     actor_quick_reach(Actor.current(), REACH_MED)
                 end
-                return nil
             end,
             verb_look_at = function(self):
                 if in_inventory(Items.camera):
@@ -336,7 +322,6 @@ let defineNickel = function():
                 else:
                     Actor.say_line(Actor.current(), "This is where Natalie said the camera should be.", once("Nickel.fileDrawer.look_at", "Must be a treasure trove of old stories in there."))
                 end
-                return nil
             end,
             verb_open = function(self, noun2 = nil):
                 base_drawer.verb_open(self, noun2)
@@ -345,7 +330,6 @@ let defineNickel = function():
                 if count % 4 == 0 and not in_inventory(Items.camera):
                     Actor.say_line(Delores, "I should look in the drawer and see if the camera is here, like Natalie said.")
                 end
-                return nil
             end
         }),
 
@@ -371,5 +355,4 @@ let defineNickel = function():
     # Delores talks to her from in front of the desk.
     Actor.place(Natalie, Nickel, Nickel.typewriterSpot)
     Actor.set_use_position(Natalie, Nickel.natalieTalkSpot)
-    return nil
 end

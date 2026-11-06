@@ -204,7 +204,6 @@ let start_debug_scenario = function(name):
     else:
         Debug.log_warning("Unknown debug scenario: %s", name)
     end
-    return nil
 end
 
 # Real `doOpening`'s override (`StartScreen.dinky:32-47`), where the
@@ -223,7 +222,6 @@ let start_in_nickel = function(with_lines):
             Actor.say_line(Delores, "I better find that camera, take a look at the list, and get cracking.")
         end)
     end
-    return nil
 end
 
 # Real `doOpening` (`StartScreen.dinky:8-49`): the title cards, then
@@ -261,7 +259,6 @@ let start_opening = function():
         pickup_object(Items.assignment, Delores)
         start_in_nickel(true)
     end)
-    return nil
 end
 
 # ENGINE-CALLED -- when a scene is entered, right after the scene's own
@@ -292,7 +289,6 @@ Game.on_entered_scene = function(scene):
     end
     create_speck_of_dust(scene)
     Game.save()
-    return nil
 end
 
 let boot = function():
@@ -316,7 +312,6 @@ let boot = function():
     defineAssignment()
     defineNewspaper()
     defineBook()
-    return nil
 end
 
 let new_game = function():
@@ -325,7 +320,7 @@ let new_game = function():
     Note.create_stories(FORCE_STORY)
     if DEBUG_SCENARIO == nil:
         start_opening()
-        return nil
+        return
     end
     # A debug scenario, as real `DEBUG(skip_intro)`: the assignment and the
     # camera, and no lines.
@@ -345,5 +340,4 @@ let new_game = function():
     else if DEBUG_SCENARIO == "Read Book":
         Scene.show(Book)
     end
-    return nil
 end

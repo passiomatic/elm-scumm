@@ -5,7 +5,6 @@ The engine gives the game a `Game` table. It holds `Game.time()`, `Game.is_input
 ```
 Game.on_entered_scene = function(scene):
     Debug.log("Now in %s", scene._key)
-    return nil
 end
 ```
 
@@ -57,7 +56,6 @@ Game.on_entered_scene = function(scene):
     if "music" in scene:
         Sound.play(scene.music)
     end
-    return nil
 end
 ```
 
@@ -78,9 +76,7 @@ Game.on_actor_entered = function(actor):
             Thread.wait_for(0.25)
             Actor.hide_layer(actor, "blink")
         end
-        return nil
     end)
-    return nil
 end
 ```
 
@@ -93,7 +89,6 @@ Game.on_actor_arrived = function(actor):
     if actor == Hero and Actor.in_trigger(Hero, Kitchen.doorway):
         Actor.say_line(Hero, "Something smells good.")
     end
-    return nil
 end
 ```
 
@@ -106,7 +101,6 @@ Game.on_animation_triggered = function(actor, name):
     if name == "step":
         Sound.play_at(Sounds.footstep, actor)
     end
-    return nil
 end
 ```
 
@@ -118,7 +112,6 @@ A conversation has started (see `Yack.start`), between `actor`, the player's sid
 Game.on_yack_started = function(actor, other):
     Actor.face(actor, RIGHT)
     Actor.face(other, LEFT)
-    return nil
 end
 ```
 
@@ -129,6 +122,5 @@ A conversation has ended, by reaching its end or by `Yack.stop`. It runs as a th
 ```
 Game.on_yack_ended = function(actor, other):
     Actor.face(other, FRONT)
-    return nil
 end
 ```

@@ -53,7 +53,6 @@ let define_all_actors = function():
                 end
                 Sound.play(sound)
             end
-            return nil
         end
     })
 
@@ -64,9 +63,7 @@ let define_all_actors = function():
         article = "",
 
         # DeloresDev's `VERB(lookat) {}`: looking at him says nothing.
-        verb_look_at = function(self):
-            return nil
-        end
+        verb_look_at = function(self): end
     })
 
     define_actor("Natalie", {
@@ -87,7 +84,6 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Natalie, "returning")
-            return nil
         end,
 
         # Real `VERB(takefrom)`: giving her the assignment or a photo. Her
@@ -104,7 +100,6 @@ let define_all_actors = function():
                 Actor.say_line(Actor.current(), "Want to take a look at my work so far?")
                 Yack.start(Actor.current(), self, Yacks.Natalie, "see_work")
             end
-            return nil
         end
     })
 
@@ -123,7 +118,6 @@ let define_all_actors = function():
             Actor.hide_layer(self, "head_nm4")
             Actor.hide_layer(self, "head_nm5")
             Actor.hide_layer(self, "head_nm6")
-            return nil
         end
     })
 
@@ -141,13 +135,11 @@ let define_all_actors = function():
         # DeloresDev: `actorHotspot(leonard, point(-14,28), point(14,68))`.
         init = function(self):
             Actor.set_hotspot(self, { x = -14, y = -23 }, { x = 14, y = 17 })
-            return nil
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Leonard)
-            return nil
         end
     })
 
@@ -178,20 +170,17 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Sheriff)
-            return nil
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
         end_yack = function(self):
             Actor.face(self, FRONT)
-            return nil
         end,
 
         trigger_sound = function(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
-            return nil
         end
     })
 
@@ -210,20 +199,17 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Coroner)
-            return nil
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
         end_yack = function(self):
             Actor.face(self, FRONT)
-            return nil
         end,
 
         trigger_sound = function(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
-            return nil
         end
     })
 
@@ -242,7 +228,6 @@ let define_all_actors = function():
         # (`Diner.dave_cooking`).
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Dave)
-            return nil
         end
     })
 
@@ -256,7 +241,6 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Sandy, "returning")
-            return nil
         end
     })
 
@@ -272,7 +256,6 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Morena)
-            return nil
         end
     })
 
@@ -289,7 +272,6 @@ let define_all_actors = function():
         # `PostOffice.zak`, once the scene exists.
         init = function(self):
             Actor.set_hotspot(self, { x = -15, y = -10 }, { x = 15, y = 20 })
-            return nil
         end,
 
         # Real `VERB(takefrom)`: handing him the letter or the stamps.
@@ -306,7 +288,6 @@ let define_all_actors = function():
             else:
                 Actor.say_line(self, "Too busy now, and no returns on stamps.")
             end
-            return nil
         end,
 
         verb_talk_to = function(self):
@@ -317,7 +298,6 @@ let define_all_actors = function():
                 "Have to keep sorting these PillowBear™ orders, can't stop.",
                 "Can't help you now."
             ]))
-            return nil
         end,
 
         # Putting mail in a sorting slot (`PostOffice.zak`).
@@ -325,7 +305,6 @@ let define_all_actors = function():
             if name == "package":
                 Sound.play_at(Random.pick(Sounds.mail_package), self)
             end
-            return nil
         end
     })
 
@@ -350,18 +329,15 @@ let define_all_actors = function():
             if Scene.current() == Bank and hired_lenore_state != 0:
                 return "bankteller"
             end
-            return nil
         end,
 
         init = function(self):
             Actor.ignore_walkboxes(self)
-            return nil
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Lenore)
-            return nil
         end,
 
         # Real `VERB(show)`: showing her the bank sign's photo
@@ -373,7 +349,6 @@ let define_all_actors = function():
         end,
         verb_show = function(self, noun2):
             Yack.start(Actor.current(), self, Yacks.Lenore, "show_photo")
-            return nil
         end
     })
 
@@ -389,7 +364,6 @@ let define_all_actors = function():
         init = function(self):
             Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
-            return nil
         end,
 
         # Lenore answers for him. DeloresDev first turns Delores towards
@@ -402,7 +376,6 @@ let define_all_actors = function():
                 Actor.say_line(Lenore, "You want to talk to him, you talk to me!")
             end
             self.tried_to_talk = true
-            return nil
         end
     })
 
@@ -424,13 +397,11 @@ let define_all_actors = function():
         init = function(self):
             Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
-            return nil
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Chuckie)
-            return nil
         end,
 
         # Real `VERB(takefrom)`: he takes anything until he has his
@@ -450,7 +421,6 @@ let define_all_actors = function():
                 Thread.wait_while_talking(self)
                 Actor.say_line(Actor.current(), "Don't let them rot your teeth like they did mine.")
             end
-            return nil
         end,
 
         # Real `VERB(takephoto)`: no photo before he gets a present
@@ -459,12 +429,10 @@ let define_all_actors = function():
         verb_take_photo = function(self, noun2):
             if not self.gave_toy:
                 Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")
-                return nil
+                return
             end
             Actor.say_line(Actor.current(), "Smile!")
             noun2.verb_take_photo(noun2, self)
-            return nil
         end
     })
-    return nil
 end

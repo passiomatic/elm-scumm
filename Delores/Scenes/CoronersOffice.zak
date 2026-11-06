@@ -40,7 +40,6 @@ let defineCoronersOffice = function():
             boris_drawer = false,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Just a drawer.")
-                return nil
             end,
             verb_look_in = function(self):
                 if Actor.state(self) != OPEN:
@@ -57,7 +56,6 @@ let defineCoronersOffice = function():
                         Actor.say_line(Delores, Random.pick(["Just some old coroner files.", "Lots of old files.", "Bunch of badly organized files."]))
                     end
                 end
-                return nil
             end
         })
     end
@@ -74,11 +72,8 @@ let defineCoronersOffice = function():
             self.flicker_light(self)
             # Reset each time.
             self.looked_at_trons = 0
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `flickerLight`: the office light is on for 1 to 8 seconds,
         # then out for a moment. The gurney's lit art follows it, which the
@@ -104,9 +99,7 @@ let defineCoronersOffice = function():
                     Actor.set_state(gurney, OFF)
                     Scene.disable_light(Scene.current(), 0)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `lookAtTrons`: each look at a Tron says the next line.
@@ -129,7 +122,6 @@ let defineCoronersOffice = function():
             else:
                 Actor.say_line(Delores, "The Tron 3000™ machines creep me out more than being in the morgue.")
             end
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -152,7 +144,6 @@ let defineCoronersOffice = function():
             to_door = function(): return CityHall.coronerDoor end,
             entered_using = function(self):
                 Actor.walk_to(Actor.current(), CoronersOffice.doorWalkToSpot)
-                return nil
             end
         }),
 
@@ -161,7 +152,6 @@ let defineCoronersOffice = function():
             photo_name = "the FingerTron 3000™",
             verb_look_at = function(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
-                return nil
             end
         }),
 
@@ -170,7 +160,6 @@ let defineCoronersOffice = function():
             photo_name = "the BloodTron 3000™",
             verb_look_at = function(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
-                return nil
             end
         }),
 
@@ -179,7 +168,6 @@ let defineCoronersOffice = function():
             photo_name = "the FaceTron 3000™",
             verb_look_at = function(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
-                return nil
             end
         }),
 
@@ -189,7 +177,6 @@ let defineCoronersOffice = function():
             for_story = "bones",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a skeleton!")
-                return nil
             end
         }),
 
@@ -198,7 +185,6 @@ let defineCoronersOffice = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Chewy Caramel Center.")
-                return nil
             end
         }),
 
@@ -207,7 +193,6 @@ let defineCoronersOffice = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Odd? I didn't know you could mail order for coroner degrees.")
-                return nil
             end
         }),
 
@@ -220,5 +205,4 @@ let defineCoronersOffice = function():
     # Delores talks to him from a step in front of it.
     Actor.place(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
     Actor.set_use_position(Coroner, CoronersOffice.coronerTalkSpot)
-    return nil
 end

@@ -66,11 +66,8 @@ let defineBank = function():
             Actor.set_offset(self.star1, { x = 114, y = 0 })
             Actor.set_offset(self.star2, { x = 114, y = 0 })
             Actor.set_offset(self.starB1, { x = 114, y = 0 })
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -85,7 +82,6 @@ let defineBank = function():
             bad_story = ["tiny_clock", "I don't think that clock is tiny enough."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's just after five o'clock.")
-                return nil
             end
         }),
 
@@ -95,7 +91,6 @@ let defineBank = function():
             photo_reach = REACH_HIGH,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "I think I've seen this painting somewhere before.")
-                return nil
             end
         }),
 
@@ -105,7 +100,6 @@ let defineBank = function():
             photo_reach = REACH_HIGH,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Impressive!")
-                return nil
             end
         }),
 
@@ -131,7 +125,6 @@ let defineBank = function():
                 else:
                     Actor.say_line(Delores, "No bank flyers left.")
                 end
-                return nil
             end
         }),
 
@@ -146,7 +139,6 @@ let defineBank = function():
                 Actor.say_line(Delores, "It's Uncle Chuck's “Philipp's Dangerous Dövice.”")
                 Thread.wait_while_talking(Delores)
                 Actor.say_line(Delores, "I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
-                return nil
             end,
             verb_pick_up = function(self):
                 pickup_object(Items.strangeDevice)
@@ -154,7 +146,6 @@ let defineBank = function():
                 if not self.looked_at:
                     self.verb_look_at(self)
                 end
-                return nil
             end
         }),
 
@@ -171,11 +162,9 @@ let defineBank = function():
             default_verb = "verb_dial",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's an official bank phone.")
-                return nil
             end,
             verb_dial = function(self):
                 Actor.say_line(Delores, "I probably shouldn't, someone with important bank business might call.")
-                return nil
             end
         }),
 
@@ -198,25 +187,20 @@ let defineBank = function():
                     self._soundid = Sound.stop(self._soundid)
                     Scene.disable_light(Bank, 4)
                 end
-                return nil
             end,
 
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a burning trash can!", once("Bank.trashcan.look_at", "In a bank!"))
-                return nil
             end,
             verb_kick = function(self):
                 Thread.with_input_off(function():
                     Actor.play_animation(Delores, "kick")
                     Thread.wait_for(0.5)
                     Actor.say_line(Delores, "Ouch! My toe!")
-                    return nil
                 end)
-                return nil
             end,
             verb_pick_up = function(self):
                 Actor.say_line(Delores, "That's too hot to put in my inventory-hole.")
-                return nil
             end
         }),
 
@@ -225,5 +209,4 @@ let defineBank = function():
         star2 = define_object("star2", {}),
         starB1 = define_object("starB1", {})
     })
-    return nil
 end

@@ -143,7 +143,6 @@ Keep DeloresDev's content shape, in Zak's naming, with one difference: the table
 gasOffTrigger = define_object("gasOffTrigger", {
     trigger_leave = function(self, actor):
         Alleyway.valve.position = "normal"
-        return nil
     end
 }),
 ```

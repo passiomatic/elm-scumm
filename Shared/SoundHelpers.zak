@@ -25,17 +25,16 @@ let _ambient_sound = nil
 # pool is already playing.
 let start_music_pool = function(pool):
     if pool == _playing_pool:
-        return nil
+        return
     end
     _music_sid = Sound.stop(_music_sid)
     _playing_pool = pool
     let tracks = Table.get_default(music_pools, pool)
     if tracks == nil:
         Debug.log_warning("Unknown music pool: %s", pool)
-        return nil
+        return
     end
     _music_sid = Sound.loop_music(Random.pick(tracks))
-    return nil
 end
 
 # DeloresDev's `local_music_sid`: a scene's own music, over the pool's.
@@ -50,14 +49,12 @@ let play_room_music = function(music):
     _music_sid = Sound.stop(_music_sid)
     _room_music_sid = Sound.stop(_room_music_sid)
     _room_music_sid = Sound.loop_music(music)
-    return nil
 end
 
 # Real `stopRoomMusic()`: the pool's music back.
 let stop_room_music = function():
     _room_music_sid = Sound.stop(_room_music_sid)
     _resume_music_pool()
-    return nil
 end
 
 # The pool's music again, from the top, if something stopped it.
@@ -67,7 +64,6 @@ let _resume_music_pool = function():
         _playing_pool = nil
         start_music_pool(pool)
     end
-    return nil
 end
 
 # Real `playRadio(radio)` (`Helpers.dinky:49-65`): a radio that's on
@@ -82,7 +78,6 @@ let play_radio = function(radio):
     else:
         _resume_music_pool()
     end
-    return nil
 end
 
 # The `exit` the real `playRadio` gives a radio: leaving its scene with
@@ -91,7 +86,6 @@ let leave_radio = function(radio):
     if Actor.state(radio) == ON:
         _resume_music_pool()
     end
-    return nil
 end
 
 # Real `startAmbient(sound)`, minus its `-1` form (stopping), which
@@ -99,19 +93,17 @@ end
 # is.
 let start_ambient = function(sound):
     if sound == _ambient_sound:
-        return nil
+        return
     end
     _ambient_sid = Sound.stop(_ambient_sid)
     _ambient_sound = sound
     _ambient_sid = Sound.loop_global(sound)
-    return nil
 end
 
 # Real `stopAmbient()`.
 let stop_ambient = function():
     _ambient_sid = Sound.stop(_ambient_sid)
     _ambient_sound = nil
-    return nil
 end
 
 # ----------------------------------------------------------------------------
@@ -128,5 +120,4 @@ end
 
 Thread.wait_while_sound = function(sound):
     Thread.wait_while(function(): return Sound.is_playing(sound) end)
-    return nil
 end

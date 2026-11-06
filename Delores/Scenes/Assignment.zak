@@ -32,7 +32,6 @@ let defineAssignment = function():
                 width = 400,
                 rotation = -3.5
             })
-            return nil
         end
     })
 end

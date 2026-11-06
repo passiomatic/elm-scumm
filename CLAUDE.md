@@ -78,7 +78,11 @@ end
 
 - **Waiting calls are statements.** A call that waits (`say_line`, `Thread.wait_for`, a walk, or a verb that does those) must stand on its own line inside a thread, never in a `return` or an expression. To delegate to another verb, call it, then let the function end: `self.verb_open(self)`, not `return self.verb_open(self)`.
 - **`say_line` returns at once.** Back-to-back `say_line` calls show only the last one: wait with `Thread.wait_while_talking` between them.
-- **Names:** PascalCase for characters and scenes (`Delores`, `MainStreet`), snake_case for objects, fields and functions. No new camelCase.
+- **Names:**
+  - snake_case for variables, local or global, functions, table fields and scene objects: `first_speck_of_dust`, `create_speck_of_dust`, `shots_left`, `door_1`.
+  - PascalCase for tables that work as modules, whether the stdlib's, the engine's or the game's (`Array`, `Actor`, `Scene`, `Items`, `Note`, `Sounds`), and for characters and scenes (`Delores`, `MainStreet`).
+  - UPPER_SNAKE_CASE for constant values: `SPECK_LIFETIME`, `FRONT`.
+  - camelCase never. The Delores port still has camelCase names inherited from DeloresDev (`Items.specksOfDust`, `Diner.hotDog1`); they're due for a rename, so don't add new ones.
 - **Strings:** build them with `String.format(fmt, [args])`, not `++`. Not-equal is `!=`.
 - **Presence checks:** `"key" in table`, not `Table.get_default`, for flags and optional fields.
 - **Directions:** the `FRONT`, `BACK`, `LEFT`, `RIGHT` constants from `Shared/Helpers.zak`, not string literals.

@@ -1,9 +1,9 @@
 module Test.Engine.Trigger exposing (suite)
 
 {-| Triggers (`design/Triggers.md`): a trigger's own state and the
-crossings the selected actor makes (`Engine.Actor`'s triggers), the
+crossings the selected actor makes (`Engine.Trigger`), the
 `Scene.disable_trigger`/`Scene.enable_trigger` natives, running a
-trigger's `trigger_enter`/`trigger_leave` (`Actor.runCrossing`), and the
+trigger's `trigger_enter`/`trigger_leave` (`Engine.Trigger.run`), and the
 frame step that ties them together (`Game.runTriggers`).
 
 The scene is a small stand-in for MainStreet, with the object ids
@@ -21,7 +21,7 @@ Each zone is 20 x 20 px around its object's position.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine.Actor as Actor exposing (Actor, ActorId, Crossing(..))
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
@@ -29,6 +29,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
+import Engine.Trigger as Trigger exposing (Crossing(..))
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -187,7 +188,7 @@ actorsIn state =
         |> Dict.fromList
 
 
-{-| What `Actor.crossTriggers` reports at each point of the actor's
+{-| What `Trigger.cross` reports at each point of the actor's
 `path`, starting from `start`.
 -}
 walk : List Vec2 -> Dict ActorId Actor -> List (List Crossing)
@@ -196,7 +197,7 @@ walk path start =
         (\feet ( reports, current ) ->
             let
                 ( crossings, next ) =
-                    Actor.crossTriggers world feet mainStreetId current
+                    Trigger.cross world feet mainStreetId current
             in
             ( reports ++ [ crossings ], next )
         )
@@ -209,7 +210,7 @@ walk path start =
 -}
 after : Vec2 -> Dict ActorId Actor -> Dict ActorId Actor
 after feet current =
-    Actor.crossTriggers world feet mainStreetId current |> Tuple.second
+    Trigger.cross world feet mainStreetId current |> Tuple.second
 
 
 {-| The actors with the one numbered `id` enabled or disabled
@@ -223,7 +224,7 @@ switch id enabled =
 suite : Test
 suite =
     describe "Triggers"
-        [ describe "Actor.crossTriggers"
+        [ describe "Trigger.cross"
             [ test "reports the triggers that have trigger_enter or trigger_leave" <|
                 \_ ->
                     walk [ vec2 100 100, vec2 200 100 ] actors
@@ -250,7 +251,7 @@ suite =
                         |> Expect.equal [ [], [ Entered 3201 ], [ Exited 3201 ] ]
             , test "only the given scene's triggers count" <|
                 \_ ->
-                    Actor.crossTriggers world (vec2 100 100) 3 actors
+                    Trigger.cross world (vec2 100 100) 3 actors
                         |> Tuple.first
                         |> Expect.equal []
             ]
@@ -268,14 +269,14 @@ suite =
                     Dict.get 3203 (switch 3203 False actors)
                         |> Expect.equal (Dict.get 3203 actors)
             ]
-        , describe "Actor.resetTriggers"
+        , describe "Trigger.reset"
             [ test "the scene's triggers start with the actor outside again" <|
                 \_ ->
-                    walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> Actor.resetTriggers mainStreetId)
+                    walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> Trigger.reset mainStreetId)
                         |> Expect.equal [ [ Entered 3200 ] ]
             , test "a disabled one stays disabled" <|
                 \_ ->
-                    walk [ vec2 200 100 ] (actors |> switch 3201 False |> Actor.resetTriggers mainStreetId)
+                    walk [ vec2 200 100 ] (actors |> switch 3201 False |> Trigger.reset mainStreetId)
                         |> Expect.equal [ [] ]
             ]
         , describe "Scene.enable_trigger(trigger) / Scene.set_trigger_enabled(trigger, enabled)"
@@ -370,12 +371,12 @@ suite =
                         |> lines
                         |> Expect.equal []
             ]
-        , describe "Actor.runCrossing: the trigger's own trigger_enter / trigger_leave" <|
+        , describe "Trigger.run: the trigger's own trigger_enter / trigger_leave" <|
             let
                 cross crossing =
                     case Dict.get 1000 (Zak.game world).actors of
                         Just delores ->
-                            Actor.runCrossing mainStreetId (Dict.union actors (Zak.game world).actors) delores crossing world
+                            Trigger.run mainStreetId (Dict.union actors (Zak.game world).actors) delores crossing world
 
                         Nothing ->
                             Debug.todo "no Delores"

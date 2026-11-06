@@ -1289,7 +1289,7 @@ inScene args world =
 whether the actor's feet are inside the trigger's hotspot, where it is in
 the scene (`Actor.absHotspot`), as TWP's `actorInTrigger` tests them
 (`actorlib.cpp:306`, `Object::contains`). By the same rule as the trigger
-callbacks (`Engine.Actor.crossTriggers`, `Rect.isPointInside`), but for any
+callbacks (`Engine.Trigger.cross`, `Rect.isPointInside`), but for any
 actor, and any trigger, armed or not, as in TWP. Anything but a trigger
 is an error.
 

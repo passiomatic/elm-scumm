@@ -47,6 +47,7 @@ import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
+import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
 import Zak exposing (Value, World)
@@ -518,7 +519,7 @@ leaveScene world =
 
 {-| The second half: the scene `sceneId` becomes the current one, with
 the camera `Camera.init` gives it, then `aim`ed, and the selected actor
-outside its triggers (`Actor.resetTriggers`), before its `enter` runs (`Scene.runEnter`), then each of its characters
+outside its triggers (`Engine.Trigger.reset`), before its `enter` runs (`Scene.runEnter`), then each of its characters
 enters, in id order (`Actor.runEnter`), as DeloresDev's `_enterActor` runs
 after the room's `enter`.
 -}
@@ -540,7 +541,7 @@ enterScene sceneId aim world =
                             { g
                                 | scenes = scenes
                                 , camera = aim (Camera.init scene)
-                                , actors = Actor.resetTriggers sceneId g.actors
+                                , actors = Trigger.reset sceneId g.actors
                             }
                         )
                         world
@@ -554,9 +555,9 @@ enterScene sceneId aim world =
 
 
 {-| Each frame, after the actors' motors: the selected actor, if she's in
-the current scene, crosses its triggers (`Actor.crossTriggers`), and each
+the current scene, crosses its triggers (`Engine.Trigger.cross`), and each
 one she has just walked into or out of runs its `trigger_enter` or
-`trigger_leave` (`Actor.runCrossing`). Only the selected actor counts, as
+`trigger_leave` (`Engine.Trigger.run`). Only the selected actor counts, as
 in TWP.
 -}
 runTriggers : World Game -> World Game
@@ -573,12 +574,12 @@ runTriggers world =
             if actor.sceneId == Just sceneId then
                 let
                     ( crossings, actors ) =
-                        Actor.crossTriggers world (Actor.absAnchor (actorSize world actor) actor) sceneId game.actors
+                        Trigger.cross world (Actor.absAnchor (actorSize world actor) actor) sceneId game.actors
 
                     crossed =
                         Zak.updateGame (\g -> { g | actors = actors }) world
                 in
-                List.foldl (\crossing w -> Actor.runCrossing sceneId (Zak.game w).actors actor crossing w) crossed crossings
+                List.foldl (\crossing w -> Trigger.run sceneId (Zak.game w).actors actor crossing w) crossed crossings
 
             else
                 world

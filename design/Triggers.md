@@ -121,12 +121,13 @@ Counted over `Scripts/` in DeloresDev:
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into actors of the `Trigger` kind, which keep their zone in their own `hotspot` and are never clicked;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
-- **The trigger keeps its own state** (2026-11-05): its kind, `Actor.Trigger { enabled, inside }` (`src/Engine/Actor.elm`), says whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about the triggers themselves:
-  - `crossTriggers` tests the actor's feet against the scene's enabled triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings;
-  - `setTriggerEnabled` switches one, and `resetTriggers` puts the actor outside a scene's triggers;
-  - `runCrossing` runs the trigger's own `trigger_enter`/`trigger_leave`.
+- **The trigger keeps its own state** (2026-11-05): it's an actor of the `Trigger` kind (`src/Engine/Actor.elm`), which knows whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about one trigger: `setTriggerEnabled` switches it, `crossTrigger` tells whether the actor has just walked into or out of it, and `leaveTrigger` puts her outside it.
+- **`Engine.Trigger`** (2026-11-06) has the rules of a scene's triggers:
+  - `cross` tests the actor's feet against the scene's triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings (`Trigger.Crossing`, `Entered`/`Exited`);
+  - `reset` puts the actor outside a scene's triggers;
+  - `run` runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Engine.Game`** ties them to the scenes and the frame:
-  - entering a scene puts the actor outside its triggers (`Actor.resetTriggers`) before its `enter` runs;
+  - entering a scene puts the actor outside its triggers (`Engine.Trigger.reset`) before its `enter` runs;
   - `Game.runTriggers`, the frame step `Main` runs after the motors, crosses the selected actor's triggers and runs each crossing.
 - **`Scene.disable_trigger(trigger)`**, **`Scene.enable_trigger(trigger)`** and **`Scene.set_trigger_enabled(trigger, enabled)`** (`src/Engine/Natives/Scene.elm`) switch the trigger itself, in any scene, so a disable outlasts the visit (see "Decisions"). Anything that isn't a trigger is a console warning.
 - **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` does, and stays off (see "Decisions").

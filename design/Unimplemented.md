@@ -62,7 +62,7 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ### Triggers on the way back from a close-up
 
-**What it is.** Entering a scene puts the selected actor outside its triggers (`Actor.resetTriggers`), so one she stands in runs its `trigger_enter` on the first frame. That's right when she arrives through a door, but coming back from a close-up isn't an arrival: she never left.
+**What it is.** Entering a scene puts the selected actor outside its triggers (`Engine.Trigger.reset`), so one she stands in runs its `trigger_enter` on the first frame. That's right when she arrives through a door, but coming back from a close-up isn't an arrival: she never left.
 
 **Where Delores hits it.** The BookStore's `dollTrigger`: reading the assignment while standing by the doll, then leaving the close-up, opens the doll's eyes again.
 

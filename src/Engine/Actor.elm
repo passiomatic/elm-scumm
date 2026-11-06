@@ -1,7 +1,6 @@
 module Engine.Actor exposing
     ( Actor
     , ActorId
-    , Crossing(..)
     , Kind
     , Place
     , Saved
@@ -15,7 +14,7 @@ module Engine.Actor exposing
     , animation
     , approach
     , character
-    , crossTriggers
+    , crossTrigger
     , findAt
     , firstCharacterId
     , firstObjectId
@@ -35,16 +34,15 @@ module Engine.Actor exposing
     , isTriggerEnabled
     , isVisible
     , isWalking
+    , leaveTrigger
     , object
     , objectZOrder
     , placeIntoScene
     , prop
     , renderScale
-    , resetTriggers
     , resolveAnimation
     , resolveUsePlace
     , restore
-    , runCrossing
     , runEnter
     , save
     , say
@@ -389,7 +387,7 @@ type alias SpotData =
 
 
 {-| A trigger's own: its zone, relative to its position, which the
-selected actor walks into and out of (`crossTriggers`); `enabled` until a
+selected actor walks into and out of (`crossTrigger`, `Engine.Trigger.cross`); `enabled` until a
 script disables it (`Scene.disable_trigger`), across visits and saves;
 `inside`, whether the selected actor is inside it, TWP's
 `_triggerActive`.
@@ -2200,32 +2198,10 @@ restore costumes saved actor =
 -- TRIGGERS
 
 
-{-| The two hooks a trigger's Zak table can have: what it does when the
-selected actor walks in, and out (DeloresDev's `triggerEnter`/
-`triggerLeave`).
--}
-enterHook : String
-enterHook =
-    "trigger_enter"
-
-
-leaveHook : String
-leaveHook =
-    "trigger_leave"
-
-
-{-| The selected actor has just walked into or out of the trigger with
-this id.
--}
-type Crossing
-    = Entered ActorId
-    | Exited ActorId
-
-
 {-| Enables or disables `actor`, a trigger (`Scene.set_trigger_enabled`);
 any other actor is left as it is. Disabled, it reports nothing and
 forgets the selected actor was inside, running no leave. Enabled again,
-it starts with her outside, as on entering its scene (`resetTriggers`):
+it starts with her outside, as on entering its scene (`leaveTrigger`):
 TWP's `enableTrigger` keeps the old inside state instead; ours is gone
 with the disable (`design/Triggers.md`, "Decisions"). Enabling one that's
 enabled changes nothing, so enabling it twice enters it once.
@@ -2244,99 +2220,41 @@ setTriggerEnabled enabled actor =
             actor
 
 
-{-| The triggers of the scene `sceneId` with the selected actor outside
-them, as on entering the scene: every one starts outside, as TWP's
-`addTrigger` does, so an actor who arrives standing in one enters it on
-the first `crossTriggers`. Whether each is enabled stays as it was.
+{-| The selected actor, her feet at `feet`, against `actor`, a trigger:
+when it's enabled and she has just walked into it or out of it, whether
+she's now inside, and the trigger knowing it (TWP's `_triggerActive`).
+`Nothing` when she's still on the same side, when it's disabled, and for
+anything but a trigger. `Engine.Trigger.cross` asks it of every trigger
+of the scene.
 -}
-resetTriggers : SceneId -> Dict ActorId Actor -> Dict ActorId Actor
-resetTriggers sceneId =
-    Dict.map
-        (\_ actor ->
-            case actor.kind of
-                Trigger trigger_ ->
-                    if actor.sceneId == Just sceneId then
-                        { actor | kind = Trigger { trigger_ | inside = False } }
+crossTrigger : Vec2 -> Actor -> Maybe ( Bool, Actor )
+crossTrigger feet actor =
+    case actor.kind of
+        Trigger trigger_ ->
+            let
+                isInside =
+                    absHotspot actor |> Maybe.map (Rect.isPointInside feet) |> Maybe.withDefault False
+            in
+            if trigger_.enabled && isInside /= trigger_.inside then
+                Just ( isInside, { actor | kind = Trigger { trigger_ | inside = isInside } } )
 
-                    else
-                        actor
-
-                _ ->
-                    actor
-        )
-
-
-{-| Tests `feet`, the selected actor's, against every trigger of the
-scene `sceneId` that's enabled and has a `trigger_enter` or
-`trigger_leave` (DeloresDev's `_enterObject` arms only those; MainStreet's
-scaling zones have neither), and reports the ones she has just walked
-into or out of, as TWP's `updateTriggers` does: once on the way in and
-once on the way out, never while she stays on one side. Gives the actors
-back with each trigger's `inside` up to date.
--}
-crossTriggers : World game -> Vec2 -> SceneId -> Dict ActorId Actor -> ( List Crossing, Dict ActorId Actor )
-crossTriggers world feet sceneId actors =
-    let
-        hasHook table =
-            List.any (\hook -> Callback.find (Callback.Hook table hook) world /= Nothing) [ enterHook, leaveHook ]
-
-        cross id actor ( crossings, updated ) =
-            case actor.kind of
-                Trigger trigger_ ->
-                    let
-                        isInside =
-                            absHotspot actor |> Maybe.map (Rect.isPointInside feet) |> Maybe.withDefault False
-
-                        counts =
-                            actor.sceneId
-                                == Just sceneId
-                                && trigger_.enabled
-                                && isInside
-                                /= trigger_.inside
-                                && (actor.zakBehavior |> Maybe.map hasHook |> Maybe.withDefault False)
-                    in
-                    if counts then
-                        ( (if isInside then
-                            Entered id
-
-                           else
-                            Exited id
-                          )
-                            :: crossings
-                        , Dict.insert id { actor | kind = Trigger { trigger_ | inside = isInside } } updated
-                        )
-
-                    else
-                        ( crossings, updated )
-
-                _ ->
-                    ( crossings, updated )
-    in
-    Dict.foldl cross ( [], actors ) actors
-        |> Tuple.mapFirst List.reverse
-
-
-{-| Runs what a trigger does when `actor` crosses it: its own
-`trigger_enter(self, actor)` on the way in, `trigger_leave(self, actor)`
-on the way out, as a thread of the scene `sceneId`, so it can wait and
-stops when the scene is left (TWP's `callTrigger`). A trigger without the
-hook, or a trigger or actor with no Zak table, changes nothing. An error
-is logged.
--}
-runCrossing : SceneId -> Dict ActorId Actor -> Actor -> Crossing -> World game -> World game
-runCrossing sceneId actors actor crossing world =
-    let
-        ( triggerId, hook ) =
-            case crossing of
-                Entered id ->
-                    ( id, enterHook )
-
-                Exited id ->
-                    ( id, leaveHook )
-    in
-    case ( Dict.get triggerId actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
-        ( Just triggerValue, Just actorValue ) ->
-            Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Hook triggerValue hook) [ triggerValue, actorValue ] world
+            else
+                Nothing
 
         _ ->
-            world
+            Nothing
+
+
+{-| The trigger with the selected actor outside it, as on entering its
+scene, so one she's standing in is entered on the next crossing
+(`Engine.Trigger.reset`). Whether it's enabled stays as it was; anything
+but a trigger stays as it is.
+-}
+leaveTrigger : Actor -> Actor
+leaveTrigger actor =
+    case actor.kind of
+        Trigger trigger_ ->
+            { actor | kind = Trigger { trigger_ | inside = False } }
+
+        _ ->
+            actor

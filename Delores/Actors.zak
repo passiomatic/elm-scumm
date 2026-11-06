@@ -21,9 +21,7 @@
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`);
-#  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
-#    turns true yet.
+#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`).
 #
 #  Dropped: `jibber_sid`, the talk-blips. There's no audio for them, and
 #  the shipped game has them off (design/Sounds.md).
@@ -432,6 +430,26 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Chuckie)
+            return nil
+        end,
+
+        # Real `VERB(takefrom)`: he takes anything until he has his
+        # present, and only the Ransome candy is one.
+        can_take_from = function(self, noun2 = nil):
+            return not self.gave_toy
+        end,
+        verb_take_from = function(self, noun2):
+            if noun2 == Items.nickel:
+                Actor.say_line(self, "A nickel won't buy a good toy. I want a toy!")
+            else if noun2 != Items.ransomeCandy:
+                Actor.say_line(self, Random.pick(["I don't want that!", "I want a toy!", "Kids don't want that!"]))
+            else:
+                self.gave_toy = true
+                remove_inventory(noun2)
+                Actor.say_line(self, "Thanks!")
+                Thread.wait_while_talking(self)
+                Actor.say_line(Actor.current(), "Don't let them rot your teeth like they did mine.")
+            end
             return nil
         end,
 

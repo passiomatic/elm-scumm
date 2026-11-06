@@ -588,7 +588,8 @@ const Items = {
     }),
 
     # Real `ransomeCandy` (`Inventory.dinky:619-648`): Leonard gives them
-    # away at the Quickie Pal (`QuickiePal.ransomeCandyDisplay`).
+    # away at the Quickie Pal (`QuickiePal.ransomeCandyDisplay`), and
+    # Chuckie takes one as his present (`Chuckie.verb_take_from`).
     ransomeCandy = define_inventory("ransomeCandy", {
         icon = "ransome_dispenser",
         name = "candy dispenser",

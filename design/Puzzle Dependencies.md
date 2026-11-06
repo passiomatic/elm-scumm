@@ -99,7 +99,7 @@ flowchart TB
 
     %% ---------- Chuckie ----------
     CANDY["Look at the candy display, take a Ransome candy<br/><i>QuickiePal</i>"]:::done
-    CHUCKIE["Give the candy to Chuckie<br/><i>AStreet, or the Bank later</i>"]:::todo
+    CHUCKIE["Give the candy to Chuckie<br/><i>AStreet, or the Bank later</i>"]:::done
     CANDY --> CHUCKIE
 
     %% ---------- BookStore ----------
@@ -137,7 +137,7 @@ flowchart TB
         S_VANDAL{{"vandalism"}}:::partial
         S_TELLER{{"bankteller"}}:::partial
         S_MANSION{{"mansion"}}:::todo
-        S_POVERTY{{"poverty"}}:::todo
+        S_POVERTY{{"poverty"}}:::partial
         S_DEADLANG{{"dead_languages"}}:::partial
         S_BIRDEYE{{"birdeye_view"}}:::partial
         S_DOUBLE{{"seeing_double"}}:::partial
@@ -229,7 +229,7 @@ These need the subject's scene and the story to be active, nothing else.
 - hiring Lenore, by showing her the photo or through her yack: the Bank opens, and she works the counter with Peter and Chuckie moved in;
 - vandalizing the Post Office mailbox;
 - poisoning the snapping plant;
-- taking a Ransome candy dispenser;
+- taking a Ransome candy dispenser, and giving it to Chuckie, after which he lets Delores photograph him;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
 - in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem, taking the Fortran book from the top shelf;
 - reading the assignment, the Fortran book and the Nickel's headlines: their close-ups, left with ESC or the back button;
@@ -239,7 +239,7 @@ These need the subject's scene and the story to be active, nothing else.
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
 - taking a photo doesn't bounce the assignment's icon (`bounceInventory`);
-- 28 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job, cleaning_up, jefferson), but not turned in yet.
+- 29 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job, cleaning_up, jefferson, poverty), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Close-ups: Assignment (DeloresDev's Note), Book and Newspaper ported, the Ending not started (see `design/Unimplemented.md`). Won't do: StartScreen.
 

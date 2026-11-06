@@ -10,23 +10,25 @@ scene is added: a character by its name, an object by its scene's name and
 its own, a scene by its name. A save is laid over a freshly booted game
 (`apply`), so whatever it doesn't mention keeps what the boot gave it.
 
+What an actor or a scene keeps is theirs to say: `Actor.save` and
+`Actor.restore`, `Scene.save` and `Scene.restore`. This module keeps the
+file around them, its names and its JSON (the codecs, `format`).
+
 Not saved, because the boot or entering the scene builds it again: walks
 and slides (`motors`), animation progress, `zOrder`, `zakBehavior`, the
-objects scripts made (`Actor.create`), the camera, the triggers, the
-effects, the sounds.
+objects scripts made (`Actor.create`), the camera, whether the selected
+actor is inside a trigger, the effects, the sounds.
 
 -}
 
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
-import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId, Place)
 import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
-import Engine.Lighting as Lighting
 import Engine.Rect as Rect
 import Engine.SaveGame.Zak as SavedZak
 import Engine.Scene as Scene exposing (Scene, SceneId)
@@ -57,7 +59,7 @@ type alias Data =
     , actor : Maybe String
     , characters : Dict String Character
     , objects : Dict String (Dict String Actor.Saved)
-    , scenes : Dict String SceneState
+    , scenes : Dict String Scene.Saved
     , onceFlags : Set OnceKey
     , zak : SavedZak.Data
     }
@@ -69,16 +71,6 @@ between scenes, objects don't.
 type alias Character =
     { scene : Maybe String
     , actor : Actor.Saved
-    }
-
-
-{-| A scene's fields that scripts change: the lights by id, on or off.
--}
-type alias SceneState =
-    { hiddenLayers : Set Int
-    , disabledWalkboxes : Set String
-    , ambient : Color
-    , lights : Dict Int Bool
     }
 
 
@@ -134,21 +126,12 @@ capture time world =
             actors
                 |> List.filter (\actor -> not (Actor.isCharacter actor || Actor.isTemporary actor))
                 |> List.foldl addObject Dict.empty
-        , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
+        , scenes = Dict.fromList (List.map (\scene -> ( scene.name, Scene.save scene )) scenes)
         , onceFlags = Conversation.onceFlags game.conversations
         , zak = zak
         }
     , warnings
     )
-
-
-sceneState : Scene -> SceneState
-sceneState scene =
-    { hiddenLayers = scene.hiddenLayers
-    , disabledWalkboxes = scene.disabledWalkboxes
-    , ambient = scene.lighting.ambient
-    , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
-    }
 
 
 
@@ -228,7 +211,7 @@ applyGame data game =
     )
 
 
-applyScenes : Dict String SceneState -> Game -> ( Game, List String )
+applyScenes : Dict String Scene.Saved -> Game -> ( Game, List String )
 applyScenes saved game =
     let
         known =
@@ -241,7 +224,7 @@ applyScenes saved game =
 
         results =
             Zipper.toList game.scenes
-                |> List.filterMap (\scene -> Dict.get scene.name saved |> Maybe.map (\state -> applySceneState state scene))
+                |> List.filterMap (\scene -> Dict.get scene.name saved |> Maybe.map (\state -> Scene.restore state scene))
 
         applied =
             Dict.fromList (List.map (\( scene, _ ) -> ( scene.name, scene )) results)
@@ -249,59 +232,6 @@ applyScenes saved game =
     ( { game | scenes = Zipper.map (\scene -> Dict.get scene.name applied |> Maybe.withDefault scene) game.scenes }
     , unknown ++ List.concatMap Tuple.second results
     )
-
-
-applySceneState : SceneState -> Scene -> ( Scene, List String )
-applySceneState saved scene =
-    let
-        ( layers, layerWarnings ) =
-            keepKnown (\layer -> Scene.layerWarning layer scene) (Set.toList saved.hiddenLayers)
-
-        ( walkboxes, walkboxWarnings ) =
-            keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
-
-        lightIds =
-            Set.fromList (List.map .id scene.lighting.lights)
-
-        ( lights, lightWarnings ) =
-            keepKnown
-                (\( id, _ ) ->
-                    if Set.member id lightIds then
-                        Nothing
-
-                    else
-                        Just (scene.name ++ " has no light " ++ String.fromInt id)
-                )
-                (Dict.toList saved.lights)
-
-        lighting =
-            List.foldl (\( id, on ) -> Lighting.enableLight id on) scene.lighting lights
-    in
-    ( { scene
-        | hiddenLayers = Set.fromList layers
-        , lighting = { lighting | ambient = saved.ambient }
-      }
-        |> Scene.rebuildWalkRegions (Set.fromList walkboxes)
-    , layerWarnings ++ walkboxWarnings ++ lightWarnings
-    )
-
-
-{-| The items `warning` has nothing to say about, and its warnings for the
-others.
--}
-keepKnown : (a -> Maybe String) -> List a -> ( List a, List String )
-keepKnown warning items =
-    List.foldr
-        (\item ( kept, warnings ) ->
-            case warning item of
-                Just message ->
-                    ( kept, message :: warnings )
-
-                Nothing ->
-                    ( item :: kept, warnings )
-        )
-        ( [], [] )
-        items
 
 
 applyCharacter : Dict String SceneId -> Dict String ActorId -> String -> Character -> ( Game, List String ) -> ( Game, List String )
@@ -455,7 +385,7 @@ codec =
         |> Codec.optionalField "actor" .actor Codec.string
         |> Codec.field "characters" .characters (Codec.dict characterCodec)
         |> Codec.field "objects" .objects (Codec.dict (Codec.dict savedActorCodec))
-        |> Codec.field "scenes" .scenes (Codec.dict sceneStateCodec)
+        |> Codec.field "scenes" .scenes (Codec.dict savedSceneCodec)
         |> Codec.optionalField "onceFlags" (.onceFlags >> Just) (Codec.set onceKeyCodec)
         |> Codec.field "zak" .zak SavedZak.codec
         |> Codec.buildObject
@@ -511,9 +441,9 @@ placeCodec =
         |> Codec.buildObject
 
 
-sceneStateCodec : Codec SceneState
-sceneStateCodec =
-    Codec.object SceneState
+savedSceneCodec : Codec Scene.Saved
+savedSceneCodec =
+    Codec.object Scene.Saved
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.int)
         |> Codec.field "disabledWalkboxes" .disabledWalkboxes (Codec.set Codec.string)
         |> Codec.field "ambient" .ambient Color.Extra.codec

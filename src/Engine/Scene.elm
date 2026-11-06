@@ -3,6 +3,7 @@ module Engine.Scene exposing
     , LayerMesh
     , ObjectEntry
     , ObjectKind(..)
+    , Saved
     , Scene
     , SceneId
     , addText
@@ -20,8 +21,10 @@ module Engine.Scene exposing
     , make
     , parseScaling
     , rebuildWalkRegions
+    , restore
     , runEnter
     , runExit
+    , save
     , scaleAt
     , sceneThreadsOwner
     , setAmbientLight
@@ -154,6 +157,7 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
+import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction)
@@ -1236,3 +1240,88 @@ type stays as-is, convert only at the WebGL boundary" decision.
 toGL : Vec2 -> V2.Vec2
 toGL v =
     V2.vec2 v.x v.y
+
+
+
+-- SAVES
+
+
+{-| What a save keeps of a scene (`Engine.SaveGame`): the fields scripts
+change, laid over the booted scene by `restore`. Its layers hidden, by
+`zOrder`; its walkboxes turned off, by name; its ambient color; and its
+lights, by id, on or off.
+-}
+type alias Saved =
+    { hiddenLayers : Set Int
+    , disabledWalkboxes : Set String
+    , ambient : Color
+    , lights : Dict Int Bool
+    }
+
+
+{-| What a save keeps of `scene` (`Saved`).
+-}
+save : Scene -> Saved
+save scene =
+    { hiddenLayers = scene.hiddenLayers
+    , disabledWalkboxes = scene.disabledWalkboxes
+    , ambient = scene.lighting.ambient
+    , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
+    }
+
+
+{-| Lays `saved` over `scene`, as the boot made it, and gives back a
+warning for each layer, walkbox or light the scene no longer has, which
+is skipped.
+-}
+restore : Saved -> Scene -> ( Scene, List String )
+restore saved scene =
+    let
+        ( layers, layerWarnings ) =
+            keepKnown (\layer -> layerWarning layer scene) (Set.toList saved.hiddenLayers)
+
+        ( walkboxes, walkboxWarnings ) =
+            keepKnown (\name -> walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
+
+        lightIds =
+            Set.fromList (List.map .id scene.lighting.lights)
+
+        ( lights, lightWarnings ) =
+            keepKnown
+                (\( id, _ ) ->
+                    if Set.member id lightIds then
+                        Nothing
+
+                    else
+                        Just (scene.name ++ " has no light " ++ String.fromInt id)
+                )
+                (Dict.toList saved.lights)
+
+        lighting =
+            List.foldl (\( id, on ) -> Lighting.enableLight id on) scene.lighting lights
+    in
+    ( { scene
+        | hiddenLayers = Set.fromList layers
+        , lighting = { lighting | ambient = saved.ambient }
+      }
+        |> rebuildWalkRegions (Set.fromList walkboxes)
+    , layerWarnings ++ walkboxWarnings ++ lightWarnings
+    )
+
+
+{-| The items `warning` has nothing to say about, and its warnings for the
+others.
+-}
+keepKnown : (a -> Maybe String) -> List a -> ( List a, List String )
+keepKnown warning items =
+    List.foldr
+        (\item ( kept, warnings ) ->
+            case warning item of
+                Just message ->
+                    ( kept, message :: warnings )
+
+                Nothing ->
+                    ( item :: kept, warnings )
+        )
+        ( [], [] )
+        items

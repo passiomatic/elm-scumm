@@ -63,7 +63,7 @@ Everything is keyed by name, never by engine id, since ids shift when a scene is
 |---|---|
 | Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn, `interactive` and `usePlace` only for characters and objects, `hotspot` for them and triggers, `state` only for objects and props, `direction`, `facingLock`, `animationRemap`, `hiddenLayers` and `ignoresWalkboxes` only for characters, and a trigger's `triggerEnabled` (`Actor.Saved`, which `Actor.save` and `Actor.restore` capture and lay back) |
 | Each character, too | its scene, by name |
-| Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on (`Scene.Saved`, which `Scene.save` and `Scene.restore` capture and lay back) |
 | The game | the current scene, the selected actor (by name), `gameTime`, the yacks' once-flags |
 
 Not saved, because the boot or the scene's entry rebuilds it: walks under way, animation progress, walk regions (rebuilt from `disabledWalkboxes`), the camera, whether the actor is inside a trigger (entering the scene puts her outside), effects, sounds and music (the scene's `enter` and `music_pool` start them again).

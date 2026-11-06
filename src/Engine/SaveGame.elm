@@ -16,7 +16,7 @@ file around them, its names and its JSON (the codecs, `format`).
 
 Not saved, because the boot or entering the scene builds it again: walks
 and slides (`motors`), animation progress, `zOrder`, `zakBehavior`, the
-objects scripts made (`Actor.create`), the camera, whether the selected
+objects scripts made (`Scene.create_object`), the camera, whether the selected
 actor is inside a trigger, the effects, the sounds.
 
 -}

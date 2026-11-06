@@ -16,7 +16,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`, or which a script makes while the scene is on (`Actor.create`).
+- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`, or which a script makes while the scene is on (`Scene.create_object`).
 - What tells them apart: where their costume comes from (a costume file, or their own animations in the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
 - Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
 - What the engine reads from an actor's table: `talk_color`, `walk_speed`, the verbs.
@@ -125,26 +125,6 @@ Actor.place(Cook, Kitchen, Kitchen.stove)
 ```
 
 A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
-
-### Actor.create(table, sheet, frame)
-
-Makes `table` a new object in the current scene, drawn with the frame `frame` of the sprite sheet `sheet`, and gives `table` back. The table gets an id (`_id`), a name (`_key`: its own if it has one, else the frame's) and its scene's id (`_scene_id`), as a scene's objects have. The object can be clicked, and is drawn in front of the scene's objects, but it stands at `{ x = 0, y = 0 }` with no hotspot until the script places it and gives it one.
-
-It's gone when the scene is left, and a saved game doesn't keep it: to have it there every time, make it again when the scene is entered.
-
-```
-let crumb = Actor.create({
-    name = "crumb",
-    verb_look_at = function(self):
-        Actor.say_line(Hero, "Someone had toast.")
-        return nil
-    end
-}, "Kitchen", "crumb")
-Actor.place(crumb, Kitchen, { x = 120, y = 150 })
-Actor.set_hotspot(crumb, { x = -4, y = -4 }, { x = 4, y = 4 })
-```
-
-A table that already belongs to an actor is a runtime error. The sheet and frame aren't checked: a wrong one draws nothing.
 
 ### Actor.select(actor)
 

@@ -382,7 +382,7 @@ isInputOff world =
 
 
 {-| A new object in the current scene, TWP's `createObject`
-(`Actor.create`): named `name`, wearing the frame `frame` of the sprite
+(`Scene.create_object`): named `name`, wearing the frame `frame` of the sprite
 sheet `sheet`, with `table` as its own (`Actor.temporaryObject`). It takes
 `nextObjectId`, which moves on. Gives the object back.
 -}

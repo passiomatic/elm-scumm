@@ -83,6 +83,26 @@ let size = Scene.size(Scene.current())
 let spot = { x = Random.number(0, size.x), y = size.y - 20 }
 ```
 
+## Scene.create_object(table, sheet, frame)
+
+Makes `table` a new object in the current scene, drawn with the frame `frame` of the sprite sheet `sheet`, and gives `table` back. The table gets an id (`_id`), a name (`_key`: its own if it has one, else the frame's) and its scene's id (`_scene_id`), as a scene's objects have. The object can be clicked, and is drawn in front of the scene's objects, but it stands at `{ x = 0, y = 0 }` with no hotspot until the script places it and gives it one.
+
+It's gone when the scene is left, and a saved game doesn't keep it: to have it there every time, make it again when the scene is entered.
+
+```
+let crumb = Scene.create_object({
+    name = "crumb",
+    verb_look_at = function(self):
+        Actor.say_line(Hero, "Someone had toast.")
+        return nil
+    end
+}, "Kitchen", "crumb")
+Actor.place(crumb, Kitchen, { x = 120, y = 150 })
+Actor.set_hotspot(crumb, { x = -4, y = -4 }, { x = 4, y = 4 })
+```
+
+A table that already belongs to an actor is a runtime error. The sheet and frame aren't checked: a wrong one draws nothing.
+
 ## Scene.start_thread(closure)
 
 Starts `closure` as a thread that belongs to the current scene, and gives back its id, as `Thread.start` does. Leaving the scene stops it; nothing else does, short of `Thread.stop` or `closure` returning. An error if there's no current scene yet.

@@ -243,7 +243,7 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
             ]
-        , describe "Actor.create(table, sheet, frame) -- TWP's createObject" <|
+        , describe "Scene.create_object(table, sheet, frame) -- TWP's createObject" <|
             let
                 -- The fixture's scene objects end at 3203, so the
                 -- objects scripts make start at 3204.
@@ -259,7 +259,7 @@ suite =
             in
             [ test "the table becomes a new object in the current scene, wearing the frame, at rest on it" <|
                 \_ ->
-                    createdAfter "return Actor.create({}, \"Inventory\", \"speck_of_dust_room\")"
+                    createdAfter "return Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")"
                         |> Result.map
                             (Maybe.andThen
                                 (\object ->
@@ -284,25 +284,25 @@ suite =
                             )
             , test "the table gets the object's id, its name (the frame's) and its scene's id" <|
                 \_ ->
-                    returns "let t = Actor.create({}, \"Inventory\", \"speck_of_dust_room\")\nreturn String.format(\"%d %s %d\", [t._id, t._key, t._scene_id])"
+                    returns "let t = Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")\nreturn String.format(\"%d %s %d\", [t._id, t._key, t._scene_id])"
                         |> Expect.equal (Ok (String "3204 speck_of_dust_room 5"))
             , test "a define_object table keeps its own name" <|
                 \_ ->
-                    returns "return Actor.create(define_object(\"speck\", {}), \"Inventory\", \"speck_of_dust_room\")._key"
+                    returns "return Scene.create_object(define_object(\"speck\", {}), \"Inventory\", \"speck_of_dust_room\")._key"
                         |> Expect.equal (Ok (String "speck"))
             , test "leaving the scene takes away the objects made in it; ids go on counting" <|
                 \_ ->
-                    runWithState "Actor.create({}, \"Inventory\", \"a\")\nScene.show(Scene.define(\"Bank\", {}))\nActor.create({}, \"Inventory\", \"b\")\nreturn nil"
+                    runWithState "Scene.create_object({}, \"Inventory\", \"a\")\nScene.show(Scene.define(\"Bank\", {}))\nScene.create_object({}, \"Inventory\", \"b\")\nreturn nil"
                         |> Result.map (\( _, world ) -> ( found 3204 world |> Maybe.map .name, found 3205 world |> Maybe.map (\object -> ( object.name, object.sceneId )) ))
                         |> Expect.equal (Ok ( Nothing, Just ( "b", Just 2 ) ))
             , test "a table that's already an actor's is an error" <|
                 \_ ->
-                    returns "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.create(taylor, \"Inventory\", \"speck_of_dust_room\")"
-                        |> Expect.equal (Err (Problem "Actor.create: the table is already an actor's (it has an _id)"))
+                    returns "let taylor = define_actor(\"Taylor\", {})\nreturn Scene.create_object(taylor, \"Inventory\", \"speck_of_dust_room\")"
+                        |> Expect.equal (Err (Problem "Scene.create_object: the table is already an actor's (it has an _id)"))
             , test "wrong argument types" <|
                 \_ ->
-                    ( returns "return Actor.create(1, \"Inventory\", \"speck_of_dust_room\")"
-                    , returns "return Actor.create({}, \"Inventory\", 2)"
+                    ( returns "return Scene.create_object(1, \"Inventory\", \"speck_of_dust_room\")"
+                    , returns "return Scene.create_object({}, \"Inventory\", 2)"
                     )
                         |> Expect.equal
                             ( Err (TypeError { expected = "a table", got = Number 1 })

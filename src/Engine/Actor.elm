@@ -223,7 +223,7 @@ character a script defines (`Actor.define`), or one of a scene's objects,
 of the kind its scene's file gives it (`Engine.Scene.ObjectKind`):
 
   - `Object`: something to click, DeloresDev's default kind. `temporary`
-    when a script made it (`Actor.create`), TWP's `_temporary`: gone when
+    when a script made it (`Scene.create_object`), TWP's `_temporary`: gone when
     its scene is left, and never saved.
   - `Prop`: scenery that's drawn, never clicked.
   - `Spot`: a place to stand, facing a given way.
@@ -573,7 +573,7 @@ isTriggerEnabled actor =
             False
 
 
-{-| An object a script made (`Actor.create`): gone when its scene is
+{-| An object a script made (`Scene.create_object`): gone when its scene is
 left, and never saved.
 -}
 isTemporary : Actor -> Bool
@@ -1291,7 +1291,7 @@ sceneObject id scene entry =
         |> setScene scene.id
 
 
-{-| An object a script makes (`Actor.create`), TWP's `Room::createObject`:
+{-| An object a script makes (`Scene.create_object`), TWP's `Room::createObject`:
 in the scene `sceneId`, wearing the frame `frame` of the sprite sheet
 `sheet` as its one `"default"` animation, at rest on it. It's drawn in
 front of the scene's objects, as TWP's `setZSort(1)` puts it, and it's

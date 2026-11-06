@@ -29,7 +29,6 @@ natives =
     [ ( "Actor"
       , Zak.nativeTable
             [ ( "define", Zak.nativeFunction define )
-            , ( "create", Zak.nativeFunction create )
             , ( "walk_to", Zak.nativeFunction walkTo )
             , ( "walk_forward", Zak.nativeFunction walkForward )
             , ( "stop_walking", Zak.nativeFunction stopWalking )
@@ -140,64 +139,6 @@ defineCharacter name table costume world =
             |> Zak.setGlobal name table
             |> Zak.updateGame (\game -> { game | actors = Dict.insert id character game.actors })
         )
-
-
-{-| `Actor.create(table, sheet, frame)`, TWP's `createObject(sheet,
-frame)`: makes `table` a new object in the current scene, wearing the
-frame `frame` of the sprite sheet `sheet`, and gives `table` back
-(`Game.createObject`). The table gets the object's id (`_id`), its name
-(`_key`) and its scene's id (`_scene_id`), as a scene's objects do. The
-name is the table's own `_key` if it has one (a `define_object` table),
-else the frame's, as TWP names a created object.
-
-The object is clickable, in front of the scene's objects, at (0, 0), with
-no hotspot and no use position, until the script sets them. It's gone
-when the scene is left, and never saved.
-
-A table that's already an actor's (one with an `_id`) is an error. A sheet
-or frame the game doesn't have isn't checked: the object shows nothing.
-
--}
-create : List Value -> World Game -> Result Problem ( Value, World Game )
-create args world =
-    case args of
-        [ (Table _) as table, String sheet, String frame ] ->
-            if Zak.getField "_id" table world /= Nothing then
-                Err (Problem "Actor.create: the table is already an actor's (it has an _id)")
-
-            else
-                let
-                    name =
-                        case Zak.getField "_key" table world of
-                            Just (String key) ->
-                                key
-
-                            _ ->
-                                frame
-
-                    ( object, game ) =
-                        Game.createObject table name sheet frame (Zak.game world)
-                in
-                Ok
-                    ( table
-                    , world
-                        |> Zak.updateGame (\_ -> game)
-                        |> Zak.setField "_id" (Number (toFloat object.id)) table
-                        |> Zak.setField "_key" (String name) table
-                        |> Zak.setField "_scene_id" (Number (toFloat (Maybe.withDefault 0 object.sceneId))) table
-                    )
-
-        [ Table _, String _, other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        [ Table _, other, _ ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        [ other, _, _ ] ->
-            Err (TypeError { expected = "a table", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
 
 
 {-| The costume a costume name stands for (`Game.costumes`).
@@ -1057,7 +998,7 @@ enters it (`enterIfArriving`).
   - `target` a position (`{ x, y }`): there, facing as it did.
 
 Any kind of actor can be placed, an object a script made
-(`Actor.create`) included; only a character turns.
+(`Scene.create_object`) included; only a character turns.
 
 The scene is always given. DeloresDev also has `actorAt(actor, spot)`,
 taking the scene from the spot, which hides a scene change in the call; it

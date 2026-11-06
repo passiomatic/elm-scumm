@@ -309,6 +309,42 @@ suite =
                             , Err (TypeError { expected = "String", got = Number 2 })
                             )
             ]
+        , describe "Scene.actor_at(point) -- TWP's findObjectAt" <|
+            let
+                returns source =
+                    runWithState source |> Result.map Tuple.first
+
+                -- A made object, its hotspot 4 px around { x = 500, y = 500 }.
+                speck =
+                    "let speck = Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")\nActor.place(speck, { _id = 5 }, { x = 500, y = 500 })\nActor.set_hotspot(speck, { x = -4, y = -4 }, { x = 4, y = 4 })\n"
+
+                -- A character whose hotspot holds { x = 800, y = 500 }.
+                taylor =
+                    "let taylor = define_actor(\"Taylor\", {})\nActor.place(taylor, { _id = 5 }, { x = 800, y = 500 })\nActor.set_hotspot(taylor, { x = -10, y = -40 }, { x = 10, y = 0 })\n"
+            in
+            [ test "the table of the actor whose hotspot holds the point" <|
+                \_ ->
+                    returns (speck ++ "return Scene.actor_at({ x = 502, y = 497 })._key")
+                        |> Expect.equal (Ok (String "speck_of_dust_room"))
+            , test "nil off every hotspot" <|
+                \_ ->
+                    returns (speck ++ "return Scene.actor_at({ x = 520, y = 500 })")
+                        |> Expect.equal (Ok Nil)
+            , test "a hidden actor doesn't count" <|
+                \_ ->
+                    returns (speck ++ "Actor.hide(speck)\nreturn Scene.actor_at({ x = 500, y = 500 })")
+                        |> Expect.equal (Ok Nil)
+            , test "a character counts, but not the selected one" <|
+                \_ ->
+                    ( returns (taylor ++ "return Scene.actor_at({ x = 800, y = 490 })._key")
+                    , returns (taylor ++ "Actor.select(taylor)\nreturn Scene.actor_at({ x = 800, y = 490 })")
+                    )
+                        |> Expect.equal ( Ok (String "Taylor"), Ok Nil )
+            , test "not a point is an error" <|
+                \_ ->
+                    returns "return Scene.actor_at(1)"
+                        |> Expect.equal (Err (TypeError { expected = "a { x, y } point", got = Number 1 }))
+            ]
         , describe "Actor.say_line(actor, text)" <|
             [ test "makes the actor say the line, at once" <|
                 \_ ->

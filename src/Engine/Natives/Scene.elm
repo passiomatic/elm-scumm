@@ -32,6 +32,7 @@ natives =
             , ( "current", Zak.nativeFunction current )
             , ( "size", Zak.nativeFunction size )
             , ( "create_object", Zak.nativeFunction createObject )
+            , ( "actor_at", Zak.nativeFunction actorAt )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
             , ( "draw_text", Zak.nativeFunction drawText )
@@ -458,6 +459,30 @@ createObject args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Scene.actor_at(point)`, TWP's `findObjectAt(x, y)`: the table of the
+actor under `point` in the current scene, the one the cursor would point
+at there (`Game.findActorAt`), or `nil` for none. Hidden and
+non-interactive actors don't count, nor does the selected actor.
+-}
+actorAt : List Value -> World Game -> Result Problem ( Value, World Game )
+actorAt args world =
+    case args of
+        [ value ] ->
+            Shared.pointArg world value
+                |> Result.fromMaybe (TypeError { expected = "a { x, y } point", got = value })
+                |> Result.map
+                    (\point ->
+                        ( Game.findActorAt point (Zak.game world)
+                            |> Maybe.andThen .zakBehavior
+                            |> Maybe.withDefault Nil
+                        , world
+                        )
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the scene

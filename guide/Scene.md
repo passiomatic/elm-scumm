@@ -103,6 +103,20 @@ Actor.set_hotspot(crumb, { x = -4, y = -4 }, { x = 4, y = 4 })
 
 A table that already belongs to an actor is a runtime error. The sheet and frame aren't checked: a wrong one draws nothing.
 
+## Scene.actor_at(point)
+
+The actor at `point` in the current scene, a `{ x, y }` position: the one whose hotspot holds it, the front one if several do, as the cursor would point at it. `nil` if there's none. Hidden and non-interactive actors don't count, and neither does the actor the player is using (see `Actor.select`).
+
+```
+let size = Scene.size(Scene.current())
+let spot = { x = Random.number(0, size.x), y = size.y - 20 }
+if Scene.actor_at(spot) == nil:
+    Actor.place(crumb, Scene.current(), spot)
+end
+```
+
+A value that isn't a position is a runtime error.
+
 ## Scene.start_thread(closure)
 
 Starts `closure` as a thread that belongs to the current scene, and gives back its id, as `Thread.start` does. Leaving the scene stops it; nothing else does, short of `Thread.stop` or `closure` returning. An error if there's no current scene yet.

@@ -10,6 +10,7 @@ module Engine.Game exposing
     , enterCurrentScene
     , enterSceneFrom
     , findActor
+    , findActorAt
     , hasInputOffThreads
     , init
     , input
@@ -217,6 +218,16 @@ skipLines game =
 findActor : ActorId -> Game -> Maybe Actor
 findActor id game =
     Dict.get id game.actors
+
+
+{-| The actor under `point` in the current scene, if any, as TWP's `objAt`:
+the selected actor left out, and the one in front when several hotspots
+hold the point (`Actor.findAt`). What the cursor points at, and what
+`Scene.actor_at` answers.
+-}
+findActorAt : Vec2 -> Game -> Maybe Actor
+findActorAt point game =
+    Actor.findAt game.currentActorId point (Actor.actorsInScene (Just (Zipper.current game.scenes).id) game.actors)
 
 
 {-| The game with `f` applied to the actor with this id, if it has it.

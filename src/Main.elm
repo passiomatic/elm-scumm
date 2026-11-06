@@ -902,7 +902,7 @@ sceneTableAt event model =
         scenePoint =
             toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
     in
-    Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors)
+    Game.findActorAt scenePoint (game model)
         |> Maybe.andThen .zakBehavior
 
 
@@ -1789,7 +1789,7 @@ clickedOutsideMenu rightClick event model =
             clickTable slot.item
 
         Nothing ->
-            case Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors) of
+            case Game.findActorAt scenePoint (game model) of
                 Just target ->
                     case target.zakBehavior of
                         Just table ->

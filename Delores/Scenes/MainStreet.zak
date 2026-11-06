@@ -493,7 +493,7 @@ let defineMainStreet = function():
 
     # Willie's `init()` (`DefineActors.dinky:41-44`): outside his shop,
     # until Delores meets him, and where she stands to talk to him.
-    Actor.place_at(Willie, MainStreet, MainStreet.willieSpot1)
+    Actor.place(Willie, MainStreet, MainStreet.willieSpot1)
     Actor.set_use_position(Willie, MainStreet.willieTalkSpot)
     return nil
 end

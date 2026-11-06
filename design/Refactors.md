@@ -33,14 +33,6 @@ Proposal: the rename (`Default` → `Object`, the data files included) as the li
 
 # Just renaming
 
-## `Actor.place_at` → `Actor.place`
-
-`place` isn't a Zak keyword. Mechanical, but wide:
-
-- 34 calls in the scripts (`Delores/`, `Shared/`), the Elm native (`placeAt`) and its tests, the guides (`Actor`, `Scene`, `Game`, `Cutscene`) and several design docs.
-- **The `maniac` branch** has its own calls, in `ManiacMansion/` and in its copy of `Delores/`: renaming on `rework` breaks them at the next merge unless the branch is renamed in step.
-- `Actor.placeIntoScene`, the Elm function behind it, can keep its name.
-
 ## `Motor.skipLine` → `Motor.skipSayLine`
 
 Since the actor redesign, the engine calls `Actor.skipLine`, which wraps `Motor.skipLine`, and `Game.skipLines` skips every actor's in the scene on screen (`Main`'s `LinesSkipped`, the `.` key). Renaming only `Motor`'s leaves the others behind: rename all of them (`Actor.skipSayLine`, `Game.skipSayLines`, `SayLinesSkipped`), about 20 places in the source and the tests.

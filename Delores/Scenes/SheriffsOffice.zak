@@ -133,7 +133,7 @@ let defineSheriffsOffice = function():
             Actor.set_interactive(Coroner, true)
             Actor.set_interactive(self.sheriffCoroner, false)
             if self.is_sheriff_in_jail(self):
-                Actor.place_at(Sheriff, self, self.jailSpot1)
+                Actor.place(Sheriff, self, self.jailSpot1)
                 if told_coroner_time != 0:
                     self.start_routine(self, self.sheriff_coroner_chat)
                 else:
@@ -148,7 +148,7 @@ let defineSheriffsOffice = function():
                     end
                     Actor.set_state(self.radio, OFF)
                     self.radio.state_change(self.radio)
-                    Actor.place_at(Sheriff, self, self.sheriffSpot)
+                    Actor.place(Sheriff, self, self.sheriffSpot)
                 else if Actor.state(self.radio) == ON:
                     play_radio(self.radio)
                 end
@@ -178,7 +178,7 @@ let defineSheriffsOffice = function():
             if self.jailDoor.open and Actor.in_scene(Sheriff, self) and Actor.in_scene(Coroner, self):
                 self.reset_sheriff_coroner_puzzle(self)
             else if self.jailDoor.open and Actor.in_scene(Sheriff, self) and not Actor.in_scene(Coroner, self):
-                Actor.place_at(Sheriff, self, self.sheriffSpot)
+                Actor.place(Sheriff, self, self.sheriffSpot)
             end
             self.exit_at_time = Game.time()
             leave_radio(self.radio)
@@ -296,7 +296,7 @@ let defineSheriffsOffice = function():
                 self.cityHallDoor.verb_open(self.cityHallDoor)
                 Thread.wait_for(0.5)
                 self.cityHallDoor.verb_close(self.cityHallDoor)
-                Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
+                Actor.place(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
                 return nil
             end)
             return nil
@@ -306,9 +306,9 @@ let defineSheriffsOffice = function():
         # was locked in; they argue through the bars, the two of them the
         # seeing double photo (`sheriffCoroner`).
         sheriff_coroner_chat = function(self):
-            Actor.place_at(Coroner, self, self.coronerJailSpot)
+            Actor.place(Coroner, self, self.coronerJailSpot)
             Actor.face(Coroner, RIGHT)
-            Actor.place_at(Sheriff, self, self.jailSpot1)
+            Actor.place(Sheriff, self, self.jailSpot1)
             Actor.face(Sheriff, LEFT)
             Actor.set_interactive(self.sheriffCoroner, true)
             Actor.set_interactive(Sheriff, false)
@@ -451,8 +451,8 @@ let defineSheriffsOffice = function():
         # free and talkable. MainStreet's `enter` runs it, so leaving City
         # Hall lets the Sheriff out of his jail.
         reset_sheriff_coroner_puzzle = function(self):
-            Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
-            Actor.place_at(Sheriff, self, self.sheriffSpot)
+            Actor.place(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
+            Actor.place(Sheriff, self, self.sheriffSpot)
             told_coroner_time = 0
             asked_for_coroner_time = 0
             Actor.set_interactive(self.sheriffCoroner, false)
@@ -793,6 +793,6 @@ let defineSheriffsOffice = function():
     })
 
     # The Sheriff's `init()` (`DefineActors.dinky`): at his spot.
-    Actor.place_at(Sheriff, SheriffsOffice, SheriffsOffice.sheriffSpot)
+    Actor.place(Sheriff, SheriffsOffice, SheriffsOffice.sheriffSpot)
     return nil
 end

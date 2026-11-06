@@ -67,7 +67,7 @@ A scene has been left, right after the scene's own `exit` ran. It runs as one of
 
 ## Game.on_actor_entered(actor)
 
-A character has entered the current scene: for each character in a scene when it's entered, after `Game.on_entered_scene`, and for one put into the current scene from elsewhere (see `Actor.place_at`). Scene objects don't enter. It runs as a thread the scene owns, so what it starts stops when the scene is left, and starts again on the next entry.
+A character has entered the current scene: for each character in a scene when it's entered, after `Game.on_entered_scene`, and for one put into the current scene from elsewhere (see `Actor.place`). Scene objects don't enter. It runs as a thread the scene owns, so what it starts stops when the scene is left, and starts again on the next entry.
 
 ```
 Game.on_actor_entered = function(actor):

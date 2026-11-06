@@ -207,7 +207,7 @@ playing world =
 
 suite : Test
 suite =
-    describe "The Actor.* natives (Engine.Natives.Actor): the walks and place_at still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
+    describe "The Actor.* natives (Engine.Natives.Actor): the walks and place still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
         [ describe "idOf (the `_id` define_actor stamps on an actor's Zak table)" <|
             let
                 idAfter source =
@@ -390,9 +390,9 @@ suite =
                         let taylor = define_actor("Taylor", {})
                         let rob = define_actor("Rob", {})
                         let sam = define_actor("Sam", {})
-                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
-                        Actor.place_at(rob, { _id = 5 }, { x = 20, y = 10 })
-                        Actor.place_at(sam, { _id = 3 }, { x = 10, y = 10 })
+                        Actor.place(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        Actor.place(rob, { _id = 5 }, { x = 20, y = 10 })
+                        Actor.place(sam, { _id = 3 }, { x = 10, y = 10 })
                         Actor.say_line(taylor, "A")
                         Actor.say_line(rob, "B", "C")
                         Actor.say_line(sam, "D", "E")
@@ -405,7 +405,7 @@ suite =
                     runWithNatives (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ ThreadNatives.natives)
                         """
                         let taylor = define_actor("Taylor", {})
-                        Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
+                        Actor.place(taylor, { _id = 5 }, { x = 10, y = 10 })
                         let log = { value = "waiting" }
                         Thread.start(function():
                             Actor.say_line(taylor, "A", "B")
@@ -433,8 +433,8 @@ suite =
                                     ("""
                                     let taylor = define_actor("Taylor", {})
                                     let rob = define_actor("Rob", {})
-                                    Actor.place_at(taylor, { _id = 5 }, { x = 10, y = 10 })
-                                    Actor.place_at(rob, { _id = 5 }, { x = 20, y = 10 })
+                                    Actor.place(taylor, { _id = 5 }, { x = 10, y = 10 })
+                                    Actor.place(rob, { _id = 5 }, { x = 20, y = 10 })
                                     let log = { value = "waiting" }
                                     Thread.start(function():
                                         Actor.say_line(taylor, "A")
@@ -484,12 +484,12 @@ suite =
                         |> Expect.equal (Ok (Just ( vec2 10 20, Back )))
             , test "an object target: to its use position, turning to its use direction" <|
                 \_ ->
-                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 30, y = 40 })\nActor.set_use_position(diner.radio, rob)\nActor.walk_to(taylor, diner.radio)"
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place(rob, diner, { x = 30, y = 40 })\nActor.set_use_position(diner.radio, rob)\nActor.walk_to(taylor, diner.radio)"
                         |> Result.map Tuple.second
                         |> Expect.equal (Ok (Just ( vec2 30 40, Right )))
             , test "an actor target: just short of the actor, facing it" <|
                 \_ ->
-                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 100, y = 0 })\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.place(rob, diner, { x = 100, y = 0 })\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
                         |> Result.map Tuple.second
                         |> Expect.equal (Ok (Just ( vec2 70 0, Right )))
             , test "an object the game doesn't have is an error" <|
@@ -681,9 +681,9 @@ suite =
                 [ "Actor.is_walking(radio)", "Actor.is_talking(radio)", "Actor.facing(radio)" ]
                     |> List.map (\call -> runWithState ("let radio = define_object(\"radio\", {})\nradio._id = 3001\nreturn " ++ call) |> Result.map Tuple.first)
                     |> Expect.equal [ Ok (Bool False), Ok (Bool False), Ok Nil ]
-        , test "place_at puts an object too, which doesn't turn" <|
+        , test "place puts an object too, which doesn't turn" <|
             \_ ->
-                objectAfter 3001 "let radio = define_object(\"radio\", {})\nradio._id = 3001\nActor.place_at(radio, Scene.define(\"Diner\", {}), { x = 5, y = 6 })"
+                objectAfter 3001 "let radio = define_object(\"radio\", {})\nradio._id = 3001\nActor.place(radio, Scene.define(\"Diner\", {}), { x = 5, y = 6 })"
                     |> Result.map (Maybe.map (\radio -> ( radio.sceneId, radio.position, Actor.shownDirection radio )))
                     |> Expect.equal (Ok (Just ( Just 3, vec2 5 6, Right )))
         , test "only an object or a prop has a state: set_state refuses a spot and a character, and state is nil for them" <|
@@ -704,14 +704,14 @@ suite =
             \_ ->
                 [ "Actor.use_position(trigger)"
                 , "Actor.walk_to(taylor, trigger)"
-                , "Actor.place_at(taylor, Scene.define(\"MainStreet\", {}), trigger)"
+                , "Actor.place(taylor, Scene.define(\"MainStreet\", {}), trigger)"
                 , "Actor.set_use_position(taylor, trigger)"
                 ]
                     |> List.map (\call -> runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_object(\"gasOffTrigger\", {})\ntrigger._id = 3201\nreturn " ++ call) |> Result.map Tuple.first)
                     |> Expect.equal
                         [ Err (Problem "Actor.use_position: gasOffTrigger has no use position")
                         , Err (Problem "Actor.walk_to: gasOffTrigger has no use position")
-                        , Err (Problem "Actor.place_at: gasOffTrigger has no use position")
+                        , Err (Problem "Actor.place: gasOffTrigger has no use position")
                         , Err (Problem "Actor.set_use_position: gasOffTrigger has no use position")
                         ]
         , describe "Actor.show(object) / Actor.hide(object)" <|
@@ -1482,10 +1482,10 @@ suite =
                     Actor.renderScale 0.6 (Actor.object 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
-        , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
+        , describe "Actor.place(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
             [ test "a position: she's in the scene there at once, facing as she did, and stops walking" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", [p.x, p.y, Actor.is_walking(taylor)])"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", [p.x, p.y, Actor.is_walking(taylor)])"
                         |> Expect.equal (Ok ( String "10 20 false", Just ( Just 3, vec2 10 20, Left ) ))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
@@ -1493,7 +1493,7 @@ suite =
                         runWithState
                             """
                             let diner = define_scene("Diner", {})
-                            return Actor.place_at({ health = 100 }, diner, { x = 10, y = 20 })
+                            return Actor.place({ health = 100 }, diner, { x = 10, y = 20 })
                             """
                     of
                         Err (TypeError { expected }) ->
@@ -1507,7 +1507,7 @@ suite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.place_at(taylor, { name = "nope" }, { x = 10, y = 20 })
+                            return Actor.place(taylor, { name = "nope" }, { x = 10, y = 20 })
                             """
                     of
                         Err (TypeError { expected }) ->
@@ -1522,7 +1522,7 @@ suite =
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
                             let diner = define_scene("Diner", {})
-                            return Actor.place_at(taylor, diner, { nope = 1 })
+                            return Actor.place(taylor, diner, { nope = 1 })
                             """
                     of
                         Err (TypeError { expected }) ->
@@ -1532,32 +1532,32 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "a spot of that scene: at its position, facing its facing" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, diner.daveSpot1)\nreturn nil"
+                    placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.face(taylor, \"Left\")\nActor.place(taylor, diner, diner.daveSpot1)\nreturn nil"
                         |> Result.map Tuple.second
                         |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Front )))
             , test "another actor: at its use position too" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(bob, diner, { x = 50, y = 60 })\nActor.place_at(taylor, diner, bob)\nreturn nil"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place(bob, diner, { x = 50, y = 60 })\nActor.place(taylor, diner, bob)\nreturn nil"
                         |> Result.map (Tuple.second >> Maybe.map (\( scene, position, _ ) -> ( scene, position )))
                         |> Expect.equal (Ok (Just ( Just 3, vec2 50 60 )))
             , test "a spot of another scene is a TypeError" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })\nreturn nil"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { _id = 3002, _scene_id = 99 })\nreturn nil"
                         |> isTypeError "an object or spot of that same scene"
             , test "wrong argument count" <|
                 \_ ->
-                    runWithState "return Actor.place_at(1, 2)"
+                    runWithState "return Actor.place(1, 2)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
         , describe "Actor.remove(actor) -- DeloresDev's actorAt(actor, Void, ...)" <|
             [ test "she's in no scene, no longer in_scene, and stops walking" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", [Actor.in_scene(taylor, diner), Actor.is_walking(taylor)])"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", [Actor.in_scene(taylor, diner), Actor.is_walking(taylor)])"
                         |> Result.map (Tuple.mapSecond (Maybe.map (\( scene, _, _ ) -> scene)))
                         |> Expect.equal (Ok ( String "false false", Just Nothing ))
-            , test "place_at puts her back" <|
+            , test "place puts her back" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nActor.remove(taylor)\nActor.place_at(taylor, diner, { x = 30, y = 40 })\nreturn Actor.in_scene(taylor, diner)"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { x = 10, y = 20 })\nActor.remove(taylor)\nActor.place(taylor, diner, { x = 30, y = 40 })\nreturn Actor.in_scene(taylor, diner)"
                         |> Expect.equal (Ok ( Bool True, Just ( Just 3, vec2 30 40, Right ) ))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->

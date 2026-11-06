@@ -60,7 +60,7 @@ Scene.transition("fade_in", 1)
 ```
 
 ```
-Actor.place_at(Hero, Street, Street.startSpot)
+Actor.place(Hero, Street, Street.startSpot)
 Scene.show(Street)   # the camera starts on her
 ```
 

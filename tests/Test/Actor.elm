@@ -977,7 +977,7 @@ approachSuite =
             \_ ->
                 Actor.approach (vec2 100.5 50) (vec2 0 0) character
                     |> Expect.equal (Just { position = vec2 100 50, facing = Nothing })
-        , test "resolveUsePlace (where place_at puts an actor): an door's position plus its use offset, facing its use direction" <|
+        , test "resolveUsePlace (where place puts an actor): an door's position plus its use offset, facing its use direction" <|
             \_ ->
                 Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Left door)
                     |> Expect.equal (Just { position = vec2 105 52, facing = Left })

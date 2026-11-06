@@ -218,7 +218,7 @@ let defineCoronersOffice = function():
 
     # The Coroner's `init()` (`DefineActors.dinky`): at his spot, and
     # Delores talks to him from a step in front of it.
-    Actor.place_at(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
+    Actor.place(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
     Actor.set_use_position(Coroner, CoronersOffice.coronerTalkSpot)
     return nil
 end

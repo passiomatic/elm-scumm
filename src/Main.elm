@@ -1256,7 +1256,7 @@ the time (`ReadyToPlay`) and starts with it: the game's clock
 real start time, not the epoch, and it seeds Zak's and the sounds'
 random generators. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
-`Actor.place_at` could ever need is already real by the time boot's Zak
+`Actor.place` could ever need is already real by the time boot's Zak
 `boot()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : Maybe Posix -> LoadingModel -> ( Model, Cmd Msg )
@@ -1290,7 +1290,7 @@ tryStartPlaying startTime loading =
 {-| Runs Zak's boot chain and applies its resulting `changes` -- the
 whole reason this can happen in one step, unlike the old
 `tryStartPlaying`/`finishBooting` split, is that every costume/texture
-`Actor.place_at`'s anchor math could need is already `Loaded` in `scenes`/
+`Actor.place`'s anchor math could need is already `Loaded` in `scenes`/
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}

@@ -321,7 +321,7 @@ let defineQuickiePal = function():
 
     # Leonard's `init()` (`DefineActors.dinky`): behind the counter, and
     # Delores talks to him from across it.
-    Actor.place_at(Leonard, QuickiePal, QuickiePal.leonardSpot)
+    Actor.place(Leonard, QuickiePal, QuickiePal.leonardSpot)
     Actor.set_use_position(Leonard, QuickiePal.leonardTalkSpot)
     # DeloresDev finds `leonardPhotoSpot` by Leonard's key, `leonard`;
     # ours is `Leonard`.

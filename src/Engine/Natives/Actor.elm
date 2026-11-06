@@ -33,7 +33,7 @@ natives =
             , ( "walk_to", Zak.nativeFunction walkTo )
             , ( "walk_forward", Zak.nativeFunction walkForward )
             , ( "stop_walking", Zak.nativeFunction stopWalking )
-            , ( "place_at", Zak.nativeFunction placeAt )
+            , ( "place", Zak.nativeFunction place )
             , ( "remove", Zak.nativeFunction remove )
             , ( "say_line", Zak.nativeFunction sayLine )
             , ( "shut_up", Zak.nativeFunction shutUp )
@@ -632,7 +632,7 @@ setUsePosition args world =
                     case Shared.gameActor world targetValue of
                         Ok target ->
                             usePlaceOf "Actor.set_use_position" world target
-                                |> Result.map (\place -> update actor (Actor.setUsePlace (Actor.Fixed place)) world)
+                                |> Result.map (\place_ -> update actor (Actor.setUsePlace (Actor.Fixed place_)) world)
 
                         Err (TypeError _) ->
                             Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
@@ -1044,7 +1044,7 @@ stopWalking args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Actor.place_at(actor, scene, target)`, DeloresDev's
+{-| `Actor.place(actor, scene, target)`, DeloresDev's
 `actorAt(actor, room, pos|object|actor)`: puts `actor` into `scene`, and
 stops it walking. A character put into the current scene from elsewhere
 enters it (`enterIfArriving`).
@@ -1064,8 +1064,8 @@ taking the scene from the spot, which hides a scene change in the call; it
 isn't ported.
 
 -}
-placeAt : List Value -> World Game -> Result Problem ( Value, World Game )
-placeAt args world =
+place : List Value -> World Game -> Result Problem ( Value, World Game )
+place args world =
     case args of
         [ actorValue, sceneValue, targetValue ] ->
             actOn world
@@ -1095,7 +1095,7 @@ placeAt args world =
 {-| `Actor.remove(actor)`, DeloresDev's `actorAt(actor, Void, ...)`: takes
 `actor` out of its scene, into none, where it is before anything places
 it, and stops it walking. It's no longer drawn, clicked or `in_scene`,
-until `Actor.place_at` puts it back. DeloresDev's `Void` is an empty room
+until `Actor.place` puts it back. DeloresDev's `Void` is an empty room
 it parks actors in; here there's no room to name.
 -}
 remove : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -1108,7 +1108,7 @@ remove args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `place_at`'s actor entering the current scene from elsewhere
+{-| `place`'s actor entering the current scene from elsewhere
 (`Actor.runEnter`), as DeloresDev's `actorAt` runs `_enterActor` for an
 actor put into the current room. Moving within a scene isn't entering it.
 -}
@@ -1121,7 +1121,7 @@ enterIfArriving subject sceneId world =
         world
 
 
-{-| Where `place_at` puts the actor for `value`, and which way it then
+{-| Where `place` puts the actor for `value`, and which way it then
 faces, if `value` says.
 -}
 placeTarget : World Game -> SceneId -> Value -> Result Problem ( Vec2, Maybe Direction )
@@ -1133,7 +1133,7 @@ placeTarget world sceneId value =
 
             else
                 Shared.gameActor world value
-                    |> Result.andThen (usePlaceOf "Actor.place_at" world)
+                    |> Result.andThen (usePlaceOf "Actor.place" world)
                     |> Result.map (\use -> ( use.position, Just use.facing ))
 
         Nothing ->
@@ -1203,7 +1203,7 @@ facing actor =
 
 {-| `Actor.use_position(actor)`: where another actor stands to use it, and
 the direction it faces there, as a new `{ x, y, direction }` table
-(`Actor.resolveUsePlace`): the point the engine itself uses for `place_at`
+(`Actor.resolveUsePlace`): the point the engine itself uses for `place`
 and doors, TWP's `objectUsePos` and `objectUseDir`. A prop or a trigger
 has none, so it's an error.
 -}

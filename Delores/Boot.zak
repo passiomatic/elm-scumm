@@ -128,7 +128,7 @@ include("Scenes/Book.zak")
 # `defineX` function, as real `DefineActors.dinky` keeps its
 # `DEFINE_ACTOR` calls inside `defineAllActors()`. The order is what
 # matters: `define_all_actors` first, so that `Dave` already exists when
-# `defineDiner`'s own `Actor.place_at(Dave, Diner, ...)` needs him, then
+# `defineDiner`'s own `Actor.place(Dave, Diner, ...)` needs him, then
 # the scenes.
 #
 # `new_game()` starts a new game, and runs only for one:
@@ -208,7 +208,7 @@ end
 # find the camera first, in the file cabinet.
 let start_in_nickel = function(with_lines):
     Scene.enter_from(Nickel.door)
-    Actor.place_at(Delores, Nickel, Nickel.natalieTalkSpot)
+    Actor.place(Delores, Nickel, Nickel.natalieTalkSpot)
     Actor.face(Delores, FRONT)
     if with_lines:
         Thread.with_input_off(function():
@@ -239,7 +239,7 @@ let start_opening = function():
         # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
         # `cameraFollow(delores)`: showing her scene starts the camera on
         # her.
-        Actor.place_at(Delores, AStreet, AStreet.startSpot)
+        Actor.place(Delores, AStreet, AStreet.startSpot)
         Scene.show(AStreet)
         Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
         Thread.wait_while_yacking()

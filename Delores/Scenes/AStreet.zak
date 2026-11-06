@@ -155,10 +155,10 @@ let defineAStreet = function():
                 # is the only place it starts burning.
                 Sound.loop_at(Sounds.trash_fire, self.trashcan)
                 Scene.enable_light(Scene.current(), 0)
-                Actor.place_at(Peter, AStreet, self.PeterSpot)
+                Actor.place(Peter, AStreet, self.PeterSpot)
                 Actor.lock_facing(Peter, LEFT)
                 Actor.play_animation(Peter, "sit")
-                Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
+                Actor.place(Chuckie, AStreet, self.ChuckieSpot)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)
             else:
@@ -167,9 +167,9 @@ let defineAStreet = function():
                 # every scene (`Void`) and lets the Bank's `enter` seat them;
                 # putting them straight in the Bank, where that `enter` seats
                 # them again, comes to the same.
-                Actor.place_at(Lenore, Bank, Bank.bankTellerSpot)
-                Actor.place_at(Peter, Bank, Bank.PeterSpot)
-                Actor.place_at(Chuckie, Bank, Bank.ChuckieSpot)
+                Actor.place(Lenore, Bank, Bank.bankTellerSpot)
+                Actor.place(Peter, Bank, Bank.PeterSpot)
+                Actor.place(Chuckie, Bank, Bank.ChuckieSpot)
                 Actor.set_state(self.leatherChair, GONE)
                 Actor.set_state(self.trashcan, GONE)
                 Actor.set_state(self.trashcanFire, GONE)
@@ -387,11 +387,11 @@ let defineAStreet = function():
     # The characters' `init()` (`DefineActors.dinky`): each one's spot here,
     # facing that spot's use direction, and where Delores stands to talk
     # to them. `enter` places Peter and Chuckie again and sits them down.
-    Actor.place_at(Lenore, AStreet, AStreet.LenoreSpot)
+    Actor.place(Lenore, AStreet, AStreet.LenoreSpot)
     Actor.set_use_position(Lenore, AStreet.LenoreTalkSpot)
-    Actor.place_at(Peter, AStreet, AStreet.PeterSpot)
+    Actor.place(Peter, AStreet, AStreet.PeterSpot)
     Actor.set_use_position(Peter, AStreet.PeterTalkSpot)
-    Actor.place_at(Chuckie, AStreet, AStreet.ChuckieSpot)
+    Actor.place(Chuckie, AStreet, AStreet.ChuckieSpot)
     Actor.set_use_position(Chuckie, AStreet.ChuckieTalkSpot)
     return nil
 end

@@ -341,7 +341,7 @@ let defineBookStore = function():
 
     # Morena's `init()` (`DefineActors.dinky:226-229`): behind the counter,
     # and Delores talks to her from in front of it.
-    Actor.place_at(Morena, BookStore, BookStore.morenaSpot)
+    Actor.place(Morena, BookStore, BookStore.morenaSpot)
     Actor.set_use_position(Morena, BookStore.morenaTalkSpot)
     return nil
 end

@@ -230,7 +230,7 @@ let definePostOffice = function():
 
     # George's `init()` (`DefineActors.dinky`): at the last sorting slot,
     # and Delores talks to him from the tape, across the counter.
-    Actor.place_at(PostalWorker, PostOffice, PostOffice.slotSpot5)
+    Actor.place(PostalWorker, PostOffice, PostOffice.slotSpot5)
     Actor.set_use_position(PostalWorker, PostOffice.tape)
     return nil
 end

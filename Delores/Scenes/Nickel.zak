@@ -369,7 +369,7 @@ let defineNickel = function():
 
     # Natalie's `init()` (`DefineActors.dinky`): at her typewriter, and
     # Delores talks to her from in front of the desk.
-    Actor.place_at(Natalie, Nickel, Nickel.typewriterSpot)
+    Actor.place(Natalie, Nickel, Nickel.typewriterSpot)
     Actor.set_use_position(Natalie, Nickel.natalieTalkSpot)
     return nil
 end

@@ -169,7 +169,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - re-armed in `SceneEnterFrom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.
 - **New frame step `updateTriggers`:**
-  - it goes right after `applyChanges`, so teleports from `place_at` count;
+  - it goes right after `applyChanges`, so teleports from `place` count;
   - for each crossing it calls `callZak "_on_trigger"` (`Engine.callGlobal` after stamping live state);
   - the resulting changes are applied next frame, as with arrival.
 - **Only the selected actor counts,** as in TWP and in DeloresDev's default.

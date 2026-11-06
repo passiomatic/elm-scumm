@@ -977,7 +977,7 @@ is left, and starts again on the next entry. Objects belong to their
 scene and don't enter, and an actor with no Zak table changes nothing.
 
 `Scene.enter_from` calls it for each character in the scene it enters,
-`Actor.place_at` for one put into the current scene from elsewhere. An
+`Actor.place` for one put into the current scene from elsewhere. An
 error is logged, and the world is left as it was.
 
 -}
@@ -1991,7 +1991,7 @@ resolved into the scene:
 For a spot, the spot itself: its position, facing its `facing`. `Nothing`
 for a prop or a trigger.
 
-Where `walk_to` takes an actor to an object, where `place_at` puts one
+Where `walk_to` takes an actor to an object, where `place` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
 coming through it, and what `Actor.use_position` reads
 (`Engine.Natives.Actor`).

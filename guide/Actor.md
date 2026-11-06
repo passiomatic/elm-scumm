@@ -8,7 +8,7 @@ Everything that has a place in a scene is an actor: the characters, and the scen
 - Props and triggers have no use position: nothing walks to them, is placed at them or asks for theirs.
 - Only objects and props have a state: `Actor.set_state` takes nothing else.
 
-Asked of an actor that can't, `Actor.is_walking`, `Actor.is_talking` and `Actor.is_interactive` are false, and `Actor.facing` and `Actor.state` are `nil`. Any actor can be put somewhere with `Actor.place_at`, or taken out with `Actor.remove`.
+Asked of an actor that can't, `Actor.is_walking`, `Actor.is_talking` and `Actor.is_interactive` are false, and `Actor.facing` and `Actor.state` are `nil`. Any actor can be put somewhere with `Actor.place`, or taken out with `Actor.remove`.
 
 Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
 
@@ -53,7 +53,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place_at`.
+- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place`.
 - Locking: the direction shown against the real one (`Actor.lock_facing`, `Actor.unlock_facing`), for an actor behind a counter or seated.
 - Facing picks the animation (see [Animation](#animation)).
 - Turning toward something: a game helper (Delores's `face_toward`, by TWP's rule).
@@ -62,7 +62,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- A character starts in no scene: `Actor.place_at` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
+- A character starts in no scene: `Actor.place` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
 - The player's actor: `Actor.select`, and `Scene.enter_from`, which takes it into a scene at a door.
 - Entering the current scene: `Game.on_actor_entered`, where a game starts what each character does while it's there (blinking, idles).
 - Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character.
@@ -121,7 +121,7 @@ Actor.define("Cook", {
     talk_color = "#c69c6dff",
     walk_speed = 60
 }, "CookAnimation")
-Actor.place_at(Cook, Kitchen, Kitchen.stove)
+Actor.place(Cook, Kitchen, Kitchen.stove)
 ```
 
 A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
@@ -140,7 +140,7 @@ let crumb = Actor.create({
         return nil
     end
 }, "Kitchen", "crumb")
-Actor.place_at(crumb, Kitchen, { x = 120, y = 150 })
+Actor.place(crumb, Kitchen, { x = 120, y = 150 })
 Actor.set_hotspot(crumb, { x = -4, y = -4 }, { x = 4, y = 4 })
 ```
 
@@ -163,7 +163,7 @@ The actor the player controls, as set by `Actor.select`. An error if no actor ha
 Actor.say_line(Actor.current(), "I don't think so.")
 ```
 
-### Actor.place_at(actor, scene, target)
+### Actor.place(actor, scene, target)
 
 Puts `actor` in `scene`, standing still, wherever it was before. `target` is where:
 
@@ -173,13 +173,13 @@ Puts `actor` in `scene`, standing still, wherever it was before. `target` is whe
 The actor's direction is left as it was when `target` is a position.
 
 ```
-Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
-Actor.place_at(Guard, Lobby, { x = 210, y = 140 })
+Actor.place(Cook, Kitchen, Kitchen.cookSpot)
+Actor.place(Guard, Lobby, { x = 210, y = 140 })
 ```
 
 ### Actor.remove(actor)
 
-Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place_at` puts it somewhere again.
+Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place` puts it somewhere again.
 
 ```
 Actor.remove(Guard)   # gone on his break
@@ -477,7 +477,7 @@ Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
 Where another actor stands to use `actor` (to talk to it, for instance), and which way it faces there, taken from `target`'s own use position: a spot, an object, or another actor. It stays put while `actor` walks around. Set it again when `actor` moves to another scene.
 
 ```
-Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
+Actor.place(Cook, Kitchen, Kitchen.cookSpot)
 Actor.set_use_position(Cook, Kitchen.counterSpot)
 ```
 

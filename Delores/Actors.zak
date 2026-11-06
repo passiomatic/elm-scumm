@@ -3,7 +3,7 @@
 #  Every character in the game: DeloresDev's `DefineActors.dinky`, whose
 #  `defineAllActors()` becomes `define_all_actors()` here, called from
 #  `Boot.zak`'s `boot()`. Defining an actor doesn't place it in a scene;
-#  the scenes do that (`Actor.place_at`), as each one is ported.
+#  the scenes do that (`Actor.place`), as each one is ported.
 #
 #  What ports from each `DEFINE_ACTOR`:
 #  - `name`, `talk_color` (`0xbd8cbf` becomes `"#bd8cbfff"`),

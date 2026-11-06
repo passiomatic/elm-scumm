@@ -549,7 +549,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
+        , test "create_actor + place together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
             \_ ->
                 let
                     sources =
@@ -590,7 +590,7 @@ suite =
                                    , ( "Extra.zak"
                                      , """
                                 let placeCoroner = function():
-                                    Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
+                                    Actor.place(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
                                 end
                                 """

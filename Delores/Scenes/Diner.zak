@@ -29,7 +29,7 @@
 # definition wrapped so it can run at a deliberate point, not include
 # time) extended here to `Diner` specifically since it also needs `Dave`
 # and `Sandy` (defined in `Actors.zak`) to already exist as globals before
-# its `Actor.place_at` calls below can resolve them -- `boot()`'s own
+# its `Actor.place` calls below can resolve them -- `boot()`'s own
 # order (`define_all_actors()` before `defineDiner()`) guarantees that.
 # `define_scene` registering its own result as a global
 # (`Scene.define`) is what makes `Diner` still
@@ -364,12 +364,12 @@ let Diner = define_scene("Diner", {
 # at the spot facing its use direction, and `actorUsePos(dave,
 # Diner.daveTalkSpot)`, where Delores stands to talk to him. `enter` starts
 # him cooking: he moves around, the talk spot doesn't.
-Actor.place_at(Dave, Diner, Diner.daveSpot1)
+Actor.place(Dave, Diner, Diner.daveSpot1)
 Actor.set_use_position(Dave, Diner.daveTalkSpot)
 
 # Sandy's `init()`: `actorAt(sandy, Diner, Diner.sandyCashRegisterSpot)`
 # and `actorUsePos(sandy, Diner.spotPlayerSandyTalk)`.
-Actor.place_at(Sandy, Diner, Diner.sandyCashRegisterSpot)
+Actor.place(Sandy, Diner, Diner.sandyCashRegisterSpot)
 Actor.set_use_position(Sandy, Diner.spotPlayerSandyTalk)
 
     return nil

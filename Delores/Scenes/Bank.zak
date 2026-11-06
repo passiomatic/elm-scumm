@@ -36,14 +36,14 @@ let defineBank = function():
         enter = function(self, from_door):
             if hired_lenore_state >= 1:
                 hired_lenore_state = 2
-                Actor.place_at(Lenore, self, self.bankTellerSpot)
+                Actor.place(Lenore, self, self.bankTellerSpot)
                 Actor.set_use_position(Lenore, self.bankTellerTalkSpot)
                 Lenore.photo_spot = self.bankTellerPhotoSpot
-                Actor.place_at(Peter, self, self.PeterSpot)
+                Actor.place(Peter, self, self.PeterSpot)
                 Actor.set_use_position(Peter, self.PeterTalkSpot)
                 Actor.lock_facing(Peter, LEFT)
                 Actor.play_animation(Peter, "sit")
-                Actor.place_at(Chuckie, self, self.ChuckieSpot)
+                Actor.place(Chuckie, self, self.ChuckieSpot)
                 Actor.set_use_position(Chuckie, self.ChuckieTalkSpot)
                 Actor.play_animation(Chuckie, "sit")
                 Actor.set_state(self.leatherChair, HERE)

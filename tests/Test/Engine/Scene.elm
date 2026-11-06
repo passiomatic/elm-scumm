@@ -1352,7 +1352,7 @@ suite =
                         let hero = define_actor("Delores", {})
                         let willie = define_actor("Willie", {})
                         let sandy = define_actor("Sandy", {})
-                        Actor.place_at(willie, bank, { x = 10, y = 10 })
+                        Actor.place(willie, bank, { x = 10, y = 10 })
                         let before = "_blink_thread" in willie
                         Actor.select(hero)
                         Scene.enter_from(bank.radio)
@@ -1360,15 +1360,15 @@ suite =
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "false true true false"))
-            , test "Actor.place_at into the current scene from elsewhere starts the actor blinking; moving within it doesn't start it again" <|
+            , test "Actor.place into the current scene from elsewhere starts the actor blinking; moving within it doesn't start it again" <|
                 \_ ->
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
                         let diner = define_scene("Diner", {})
                         let willie = define_actor("Willie", {})
-                        Actor.place_at(willie, diner, { x = 10, y = 10 })
+                        Actor.place(willie, diner, { x = 10, y = 10 })
                         let first = willie._blink_thread
-                        Actor.place_at(willie, diner, { x = 20, y = 10 })
+                        Actor.place(willie, diner, { x = 20, y = 10 })
                         return first == willie._blink_thread
                         """
                         |> Result.map Tuple.first
@@ -1476,7 +1476,7 @@ suite =
                         let diner = define_scene("Diner", {})
                         let bank = define_scene("Bank", {})
                         let hero = define_actor("Delores", {})
-                        Actor.place_at(hero, diner, { x = 10, y = 20 })
+                        Actor.place(hero, diner, { x = 10, y = 20 })
                         Actor.select(hero)
                         Scene.show(bank)
                         return nil
@@ -1503,7 +1503,7 @@ suite =
                         let diner = define_scene("Diner", {})
                         let bank = define_scene("Bank", {})
                         let hero = define_actor("Delores", {})
-                        Actor.place_at(hero, bank, { x = 300, y = 20 })
+                        Actor.place(hero, bank, { x = 300, y = 20 })
                         Actor.select(hero)
                         Scene.show(bank)
                         return nil
@@ -1537,7 +1537,7 @@ suite =
                             end
                         })
                         let willie = define_actor("Willie", {})
-                        Actor.place_at(willie, bank, { x = 10, y = 10 })
+                        Actor.place(willie, bank, { x = 10, y = 10 })
                         Scene.show(bank)
                         return "_blink_thread" in willie
                         """
@@ -1552,7 +1552,7 @@ suite =
                                 let diner = define_scene("Diner", {})
                                 let bank = define_scene("Bank", {})
                                 let hero = define_actor("Delores", {})
-                                Actor.place_at(hero, diner, { x = 10, y = 20 })
+                                Actor.place(hero, diner, { x = 10, y = 20 })
                                 Actor.select(hero)
                                 Scene.show(bank)
                                 """
@@ -1617,7 +1617,7 @@ suite =
                             end
                         })
                         let hero = define_actor("Delores", {})
-                        Actor.place_at(hero, diner, { x = 300, y = 20 })
+                        Actor.place(hero, diner, { x = 300, y = 20 })
                         Actor.select(hero)
                         Scene.show(bank)
                         """
@@ -1878,9 +1878,9 @@ suite =
                         """
                         let diner = define_scene("Diner", {})
                         let hero = define_actor("Delores", {})
-                        Actor.place_at(hero, diner, { x = 30, y = 40 })
+                        Actor.place(hero, diner, { x = 30, y = 40 })
                         Scene.draw_text(hero, "Hi", { font = "Savior1", size = 24 })
-                        Actor.place_at(hero, diner, { x = 90, y = 90 })
+                        Actor.place(hero, diner, { x = 90, y = 90 })
                         return nil
                         """
                         |> Result.map (\( _, state ) -> List.map .at (Zipper.current (Zak.game state).scenes).texts)

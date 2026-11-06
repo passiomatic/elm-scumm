@@ -7,4 +7,5 @@
 
 * `Animation.animationCodec` -> `Animation.codec` and make a `costumeCodec` instead, since the latter isn't the main module type
 * `Actor.place_at` -> `Actor.place`
+* Motor.skipLine -> Motor.skipSayLine 
 

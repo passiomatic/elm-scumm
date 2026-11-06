@@ -10,7 +10,8 @@
 #  locked, the key unlocks it, and it slides open and shut, with the
 #  `jail_door` walkbox following it); the key on the wall, there only
 #  while seeing_double is on the assignment, and taken only while the
-#  Sheriff is over by the left cabinet; the radio, with KSCUM; the six
+#  Sheriff is over by the left cabinet; the radio, with KSCUM, which
+#  shocks Delores when the glass is poured on it; the six
 #  drawers (the fourth one looked in holds the circus report); the
 #  phone, the posters, the ArrestTron, the cabinets, the stars' offset,
 #  the music and the ambience. The seeing double puzzle's end: the
@@ -20,9 +21,6 @@
 #  (`coroner_waiting`).
 #
 #  Not ported, and why:
-#    - the radio's `verb_empty` (pouring the glass on it shocks Delores,
-#      through the screwdriver's `verb_jab_with`, a cutscene): the
-#      screwdriver's shock isn't ported.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #
 #  Divergences, deliberate:
@@ -621,6 +619,22 @@ let defineSheriffsOffice = function():
             verb_turn_off = function(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
+                return nil
+            end,
+
+            # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
+            # the radio turns it off and shocks Delores (the screwdriver's
+            # `verb_jab_with`).
+            can_empty = function(self, noun2 = nil):
+                return noun2 == Items.glass and Items.glass.filled_with != nil
+            end,
+            verb_empty = function(self, noun2):
+                if noun2 == Items.glass:
+                    Items.glass.fill_with(Items.glass, nil)
+                    Sound.play_at(Sounds.water_pour, self)
+                    self.verb_turn_off(self)
+                    Items.screwdriver.verb_jab_with(Items.screwdriver)
+                end
                 return nil
             end,
 

@@ -642,19 +642,57 @@ const Items = {
     }),
 
     # Real `screwdriver` (`Inventory.dinky:444-489`), found in the
-    # Bathroom.
-    #
-    # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
-    # the Diner and SheriffsOffice radios and the Bathroom's light switch;
-    # it turns a radio off and shocks Delores, in a cutscene, and can
-    # power the strange device.
+    # Bathroom. Jabbed into the Diner's or the SheriffsOffice's radio, or
+    # the Bathroom's light switch, it shocks Delores, which powers the
+    # strange device if she carries it. The radios' `verb_empty` (the
+    # glass poured on one) calls `verb_jab_with` too, with no `noun2`,
+    # whether she has the screwdriver or not, as the real ones do.
     screwdriver = define_inventory("screwdriver", {
         icon = "screwdriver",
         name = "screwdriver",
         article = "a",
+        shock_count = 0,
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
+            return nil
+        end,
+        can_jab_with = function(self, noun2 = nil):
+            return noun2 == Diner.radio or noun2 == SheriffsOffice.radio or noun2 == Bathroom.lightswitch
+        end,
+        # A cutscene with no skip, as the real one.
+        verb_jab_with = function(self, noun2 = nil):
+            if Scene.current() == Bathroom and not Bathroom.lights_on:
+                Actor.say_line(Actor.current(), "It's too dark to see.")
+                return nil
+            end
+            Cutscene.run(function():
+                Thread.wait_for(0.1)
+                actor_stop_reach(Delores)
+                if (noun2 == Diner.radio or noun2 == SheriffsOffice.radio) and Actor.state(noun2) == ON:
+                    noun2.verb_turn_off(noun2)
+                end
+                Sound.play(Sounds.electric_shock)
+                Actor.play_animation(Delores, "electrocution_zap_back")
+                Thread.wait_while_animating(Delores)
+                Actor.play_animation(Delores, "stand")
+                if in_inventory(Items.strangeDevice) and not Items.strangeDevice.has_power:
+                    Items.strangeDevice.has_power = true
+                    Actor.say_line(Actor.current(), "Ouch! “Philipp's Dangerous Dövice” seems to have come alive.")
+                    return nil
+                end
+                self.shock_count = self.shock_count + 1
+                if self.shock_count == 1:
+                    Actor.say_line(Actor.current(), "Ouch!")
+                else if self.shock_count == 2:
+                    Actor.say_line(Actor.current(), "Ouch! Why did I do that again!")
+                else if self.shock_count == 3:
+                    Actor.say_line(Actor.current(), "Ouch! Why do I keep doing that?")
+                else:
+                    Actor.say_line(Actor.current(), "Ouch! Ouch! Ouch!")
+                end
+                return nil
+            end)
             return nil
         end
     }),
@@ -687,8 +725,8 @@ const Items = {
     # and activating it at Vista blows up the mansion.
     #
     # Not ported: `verb_activate`, a cutscene everywhere (the explosion
-    # at Vista, button clicks elsewhere). Nothing powers it yet either:
-    # the shock is a cutscene too.
+    # at Vista, button clicks elsewhere). The screwdriver's shock powers
+    # it (`Items.screwdriver.verb_jab_with`).
     strangeDevice = define_inventory("strangeDevice", {
         icon = "strange_device",
         name = "“Philipp's Dangerous Dövice”",

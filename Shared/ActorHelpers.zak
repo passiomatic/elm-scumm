@@ -121,11 +121,10 @@ end
 # Real `actorQuickReach` (`ActorHelpers.dinky:83-120`): the actor plays
 # `reach_low`/`reach_med`/`reach_high` (facing-suffixed by the engine) for
 # `REACH_TIME`, then stands again -- in its own thread, so the verb runs
-# meanwhile. Nothing while the actor is walking, or for `REACH_NONE`.
-#
-# Divergence, deliberate: no `reach_tid`/`actorStopReach` to cut a reach
-# short. A walk replaces the reach animation anyway, and the thread
-# doesn't play `stand` over one.
+# meanwhile. Nothing while the actor is walking, or for `REACH_NONE`. A
+# walk replaces the reach animation, and the thread doesn't play `stand`
+# over one. The reach under way is the actor's `_reach`, which
+# `actor_stop_reach` cuts short (DeloresDev's `reach_tid`).
 let actor_quick_reach = function(actor, reach):
     if Actor.is_walking(actor):
         return nil
@@ -143,13 +142,32 @@ let actor_quick_reach = function(actor, reach):
     if animation == nil:
         return nil
     end
-    Thread.start(function():
+    let current = {}
+    current.thread = Thread.start(function():
         Actor.play_animation(actor, animation)
         Thread.wait_for(REACH_TIME)
         if not Actor.is_walking(actor):
             Actor.play_animation(actor, "stand")
         end
+        if Table.get_default(actor, "_reach") == current:
+            Table.remove(actor, "_reach")
+        end
+        return nil
     end)
+    actor._reach = current
+    return nil
+end
+
+# Real `actorStopReach` (`ActorHelpers.dinky:74-81`): the actor's reach
+# under way (`actor_quick_reach`) stops, and the actor stands. Nothing
+# when it isn't reaching.
+let actor_stop_reach = function(actor):
+    let current = Table.get_default(actor, "_reach")
+    if current != nil:
+        Thread.stop(current.thread)
+        Table.remove(actor, "_reach")
+        Actor.play_animation(actor, "stand")
+    end
     return nil
 end
 

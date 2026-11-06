@@ -1597,6 +1597,10 @@ reachSuite =
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_look_at = function(self): return nil end }") "verb_look_at"
                     |> Expect.equal ( [], [] )
+        , test "actor_stop_reach cuts the reach short: what the verb plays next isn't replaced by stand" <|
+            \_ ->
+                reachAnimations (object "{ verb_open = function(self):\n    actor_stop_reach(Actor.current())\n    Actor.play_animation(Actor.current(), \"zap\")\n    return nil\nend }") "verb_open"
+                    |> Expect.equal ( [ "zap" ], [] )
         , test "an inventory item: no reach" <|
             \_ ->
                 reachAnimations "let target = define_inventory(\"key\", { icon = \"jail_key\", verb_use = function(self): return nil end })\npickup_object(target, hero)" "verb_use"

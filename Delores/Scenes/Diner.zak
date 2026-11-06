@@ -9,12 +9,11 @@
 #  cranked, the wild fireballs and Dave shouting (`animate_fireball`,
 #  `crazy_fireballs`), the grill's and the hot dog machine's sounds, the
 #  four hot dogs, the menu, the fireballs, the door, and the radio: KSCUM
-#  while it's on (`play_radio`), and the dance (`delores_dance`, which the
-#  SheriffsOffice radio starts too).
+#  while it's on (`play_radio`), the dance (`delores_dance`, which the
+#  SheriffsOffice radio starts too), and the glass poured on it, which
+#  shocks Delores.
 #
 #  Not ported, and why:
-#    - the radio's `empty` verb: pouring the glass on it shocks Delores
-#      through the screwdriver's `jab_with`, which isn't ported yet.
 #    - the stars' offset and `twinkleStar`, as in the other scenes.
 #
 #  `hotDogMachine`, the fireballs and the stars are bare `{}` in the real
@@ -312,6 +311,22 @@ let Diner = define_scene("Diner", {
         verb_turn_off = function(self):
             Actor.set_state(self, OFF)
             self.state_change(self)
+            return nil
+        end,
+
+        # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
+        # the radio turns it off and shocks Delores (the screwdriver's
+        # `verb_jab_with`).
+        can_empty = function(self, noun2 = nil):
+            return noun2 == Items.glass and Items.glass.filled_with != nil
+        end,
+        verb_empty = function(self, noun2):
+            if noun2 == Items.glass:
+                Items.glass.fill_with(Items.glass, nil)
+                Sound.play_at(Sounds.water_pour, self)
+                self.verb_turn_off(self)
+                Items.screwdriver.verb_jab_with(Items.screwdriver)
+            end
             return nil
         end,
 

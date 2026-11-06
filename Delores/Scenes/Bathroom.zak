@@ -10,7 +10,8 @@
 #  (layers -1 to -3), its ambient and its door's light overlay: lit, dim
 #  (the door open, light from outside), or dark.
 #
-#  Ported: the lights, the door, the toilet and its handle, the sink and
+#  Ported: the lights and their switch (jabbed with the screwdriver, it
+#  shocks Delores), the door, the toilet and its handle, the sink and
 #  its faucet (broken until repaired with the screwdriver, then a water
 #  source for the glass), the toilet paper (flip and spin; "over" makes
 #  the mirror smile), the screwdriver, the mirror (a selfie), the trash

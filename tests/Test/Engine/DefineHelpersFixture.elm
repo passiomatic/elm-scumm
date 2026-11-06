@@ -212,13 +212,29 @@ actorHelpersSource =
         if animation == nil:
             return nil
         end
-        Thread.start(function():
+        let current = {}
+        current.thread = Thread.start(function():
             Actor.play_animation(actor, animation)
             Thread.wait_for(REACH_TIME)
             if not Actor.is_walking(actor):
                 Actor.play_animation(actor, "stand")
             end
+            if Table.get_default(actor, "_reach") == current:
+                Table.remove(actor, "_reach")
+            end
+            return nil
         end)
+        actor._reach = current
+        return nil
+    end
+
+    let actor_stop_reach = function(actor):
+        let current = Table.get_default(actor, "_reach")
+        if current != nil:
+            Thread.stop(current.thread)
+            Table.remove(actor, "_reach")
+            Actor.play_animation(actor, "stand")
+        end
         return nil
     end
 

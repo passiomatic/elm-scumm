@@ -91,7 +91,7 @@ flowchart TB
     SHOOT --> SIGN --> HIRE --> BANK
 
     DEVICE["Take Philipp's Dangerous Dövice<br/><i>Bank</i>"]:::partial
-    SHOCK["Get a shock while holding it: pour a full glass<br/>on a radio, or jab a radio or the Bathroom's<br/>switch with the screwdriver<br/><i>Diner, SheriffsOffice, Bathroom</i>"]:::todo
+    SHOCK["Get a shock while holding it: pour a full glass<br/>on a radio, or jab a radio or the Bathroom's<br/>switch with the screwdriver<br/><i>Diner, SheriffsOffice, Bathroom</i>"]:::done
     ACTIVATE["Activate the powered device:<br/>the mansion blows up<br/><i>Vista</i>"]:::todo
     BANK --> DEVICE --> SHOCK --> ACTIVATE
     FULL -.-> SHOCK
@@ -231,6 +231,7 @@ These need the subject's scene and the story to be active, nothing else.
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser, and giving it to Chuckie, after which he lets Delores photograph him;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
+- the shock: jabbing the Diner's or the SheriffsOffice's radio, or the Bathroom's switch, with the screwdriver, or pouring the full glass on a radio; it powers the strange device when Delores carries it;
 - in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem, taking the Fortran book from the top shelf;
 - reading the assignment, the Fortran book and the Nickel's headlines: their close-ups, left with ESC or the back button;
 - picking up specks of dust, one in every scene but the Bathroom, and photographing 10 of them for cleaning_up (`Delores/Dust.zak`);
@@ -246,7 +247,7 @@ These need the subject's scene and the story to be active, nothing else.
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Natalie's turn-in is the only dialogue step left. Sandy's glass, Leonard's letter, Natalie's stamps and film, Lenore's job and the Sheriff/Coroner errand are ported.
-- **The shock:** the screwdriver's `jab_with` (on a radio or the Bathroom's switch), or the glass emptied on a radio, is the last screwdriver step left. It powers the strange device, which blows up the mansion; both are cutscenes.
+- **The mansion:** activating the powered device (`verb_activate`) is the last step before the mansion story: a cutscene at Vista (the explosion), and a shorter one anywhere else.
 
 ## Not in the chart
 

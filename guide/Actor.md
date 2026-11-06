@@ -229,6 +229,17 @@ let spot = Actor.position(Kitchen.stove)
 let start = Actor.position(Hero)
 ```
 
+### Actor.closest_reachable_point(actor, point)
+
+Where `actor` would end up if sent to `point`, as a `{ x, y }` table: `point` itself if the character can walk there, else the closest point it can reach. Only the walkboxes connected to the ones it stands on count, so a point beyond a wall it can't get around lands on its own side. A character that ignores the walkboxes reaches any point. `nil` for an object.
+
+```
+let size = Scene.size(Scene.current())
+let spot = Actor.closest_reachable_point(Hero, { x = Random.number(0, size.x), y = size.y - 20 })
+```
+
+A value that isn't a position is a runtime error.
+
 ### Actor.ignore_walkboxes(actor)
 
 From now on, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent.

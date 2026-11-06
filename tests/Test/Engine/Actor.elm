@@ -13,10 +13,12 @@ import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Thread as ThreadNatives
+import Engine.Pathfinding as Pathfinding
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
 import Expect
+import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -343,6 +345,68 @@ suite =
             , test "not a point is an error" <|
                 \_ ->
                     returns "return Scene.actor_at(1)"
+                        |> Expect.equal (Err (TypeError { expected = "a { x, y } point", got = Number 1 }))
+            ]
+        , describe "Actor.closest_reachable_point(actor, point) -- DeloresDev's clampInWalkbox" <|
+            let
+                returns source =
+                    runWithState source |> Result.map Tuple.first
+
+                -- Taylor's feet at { x = 5, y = 5 }: she has no costume.
+                taylor =
+                    "let taylor = define_actor(\"Taylor\", {})\nActor.place(taylor, { _id = 5 }, { x = 5, y = 5 })\n"
+
+                -- Where Taylor's walk to { x = 1005, y = 1005 } would end,
+                -- after `source`, with two walkboxes in scene 5 that don't
+                -- connect: hers, around her feet, and one around the point.
+                reachedAfter source =
+                    runWithState (taylor ++ source ++ "\nreturn nil")
+                        |> Result.map
+                            (\( _, world ) ->
+                                let
+                                    square x y =
+                                        { name = Nothing, polygon = [ vec2 x y, vec2 (x + 10) y, vec2 (x + 10) (y + 10), vec2 x (y + 10) ] }
+
+                                    game =
+                                        Zak.game world
+
+                                    withWalkboxes =
+                                        { game
+                                            | scenes =
+                                                Zipper.map
+                                                    (\scene ->
+                                                        if scene.id == 5 then
+                                                            { scene | walkRegions = Pathfinding.regions [ square 0 0, square 1000 1000 ] }
+
+                                                        else
+                                                            scene
+                                                    )
+                                                    game.scenes
+                                        }
+                                in
+                                Game.findActor 1000 withWalkboxes
+                                    |> Maybe.andThen (\walker -> Game.closestReachablePoint walker (vec2 1005 1005) withWalkboxes)
+                            )
+            in
+            [ test "a point in another region lands in the character's own, as a walk there would" <|
+                \_ ->
+                    reachedAfter ""
+                        |> Expect.equal (Ok (Just (vec2 10 10)))
+            , test "a character that ignores the walkboxes reaches the point itself" <|
+                \_ ->
+                    reachedAfter "Actor.ignore_walkboxes(taylor)"
+                        |> Expect.equal (Ok (Just (vec2 1005 1005)))
+            , test "the native gives the point as an { x, y } table" <|
+                \_ ->
+                    returns (taylor ++ "let p = Actor.closest_reachable_point(taylor, { x = 30, y = 40 })\nreturn String.format(\"%d %d\", [p.x, p.y])")
+                        |> Expect.equal (Ok (String "30 40"))
+            , test "nil for an actor that isn't a character" <|
+                \_ ->
+                    returns "let speck = Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")\nreturn Actor.closest_reachable_point(speck, { x = 30, y = 40 })"
+                        |> Expect.equal (Ok Nil)
+            , test "not a point is an error" <|
+                \_ ->
+                    returns (taylor ++ "return Actor.closest_reachable_point(taylor, 1)")
                         |> Expect.equal (Err (TypeError { expected = "a { x, y } point", got = Number 1 }))
             ]
         , describe "Actor.say_line(actor, text)" <|

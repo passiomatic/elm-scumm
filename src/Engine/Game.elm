@@ -4,6 +4,7 @@ module Engine.Game exposing
     , actorSize
     , canLeaveCloseUp
     , canSave
+    , closestReachablePoint
     , conversationHost
     , createObject
     , cutsceneHost
@@ -250,16 +251,32 @@ walkRegionsFor game walker =
         |> .walkRegions
 
 
+{-| Where a walk of `walker`'s to `point` would end, in its scene's walk
+regions (`Actor.closestReachablePoint`). `Nothing` for an actor that
+isn't a character.
+-}
+closestReachablePoint : Actor -> Vec2 -> Game -> Maybe Vec2
+closestReachablePoint walker point game =
+    Actor.closestReachablePoint (sizeOf game walker) (walkRegionsFor game walker) point walker
+
+
 {-| A character's size in pixels: its costume's (`costumeSizes`), or
 `vec2 0 0` for one with no costume. An object's is always `vec2 0 0`,
 since its frames are drawn centered on its position: that makes the
 anchor math (`Actor.absAnchor`) a no-op.
 -}
 actorSize : World Game -> Actor -> Vec2
-actorSize world subject =
+actorSize world =
+    sizeOf (Zak.game world)
+
+
+{-| `actorSize`, from the game.
+-}
+sizeOf : Game -> Actor -> Vec2
+sizeOf game subject =
     case ( Actor.isCharacter subject, Actor.sheet subject ) of
         ( True, Just sheet ) ->
-            Dict.get sheet (Zak.game world).costumeSizes
+            Dict.get sheet game.costumeSizes
                 |> Maybe.withDefault (vec2 0 0)
 
         _ ->

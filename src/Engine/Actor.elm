@@ -14,6 +14,7 @@ module Engine.Actor exposing
     , animation
     , approach
     , character
+    , closestReachablePoint
     , crossTrigger
     , findAt
     , firstCharacterId
@@ -1754,6 +1755,26 @@ findAt currentActorId point actors =
 get : ActorId -> Dict ActorId Actor -> Maybe Actor
 get id actors =
     Dict.get id actors
+
+
+{-| Where a walk to `destination` would end (`walkTo`): the closest point
+to it the character can reach from its feet, in their region of
+`regions` (`Pathfinding.closestReachable`), or `destination` itself for
+one that ignores walkboxes. `Nothing` for any other kind, which doesn't
+walk.
+-}
+closestReachablePoint : Vec2 -> List Pathfinding.Region -> Vec2 -> Actor -> Maybe Vec2
+closestReachablePoint sourceSize regions destination actor =
+    case actor.kind of
+        Character data ->
+            if data.ignoresWalkboxes then
+                Just destination
+
+            else
+                Just (Pathfinding.closestReachable regions (absAnchor sourceSize actor) destination)
+
+        _ ->
+            Nothing
 
 
 {-| Check if actor is close enough to target -- `sourceSize` is the

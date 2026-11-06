@@ -61,6 +61,7 @@ natives =
             , ( "use_position", Zak.nativeFunction usePosition )
             , ( "is_interactive", Zak.nativeFunction (onActor isInteractive) )
             , ( "is_walking", Zak.nativeFunction (onActor isWalking) )
+            , ( "closest_reachable_point", Zak.nativeFunction closestReachablePoint )
             , ( "is_talking", Zak.nativeFunction (onActor isTalking) )
             , ( "is_animating", Zak.nativeFunction (onActor isAnimating) )
             , ( "state", Zak.nativeFunction (onActor state) )
@@ -1128,6 +1129,35 @@ position actor world =
             feet world actor
     in
     Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
+
+
+{-| `Actor.closest_reachable_point(actor, point)`, DeloresDev's
+`clampInWalkbox(actor, pos)`: where a walk of `actor`'s to `point` would
+end, as a `{ x, y }` table (`Game.closestReachablePoint`); `nil` for an
+actor that isn't a character.
+-}
+closestReachablePoint : List Value -> World Game -> Result Problem ( Value, World Game )
+closestReachablePoint args world =
+    case args of
+        [ actorValue, pointValue ] ->
+            Shared.gameActor world actorValue
+                |> Result.andThen
+                    (\actor ->
+                        Shared.pointArg world pointValue
+                            |> Result.fromMaybe (TypeError { expected = "a { x, y } point", got = pointValue })
+                            |> Result.map
+                                (\point ->
+                                    case Game.closestReachablePoint actor point (Zak.game world) of
+                                        Just reachable ->
+                                            Zak.newTable [ ( "x", Number reachable.x ), ( "y", Number reachable.y ) ] world
+
+                                        Nothing ->
+                                            ( Nil, world )
+                                )
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.facing(actor)`: the direction a character is shown facing, its

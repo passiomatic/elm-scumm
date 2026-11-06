@@ -407,7 +407,7 @@ createObject table name sheet frame game =
 
 {-| `actorId` goes through `door` into the scene `sceneId`, at the door's
 use position, facing away from it: `Scene.enter_from`, which has checked
-all three. The old scene is left (`leaveScene`), then the new one entered
+all three, and that the door has a use position. The old scene is left (`leaveScene`), then the new one entered
 (`enterScene`), the camera snapping onto the actor and following her, as
 TWP's `follow` does on a scene change. After the old scene's `exit`,
 everything is read from the game as `exit` left it.
@@ -424,8 +424,11 @@ enterSceneFrom actorId door sceneId world =
         through =
             findActor door.id game |> Maybe.withDefault door
 
+        -- `enter_from` checked the door has one, and an actor's kind
+        -- never changes.
         arrival =
             Actor.resolveUsePlace (actorSize exited through) through
+                |> Maybe.withDefault { position = through.position, facing = Direction.Front }
 
         place walker =
             Actor.placeIntoScene (actorSize exited walker) arrival.position (Direction.opposite arrival.facing) sceneId walker

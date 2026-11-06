@@ -345,7 +345,7 @@ suite =
             , test "the actor starts outside its triggers: one she was in, she enters again" <|
                 \_ ->
                     inDiner
-                        |> Zak.updateGame (Game.updateActor 3200 (\trigger -> { trigger | kind = Actor.Trigger { enabled = True, inside = True } }))
+                        |> Zak.updateGame (Game.updateActor 3200 (\trigger -> { trigger | kind = Actor.Trigger { hotspot = Engine.Rect.zero, enabled = True, inside = True } }))
                         |> Zak.run backToMainStreet
                         |> Result.map (\( _, state ) -> Game.findActor 3200 (Zak.game state) |> Maybe.map .kind)
                         |> Expect.equal (Ok (Just Actor.triggerKind))

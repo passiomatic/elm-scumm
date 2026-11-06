@@ -75,9 +75,11 @@ type alias Character =
     }
 
 
-{-| An actor's fields that scripts change. `usePlace` only when it's
-`Fixed`: a `Relative` one comes from the scene's file, so an edit to the
-file still shows after a load. `animationRemap` only when it isn't empty.
+{-| An actor's fields that scripts change. `interactive` and `usePlace`
+are how a character or an object is clicked (`Actor.Target`), and only
+theirs; `usePlace` only when it's `Fixed`: a `Relative` one comes from the
+scene's file, so an edit to the file still shows after a load. `hotspot`
+is a character's, an object's or a trigger's. `animationRemap` only when it isn't empty.
 `costume` is the name of a character's costume file (`Game.costumes`); an
 object's costume comes from its scene's file, so it isn't saved.
 `visible`, `offset` and `useLighting` are how a drawn actor looks
@@ -90,8 +92,8 @@ type alias ActorState =
     , facingLock : Maybe Direction
     , animationRemap : Maybe (Dict String String)
     , visible : Maybe Bool
-    , interactive : Bool
-    , hotspot : Rect
+    , interactive : Maybe Bool
+    , hotspot : Maybe Rect
     , state : Maybe String
     , costume : Maybe String
     , hiddenLayers : Set String
@@ -185,17 +187,23 @@ actorState costumes actor =
         else
             Just actor.animationRemap
     , visible = Actor.appearance actor |> Maybe.map .visible
-    , interactive = actor.interactive
-    , hotspot = actor.hotspot
+    , interactive = Actor.target actor |> Maybe.map .interactive
+    , hotspot =
+        case actor.kind of
+            Actor.Trigger trigger ->
+                Just trigger.hotspot
+
+            _ ->
+                Actor.target actor |> Maybe.map .hotspot
     , state = actor.state
     , costume = costumeName costumes actor
     , hiddenLayers = actor.hiddenLayers
     , usePlace =
-        case actor.usePlace of
-            Fixed place ->
+        case Actor.target actor |> Maybe.map .usePlace of
+            Just (Fixed place) ->
                 Just place
 
-            Relative _ ->
+            _ ->
                 Nothing
     , offset = Actor.appearance actor |> Maybe.map .offset
     , ignoresWalkboxes = actor.ignoresWalkboxes
@@ -474,19 +482,24 @@ applyActorState costumes saved actor =
                 , useLighting = Maybe.withDefault look.useLighting saved.useLighting
             }
                 |> (saved.offset |> Maybe.map Motor.setOffset |> Maybe.withDefault identity)
+
+        clicked target =
+            { target
+                | interactive = Maybe.withDefault target.interactive saved.interactive
+                , usePlace = Maybe.withDefault target.usePlace (Maybe.map Fixed saved.usePlace)
+            }
     in
     { withState
         | position = saved.position
         , direction = saved.direction
         , facingLock = saved.facingLock
         , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
-        , interactive = saved.interactive
-        , hotspot = saved.hotspot
         , hiddenLayers = saved.hiddenLayers
-        , usePlace = Maybe.withDefault withState.usePlace (Maybe.map Fixed saved.usePlace)
         , ignoresWalkboxes = saved.ignoresWalkboxes
     }
         |> Actor.updateAppearance looks
+        |> Actor.updateTarget clicked
+        |> (saved.hotspot |> Maybe.map Actor.setHotspot |> Maybe.withDefault identity)
         |> (saved.triggerEnabled |> Maybe.map Actor.setTriggerEnabled |> Maybe.withDefault identity)
 
 
@@ -611,8 +624,8 @@ actorStateCodec =
         |> Codec.optionalField "facingLock" .facingLock Direction.codec
         |> Codec.optionalField "animationRemap" .animationRemap (Codec.dict Codec.string)
         |> Codec.optionalField "visible" .visible Codec.bool
-        |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "hotspot" .hotspot Rect.codec
+        |> Codec.optionalField "interactive" .interactive Codec.bool
+        |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "state" .state Codec.string
         |> Codec.optionalField "costume" .costume Codec.string
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.string)

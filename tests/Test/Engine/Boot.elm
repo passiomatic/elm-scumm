@@ -292,6 +292,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
+                            |> Maybe.andThen Actor.target
                             |> Maybe.map .hotspot
                             |> Expect.notEqual (Just Rect.zero)
 
@@ -423,8 +424,8 @@ suite =
                             [ \_ -> spotTable |> Maybe.andThen (Actor.idOf result.state) |> Expect.equal (Just 3002)
                             , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (String "daveSpot1"))
                             , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (Number 3))
-                            , \_ -> Dict.get 3002 newActors |> Maybe.map .interactive |> Expect.equal (Just False)
-                            , \_ -> Dict.get 3000 newActors |> Maybe.map .interactive |> Expect.equal (Just True)
+                            , \_ -> Dict.get 3002 newActors |> Maybe.map Actor.isInteractive |> Expect.equal (Just False)
+                            , \_ -> Dict.get 3000 newActors |> Maybe.map Actor.isInteractive |> Expect.equal (Just True)
                             ]
                             ()
 

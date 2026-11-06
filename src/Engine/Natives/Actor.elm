@@ -13,7 +13,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict
 import Ease exposing (Easing)
-import Engine.Actor as Actor exposing (Actor, ActorId)
+import Engine.Actor as Actor exposing (Actor, ActorId, Place)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
@@ -60,7 +60,7 @@ natives =
             , ( "current", Zak.nativeFunction current )
             , ( "position", Zak.nativeFunction (onActor position) )
             , ( "facing", Zak.nativeFunction (onActor facing) )
-            , ( "use_position", Zak.nativeFunction (onActor usePosition) )
+            , ( "use_position", Zak.nativeFunction usePosition )
             , ( "is_interactive", Zak.nativeFunction (onActor isInteractive) )
             , ( "is_walking", Zak.nativeFunction (onActor isWalking) )
             , ( "is_talking", Zak.nativeFunction (onActor isTalking) )
@@ -256,6 +256,33 @@ actOnDrawn native world value act =
             else
                 act actor
         )
+
+
+{-| `actOn`, for a native that changes how the actor is clicked
+(`native`, for the error): only a character or an object is
+(`Actor.Target`), so anything else is an error.
+-}
+actOnTarget : String -> World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
+actOnTarget native world value act =
+    actOn world
+        value
+        (\actor ->
+            if Actor.target actor == Nothing then
+                Err (Problem (native ++ ": " ++ actor.name ++ " can't be clicked"))
+
+            else
+                act actor
+        )
+
+
+{-| Where an actor stands to use `actor`, and which way it faces there
+(`Actor.resolveUsePlace`). A prop or a trigger has no use position, so
+it's an error (`native`, for it).
+-}
+usePlaceOf : String -> World Game -> Actor -> Result Problem Place
+usePlaceOf native world actor =
+    Actor.resolveUsePlace (Game.actorSize world actor) actor
+        |> Result.fromMaybe (Problem (native ++ ": " ++ actor.name ++ " has no use position"))
 
 
 {-| `world` with `f` applied to `actor` in the game.
@@ -566,6 +593,9 @@ usually a spot (`Diner.spotPlayerSandyTalk`), sometimes an object
 walks, and a script sets it again when it puts `actor` in another scene,
 as DeloresDev's do.
 
+Only a character or an object is used from somewhere, and `target` must
+have a use position: a prop or a trigger is an error.
+
 DeloresDev's optional third argument, a facing, isn't ported: no script
 passes it.
 
@@ -574,12 +604,14 @@ setUsePosition : List Value -> World Game -> Result Problem ( Value, World Game 
 setUsePosition args world =
     case args of
         [ actorValue, targetValue ] ->
-            actOn world
+            actOnTarget "Actor.set_use_position"
+                world
                 actorValue
                 (\actor ->
                     case Shared.gameActor world targetValue of
                         Ok target ->
-                            Ok (update actor (Actor.setUsePlace (Actor.Fixed (Actor.resolveUsePlace (Game.actorSize world target) target))) world)
+                            usePlaceOf "Actor.set_use_position" world target
+                                |> Result.map (\place -> update actor (Actor.setUsePlace (Actor.Fixed place)) world)
 
                         Err (TypeError _) ->
                             Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
@@ -595,7 +627,8 @@ setUsePosition args world =
 {-| `Actor.set_hotspot(actor, top_left, bottom_right)`, DeloresDev's
 `actorHotspot(actor, point(...), point(...))`: the actor's clickable
 region, from its two corners, relative to its position. `define_actor`
-gives every character a default one.
+gives every character a default one. A trigger's is its zone; a prop or a
+spot has none, so it's an error.
 -}
 setHotspot : List Value -> World Game -> Result Problem ( Value, World Game )
 setHotspot args world =
@@ -606,7 +639,11 @@ setHotspot args world =
                 (\actor ->
                     case ( Shared.pointArg world topLeft, Shared.pointArg world bottomRight ) of
                         ( Just from, Just to ) ->
-                            Ok (update actor (Actor.setHotspot { x = from.x, y = from.y, width = to.x - from.x, height = to.y - from.y }) world)
+                            if Actor.absHotspot actor == Nothing then
+                                Err (Problem ("Actor.set_hotspot: " ++ actor.name ++ " has no hotspot"))
+
+                            else
+                                Ok (update actor (Actor.setHotspot { x = from.x, y = from.y, width = to.x - from.x, height = to.y - from.y }) world)
 
                         _ ->
                             Err (TypeError { expected = "two { x, y } corner tables", got = topLeft })
@@ -675,13 +712,14 @@ ignoreWalkboxes args world =
 the object (`Actor.findAt` skips one that isn't), read back with
 `Actor.is_interactive`. Setting an object's state to `GONE` also makes it
 non-interactive (`Actor.setState`); this is how to make it interactive
-again.
+again. Only a character or an object is clicked: anything else is an
+error.
 -}
 setInteractive : List Value -> World Game -> Result Problem ( Value, World Game )
 setInteractive args world =
     case args of
         [ objectValue, Bool interactive ] ->
-            actOn world objectValue (\object -> Ok (update object (Actor.setInteractive interactive) world))
+            actOnTarget "Actor.set_interactive" world objectValue (\object -> Ok (update object (Actor.setInteractive interactive) world))
 
         [ _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
@@ -863,7 +901,8 @@ walker's scene (`Actor.walkTo`, `Game.walkRegionsFor`):
 
   - `target` an object or another actor (any table with an `_id`, one the
     game has): to the object's use position, or just short of the actor,
-    facing it (`Actor.approach`), as TWP's `Object::walk`.
+    facing it (`Actor.approach`), as TWP's `Object::walk`. A prop or a
+    trigger has no use position, so it's an error.
   - `target` a position (`{ x, y }`), with `direction` (`"Front"`/
     `"Right"`/`"Back"`/`"Left"`, as `Actor.face` takes) for the actor to
     turn to on arrival, if given.
@@ -886,14 +925,12 @@ walkTo args world =
                     case Actor.idOf world targetValue of
                         Just _ ->
                             Shared.gameActor world targetValue
-                                |> Result.map
+                                |> Result.andThen
                                     (\target ->
-                                        let
-                                            destination =
-                                                Actor.approach (feet world walker) (Game.actorSize world target) target
-                                        in
-                                        walk walker destination.position destination.facing world
+                                        Actor.approach (feet world walker) (Game.actorSize world target) target
+                                            |> Result.fromMaybe (Problem ("Actor.walk_to: " ++ target.name ++ " has no use position"))
                                     )
+                                |> Result.map (\destination -> walk walker destination.position destination.facing world)
 
                         Nothing ->
                             positionArg world targetValue
@@ -982,7 +1019,8 @@ enters it (`enterIfArriving`).
 
   - `target` an object, a spot or another actor (any table with an `_id`,
     one the game has): at its use position, facing its use direction
-    (`Actor.resolveUsePlace`). A target that belongs to a scene
+    (`Actor.resolveUsePlace`); a prop or a trigger, with none, is an
+    error. A target that belongs to a scene
     (`_scene_id`, stamped by `define_scene`) must belong to `scene`.
   - `target` a position (`{ x, y }`): there, facing as it did.
 
@@ -1060,14 +1098,8 @@ placeTarget world sceneId value =
 
             else
                 Shared.gameActor world value
-                    |> Result.map
-                        (\target ->
-                            let
-                                use =
-                                    Actor.resolveUsePlace (Game.actorSize world target) target
-                            in
-                            ( use.position, Just use.facing )
-                        )
+                    |> Result.andThen (usePlaceOf "Actor.place_at" world)
+                    |> Result.map (\use -> ( use.position, Just use.facing ))
 
         Nothing ->
             Shared.pointArg world value
@@ -1133,28 +1165,36 @@ facing actor =
 {-| `Actor.use_position(actor)`: where another actor stands to use it, and
 the direction it faces there, as a new `{ x, y, direction }` table
 (`Actor.resolveUsePlace`): the point the engine itself uses for `place_at`
-and doors, TWP's `objectUsePos` and `objectUseDir`.
+and doors, TWP's `objectUsePos` and `objectUseDir`. A prop or a trigger
+has none, so it's an error.
 -}
-usePosition : Actor -> World Game -> ( Value, World Game )
-usePosition actor world =
-    let
-        use =
-            Actor.resolveUsePlace (Game.actorSize world actor) actor
-    in
-    Zak.newTable
-        [ ( "x", Number use.position.x )
-        , ( "y", Number use.position.y )
-        , ( "direction", String (Direction.name use.facing) )
-        ]
-        world
+usePosition : List Value -> World Game -> Result Problem ( Value, World Game )
+usePosition args world =
+    case args of
+        [ value ] ->
+            Shared.gameActor world value
+                |> Result.andThen (usePlaceOf "Actor.use_position" world)
+                |> Result.map
+                    (\use ->
+                        Zak.newTable
+                            [ ( "x", Number use.position.x )
+                            , ( "y", Number use.position.y )
+                            , ( "direction", String (Direction.name use.facing) )
+                            ]
+                            world
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Actor.is_interactive(object)`: whether the player can act on it, TWP's
-`objectTouchable`.
+`objectTouchable` (`Actor.isInteractive`): `false` for a prop, a spot or
+a trigger, never clicked.
 -}
 isInteractive : Actor -> World Game -> ( Value, World Game )
 isInteractive actor =
-    Tuple.pair (Bool actor.interactive)
+    Tuple.pair (Bool (Actor.isInteractive actor))
 
 
 {-| `Actor.is_walking(actor)`: whether the actor is walking
@@ -1209,7 +1249,8 @@ whether the actor's feet are inside the trigger's hotspot, where it is in
 the scene (`Actor.absHotspot`), as TWP's `actorInTrigger` tests them
 (`actorlib.cpp:306`, `Object::contains`). By the same rule as the trigger
 callbacks (`Engine.Actor.crossTriggers`, `Rect.isPointInside`), but for any
-actor, and any trigger, armed or not, as in TWP.
+actor, and any trigger, armed or not, as in TWP. Anything but a trigger
+is an error.
 
 Unlike TWP, an actor in another scene than the trigger's, or in none, is
 never in it: positions in two scenes can't be compared.
@@ -1220,15 +1261,25 @@ inTrigger args world =
     case args of
         [ actorValue, triggerValue ] ->
             Result.map2
-                (\actor trigger ->
+                (\actor ( trigger, zone ) ->
                     let
                         sameScene =
                             actor.sceneId /= Nothing && actor.sceneId == trigger.sceneId
                     in
-                    ( Bool (sameScene && Rect.isPointInside (feet world actor) (Actor.absHotspot trigger)), world )
+                    ( Bool (sameScene && Rect.isPointInside (feet world actor) zone), world )
                 )
                 (Shared.gameActor world actorValue)
-                (Shared.gameActor world triggerValue)
+                (Shared.gameActor world triggerValue
+                    |> Result.andThen
+                        (\trigger ->
+                            case ( Actor.isTrigger trigger, Actor.absHotspot trigger ) of
+                                ( True, Just zone ) ->
+                                    Ok ( trigger, zone )
+
+                                _ ->
+                                    Err (Problem ("Actor.in_trigger: " ++ trigger.name ++ " isn't a trigger"))
+                        )
+                )
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })

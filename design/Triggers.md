@@ -119,7 +119,7 @@ Counted over `Scripts/` in DeloresDev:
 
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
-  - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into actors of the `Trigger` kind, which aren't interactive, so `Actor.absHotspot` works on them;
+  - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into actors of the `Trigger` kind, which keep their zone in their own `hotspot` (`Actor.TriggerData`) and are never clicked;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
 - **The trigger keeps its own state** (2026-11-05): its kind, `Actor.Trigger { enabled, inside }` (`src/Engine/Actor.elm`), says whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about the triggers themselves:
   - `crossTriggers` tests the actor's feet against the scene's enabled triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings;

@@ -939,51 +939,51 @@ walkFacingSuite =
         ]
 
 
-{-| Where `walk_to` goes for an object or actor target (TWP's
+{-| Where `walk_to` goes for an door or actor target (TWP's
 `Object::walk`). Zero-size costumes, so `absAnchor` is the position.
 -}
 approachSuite : Test
 approachSuite =
     let
-        spot =
-            Actor.make Actor.objectKind 3005 "spot" |> Actor.setPosition (vec2 100 50)
+        door =
+            Actor.make Actor.objectKind 3005 "door" |> Actor.setPosition (vec2 100 50)
 
         character =
             Actor.make Actor.characterKind 1001 "Dave" |> Actor.setPosition (vec2 100 50)
     in
     describe "Actor.approach"
-        [ test "an object: its use position, facing its use direction" <|
+        [ test "an door: its use position, facing its use direction" <|
             \_ ->
-                Actor.approach (vec2 0 0) (vec2 0 0) (useOffset (vec2 5 2) Front spot)
-                    |> Expect.equal { position = vec2 105 52, facing = Just Front }
+                Actor.approach (vec2 0 0) (vec2 0 0) (useOffset (vec2 5 2) Front door)
+                    |> Expect.equal (Just { position = vec2 105 52, facing = Just Front })
         , test "a character approached from the left: 30 px short of its feet, facing right" <|
             \_ ->
                 Actor.approach (vec2 20 50) (vec2 0 0) character
-                    |> Expect.equal { position = vec2 70 50, facing = Just Right }
+                    |> Expect.equal (Just { position = vec2 70 50, facing = Just Right })
         , test "a character approached from the right: 30 px short, facing left" <|
             \_ ->
                 Actor.approach (vec2 180 52) (vec2 0 0) character
-                    |> Expect.equal { position = vec2 130 50, facing = Just Left }
+                    |> Expect.equal (Just { position = vec2 130 50, facing = Just Left })
         , test "a character approached from below: 15 px short, facing back" <|
             \_ ->
                 Actor.approach (vec2 100 120) (vec2 0 0) character
-                    |> Expect.equal { position = vec2 100 65, facing = Just Back }
+                    |> Expect.equal (Just { position = vec2 100 65, facing = Just Back })
         , test "a character approached from above: 15 px short, facing front" <|
             \_ ->
                 Actor.approach (vec2 100 0) (vec2 0 0) character
-                    |> Expect.equal { position = vec2 100 35, facing = Just Front }
+                    |> Expect.equal (Just { position = vec2 100 35, facing = Just Front })
         , test "already on top of a character: its feet, the walker's own facing kept" <|
             \_ ->
                 Actor.approach (vec2 100.5 50) (vec2 0 0) character
-                    |> Expect.equal { position = vec2 100 50, facing = Nothing }
-        , test "resolveUsePlace (where place_at puts an actor): a spot's position plus its use offset, facing its use direction" <|
+                    |> Expect.equal (Just { position = vec2 100 50, facing = Nothing })
+        , test "resolveUsePlace (where place_at puts an actor): an door's position plus its use offset, facing its use direction" <|
             \_ ->
-                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Left spot)
-                    |> Expect.equal { position = vec2 105 52, facing = Left }
+                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Left door)
+                    |> Expect.equal (Just { position = vec2 105 52, facing = Left })
         , test "resolveUsePlace on a character with none set: its feet, facing right" <|
             \_ ->
                 Actor.resolveUsePlace (vec2 0 0) character
-                    |> Expect.equal { position = vec2 100 50, facing = Right }
+                    |> Expect.equal (Just { position = vec2 100 50, facing = Right })
         , test "resolveUsePlace on a Fixed use place: the place as it is, wherever the actor is and whatever its offset" <|
             \_ ->
                 character
@@ -991,7 +991,18 @@ approachSuite =
                     |> Actor.setPosition (vec2 300 90)
                     |> Actor.updateAppearance (Motor.setOffset (vec2 7 7))
                     |> Actor.resolveUsePlace (vec2 20 60)
-                    |> Expect.equal { position = vec2 252 120, facing = Back }
+                    |> Expect.equal (Just { position = vec2 252 120, facing = Back })
+        , test "resolveUsePlace on a spot: its position, facing its facing" <|
+            \_ ->
+                Actor.make (Actor.Spot { facing = Left }) 3006 "spot"
+                    |> Actor.setPosition (vec2 40 80)
+                    |> Actor.resolveUsePlace (vec2 0 0)
+                    |> Expect.equal (Just { position = vec2 40 80, facing = Left })
+        , test "a prop and a trigger have no use place, so nothing walks to them" <|
+            \_ ->
+                [ Actor.make Actor.propKind 3007 "flies", Actor.make Actor.triggerKind 3008 "gasOffTrigger" ]
+                    |> List.map (\actor -> ( Actor.resolveUsePlace (vec2 0 0) actor, Actor.approach (vec2 0 0) (vec2 0 0) actor ))
+                    |> Expect.equal [ ( Nothing, Nothing ), ( Nothing, Nothing ) ]
         ]
 
 
@@ -1013,11 +1024,12 @@ offsetSuite =
         [ test "moves the hotspot" <|
             \_ ->
                 Actor.absHotspot fireball
-                    |> Expect.equal { x = 115, y = 37, width = 10, height = 10 }
+                    |> Expect.equal (Just { x = 115, y = 37, width = 10, height = 10 })
         , test "moves the use position (resolveUsePlace)" <|
             \_ ->
-                (Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Right fireball)).position
-                    |> Expect.equal (vec2 125 49)
+                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Right fireball)
+                    |> Maybe.map .position
+                    |> Expect.equal (Just (vec2 125 49))
         , test "doesn't move the position, nor its anchor" <|
             \_ ->
                 ( fireball.position, Actor.absAnchor (vec2 0 0) fireball )
@@ -1481,6 +1493,10 @@ inTriggerSuite =
             \_ ->
                 inTrigger (vec2 450 70) 4 identity
                     |> Expect.equal (Ok (Bool False))
+        , test "anything but a trigger is an error" <|
+            \_ ->
+                inTrigger (vec2 450 70) 3 (\trigger -> { trigger | kind = Actor.objectKind } |> Actor.setHotspot { x = 96, y = -25, width = 110, height = 8 })
+                    |> Expect.equal (Err (Problem "Actor.in_trigger: inJailTrigger isn't a trigger"))
         , test "actors the game doesn't have are an error" <|
             \_ ->
                 run "return Actor.in_trigger({ _id = 1500 }, { _id = 1501 })"

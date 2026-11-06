@@ -119,10 +119,10 @@ suite =
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
                         Ok ( a, state ) ->
-                            ( Game.findActor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
+                            ( Game.findActor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, Actor.target actor |> Maybe.map .hotspot ))
                             , hostEffects state
                             )
-                                |> Expect.equal ( Just ( "Taylor", True, { x = -18, y = -25, width = 36, height = 70 } ), [] )
+                                |> Expect.equal ( Just ( "Taylor", True, Just { x = -18, y = -25, width = 36, height = 70 } ), [] )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

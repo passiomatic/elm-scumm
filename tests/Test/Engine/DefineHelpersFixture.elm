@@ -26,6 +26,7 @@ import Dict
 import Engine.Actor as Actor exposing (ActorId)
 import Engine.Boot as Boot
 import Engine.Camera as Camera
+import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.Sound as Sound
@@ -122,7 +123,7 @@ sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId
 sceneData =
     [ { name = "AStreet", id = 1, objects = [] }
     , { name = "Bank", id = 2, objects = [ ( "radio", 3100, Actor.objectKind ) ] }
-    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, Actor.objectKind ), ( "radio", 3001, Actor.objectKind ), ( "daveSpot1", 3002, Actor.Spot ) ] }
+    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000, Actor.objectKind ), ( "radio", 3001, Actor.objectKind ), ( "daveSpot1", 3002, Actor.Spot { facing = Front } ) ] }
     , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200, Actor.triggerKind ), ( "gasOffTrigger", 3201, Actor.triggerKind ), ( "cricketsArea1", 3202, Actor.triggerKind ), ( "fireHydrant", 3203, Actor.objectKind ) ] }
     , { name = "TestScene", id = 5, objects = [] }
     ]

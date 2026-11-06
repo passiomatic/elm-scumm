@@ -609,6 +609,34 @@ suite =
                         , Err (Problem "Actor.play_animation: daveSpot1 isn't drawn")
                         , Err (Problem "Actor.set_costume: daveSpot1 isn't drawn")
                         ]
+        , test "what changes how an actor is clicked refuses a spot, which isn't clicked, and is_interactive says it isn't" <|
+            \_ ->
+                [ "Actor.set_interactive(spot, true)"
+                , "Actor.set_hotspot(spot, { x = 0, y = 0 }, { x = 1, y = 1 })"
+                , "Actor.set_use_position(spot, spot)"
+                , "Actor.is_interactive(spot)"
+                ]
+                    |> List.map (\call -> runWithState ("let spot = define_object(\"daveSpot1\", {})\nspot._id = 3002\nreturn " ++ call) |> Result.map Tuple.first)
+                    |> Expect.equal
+                        [ Err (Problem "Actor.set_interactive: daveSpot1 can't be clicked")
+                        , Err (Problem "Actor.set_hotspot: daveSpot1 has no hotspot")
+                        , Err (Problem "Actor.set_use_position: daveSpot1 can't be clicked")
+                        , Ok (Bool False)
+                        ]
+        , test "a trigger has no use position: walking to it, placing at it, or copying it is an error" <|
+            \_ ->
+                [ "Actor.use_position(trigger)"
+                , "Actor.walk_to(taylor, trigger)"
+                , "Actor.place_at(taylor, Scene.define(\"MainStreet\", {}), trigger)"
+                , "Actor.set_use_position(taylor, trigger)"
+                ]
+                    |> List.map (\call -> runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_object(\"gasOffTrigger\", {})\ntrigger._id = 3201\nreturn " ++ call) |> Result.map Tuple.first)
+                    |> Expect.equal
+                        [ Err (Problem "Actor.use_position: gasOffTrigger has no use position")
+                        , Err (Problem "Actor.walk_to: gasOffTrigger has no use position")
+                        , Err (Problem "Actor.place_at: gasOffTrigger has no use position")
+                        , Err (Problem "Actor.set_use_position: gasOffTrigger has no use position")
+                        ]
         , describe "Actor.show(object) / Actor.hide(object)" <|
             [ test "hide hides the object, show shows it again" <|
                 \_ ->
@@ -645,7 +673,7 @@ suite =
             [ test "makes the object untouchable at once" <|
                 \_ ->
                     objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.set_interactive(door, false)"
-                        |> Result.map (Maybe.map .interactive)
+                        |> Result.map (Maybe.map Actor.isInteractive)
                         |> Expect.equal (Ok (Just False))
             , test "wrong second argument type" <|
                 \_ ->
@@ -1053,9 +1081,9 @@ suite =
         , describe "Actor.set_use_position(actor, target) -- DeloresDev's actorUsePos(actor, spot)" <|
             [ test "copies the target's use place as a fixed one (a spot, here a stand-in table with the id of one the game has)" <|
                 \_ ->
-                    taylorAfter "Actor.set_use_position(taylor, { _id = 3200 })"
-                        |> Result.map (Maybe.map .usePlace)
-                        |> Expect.equal (Ok (Just (Actor.Fixed { position = vec2 0 0, facing = Right })))
+                    taylorAfter "Actor.set_use_position(taylor, { _id = 3002 })"
+                        |> Result.map (Maybe.andThen Actor.target >> Maybe.map .usePlace)
+                        |> Expect.equal (Ok (Just (Actor.Fixed { position = vec2 0 0, facing = Front })))
             , test "a target with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1139,7 +1167,7 @@ suite =
             [ test "sets the hotspot from its two corners, over define_actor's default one" <|
                 \_ ->
                     taylorAfter "Actor.set_hotspot(taylor, { x = -10, y = -5 }, { x = 10, y = 40 })"
-                        |> Result.map (Maybe.map .hotspot)
+                        |> Result.map (Maybe.andThen Actor.target >> Maybe.map .hotspot)
                         |> Expect.equal (Ok (Just { x = -10, y = -5, width = 20, height = 45 }))
             , test "a corner table missing x/y is a TypeError, not a crash" <|
                 \_ ->
@@ -1423,11 +1451,11 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a spot of that scene: at its use position, facing its use direction" <|
+            , test "a spot of that scene: at its position, facing its facing" <|
                 \_ ->
                     placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, diner.daveSpot1)\nreturn nil"
                         |> Result.map Tuple.second
-                        |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Right )))
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Front )))
             , test "another actor: at its use position too" <|
                 \_ ->
                     placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(bob, diner, { x = 50, y = 60 })\nActor.place_at(taylor, diner, bob)\nreturn nil"
@@ -1534,11 +1562,13 @@ suite =
                         bottle =
                             Actor.make Actor.objectKind 3003 "bottle" |> Actor.setState "gone" Settled
                     in
-                    ( bottle.interactive, (Actor.setState "here" Settled bottle).interactive )
+                    ( Actor.isInteractive bottle, Actor.isInteractive (Actor.setState "here" Settled bottle) )
                         |> Expect.equal ( False, False )
             , test "any other state leaves interactive alone" <|
                 \_ ->
-                    (Actor.make Actor.objectKind 3002 "door" |> Actor.setState "open" Settled).interactive
+                    Actor.make Actor.objectKind 3002 "door"
+                        |> Actor.setState "open" Settled
+                        |> Actor.isInteractive
                         |> Expect.equal True
             , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->

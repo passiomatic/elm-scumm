@@ -53,7 +53,7 @@ There's no load hook, and the random generator isn't reseeded.
 }
 ```
 
-`format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a trigger's `triggerEnabled`) read as empty when absent, so older saves still load. A field this engine no longer writes is ignored: the scenes' `disabledTriggers` of the saves from before triggers kept their own state, whose triggers come back enabled.
+`format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a trigger's `triggerEnabled`, and the fields only some kinds of actor have) read as empty when absent, so older saves still load. A field this engine no longer writes is ignored: the scenes' `disabledTriggers` of the saves from before triggers kept their own state, whose triggers come back enabled.
 
 ### The engine part (`Engine.SaveGame`)
 
@@ -61,7 +61,7 @@ Everything is keyed by name, never by engine id, since ids shift when a scene is
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn (`Actor.Appearance`), and a trigger's `triggerEnabled` |
+| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn (`Actor.Appearance`), `interactive` and `usePlace` only for characters and objects (`Actor.Target`), `hotspot` for them and triggers, and a trigger's `triggerEnabled` |
 | Each character, too | its scene, by name |
 | Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on |
 | The game | the current scene, the selected actor (by name), `gameTime`, the yacks' once-flags |

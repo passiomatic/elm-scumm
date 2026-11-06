@@ -284,8 +284,8 @@ It all happens before the script's next line, as in TWP's `enterRoom`
     `_enterActor` runs after the room's `enter`.
 
 An error in any of these is logged, and the change goes on. Nobody
-selected, or a door the game doesn't have or that's in no scene, is an
-error here.
+selected, or a door the game doesn't have, that's in no scene, or that
+has no use position (a prop, a trigger), is an error here.
 
 The thread that called it carries on: a door's verb belongs to the actor's
 action, not the scene (TWP has to spare the calling thread for that). If
@@ -321,13 +321,22 @@ enterFrom args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `enter_from`'s door: an object the game has.
+{-| `enter_from`'s door: an object the game has, with a use position
+(`Actor.resolveUsePlace`), where the actor arrives.
 -}
 doorArg : World Game -> Value -> Result Problem Actor
 doorArg world value =
     case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
+                |> Result.andThen
+                    (\door ->
+                        if Actor.resolveUsePlace (Game.actorSize world door) door == Nothing then
+                            Err (Problem ("Scene.enter_from: " ++ door.name ++ " has no use position"))
+
+                        else
+                            Ok door
+                    )
 
         Nothing ->
             Err (TypeError { expected = "a door table (with an id field)", got = value })

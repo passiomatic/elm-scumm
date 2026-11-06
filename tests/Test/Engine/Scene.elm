@@ -1260,13 +1260,13 @@ suite =
                     runWithStateResult
                         """
                         let diner = Scene.define("Diner", {})
-                        return String.format("%s %d %d", [diner.daveSpot1._key, diner.daveSpot1._id, diner.daveSpot1._scene_id])
+                        return String.format("%s %d %d", [diner.hotDog1._key, diner.hotDog1._id, diner.hotDog1._scene_id])
                         """
                         |> Result.map
                             (\( value, state ) ->
-                                ( value, Game.findActor 3002 (Zak.game state) |> Maybe.map .interactive )
+                                ( value, Game.findActor 3000 (Zak.game state) |> Maybe.map EngineActor.isInteractive )
                             )
-                        |> Expect.equal (Ok ( String "daveSpot1 3002 3", Just False ))
+                        |> Expect.equal (Ok ( String "hotDog1 3000 3", Just False ))
             , test "a scene the game has no file for, and an object its scene doesn't have, are warned about; the name is bound all the same" <|
                 \_ ->
                     runWithStateResult

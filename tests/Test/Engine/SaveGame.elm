@@ -180,7 +180,15 @@ played =
 dinerTriggers : Game -> List String
 dinerTriggers game =
     Dict.values game.actors
-        |> List.filter (\actor -> actor.sceneId == Just 1 && actor.kind == Actor.Trigger { enabled = False, inside = False })
+        |> List.filter
+            (\actor ->
+                case actor.kind of
+                    Actor.Trigger trigger ->
+                        actor.sceneId == Just 1 && not trigger.enabled
+
+                    _ ->
+                        False
+            )
         |> List.map .name
 
 
@@ -228,7 +236,7 @@ suite =
                         { booted | actors = Dict.update 3000 (Maybe.map (Actor.setState "gone" Settled >> Actor.setInteractive True)) booted.actors }
                 in
                 reload game
-                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( door.state, door.interactive )))
+                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( door.state, Actor.isInteractive door )))
                     |> Expect.equal (Ok (Just ( Just "gone", True )))
         , test "disabled walkboxes rebuild the walk regions" <|
             \_ ->

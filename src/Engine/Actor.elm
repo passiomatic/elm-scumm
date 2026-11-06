@@ -9,6 +9,8 @@ module Engine.Actor exposing
     , Place
     , PropData
     , SheetAssets
+    , SpotData
+    , Target
     , TriggerData
     , UsePlace(..)
     , absAnchor
@@ -29,6 +31,7 @@ module Engine.Actor exposing
     , isAnimating
     , isCharacter
     , isCloseTo
+    , isInteractive
     , isTemporary
     , isTrigger
     , make
@@ -65,12 +68,14 @@ module Engine.Actor exposing
     , stateWarning
     , stopWalking
     , talkColor
+    , target
     , temporaryObject
     , toEntity
     , triggerKind
     , triggersReached
     , updateAppearance
     , updateMotors
+    , updateTarget
     , visibleLayers
     , walkSpeed
     , walkTo
@@ -211,7 +216,7 @@ of the kind its scene's file gives it (`Engine.Scene.ObjectKind`):
     when a script made it (`Actor.create`), TWP's `_temporary`: gone when
     its scene is left, and never saved.
   - `Prop`: scenery that's drawn, never clicked.
-  - `Spot`: a place to stand.
+  - `Spot`: a place to stand, facing a given way.
   - `Trigger`: a zone that runs script code when the selected actor walks
     in or out of it.
 
@@ -220,20 +225,24 @@ type Kind
     = Character CharacterData
     | Object ObjectData
     | Prop PropData
-    | Spot
+    | Spot SpotData
     | Trigger TriggerData
 
 
-{-| A character's own: how it looks.
+{-| A character's own: how it looks, and how it's clicked.
 -}
 type alias CharacterData =
-    { appearance : Appearance }
+    { appearance : Appearance
+    , target : Target
+    }
 
 
-{-| An object's own: how it looks, and whether a script made it.
+{-| An object's own: how it looks, how it's clicked, and whether a script
+made it.
 -}
 type alias ObjectData =
     { appearance : Appearance
+    , target : Target
     , temporary : Bool
     }
 
@@ -244,14 +253,61 @@ type alias PropData =
     { appearance : Appearance }
 
 
-{-| A trigger's own state: `enabled` until a script disables it
-(`Scene.disable_trigger`), across visits and saves; `inside` is whether
-the selected actor is inside it, TWP's `_triggerActive`.
+{-| A spot's own: which way an actor put there faces (`resolveUsePlace`),
+its scene file's `useDirection`. Where it stands is the spot's position.
+-}
+type alias SpotData =
+    { facing : Direction }
+
+
+{-| A trigger's own: its zone, relative to its position, which the
+selected actor walks into and out of (`crossTriggers`); `enabled` until a
+script disables it (`Scene.disable_trigger`), across visits and saves;
+`inside`, whether the selected actor is inside it, TWP's
+`_triggerActive`.
 -}
 type alias TriggerData =
-    { enabled : Bool
+    { hotspot : Rect
+    , enabled : Bool
     , inside : Bool
     }
+
+
+{-| How the player clicks an actor, and where another actor stands to use
+it: a character's or an object's. TWP keeps the same on every object, but
+only its `otNone` ones are ever touched (`Object::isTouchable`).
+
+  - `hotspot`: the clickable region, relative to the actor's position,
+    moved by its appearance's offset (`absHotspot`). An object's comes
+    from its scene file, a character's from `Actor.set_hotspot`.
+  - `interactive`: whether it can be hovered and clicked (`findAt`),
+    DeloresDev's `objectTouchable`, set by `Actor.set_interactive`, and
+    off once an object's state is `"gone"` (`setState`).
+  - `usePlace`: where another actor stands to use it, and which way it
+    faces there (`resolveUsePlace`).
+
+-}
+type alias Target =
+    { hotspot : Rect
+    , usePlace : UsePlace
+    , interactive : Bool
+    }
+
+
+{-| Where an actor stands to use another, and which way it faces.
+
+  - `Relative`: an offset from the actor, so it moves with it. An
+    object's comes from its scene file (`usePosition`/`useDirection`); a
+    character's is zero by default, its feet.
+  - `Fixed`: a place in the scene, copied from a spot or an object by
+    `Actor.set_use_position` (DeloresDev's `actorUsePos(actor, spot)`).
+    It stays put while the actor walks: Dave moves around behind the
+    counter, but he's always talked to from `daveTalkSpot`.
+
+-}
+type UsePlace
+    = Relative { offset : Vec2, facing : Direction }
+    | Fixed Place
 
 
 {-| How a drawn actor looks: a character's, an object's or a prop's.
@@ -321,18 +377,29 @@ blankAppearance =
     }
 
 
+{-| How a new clickable actor is clicked until something sets it: no
+hotspot, interactive, used from its own position, facing right.
+-}
+blankTarget : Target
+blankTarget =
+    { hotspot = Rect.zero
+    , usePlace = Relative { offset = Vector2.zero, facing = Right }
+    , interactive = True
+    }
+
+
 {-| The kinds a new actor is made of (`make`), with nothing set yet: a
 character, lit by the scene's lights; an object a scene's file has; a
 prop; a trigger, enabled, with the actor outside it.
 -}
 characterKind : Kind
 characterKind =
-    Character { appearance = { blankAppearance | useLighting = True } }
+    Character { appearance = { blankAppearance | useLighting = True }, target = blankTarget }
 
 
 objectKind : Kind
 objectKind =
-    Object { appearance = blankAppearance, temporary = False }
+    Object { appearance = blankAppearance, target = blankTarget, temporary = False }
 
 
 propKind : Kind
@@ -342,7 +409,7 @@ propKind =
 
 triggerKind : Kind
 triggerKind =
-    Trigger { enabled = True, inside = False }
+    Trigger { hotspot = Rect.zero, enabled = True, inside = False }
 
 
 isCharacter : Actor -> Bool
@@ -393,7 +460,7 @@ appearance actor =
         Prop data ->
             Just data.appearance
 
-        Spot ->
+        Spot _ ->
             Nothing
 
         Trigger _ ->
@@ -415,11 +482,52 @@ updateAppearance change actor =
         Prop data ->
             { actor | kind = Prop { data | appearance = change data.appearance } }
 
-        Spot ->
+        Spot _ ->
             actor
 
         Trigger _ ->
             actor
+
+
+{-| How the actor is clicked, if it can be: `Nothing` for a prop, a spot
+or a trigger.
+-}
+target : Actor -> Maybe Target
+target actor =
+    case actor.kind of
+        Character data ->
+            Just data.target
+
+        Object data ->
+            Just data.target
+
+        _ ->
+            Nothing
+
+
+{-| Changes how the actor is clicked; a prop, a spot or a trigger, never
+clicked, stays as it is.
+-}
+updateTarget : (Target -> Target) -> Actor -> Actor
+updateTarget change actor =
+    case actor.kind of
+        Character data ->
+            { actor | kind = Character { data | target = change data.target } }
+
+        Object data ->
+            { actor | kind = Object { data | target = change data.target } }
+
+        _ ->
+            actor
+
+
+{-| Whether the player can hover and click the actor (`Target`'s
+`interactive`): never a prop, a spot or a trigger, as TWP's `isTouchable`
+is false for any object that isn't `otNone`.
+-}
+isInteractive : Actor -> Bool
+isInteractive actor =
+    target actor |> Maybe.map .interactive |> Maybe.withDefault False
 
 
 {-| How far what's drawn of the actor is shifted from its position
@@ -468,14 +576,6 @@ type alias Actor =
     -}
     , anchor : Vec2
     , direction : Direction
-    , hotspot : Rect
-
-    {- Where another actor stands to use this one, and which way it faces
-       there: what `resolveUsePlace` resolves, and `Actor.use_position`
-       reads.
-    -}
-    , usePlace : UsePlace
-    , interactive : Bool
     , sceneId : Maybe SceneId
     , motors : Motor.Motors
     , zakBehavior : Maybe Value
@@ -555,22 +655,6 @@ type alias Place =
     { position : Vec2, facing : Direction }
 
 
-{-| Where another actor stands to use an actor, and which way it faces.
-
-  - `Relative`: an offset from the actor, so it moves with it. An
-    object's comes from its scene file (`usePosition`/`useDirection`); a
-    character's is zero by default, its feet.
-  - `Fixed`: a place in the scene, copied from a spot or an object by
-    `Actor.set_use_position` (DeloresDev's `actorUsePos(actor, spot)`).
-    It stays put while the actor walks: Dave moves around behind the
-    counter, but he's always talked to from `daveTalkSpot`.
-
--}
-type UsePlace
-    = Relative { offset : Vec2, facing : Direction }
-    | Fixed Place
-
-
 actorsInScene : Maybe SceneId -> Dict ActorId Actor -> List Actor
 actorsInScene maybeId actors =
     Dict.filter
@@ -586,9 +670,12 @@ setPosition position actor =
     { actor | position = position }
 
 
+{-| Where another actor stands to use this one, a character or an object
+(`Target`'s `usePlace`); anything else stays as it is.
+-}
 setUsePlace : UsePlace -> Actor -> Actor
-setUsePlace value actor =
-    { actor | usePlace = value }
+setUsePlace value =
+    updateTarget (\target_ -> { target_ | usePlace = value })
 
 
 setDirection : Direction -> Actor -> Actor
@@ -596,9 +683,18 @@ setDirection direction actor =
     { actor | direction = direction }
 
 
+{-| The clickable region of a character or an object (`Target`), or the
+zone of a trigger (`TriggerData`), relative to its position. A prop or a
+spot stays as it is.
+-}
 setHotspot : Rect -> Actor -> Actor
 setHotspot rect actor =
-    { actor | hotspot = rect }
+    case actor.kind of
+        Trigger trigger ->
+            { actor | kind = Trigger { trigger | hotspot = rect } }
+
+        _ ->
+            updateTarget (\target_ -> { target_ | hotspot = rect }) actor
 
 
 {-| Backs `Actor.set_layer_visible`, `Actor.show_layer` and
@@ -627,9 +723,12 @@ setScene sceneId actor =
     { actor | sceneId = Just sceneId }
 
 
+{-| Whether the player can click a character or an object (`Target`'s
+`interactive`); anything else stays as it is.
+-}
 setInteractive : Bool -> Actor -> Actor
-setInteractive value actor =
-    { actor | interactive = value }
+setInteractive value =
+    updateTarget (\target_ -> { target_ | interactive = value })
 
 
 setVisible : Bool -> Actor -> Actor
@@ -704,10 +803,8 @@ make it interactive again, `Actor.set_interactive` does.
 -}
 setState : String -> Playback -> Actor -> Actor
 setState state playback actor =
-    { actor
-        | state = Just state
-        , interactive = actor.interactive && state /= "gone"
-    }
+    { actor | state = Just state }
+        |> updateTarget (\target_ -> { target_ | interactive = target_.interactive && state /= "gone" })
         |> setAnimation state playback
 
 
@@ -864,21 +961,24 @@ actorZOrder sceneHeight y =
 
 
 {-| An object of a scene's file (`ObjectEntry`), as the scenes load
-(`Engine.Game.init` numbers them): in `scene`, where the file puts it, with its hotspot, its use position and
-its draw order (`objectZOrder`), wearing its own animations, cut from the
-scene's sheet, starting on its `"default"` one. One with no animations (a
-spot, a trigger, a hotspot-only street exit) shows nothing. Only a
-`Default` object is clickable: a trigger has a hotspot too, but it's a
-zone the player walks into (`Engine.Scene.ObjectKind`). The file's
-positions are already top-down, as `Actor.position` is
-(`scripts/convert_wimpy.py` flips them).
+(`Engine.Game.init` numbers them): in `scene`, where the file puts it,
+of the kind it gives it (`kindOf`), with what that kind keeps of the
+entry: an object's hotspot, use position and draw order
+(`objectZOrder`), a trigger's hotspot, a prop's draw order. A drawn one
+wears its own animations, cut from the scene's sheet, starting on its
+`"default"` one; one with no animations (a hotspot-only street exit)
+shows nothing. The file's positions are already top-down, as
+`Actor.position` is (`scripts/convert_wimpy.py` flips them).
+
+A trigger's `usePosition` in the file is dropped: nothing walks to a
+trigger, in DeloresDev or here.
+
 -}
 sceneObject : ActorId -> Scene -> ObjectEntry -> Actor
 sceneObject id scene object =
-    make (kindOf object.kind) id object.name
+    make (kindOf object) id object.name
         |> setPosition object.position
         |> setScene scene.id
-        |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
         |> setUsePlace
             (Relative
@@ -896,12 +996,13 @@ sceneObject id scene object =
             )
 
 
-{-| An object's kind, from the kind its scene's file gives it. A trigger
-starts enabled, with the actor outside.
+{-| An object's kind, from the kind its scene's file gives it. A spot
+faces its `useDirection`; a trigger starts enabled, with the actor
+outside.
 -}
-kindOf : Scene.ObjectKind -> Kind
-kindOf kind =
-    case kind of
+kindOf : ObjectEntry -> Kind
+kindOf object =
+    case object.kind of
         Scene.Default ->
             objectKind
 
@@ -909,7 +1010,7 @@ kindOf kind =
             propKind
 
         Scene.Spot ->
-            Spot
+            Spot { facing = Maybe.withDefault Right object.useDirection }
 
         Scene.Trigger ->
             triggerKind
@@ -935,7 +1036,7 @@ temporaryObject id name sceneId sheet frame =
             , triggers = []
             }
     in
-    make (Object { appearance = blankAppearance, temporary = True }) id name
+    make (Object { appearance = blankAppearance, target = blankTarget, temporary = True }) id name
         |> setScene sceneId
         |> setZOrder (objectZOrder 1)
         |> updateAppearance
@@ -947,13 +1048,22 @@ temporaryObject id name sceneId sheet frame =
             )
 
 
-absHotspot : Actor -> Rect
+{-| Where the actor's hotspot is in the scene: a character's or an
+object's clickable region (`Target`), moved by its offset, or a trigger's
+zone. `Nothing` for a prop or a spot, which have none.
+-}
+absHotspot : Actor -> Maybe Rect
 absHotspot actor =
     let
-        rect =
-            actor.hotspot
+        placed shift rect =
+            { rect | x = actor.position.x + shift.x + rect.x, y = actor.position.y + shift.y + rect.y }
     in
-    { rect | x = actor.position.x + (offsetOf actor).x + rect.x, y = actor.position.y + (offsetOf actor).y + rect.y }
+    case actor.kind of
+        Trigger trigger ->
+            Just (placed Vector2.zero trigger.hotspot)
+
+        _ ->
+            target actor |> Maybe.map (.hotspot >> placed (offsetOf actor))
 
 
 {-| `actor.anchor` is a normalized 0..1 ratio, not a pixel offset -- see
@@ -994,9 +1104,6 @@ make kind id name =
     , position = Vector2.zero
     , anchor = defaultAnchor
     , direction = Right
-    , hotspot = Rect.zero
-    , usePlace = Relative { offset = Vector2.zero, facing = Right }
-    , interactive = True
     , sceneId = Nothing
     , motors = Motor.none
     , zakBehavior = Nothing
@@ -1337,6 +1444,8 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
 
 {-| The frontmost interactive actor whose hotspot contains `point`, never
 `currentActorId` itself -- what the cursor hovers and a click targets.
+Only characters and objects are clicked (`Target`): a trigger's zone
+under the cursor isn't.
 
 Ported from `engines/twp`'s `objsAt`/`GetByZOrder` (`twp.cpp`): skip the
 current actor, keep the hits, pick the one drawn in front. "In front" is
@@ -1358,9 +1467,9 @@ findAt currentActorId point actors =
         |> List.filter
             (\actor ->
                 (Just actor.id /= currentActorId)
-                    && actor.interactive
+                    && isInteractive actor
                     && (appearance actor |> Maybe.map .visible |> Maybe.withDefault False)
-                    && Rect.isPointInside point (absHotspot actor)
+                    && (absHotspot actor |> Maybe.map (Rect.isPointInside point) |> Maybe.withDefault False)
             )
         |> List.Extra.maximumBy (\actor -> ( appearance actor |> Maybe.map .zOrder |> Maybe.withDefault 0, actor.id ))
 
@@ -1374,11 +1483,11 @@ get id actors =
 actor's own rendered costume size (pixels), see `anchorOffset`'s own doc.
 -}
 isCloseTo : Vec2 -> Vec2 -> Actor -> Bool
-isCloseTo sourceSize target actor =
-    Vector2.distance (absAnchor sourceSize actor) target < 2.0
+isCloseTo sourceSize destination actor =
+    Vector2.distance (absAnchor sourceSize actor) destination < 2.0
 
 
-{-| Start moving actor toward `target` (a scene-space anchor/floor point --
+{-| Start moving actor toward `destination` (a scene-space anchor/floor point --
 the same "where should this actor's feet end up" point every caller
 already passes, e.g. a click position or `Actor.walk_to`'s own argument),
 routed through the scene's walk `regions` (`Engine.Scene`'s `walkRegions`)
@@ -1405,7 +1514,7 @@ right away. Otherwise it turns to `facing` once the walk ends.
 
 -}
 walkTo : Float -> Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
-walkTo speed sourceSize regions target facing actor =
+walkTo speed sourceSize regions destination facing actor =
     let
         usableRegions =
             if actor.ignoresWalkboxes then
@@ -1415,7 +1524,7 @@ walkTo speed sourceSize regions target facing actor =
                 regions
 
         anchorPath =
-            Pathfinding.findPath usableRegions (absAnchor sourceSize actor) target
+            Pathfinding.findPath usableRegions (absAnchor sourceSize actor) destination
 
         toPosition anchorPoint =
             Vector2.sub anchorPoint (anchorOffset sourceSize actor)
@@ -1468,7 +1577,7 @@ updateMotors dt actor =
 (whose costume is `targetSize`), and which way it then faces -- TWP's
 `Object::walk(actor, obj)` (`engines/twp/object.cpp`):
 
-  - an object (or spot): its use place (`resolveUsePlace`, what
+  - an object or a spot: its use place (`resolveUsePlace`, what
     `Actor.use_position` reads);
   - a character: its feet, but stopped short of them on the side the
     walker comes from -- 30 px sideways, 15 px above or below -- facing
@@ -1480,14 +1589,16 @@ One deliberate difference: TWP stops short sideways but, by the sign of
 its y offset, goes 15 px _past_ the character when approaching from
 above or below. Here it stops short on both axes.
 
+`Nothing` for a prop or a trigger, which have no use place.
+
 -}
-approach : Vec2 -> Vec2 -> Actor -> { position : Vec2, facing : Maybe Direction }
-approach walkerFeet targetSize target =
+approach : Vec2 -> Vec2 -> Actor -> Maybe { position : Vec2, facing : Maybe Direction }
+approach walkerFeet targetSize target_ =
     let
         feet =
-            absAnchor targetSize target
+            absAnchor targetSize target_
     in
-    if isCharacter target then
+    if isCharacter target_ then
         let
             dx =
                 feet.x - walkerFeet.x
@@ -1524,25 +1635,26 @@ approach walkerFeet targetSize target =
                         Front ->
                             vec2 0 -approachDistance.y
             in
-            { position = Vector2.add feet stopShort, facing = Just side }
+            Just { position = Vector2.add feet stopShort, facing = Just side }
 
         else
-            { position = feet, facing = Nothing }
+            Just { position = feet, facing = Nothing }
 
     else
-        let
-            use =
-                resolveUsePlace targetSize target
-        in
-        { position = use.position, facing = Just use.facing }
+        resolveUsePlace targetSize target_
+            |> Maybe.map (\use -> { position = use.position, facing = Just use.facing })
 
 
-{-| Where an actor goes to use `target`, and which way it then faces
-(`target.usePlace`, resolved into the scene):
+{-| Where an actor goes to use `target_`, and which way it then faces.
+For a character or an object, its use place (`Target`'s `usePlace`),
+resolved into the scene:
 
-  - `Relative`: `target`'s anchor plus its offset and the use offset, and
+  - `Relative`: `target_`'s anchor plus its offset and the use offset, and
     the use direction (TWP's `Object::getUsePos`);
-  - `Fixed`: the place as it is, wherever `target` has walked to.
+  - `Fixed`: the place as it is, wherever `target_` has walked to.
+
+For a spot, the spot itself: its position, facing its `facing`. `Nothing`
+for a prop or a trigger.
 
 Where `walk_to` takes an actor to an object, where `place_at` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
@@ -1550,16 +1662,25 @@ coming through it, and what `Actor.use_position` reads
 (`Engine.Natives.Actor`).
 
 -}
-resolveUsePlace : Vec2 -> Actor -> Place
-resolveUsePlace targetSize target =
-    case target.usePlace of
-        Relative { offset, facing } ->
-            { position = Vector2.add (absAnchor targetSize target) (Vector2.add (offsetOf target) offset)
-            , facing = facing
-            }
+resolveUsePlace : Vec2 -> Actor -> Maybe Place
+resolveUsePlace targetSize target_ =
+    let
+        resolve usePlace =
+            case usePlace of
+                Relative { offset, facing } ->
+                    { position = Vector2.add (absAnchor targetSize target_) (Vector2.add (offsetOf target_) offset)
+                    , facing = facing
+                    }
 
-        Fixed place ->
-            place
+                Fixed place ->
+                    place
+    in
+    case target_.kind of
+        Spot spot ->
+            Just { position = target_.position, facing = spot.facing }
+
+        _ ->
+            target target_ |> Maybe.map (.usePlace >> resolve)
 
 
 {-| TWP's `angleToFacing`: the direction of travel for an angle in degrees
@@ -1626,7 +1747,7 @@ setTriggerEnabled enabled actor =
                 actor
 
             else
-                { actor | kind = Trigger { enabled = enabled, inside = False } }
+                { actor | kind = Trigger { trigger | enabled = enabled, inside = False } }
 
         _ ->
             actor
@@ -1673,7 +1794,7 @@ crossTriggers world feet sceneId actors =
                 Trigger trigger ->
                     let
                         isInside =
-                            Rect.isPointInside feet (absHotspot actor)
+                            absHotspot actor |> Maybe.map (Rect.isPointInside feet) |> Maybe.withDefault False
 
                         counts =
                             actor.sceneId

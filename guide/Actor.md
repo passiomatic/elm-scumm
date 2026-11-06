@@ -1,6 +1,6 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character. Spots and triggers aren't drawn, so what changes how an actor looks (`Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation`, `Actor.set_costume`) is an error on one.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character. Spots and triggers aren't drawn, so what changes how an actor looks (`Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation`, `Actor.set_costume`) is an error on one. Only characters and objects are clicked, so `Actor.set_interactive` and `Actor.set_use_position` are an error on anything else, and `Actor.set_hotspot` on a prop or a spot. Props and triggers have no use position, so walking to one, placing an actor at one, or asking for its use position is an error.
 
 Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
 
@@ -412,7 +412,7 @@ Actor.set_interactive(Kitchen.knife, false)
 
 ### Actor.is_interactive(object)
 
-True if the player can point at and click `object`.
+True if the player can point at and click `object`. Always false for a prop, a spot or a trigger.
 
 ```
 if not Actor.is_interactive(Kitchen.knife):
@@ -458,7 +458,7 @@ Thread.wait_for(1.5)
 
 ### Actor.set_hotspot(actor, top_left, bottom_right)
 
-Sets the area of `actor` the player can point at and click, as the rectangle between two corners, each a `{ x, y }` table. The corners are relative to the actor's position: for a character, the center of its costume's frame; for an object, its own position. `y` grows downward.
+Sets the area of `actor` the player can point at and click, as the rectangle between two corners, each a `{ x, y }` table. The corners are relative to the actor's position: for a character, the center of its costume's frame; for an object, its own position. `y` grows downward. For a trigger, it's the area the selected actor walks into and out of.
 
 ```
 Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
@@ -475,7 +475,7 @@ Actor.set_use_position(Cook, Kitchen.counterSpot)
 
 ### Actor.use_position(actor)
 
-Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object or spot has the use position the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
+Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
 
 ```
 let use = Actor.use_position(Kitchen.stove)
@@ -484,7 +484,7 @@ Actor.walk_to(Cook, { x = use.x, y = use.y }, use.direction)
 
 ### Actor.in_trigger(actor, trigger)
 
-True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it.
+True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it. `trigger` must be a trigger.
 
 ```
 if Actor.in_trigger(Hero, Lobby.doormat):

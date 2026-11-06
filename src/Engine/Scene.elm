@@ -301,8 +301,8 @@ type alias LayerEntry =
 `spot` or `trigger` key, or none of them (`Default`). TWP has the same
 four (`ObjectType` in `engines/twp/object.h`).
 
-  - `Default`: something the player can click (`Engine.Actor.sceneObject`
-    makes it interactive).
+  - `Default`: something the player can click (an `Engine.Actor` of the
+    `Object` kind, with an `Engine.Actor.Target`).
   - `Prop`: art drawn in the scene, never clickable.
   - `Trigger`: an invisible zone, its hotspot, that scripts react to when
     the player walks in or out (an `Engine.Actor` of the `Trigger` kind,

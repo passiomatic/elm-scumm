@@ -6,12 +6,10 @@
 #  `Scripts/Rooms/Vista.dinky`; every line is the real game's own text.
 #
 #  Ported: the way back to town, the "country" exit Delores won't take,
-#  every object's look-at and photo fields, the music and the ambience.
-#
-#  Not ported, and why:
-#    - blowing up the mansion: activating the strange device
-#      (`Inventory.dinky:496-552`) is a cutscene. `sploded` stays false;
-#      the mansion's computed fields already follow it.
+#  every object's look-at and photo fields, the music and the ambience,
+#  and the mansion blowing up when Delores activates the powered strange
+#  device here (`Items.strangeDevice.verb_activate`), which makes it the
+#  mansion story's subject (`sploded`).
 #
 #  The other objects in `Vista.json` (`quickiePalDoor2`, `triggerPath`,
 #  the Sheriff and player spots, the bush, the grass, the lights and

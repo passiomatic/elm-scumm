@@ -720,13 +720,12 @@ const Items = {
         end
     }),
 
-    # Real `strangeDevice` (`Inventory.dinky:496-552`): Uncle Chuck's
-    # device, picked up in the Bank. A shock while holding it powers it,
-    # and activating it at Vista blows up the mansion.
-    #
-    # Not ported: `verb_activate`, a cutscene everywhere (the explosion
-    # at Vista, button clicks elsewhere). The screwdriver's shock powers
-    # it (`Items.screwdriver.verb_jab_with`).
+    # Real `strangeDevice` (`Inventory.dinky:496-605`): Uncle Chuck's
+    # device, picked up in the Bank. A shock while holding it powers it
+    # (`Items.screwdriver.verb_jab_with`), and activating it at Vista
+    # blows up the mansion, for the mansion story. Activating it anywhere
+    # else, or without power, only clicks its buttons. Each is a cutscene
+    # with no skip, as the real ones.
     strangeDevice = define_inventory("strangeDevice", {
         icon = "strange_device",
         name = "“Philipp's Dangerous Dövice”",
@@ -742,6 +741,102 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
             end
+            return nil
+        end,
+
+        can_activate = function(self, noun2 = nil):
+            return not ("on_ladder" in Actor.current())
+        end,
+        verb_activate = function(self):
+            if Vista.mansion.sploded:
+                Actor.say_line(Actor.current(), "I think I've blown up enough things for today.")
+                return nil
+            end
+            Actor.stop_walking(Actor.current())
+            # One press of a button.
+            let click = function():
+                Sound.play(Random.pick(Sounds.button_click))
+                actor_quick_reach(Delores, REACH_MED)
+                return nil
+            end
+            if not self.has_power:
+                Cutscene.run(function():
+                    Thread.wait_while_talking()
+                    for press in [1, 2, 3]:
+                        click()
+                        Thread.wait_for(0.5)
+                    end
+                    Actor.say_line(Delores, "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
+                    return nil
+                end)
+                return nil
+            end
+            Actor.face(Delores, BACK)
+            Actor.say_line(Delores, "OK, here goes nothing. I'm going to activate it.")
+            if Scene.current() == Vista:
+                Cutscene.run(function():
+                    Actor.walk_to(Delores, Vista.mansion)
+                    Vista.mansion.sploded = true
+                    Vista.mansion.bad_story = nil
+                    Thread.wait_while_talking()
+                    Thread.wait_while_walking(Delores)
+                    Thread.wait_for(1.0)
+                    actor_quick_reach(Delores, REACH_MED)
+                    Sound.play(Random.pick(Sounds.button_click))
+                    Thread.wait_for(0.5)
+                    Actor.set_state(Vista.mansion, "explode")
+                    Sound.play_at(Sounds.big_distant_explosion, Vista.mansion)
+                    Thread.wait_while_animating(Vista.mansion)
+                    Actor.set_state(Vista.mansion, "smoking")
+                    Thread.wait_for(1.0)
+                    Actor.face(Delores, FRONT)
+                    Thread.wait_for(0.1)
+                    Actor.play_animation(Delores, "shocked")
+                    Thread.wait_for(1.7)
+                    Actor.play_animation(Delores, "stand")
+                    Thread.wait_for(0.3)
+                    Actor.say_line(Delores, "That's a lot of growing up in the Mansion mansion memories up in smoke.")
+                    Thread.wait_while_talking(Delores)
+                    Actor.play_animation(Delores, "full_cry", true)
+                    Actor.say_line(Delores, "*sob*")
+                    Thread.wait_while_talking(Delores)
+                    Actor.play_animation(Delores, "stand_cry")
+                    Thread.wait_for(0.1)
+                    Actor.play_animation(Delores, "stand")
+                    Actor.say_line(Delores, "I guess it's the bank's problem now.")
+                    return nil
+                end)
+                return nil
+            end
+            Cutscene.run(function():
+                Thread.wait_while_talking()
+                click()
+                Thread.wait_for(1.0)
+                Actor.say_line(Delores, "Hmmm.")
+                Thread.wait_while_talking()
+                click()
+                Thread.wait_for(0.5)
+                click()
+                Actor.say_line(Delores, "It has power.")
+                Thread.wait_while_talking()
+                for press in [1, 2, 3, 4]:
+                    click()
+                    Thread.wait_for(0.5)
+                end
+                Thread.wait_for(0.5)
+                for press in [1, 2, 3, 4]:
+                    click()
+                    Thread.wait_for(0.5)
+                end
+                Actor.say_line(Delores, "What am I forgetting?", "Am I not close enough?")
+                Thread.wait_while_talking()
+                for press in [1, 2, 3, 4, 5]:
+                    click()
+                    Thread.wait_for(0.5)
+                end
+                Actor.say_line(Delores, "I give up.")
+                return nil
+            end)
             return nil
         end
     }),

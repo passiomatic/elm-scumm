@@ -425,9 +425,7 @@ let defineSheriffsOffice = function():
                     end
                 end
                 if not found:
-                    let feet = Actor.position(Sheriff)
-                    let spot = Actor.position(self.sheriffSpot)
-                    if Math.sqrt((feet.x - spot.x) * (feet.x - spot.x) + (feet.y - spot.y) * (feet.y - spot.y)) > 1:
+                    if Math.distance(Actor.position(Sheriff), Actor.position(self.sheriffSpot)) > 1:
                         Actor.walk_to(Sheriff, self.sheriffSpot)
                         Thread.wait_while_walking(Sheriff)
                     end

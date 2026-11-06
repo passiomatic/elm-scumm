@@ -409,6 +409,13 @@ helpersSource =
         return nil
     end
 
+    Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
+    Math.distance = function(p1, p2):
+        let dx = p1.x - p2.x
+        let dy = p1.y - p2.y
+        return Math.sqrt(dx * dx + dy * dy)
+    end
+
     let error = function(message):
         Debug.assert(false, message)
     end
@@ -621,10 +628,7 @@ systemHelpersSource =
             return nil
         end
         let use = Actor.use_position(exec.walk_to)
-        let feet = Actor.position(actor)
-        let dx = feet.x - use.x
-        let dy = feet.y - use.y
-        if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+        if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), use) > MIN_USE_DIST:
             Actor.say_line(actor, "I can't reach that.")
             return nil
         end

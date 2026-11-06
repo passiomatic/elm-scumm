@@ -39,6 +39,15 @@ Array.find = function(array, predicate):
     return nil
 end
 
+# `Math.distance`, tried here before it goes in the stdlib too: the
+# straight-line distance between two points, `{x, y}` tables.
+Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
+Math.distance = function(p1, p2):
+    let dx = p1.x - p2.x
+    let dy = p1.y - p2.y
+    return Math.sqrt(dx * dx + dy * dy)
+end
+
 let error = function(message):
     Debug.assert(false, message)
 end

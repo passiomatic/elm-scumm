@@ -227,7 +227,7 @@ suite =
         , test "an object named the same in two scenes comes back in the right one" <|
             \_ ->
                 reload played
-                    |> Result.map (\( game, _ ) -> ( Dict.get 3001 game.actors |> Maybe.andThen .state, Dict.get 3002 game.actors |> Maybe.andThen .state ))
+                    |> Result.map (\( game, _ ) -> ( Dict.get 3001 game.actors |> Maybe.andThen Actor.state, Dict.get 3002 game.actors |> Maybe.andThen Actor.state ))
                     |> Expect.equal (Ok ( Nothing, Just "lit" ))
         , test "a gone object made interactive again comes back interactive" <|
             \_ ->
@@ -236,7 +236,7 @@ suite =
                         { booted | actors = Dict.update 3000 (Maybe.map (Actor.setState "gone" Settled >> Actor.setInteractive True)) booted.actors }
                 in
                 reload game
-                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( door.state, Actor.isInteractive door )))
+                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( Actor.state door, Actor.isInteractive door )))
                     |> Expect.equal (Ok (Just ( Just "gone", True )))
         , test "disabled walkboxes rebuild the walk regions" <|
             \_ ->
@@ -380,7 +380,7 @@ suite =
                     |> Result.map
                         (\( game, warnings ) ->
                             ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, Actor.appearance delores |> Maybe.map .costume ))
-                            , ( Dict.get 3000 game.actors |> Maybe.andThen .state, game.currentActorId )
+                            , ( Dict.get 3000 game.actors |> Maybe.andThen Actor.state, game.currentActorId )
                             , warnings
                             )
                         )

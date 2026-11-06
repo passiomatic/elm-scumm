@@ -1599,7 +1599,7 @@ reachSuite =
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
                             let item = define_inventory("bottle", { icon = "bottle", name = "bottle" })
-                            let bottle = define_actor("Bottle", {
+                            let bottle = define_object("bottle", {
                                 reach = REACH_LOW,
                                 verb_pick_up = function(self):
                                     pickup_object(item)
@@ -1607,6 +1607,7 @@ reachSuite =
                                     return nil
                                 end
                             })
+                            bottle._id = 3001
                             return { hero = hero, bottle = bottle, item = item }
                             """
 
@@ -1614,15 +1615,18 @@ reachSuite =
                         Zak.getField name combined state0 |> Maybe.withDefault Nil
 
                     actors =
-                        Dict.fromList [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior (field "hero") ) ]
+                        Dict.fromList
+                            [ ( 1000, Actor.make Actor.characterKind 1000 "Delores" |> Actor.setZakBehavior (field "hero") )
+                            , ( 3001, Actor.make Actor.objectKind 3001 "bottle" |> Actor.setZakBehavior (field "bottle") )
+                            ]
 
                     ( _, pickedUp ) =
                         callGlobal "_call_verb" [ field "hero", field "bottle", String "verb_pick_up", Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        Game.findActor 1001 (Zak.game pickedUp)
-                            |> Maybe.andThen .state
+                        Game.findActor 3001 (Zak.game pickedUp)
+                            |> Maybe.andThen Actor.state
                             |> Expect.equal (Just "gone")
                     , \_ ->
                         Calls.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp

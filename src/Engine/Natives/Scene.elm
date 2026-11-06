@@ -104,7 +104,7 @@ before any script runs; this gives it its script side:
 
 A scene the game has no file for, or an object table its scene has no
 object for, is only warned about, as is an `initial_state` its art has no
-animation for.
+animation for, or on a spot or a trigger, which have no state.
 
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -238,21 +238,26 @@ that state instead of on its `"default"` animation, at rest
 (`Engine.Animation.resting`): settled on its last frame, as
 `Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
 to loop (the Diner's hot dogs). With a warning when its costume has no such
-animation (`Actor.stateWarning`).
+animation (`Actor.stateWarning`), and instead of a state on a spot or a
+trigger, which have none.
 -}
 initialState : World Game -> Value -> Actor -> ( Actor, Maybe String )
 initialState world value actor =
     case Zak.getField "initial_state" value world of
         Just (String name) ->
-            let
-                playback =
-                    Animation.resting name (Actor.appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault [])
-                        |> Maybe.map .playback
-                        |> Maybe.withDefault Animation.Settled
-            in
-            ( Actor.setState name playback actor
-            , Actor.stateWarning name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
-            )
+            if Actor.hasState actor then
+                let
+                    playback =
+                        Animation.resting name (Actor.appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault [])
+                            |> Maybe.map .playback
+                            |> Maybe.withDefault Animation.Settled
+                in
+                ( Actor.setState name playback actor
+                , Actor.stateWarning name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+                )
+
+            else
+                ( actor, Just ("initial_state: " ++ actor.name ++ " has no state") )
 
         _ ->
             ( actor, Nothing )

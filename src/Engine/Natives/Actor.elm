@@ -416,7 +416,8 @@ playAnimationOf world actorValue name loop =
 `state` at once, and it plays the animation of the same name, or, with
 `instant`, shows that animation's last frame right away. A state its art
 has no animation for draws nothing, with a warning (`stateWarning`):
-most likely a typo (`design/Objects.md`).
+most likely a typo (`design/Objects.md`). Only an object or a prop has a
+state: anything else is an error.
 -}
 setState : List Value -> World Game -> Result Problem ( Value, World Game )
 setState args world =
@@ -464,7 +465,11 @@ setStateOf world objectValue name instant =
                         Nothing ->
                             identity
             in
-            Ok (update object (Actor.setState name playback) world |> warn)
+            if Actor.hasState object then
+                Ok (update object (Actor.setState name playback) world |> warn)
+
+            else
+                Err (Problem ("Actor.set_state: " ++ object.name ++ " has no state"))
         )
 
 
@@ -1223,11 +1228,12 @@ isAnimating actor =
 
 
 {-| `Actor.state(object)`, DeloresDev's `objectState(object)`: its state
-label, as `Actor.set_state` or its `initial_state` left it, or `nil`.
+label, as `Actor.set_state` or its `initial_state` left it, or `nil`,
+always `nil` for a character, a spot or a trigger (`Actor.state`).
 -}
 state : Actor -> World Game -> ( Value, World Game )
 state actor =
-    Tuple.pair (actor.state |> Maybe.map String |> Maybe.withDefault Nil)
+    Tuple.pair (Actor.state actor |> Maybe.map String |> Maybe.withDefault Nil)
 
 
 {-| `Actor.in_scene(actor, scene)`: whether the actor is in that scene.

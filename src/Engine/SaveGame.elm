@@ -195,7 +195,7 @@ actorState costumes actor =
 
             _ ->
                 Actor.target actor |> Maybe.map .hotspot
-    , state = actor.state
+    , state = Actor.state actor
     , costume = costumeName costumes actor
     , hiddenLayers = actor.hiddenLayers
     , usePlace =

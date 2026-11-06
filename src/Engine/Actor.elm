@@ -26,6 +26,7 @@ module Engine.Actor exposing
     , firstCharacterId
     , firstObjectId
     , get
+    , hasState
     , idOf
     , ignoreWalkboxes
     , isAnimating
@@ -65,6 +66,7 @@ module Engine.Actor exposing
     , setZakBehavior
     , settleIfFinished
     , shownDirection
+    , state
     , stateWarning
     , stopWalking
     , talkColor
@@ -237,20 +239,23 @@ type alias CharacterData =
     }
 
 
-{-| An object's own: how it looks, how it's clicked, and whether a script
-made it.
+{-| An object's own: how it looks, how it's clicked, its state
+(`state`), and whether a script made it.
 -}
 type alias ObjectData =
     { appearance : Appearance
     , target : Target
+    , state : Maybe String
     , temporary : Bool
     }
 
 
-{-| A prop's own: how it looks.
+{-| A prop's own: how it looks, and its state (`state`).
 -}
 type alias PropData =
-    { appearance : Appearance }
+    { appearance : Appearance
+    , state : Maybe String
+    }
 
 
 {-| A spot's own: which way an actor put there faces (`resolveUsePlace`),
@@ -399,12 +404,12 @@ characterKind =
 
 objectKind : Kind
 objectKind =
-    Object { appearance = blankAppearance, target = blankTarget, temporary = False }
+    Object { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = False }
 
 
 propKind : Kind
 propKind =
-    Prop { appearance = blankAppearance }
+    Prop { appearance = blankAppearance, state = Nothing }
 
 
 triggerKind : Kind
@@ -579,14 +584,6 @@ type alias Actor =
     , sceneId : Maybe SceneId
     , motors : Motor.Motors
     , zakBehavior : Maybe Value
-
-    {- The object's current state label, DeloresDev's `objectState`
-       (`Actor.set_state`/`Actor.state`). Usually also the name of the
-       animation shown, but kept separately: it survives a later
-       `play_animation`, and an object with no render data can still
-       have one.
-    -}
-    , state : Maybe String
 
     {- Named layers this actor's own costume rig should *not* draw this
        frame, even though its resolved animation defines them -- every
@@ -791,8 +788,9 @@ setAnimation name playback =
     updateAppearance (Animation.set name playback)
 
 
-{-| DeloresDev's `objectState`: records `state` and shows the animation
-of the same name (`setAnimation`). `Settled` for its `INSTANT` form.
+{-| DeloresDev's `objectState`: an object or a prop records `state_`
+(`state`) and shows the animation of the same name (`setAnimation`).
+`Settled` for its `INSTANT` form. Any other kind stays as it is.
 
 `"gone"` (`GONE` in `Shared/Helpers.zak`) also makes the object
 non-interactive, as in DeloresDev and TWP ("Once an object is set to
@@ -802,32 +800,76 @@ make it interactive again, `Actor.set_interactive` does.
 
 -}
 setState : String -> Playback -> Actor -> Actor
-setState state playback actor =
-    { actor | state = Just state }
-        |> updateTarget (\target_ -> { target_ | interactive = target_.interactive && state /= "gone" })
-        |> setAnimation state playback
+setState state_ playback actor =
+    case actor.kind of
+        Object data ->
+            { actor | kind = Object { data | state = Just state_ } }
+                |> updateTarget (\target_ -> { target_ | interactive = target_.interactive && state_ /= "gone" })
+                |> setAnimation state_ playback
+
+        Prop data ->
+            { actor | kind = Prop { data | state = Just state_ } }
+                |> setAnimation state_ playback
+
+        _ ->
+            actor
 
 
-{-| A warning for giving `actor` the state `state` when its costume has no
+{-| Whether the actor has a state (`state`): an object or a prop.
+-}
+hasState : Actor -> Bool
+hasState actor =
+    case actor.kind of
+        Object _ ->
+            True
+
+        Prop _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| The state label of an object or a prop, DeloresDev's `objectState`
+(`Actor.set_state`/`Actor.state`): usually also the name of the
+animation shown, but kept separately, so it survives a later
+`play_animation`, and an object with no animations can still have one.
+`Nothing` until something sets it, and for a character, a spot or a
+trigger, which have none.
+-}
+state : Actor -> Maybe String
+state actor =
+    case actor.kind of
+        Object data ->
+            data.state
+
+        Prop data ->
+            data.state
+
+        _ ->
+            Nothing
+
+
+{-| A warning for giving `actor` the state `state_` when its costume has no
 animation of that name, so it would show nothing: likely a typo, since a
 state is the name of the animation shown (`design/Objects.md`). `Nothing`
 when the costume has it, and for an object with no animations at all (a
-spot, a hotspot-only street exit), whose state is plain data.
+hotspot-only street exit), whose state is plain data.
 -}
 stateWarning : String -> Actor -> Maybe String
-stateWarning state actor =
+stateWarning state_ actor =
     let
         animations =
             appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault []
     in
-    if List.isEmpty animations || Animation.find state animations /= Nothing then
+    if List.isEmpty animations || Animation.find state_ animations /= Nothing then
         Nothing
 
     else
         Just
             (actor.name
                 ++ " has no \""
-                ++ state
+                ++ state_
                 ++ "\" animation, so it shows nothing (its art has: "
                 ++ String.join ", " (List.map .name animations)
                 ++ ")"
@@ -840,8 +882,8 @@ stateWarning state actor =
 asks each time a line starts.
 -}
 talkColor : World game -> Actor -> Color
-talkColor state actor =
-    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "talk_color" table state) of
+talkColor world actor =
+    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "talk_color" table world) of
         Just (String color) ->
             Color.Extra.fromString color
 
@@ -856,8 +898,8 @@ sets it with `actorWalkSpeed(actor, x, y)`, DeloresDev keeps one speed
 for every actor.
 -}
 walkSpeed : World game -> Actor -> Float
-walkSpeed state actor =
-    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "walk_speed" table state) of
+walkSpeed world actor =
+    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "walk_speed" table world) of
         Just (Number speed) ->
             speed
 
@@ -1036,7 +1078,7 @@ temporaryObject id name sceneId sheet frame =
             , triggers = []
             }
     in
-    make (Object { appearance = blankAppearance, target = blankTarget, temporary = True }) id name
+    make (Object { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = True }) id name
         |> setScene sceneId
         |> setZOrder (objectZOrder 1)
         |> updateAppearance
@@ -1107,7 +1149,6 @@ make kind id name =
     , sceneId = Nothing
     , motors = Motor.none
     , zakBehavior = Nothing
-    , state = Nothing
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
     , facingLock = Nothing

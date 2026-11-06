@@ -449,18 +449,18 @@ suite =
                         Expect.all
                             [ \_ ->
                                 Dict.get 3001 newActors
-                                    |> Maybe.map (\radio -> ( radio.state, Actor.appearance radio |> Maybe.andThen .animation ))
+                                    |> Maybe.map (\radio -> ( Actor.state radio, Actor.appearance radio |> Maybe.andThen .animation ))
                                     |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
                             , \_ ->
                                 Dict.get 3000 newActors
-                                    |> Maybe.map .state
+                                    |> Maybe.map Actor.state
                                     |> Expect.equal (Just Nothing)
                             ]
                             ()
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns" <|
+        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns, and one on a trigger warns" <|
             \_ ->
                 let
                     animation name loop =
@@ -481,6 +481,9 @@ suite =
                     diner =
                         Scene.make "Diner"
 
+                    trigger =
+                        entry "gasOffTrigger" []
+
                     dinerWithObjects =
                         { diner
                             | id = 3
@@ -488,13 +491,14 @@ suite =
                                 [ entry "hotDog1" [ animation "state0" True ]
                                 , entry "radio" [ animation "off" False, animation "on" False ]
                                 , entry "daveSpot1" [ animation "on" False, animation "off" False ]
+                                , { trigger | kind = Scene.Trigger }
                                 ]
                         }
 
                     scenes =
                         Zipper.singleton dinerWithObjects
 
-                    -- 3000 to 3002, as the game builds them.
+                    -- 3000 to 3003, as the game builds them.
                     actors =
                         dinerWithObjects.objects
                             |> List.indexedMap (\index object -> Actor.sceneObject (3000 + index) dinerWithObjects object)
@@ -511,7 +515,8 @@ suite =
                                 let Diner = define_scene("Diner", {
                                     hotDog1 = define_object("hotDog1", { initial_state = "state0" }),
                                     radio = define_object("radio", { initial_state = "on" }),
-                                    daveSpot1 = define_object("daveSpot1", { initial_state = "lit" })
+                                    daveSpot1 = define_object("daveSpot1", { initial_state = "lit" }),
+                                    gasOffTrigger = define_object("gasOffTrigger", { initial_state = "on" })
                                 })
                                 return nil
                             end
@@ -534,6 +539,12 @@ suite =
                                     |> List.filter (String.contains "daveSpot1 has no \"lit\" animation")
                                     |> List.length
                                     |> Expect.equal 1
+                            , \_ ->
+                                -- A trigger has no state: a warning, and none set.
+                                ( result.logs |> List.filter (String.contains "initial_state: gasOffTrigger has no state") |> List.length
+                                , Dict.get 3003 result.actors |> Maybe.andThen Actor.state
+                                )
+                                    |> Expect.equal ( 1, Nothing )
                             ]
                             ()
 

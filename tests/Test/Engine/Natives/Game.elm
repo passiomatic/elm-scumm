@@ -412,7 +412,7 @@ suite =
                         |> Result.map
                             (\( table, world ) ->
                                 Game.findActor 3001 (Zak.game world)
-                                    |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, radio.state ))
+                                    |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, Actor.state radio ))
                             )
                         |> Expect.equal (Ok (Just ( True, Just "on" )))
             ]

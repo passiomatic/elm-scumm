@@ -1,6 +1,6 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character. Spots and triggers aren't drawn, so what changes how an actor looks (`Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation`, `Actor.set_costume`) is an error on one. Only characters and objects are clicked, so `Actor.set_interactive` and `Actor.set_use_position` are an error on anything else, and `Actor.set_hotspot` on a prop or a spot. Props and triggers have no use position, so walking to one, placing an actor at one, or asking for its use position is an error.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character. Spots and triggers aren't drawn, so what changes how an actor looks (`Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation`, `Actor.set_costume`) is an error on one. Only characters and objects are clicked, so `Actor.set_interactive` and `Actor.set_use_position` are an error on anything else, and `Actor.set_hotspot` on a prop or a spot. Props and triggers have no use position, so walking to one, placing an actor at one, or asking for its use position is an error. Only objects and props have a state, so `Actor.set_state` is an error on anything else.
 
 Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
 
@@ -394,7 +394,7 @@ Actor.set_state(Lobby.frontDoor, "open", true)
 
 ### Actor.state(object)
 
-The state `object` is in, as a string, or `nil` if it has none.
+The state `object` is in, as a string, or `nil` if it has none. Always `nil` for a character, a spot or a trigger.
 
 ```
 if Actor.state(Kitchen.radio) == "on":

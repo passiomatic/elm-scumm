@@ -540,7 +540,7 @@ suite =
             [ test "sets the object's state at once, playing the animation of the same name" <|
                 \_ ->
                     objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.set_state(door, \"open\")"
-                        |> Result.map (Maybe.map (\door -> ( door.state, shownBy door )))
+                        |> Result.map (Maybe.map (\door -> ( Actor.state door, shownBy door )))
                         |> Expect.equal (Ok (Just ( Just "open", Just { name = "open", playback = Playing { startTime = Time.millisToPosix 0, loop = False } } )))
             , test "an explicit third argument shows the animation's end at once" <|
                 \_ ->
@@ -622,6 +622,20 @@ suite =
                         , Err (Problem "Actor.set_hotspot: daveSpot1 has no hotspot")
                         , Err (Problem "Actor.set_use_position: daveSpot1 can't be clicked")
                         , Ok (Bool False)
+                        ]
+        , test "only an object or a prop has a state: set_state refuses a spot and a character, and state is nil for them" <|
+            \_ ->
+                [ "Actor.set_state(spot, \"open\")"
+                , "Actor.set_state(taylor, \"open\")"
+                , "Actor.state(spot)"
+                , "Actor.state(taylor)"
+                ]
+                    |> List.map (\call -> runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet spot = define_object(\"daveSpot1\", {})\nspot._id = 3002\nreturn " ++ call) |> Result.map Tuple.first)
+                    |> Expect.equal
+                        [ Err (Problem "Actor.set_state: daveSpot1 has no state")
+                        , Err (Problem "Actor.set_state: Taylor has no state")
+                        , Ok Nil
+                        , Ok Nil
                         ]
         , test "a trigger has no use position: walking to it, placing at it, or copying it is an error" <|
             \_ ->
@@ -806,7 +820,7 @@ suite =
                     Game.findActor id (Zak.game state) |> Maybe.andThen .sceneId
 
                 stateOf id state =
-                    Game.findActor id (Zak.game state) |> Maybe.andThen .state
+                    Game.findActor id (Zak.game state) |> Maybe.andThen Actor.state
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -1539,7 +1553,7 @@ suite =
                                 |> Actor.updateAppearance (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
-                        |> (\a -> ( a.state, shownBy a ))
+                        |> (\a -> ( Actor.state a, shownBy a ))
                         |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
             , describe "stateWarning (a state the object's costume has no animation for)"
                 (let
@@ -1564,6 +1578,15 @@ suite =
                     in
                     ( Actor.isInteractive bottle, Actor.isInteractive (Actor.setState "here" Settled bottle) )
                         |> Expect.equal ( False, False )
+            , test "a prop keeps a state too, gone included; a character, a spot or a trigger has none" <|
+                \_ ->
+                    [ Actor.make Actor.propKind 3004 "dollEyes"
+                    , Actor.make Actor.characterKind 1000 "Taylor"
+                    , Actor.make (Actor.Spot { facing = Front }) 3005 "daveSpot1"
+                    , Actor.make Actor.triggerKind 3006 "gasOffTrigger"
+                    ]
+                        |> List.map (Actor.setState "gone" Settled >> Actor.state)
+                        |> Expect.equal [ Just "gone", Nothing, Nothing, Nothing ]
             , test "any other state leaves interactive alone" <|
                 \_ ->
                     Actor.make Actor.objectKind 3002 "door"
@@ -1575,7 +1598,7 @@ suite =
                     Actor.make Actor.objectKind 3004 "poster"
                         |> Actor.updateAppearance (\a -> { a | animation = Nothing })
                         |> Actor.setState "on" Settled
-                        |> (\a -> ( a.state, shownBy a ))
+                        |> (\a -> ( Actor.state a, shownBy a ))
                         |> Expect.equal ( Just "on", Just { name = "on", playback = Settled } )
             ]
         , describe "Actor.settleIfFinished / Actor.isAnimating (TWP's Anim::disable and isAnimating)" <|

@@ -228,7 +228,7 @@ suite =
             [ test "reports the triggers that have trigger_enter or trigger_leave" <|
                 \_ ->
                     walk [ vec2 100 100, vec2 200 100 ] actors
-                        |> Expect.equal [ [ Entered 3200 ], [ Exited 3200, Entered 3201 ] ]
+                        |> Expect.equal [ [ Enter 3200 ], [ Leave 3200, Enter 3201 ] ]
             , test "leaves out a trigger with no code, and an ordinary object with a trigger_enter" <|
                 \_ ->
                     walk [ vec2 300 100, vec2 400 100 ] actors
@@ -236,19 +236,19 @@ suite =
             , test "an actor already inside enters on the first test" <|
                 \_ ->
                     walk [ vec2 100 100 ] actors
-                        |> Expect.equal [ [ Entered 3200 ] ]
+                        |> Expect.equal [ [ Enter 3200 ] ]
             , test "enter is reported once, however long the actor stays inside" <|
                 \_ ->
                     walk [ vec2 0 0, vec2 95 95, vec2 100 100, vec2 105 105 ] actors
-                        |> Expect.equal [ [], [ Entered 3200 ], [], [] ]
+                        |> Expect.equal [ [], [ Enter 3200 ], [], [] ]
             , test "leave is reported once, on the way out" <|
                 \_ ->
                     walk [ vec2 100 100, vec2 0 0, vec2 50 50 ] actors
-                        |> Expect.equal [ [ Entered 3200 ], [ Exited 3200 ], [] ]
+                        |> Expect.equal [ [ Enter 3200 ], [ Leave 3200 ], [] ]
             , test "a disabled trigger reports nothing" <|
                 \_ ->
                     walk [ vec2 100 100, vec2 200 100, vec2 0 0 ] (switch 3200 False actors)
-                        |> Expect.equal [ [], [ Entered 3201 ], [ Exited 3201 ] ]
+                        |> Expect.equal [ [], [ Enter 3201 ], [ Leave 3201 ] ]
             , test "only the given scene's triggers count" <|
                 \_ ->
                     Trigger.cross world (vec2 100 100) 3 actors
@@ -259,11 +259,11 @@ suite =
             [ test "enabled again, a trigger starts with the actor outside: one standing in it enters it" <|
                 \_ ->
                     walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> switch 3200 False |> switch 3200 True)
-                        |> Expect.equal [ [ Entered 3200 ] ]
+                        |> Expect.equal [ [ Enter 3200 ] ]
             , test "an enabled trigger keeps its state: enabling it again doesn't enter it twice" <|
                 \_ ->
                     walk [ vec2 100 100, vec2 0 0 ] (actors |> after (vec2 100 100) |> switch 3200 True)
-                        |> Expect.equal [ [], [ Exited 3200 ] ]
+                        |> Expect.equal [ [], [ Leave 3200 ] ]
             , test "anything but a trigger stays as it is" <|
                 \_ ->
                     Dict.get 3203 (switch 3203 False actors)
@@ -273,7 +273,7 @@ suite =
             [ test "the scene's triggers start with the actor outside again" <|
                 \_ ->
                     walk [ vec2 100 100 ] (actors |> after (vec2 100 100) |> Trigger.reset mainStreetId)
-                        |> Expect.equal [ [ Entered 3200 ] ]
+                        |> Expect.equal [ [ Enter 3200 ] ]
             , test "a disabled one stays disabled" <|
                 \_ ->
                     walk [ vec2 200 100 ] (actors |> switch 3201 False |> Trigger.reset mainStreetId)
@@ -344,7 +344,7 @@ suite =
                         |> Zak.updateGame (\g -> { g | actors = after (vec2 100 100) (Dict.union actors g.actors) })
                         |> Zak.run backToMainStreet
                         |> Result.map (\( _, state ) -> walk [ vec2 100 100 ] (Zak.game state).actors)
-                        |> Expect.equal (Ok [ [ Entered 3200 ] ])
+                        |> Expect.equal (Ok [ [ Enter 3200 ] ])
             ]
         , describe "Game.runTriggers: each frame, the selected actor's crossings run" <|
             let
@@ -383,17 +383,17 @@ suite =
             in
             [ test "walking in runs trigger_enter, with the trigger as self and the actor as its argument" <|
                 \_ ->
-                    lines (cross (Entered 3200))
+                    lines (cross (Enter 3200))
                         |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
             , test "a trigger without the hook does nothing" <|
                 \_ ->
-                    ( cross (Entered 3201) == world, cross (Exited 3200) == world )
+                    ( cross (Enter 3201) == world, cross (Leave 3200) == world )
                         |> Expect.equal ( True, True )
             , test "it runs as a thread the scene owns: trigger_leave can wait, and nothing is said until the wait ends" <|
                 \_ ->
                     let
                         started =
-                            cross (Exited 3201)
+                            cross (Leave 3201)
                     in
                     ( ( lines started, Zak.hasThreads (Scene.sceneThreadsOwner mainStreetId) started )
                     , Zak.tick 1 started |> Tuple.second |> lines

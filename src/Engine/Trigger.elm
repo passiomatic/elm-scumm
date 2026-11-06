@@ -30,12 +30,13 @@ leaveHook =
     "trigger_leave"
 
 
-{-| The selected actor has just walked into or out of the trigger with
-this id.
+{-| The selected actor has just walked into the trigger with this id
+(`Enter`, which runs its `trigger_enter`), or out of it (`Leave`, its
+`trigger_leave`).
 -}
 type Crossing
-    = Entered ActorId
-    | Exited ActorId
+    = Enter ActorId
+    | Leave ActorId
 
 
 {-| Tests `feet`, the selected actor's, against every trigger of the
@@ -67,10 +68,10 @@ cross world feet sceneId actors =
             case crossing of
                 Just ( isInside, crossed ) ->
                     ( (if isInside then
-                        Entered id
+                        Enter id
 
                        else
-                        Exited id
+                        Leave id
                       )
                         :: crossings
                     , Dict.insert id crossed updated
@@ -84,7 +85,7 @@ cross world feet sceneId actors =
 
 
 {-| The triggers of the scene `sceneId` with the selected actor outside
-them, as on entering the scene (`Engine.Actor.leaveTrigger`): every one
+them, as on entering the scene (`Engine.Actor.resetTrigger`): every one
 starts outside, as TWP's `addTrigger` does, so an actor who arrives
 standing in one enters it on the first `cross`. Whether each is enabled
 stays as it was.
@@ -94,7 +95,7 @@ reset sceneId =
     Dict.map
         (\_ actor ->
             if actor.sceneId == Just sceneId then
-                Actor.leaveTrigger actor
+                Actor.resetTrigger actor
 
             else
                 actor
@@ -113,10 +114,10 @@ run sceneId actors actor crossing world =
     let
         ( triggerId, hook ) =
             case crossing of
-                Entered id ->
+                Enter id ->
                     ( id, enterHook )
 
-                Exited id ->
+                Leave id ->
                     ( id, leaveHook )
     in
     case ( Dict.get triggerId actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of

@@ -34,12 +34,12 @@ module Engine.Actor exposing
     , isTriggerEnabled
     , isVisible
     , isWalking
-    , leaveTrigger
     , object
     , objectZOrder
     , placeIntoScene
     , prop
     , renderScale
+    , resetTrigger
     , resolveAnimation
     , resolveUsePlace
     , restore
@@ -2201,7 +2201,7 @@ restore costumes saved actor =
 {-| Enables or disables `actor`, a trigger (`Scene.set_trigger_enabled`);
 any other actor is left as it is. Disabled, it reports nothing and
 forgets the selected actor was inside, running no leave. Enabled again,
-it starts with her outside, as on entering its scene (`leaveTrigger`):
+it starts with her outside, as on entering its scene (`resetTrigger`):
 TWP's `enableTrigger` keeps the old inside state instead; ours is gone
 with the disable (`design/Triggers.md`, "Decisions"). Enabling one that's
 enabled changes nothing, so enabling it twice enters it once.
@@ -2250,8 +2250,8 @@ scene, so one she's standing in is entered on the next crossing
 (`Engine.Trigger.reset`). Whether it's enabled stays as it was; anything
 but a trigger stays as it is.
 -}
-leaveTrigger : Actor -> Actor
-leaveTrigger actor =
+resetTrigger : Actor -> Actor
+resetTrigger actor =
     case actor.kind of
         Trigger trigger_ ->
             { actor | kind = Trigger { trigger_ | inside = False } }

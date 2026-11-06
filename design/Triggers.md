@@ -121,9 +121,9 @@ Counted over `Scripts/` in DeloresDev:
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into actors of the `Trigger` kind, which keep their zone in their own `hotspot` and are never clicked;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
-- **The trigger keeps its own state** (2026-11-05): it's an actor of the `Trigger` kind (`src/Engine/Actor.elm`), which knows whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about one trigger: `setTriggerEnabled` switches it, `crossTrigger` tells whether the actor has just walked into or out of it, and `leaveTrigger` puts her outside it.
+- **The trigger keeps its own state** (2026-11-05): it's an actor of the `Trigger` kind (`src/Engine/Actor.elm`), which knows whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about one trigger: `setTriggerEnabled` switches it, `crossTrigger` tells whether the actor has just walked into or out of it, and `resetTrigger` puts her outside it, running no `trigger_leave`.
 - **`Engine.Trigger`** (2026-11-06) has the rules of a scene's triggers:
-  - `cross` tests the actor's feet against the scene's triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings (`Trigger.Crossing`, `Entered`/`Exited`);
+  - `cross` tests the actor's feet against the scene's triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings (`Trigger.Crossing`: `Enter` or `Leave`, after the hooks they run);
   - `reset` puts the actor outside a scene's triggers;
   - `run` runs the trigger's own `trigger_enter`/`trigger_leave`.
 - **`Engine.Game`** ties them to the scenes and the frame:

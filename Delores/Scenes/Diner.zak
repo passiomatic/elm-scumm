@@ -40,7 +40,7 @@
 # thread blocks and risking a real mistake for no functional benefit.
 let defineDiner = function():
 let Diner = define_scene("Diner", {
-    # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+    # Started on entry (`Game.on_entered_scene`, Boot.zak).
     music_pool = "town",
     ambient_sound = Sounds.ambient_inside,
     # Until Delores's first visit, when Sandy greets her (`enter`).

@@ -26,7 +26,7 @@
 # global itself.
 let defineBank = function():
     let Bank = define_scene("Bank", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_inside,
 

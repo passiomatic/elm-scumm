@@ -30,6 +30,7 @@ sources : List ( String, String )
 sources =
     [ ( "Actors.zak", "Delores/Actors.zak" )
     , ( "Boot.zak", "Delores/Boot.zak" )
+    , ( "Dust.zak", "Delores/Dust.zak" )
     , ( "Globals.zak", "Delores/Globals.zak" )
     , ( "Items.zak", "Delores/Items.zak" )
     , ( "Note.zak", "Delores/Note.zak" )
@@ -420,4 +421,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    157
+    158

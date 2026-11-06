@@ -305,33 +305,6 @@ Game.on_actor_arrived = function(actor):
     return nil
 end
 
-# ENGINE-CALLED -- `Scene.enter_from` calls this when a scene is
-# entered, right after the scene's own `enter(self, from_door)`, as a
-# thread the scene owns, so what it starts stops when the scene is left
-# (TWP's `enteredRoom`). Real `_enterRoom`'s stage 2
-# (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
-# `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
-# stops the current one. Delores has nothing to do on every exit, so it
-# sets no `Game.on_exited_scene`.
-#
-# Ours, not DeloresDev's: every scene entered is a checkpoint
-# (`Game.save()`, `design/Save Games.md`), taken once nothing holds the
-# input, so a reload never loses more than the scene's own play.
-Game.on_entered_scene = function(scene):
-    let pool = Table.get_default(scene, "music_pool")
-    if pool != nil:
-        start_music_pool(pool)
-    end
-    let ambient = Table.get_default(scene, "ambient_sound")
-    if ambient != nil:
-        start_ambient(ambient)
-    else:
-        stop_ambient()
-    end
-    Game.save()
-    return nil
-end
-
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
 # `Game.on_entered_scene`), and for one placed into the current scene
 # later (`Actor.place`), as a thread the scene owns. Real `_enterActor`

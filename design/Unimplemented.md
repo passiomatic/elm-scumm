@@ -72,33 +72,6 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ## Unimplemented
 
-### Specks of dust (`createObject`)
-
-**Priority: high.** The ending needs it.
-
-**What it is.** One speck of dust lies in each scene, for Natalie's `cleaning_up` story ("Story about allergies"). DeloresDev makes it on every scene entry (`createSpeckOfDust`, `Helpers/DustHelpers.dinky:46-75`): the last stage of `_enterRoom`, skipped for close-ups (`SystemHelpers.dinky:383`), and the door exit (`:1157`). A scene with `no_speck_of_dust` never has one: only the Bathroom sets it. The spot is random, in the bottom half of the scene (`random(0, roomSize(room).y/2)`, in DeloresDev's y-up coordinates), clamped into the selected actor's walkbox, and retried up to 10 times until no object is there. The scene keeps it in `_speck_of_dust_pos` for 5 minutes of game time (`_speck_expire_time`), then rolls a new one.
-
-The speck is an object made at runtime (`_create_dust`, `:9-44`): `createObject("Inventory", "speck_of_dust_room")`, drawn at half alpha, with a small hotspot and a low reach. Its first default verb is look at, then pick up. In a dark scene it's called "something" and both verbs say it's too dark. Picking it up hides it, gives Delores the `specksOfDust` item the first time, and counts it (`Inventory.dinky:651-686`): the count sets the item's name and icon (`speck_of_dust_1` to `_10`). Photographing the item for the active `cleaning_up` story needs 10 specks (`SETTING(specks_of_dust_complete)`, `Settings.dinky:58`).
-
-**Where Delores uses it.** Every scene but the Bathroom. It isn't optional: the ending needs all 30 stories turned in (`Natalie.yack:147`, `Note.totalLeftToTurnin() == 0`), `cleaning_up` is one of them, and the session that assigns it can't be turned in without its photo (`Note.isDone()`). It comes up in a later session: the story list is in order of difficulty and `cleaning_up` is about 20th.
-
-**What we do.** `createObject`, as `Scene.create_object(table, sheet, frame)`, `findObjectAt`, as `Scene.actor_at(point)`, and `clampInWalkbox`, as `Actor.closest_reachable_point(actor, point)`. The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
-
-**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` and `Scene.size` for the spot and `Actor.in_scene` for the selected actor. `createObject` maps to `Scene.create_object`: like TWP's, the object is gone when its scene is left (after its `exit`), and it isn't saved, so the speck comes back on entry from the position its scene keeps. `findObjectAt` maps to `Scene.actor_at`, and `clampInWalkbox` to `Actor.closest_reachable_point`: where a walk of the actor's there would end, inside the walkboxes connected to its own, which keeps the speck where Delores can reach it. When all 10 tries land on an object, DeloresDev hides a `dust` that doesn't exist there (`DustHelpers.dinky:63-64`): the port only resets `speck_expire_time`, so the next entry tries again. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. The native that's missing:
-
-| DeloresDev | What it does | What we have |
-|---|---|---|
-| `objectAlpha(object, alpha)` | the object's opacity | nothing: actors have no alpha |
-
-**Saving** (`design/Save Games.md`). The speck itself needs nothing. An object made at runtime isn't saved, and its verbs are made with it (`_create_dust` writes them there), so after a load the scene's entry makes it again, verbs and all. What it's made from has to survive a load, though, and a save keeps no `_` name and no `_` field but `_key`. So the port drops the `_` from DeloresDev's three:
-
-- `speck_of_dust_pos` and `speck_expire_time`, on the scene. With the `_`, every load would roll each scene a new speck, a way to farm them by reloading. `Game.time()` comes back with a save, so the 5 minutes carry over.
-- `first_speck_of_dust`, a public global: a file-local in DeloresDev. With the `_`, the first speck's default verb would be look at again after a load.
-
-The `specksOfDust` item is defined at boot, so a load fills its table in place: its `dust_count` is saved, and `addDust` and its verbs stay the boot's.
-
-DeloresDev's own code has a slip: when all 10 tries land on an object, `createSpeckOfDust` hides `dust` (`DustHelpers.dinky:63`), a local of `_create_dust` that doesn't exist there. The port just makes no speck for that visit.
-
 ### The ending (`startEnding`)
 
 **Priority: high.** The game has no ending without it.
@@ -113,7 +86,7 @@ DeloresDev's own code has a slip: when all 10 tries land on an object, `createSp
 |---|---|---|
 | `actorScale(actor, scale)` | the actor's own scale, times the scene's | nothing: actors are drawn at the scene's scale at their feet (`Actor.renderScale`) |
 | `actorScaleTo(actor, scale, time, curve)` | the same, over `time` seconds, along `curve` | nothing; `Actor.set_offset` already slides along the same curves (`Engine.Motor`) |
-| `actorAlpha(actor, alpha)` | the actor's opacity | nothing: actors have no alpha (as `objectAlpha`, in the specks of dust above) |
+| `actorAlpha(actor, alpha)` | the actor's opacity | nothing: actors have no alpha (as `objectAlpha`, for the speck of dust below) |
 | `actorAlphaTo(actor, alpha, time, curve)` | the same, over `time` seconds, along `curve` | nothing |
 
 Not natives, but missing too:
@@ -296,6 +269,16 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - The time the dialog was open taken out of the clock: animations and sounds are timed by the real clock (`lastFrameTime`, each sound's start time), so after closing they'd jump ahead by it. Either shifting their times by it, or a game clock that stops.
 - Pausing the sounds that play, and resuming each where it stopped.
 - The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
+
+### The speck of dust's look (`objectAlpha`, `objectUsePos`)
+
+**Priority: low.** Only the speck's look and Delores's stance at it.
+
+**What it is.** DeloresDev draws the speck at half alpha (`objectAlpha(dust, 0.5)`, `DustHelpers.dinky:16`) and gives it a use position 4 px behind it, facing front (`objectUsePos(dust, point(0,4), DIR_FRONT)`, `:15`).
+
+**What we do.** The speck (`Delores/Dust.zak`) is drawn opaque, and Delores picks it up standing on it, facing right: the default use position of an object made at runtime.
+
+**What it takes.** An alpha on actors, in the drawing too, which the ending's `actorAlpha` needs as well (above). For the use position, a native that sets one from an offset and a facing, relative to the object, as `objectUsePos` does: `Actor.set_use_position` only copies one from a spot, an object or an actor. BookStore's book (`BookStore.dinky:91`) uses `objectUsePos` that way too.
 
 ### The buttons' alpha and wiggle (`imageAlpha`, `imageWiggle`)
 

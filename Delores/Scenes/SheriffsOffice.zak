@@ -115,7 +115,7 @@ let defineSheriffsOffice = function():
     end
 
     let SheriffsOffice = define_scene("SheriffsOffice", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "cityhall",
         ambient_sound = Sounds.ambient_cityhall,
 

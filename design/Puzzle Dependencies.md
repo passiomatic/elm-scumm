@@ -119,7 +119,7 @@ flowchart TB
     LURE --> FETCH --> DOUBLE
 
     %% ---------- Dust ----------
-    DUST["Pick up 10 specks of dust<br/>one per scene, respawning every 5 minutes<br/><i>any scene</i>"]:::todo
+    DUST["Pick up 10 specks of dust<br/>one per scene, respawning every 5 minutes<br/><i>any scene</i>"]:::done
 
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
@@ -141,7 +141,7 @@ flowchart TB
         S_DEADLANG{{"dead_languages"}}:::partial
         S_BIRDEYE{{"birdeye_view"}}:::partial
         S_DOUBLE{{"seeing_double"}}:::partial
-        S_CLEANING{{"cleaning_up"}}:::todo
+        S_CLEANING{{"cleaning_up"}}:::partial
     end
 
     FULL --> S_BADWATER

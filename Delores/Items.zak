@@ -12,8 +12,8 @@
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
 #  photos), the photos it takes, the bottle she can pick up in AStreet,
 #  the glass, the ThimbleCon poster, the Ransome candy dispenser, the
-#  screwdriver, the Fortran book from the BookStore, and Leonard's letter
-#  with Natalie's stamps -- see
+#  screwdriver, the Fortran book from the BookStore, Leonard's letter
+#  with Natalie's stamps, and the specks of dust -- see
 #  `design/Inventory.md` for
 #  the phases, and `design/Stories.md` for the photos.
 #
@@ -653,6 +653,65 @@ const Items = {
                 Actor.say_line(Actor.current(), "Armed and ready to go!", "I feel like this is a bad course of action. I had fond memories of growing up in the Mansion mansion.")
             else:
                 Actor.say_line(Actor.current(), "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
+            end
+            return nil
+        end
+    }),
+
+    # Real `specksOfDust` (`Inventory.dinky:651-695`): the specks of dust
+    # Delores has picked up (Dust.zak), counted. The count names the item
+    # and picks its icon, a bigger clump each time up to 10; past 10, one
+    # of the last four at random, picked once here so the icon doesn't
+    # change on every frame.
+    specksOfDust = define_inventory("specksOfDust", {
+        icon = "speck_of_dust_1",
+        name = "speck of dust",
+        photo_name = "a speck of dust",
+        dust_count = 0,
+
+        add_dust = function(self):
+            self.dust_count = self.dust_count + 1
+            if self.dust_count > 1:
+                self.name = String.format("%d specks of dust", [self.dust_count])
+                self.photo_name = self.name
+            end
+            let frame = self.dust_count
+            if frame > 10:
+                frame = Random.number(7, 10)
+            end
+            self.icon = String.format("speck_of_dust_%d", [frame])
+            return nil
+        end,
+
+        # The `cleaning_up` story's photo: enough specks make it a good
+        # one. Not ported yet: the assignment's bounce
+        # (`bounceInventory`), as for the camera's good shots.
+        done_taking_photo = function(self, photo):
+            if Note.is_active_story("cleaning_up") and not Note.is_story_photographed("cleaning_up"):
+                let actor = Actor.current()
+                if self.dust_count < SPECKS_OF_DUST_COMPLETE:
+                    Actor.say_line(actor, "I don't think this is enough dust for Natalie.", String.format("She probably needs around %d specks of dust.", [SPECKS_OF_DUST_COMPLETE]))
+                else:
+                    Actor.say_line(actor, Random.pick([
+                        "That's a good shot!",
+                        "Natalie will love this one!",
+                        "This is perfect for the story!"
+                    ]))
+                    photo.photo_for_story = "cleaning_up"
+                    photo.photo_good = true
+                    Note.take_photo("cleaning_up")
+                    # A checkpoint, as after the camera's good shots.
+                    Game.save()
+                end
+            end
+            return nil
+        end,
+
+        verb_look_at = function(self):
+            if self.dust_count == 1:
+                Actor.say_line(Actor.current(), "I have 1 speck of dust.")
+            else:
+                Actor.say_line(Actor.current(), String.format("I have %d specks of dust.", [self.dust_count]))
             end
             return nil
         end

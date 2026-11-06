@@ -15,8 +15,9 @@
 #  (`include("Shared/VerbHelpers.zak")`). What's Delores's own -- her
 #  verbs, sounds, items, story, actors and scenes -- stays here.
 #
-#  Also defines the two functions the engine calls (see this file's end):
-#  `boot()`, once everything above has loaded, defines every actor and
+#  Also defines what the engine calls on every scene entered
+#  (`Game.on_entered_scene`), and the two functions it calls at the start
+#  (see this file's end): `boot()`, once everything above has loaded, defines every actor and
 #  scene; then `new_game()` starts a new game, unless the engine loads a
 #  saved one instead (`design/Save Games.md`). DeloresDev's `Boot.dinky`
 #  does both in one `main()`.
@@ -48,7 +49,7 @@ include("Shared/Helpers.zak")
 include("Sounds.zak")
 
 # Music and ambience (real `SoundHelpers.dinky`), which every scene's
-# entry uses (`Game.on_entered_scene`, SystemHelpers.zak).
+# entry uses (`Game.on_entered_scene`, below).
 include("Shared/SoundHelpers.zak")
 
 # `define_actor`/`define_scene`/`define_object` themselves used to be
@@ -83,6 +84,11 @@ include("Items.zak")
 # The story system: the assignment's stories and which are photographed
 # (real `Note.dinky`, a room there, a plain table here).
 include("Note.zak")
+
+# Specks of dust (real `DustHelpers.dinky`): one in every scene, for the
+# `cleaning_up` story, made on entering it (`Game.on_entered_scene`,
+# below).
+include("Dust.zak")
 
 # The story's globals (real `Globals.dinky`), which scenes, actors and
 # yacks share.
@@ -255,6 +261,37 @@ let start_opening = function():
         pickup_object(Items.assignment, Delores)
         start_in_nickel(true)
     end)
+    return nil
+end
+
+# ENGINE-CALLED -- when a scene is entered, right after the scene's own
+# `enter(self, from_door)`, as a thread the scene owns, so what it starts
+# stops when the scene is left (TWP's `enteredRoom`). Real `_enterRoom`'s
+# stages 2 and 3 (`SystemHelpers.dinky:362-383`):
+#   - the scene's `music_pool` and `ambient_sound` start
+#     (SoundHelpers.zak), and a scene with no ambience stops the current
+#     one;
+#   - its speck of dust (`create_speck_of_dust`, Dust.zak).
+# Delores has nothing to do on every exit, so it sets no
+# `Game.on_exited_scene`.
+#
+# Ours, not DeloresDev's: every scene entered is a checkpoint
+# (`Game.save()`, `design/Save Games.md`), taken once nothing holds the
+# input, so a reload never loses more than the scene's own play. It comes
+# last, after the speck has its spot.
+Game.on_entered_scene = function(scene):
+    let pool = Table.get_default(scene, "music_pool")
+    if pool != nil:
+        start_music_pool(pool)
+    end
+    let ambient = Table.get_default(scene, "ambient_sound")
+    if ambient != nil:
+        start_ambient(ambient)
+    else:
+        stop_ambient()
+    end
+    create_speck_of_dust(scene)
+    Game.save()
     return nil
 end
 

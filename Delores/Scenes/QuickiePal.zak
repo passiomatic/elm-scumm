@@ -33,7 +33,7 @@
 # global itself.
 let defineQuickiePal = function():
     let QuickiePal = define_scene("QuickiePal", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "quickiepal",
         ambient_sound = Sounds.ambient_inside,
 

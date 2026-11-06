@@ -23,8 +23,8 @@
 #      saved game keeps. Mailing Leonard's electricity bill turns it on
 #      (`Items.letter`), as do the "Bathroom Power On" and "Photograph
 #      Ransome Poster" debug scenarios (`Boot.zak`).
-#    - `twinkleStar` on `star1`, `no_speck_of_dust`, and `lights_off`
-#      (read only by the dust, which isn't ported).
+#    - `twinkleStar` on `star1`, and `lights_off` (read only by the dust,
+#      which never lies in the Bathroom anyway).
 #    - DeloresDev's cutscene for the faucet repair: it runs with input
 #      off until cutscenes exist, as the other cutscenes do.
 #    - `room_bounds`, 60 px taller than the scene (design/Unimplemented.md).
@@ -51,6 +51,7 @@ let defineBathroom = function():
     end
 
     let Bathroom = define_scene("Bathroom", {
+        no_speck_of_dust = true,
         has_power = false,
         tried_switch = false,
         lights_on = false,

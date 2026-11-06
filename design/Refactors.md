@@ -1,5 +1,9 @@
 # Light refactors
 
+# Move `SaveGame.elm` into `SaveGame` folder
+
+So the save game code it's grouped together.
+
 ## Merge `Game.costumes` and `Game.costumeSizes` into `Costume`
 
 We know both at `Game.init` time: `Main` builds the sizes from the sprite sheets (`costumeSizes spriteSheetData costumes`) just before it calls `Game.init`. A costume sheet's frames all share one size (`SpriteSheet.sourceSize`), so the size is a costume's, and could be a field: `Costume { sheet, animations, size }`, filled in by `Main` before `Game.init`. `costumeSizes` and its lookup by sheet would go.

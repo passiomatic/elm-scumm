@@ -10,7 +10,7 @@ Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in
 
 ## Commands
 
-- `npx elm-test`: the test suite. Run Elm through `npx`: the Homebrew `elm` on the `PATH` is an older version.
+- `npx elm-test`: the test suite. Run Elm through `npx`, which uses the version in `package.json` (0.19.3): a globally installed `elm` may be older.
 - `make dev`: copies the game into `build/`, regenerates `src/Manifest.elm` and starts elm-watch. `make dev GAME=ManiacMansion` serves the other game.
 - `make manifest`: regenerates `src/Manifest.elm`. Run it after adding a `.zak` file or an asset: the game only loads what the manifest lists.
 - `make build-opt`: an optimized build.
@@ -28,8 +28,8 @@ Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in
 
 Check claims against the real code, not memory:
 
-- DeloresDev: `~/Projects/DeloresDev` (search it with `/usr/bin/grep`).
-- Thimbleweed Park's engine: `gh api repos/scummvm/scummvm/contents/engines/twp/...`. It's a related but different engine, not authoritative for DeloresDev's own behavior.
+- DeloresDev: a checkout of [grumpygamer/DeloresDev](https://github.com/grumpygamer/DeloresDev) next to this repo, at `../DeloresDev`, where the makefile's `DELORESDEV` also looks. Without one, read it on GitHub: `gh api repos/grumpygamer/DeloresDev/contents/Scripts/...`.
+- Thimbleweed Park's engine, ScummVM's `twp`: `gh api repos/scummvm/scummvm/contents/engines/twp/...`. It's a related but different engine, not authoritative for DeloresDev's own behavior.
 - Never copy Thimbleweed Park game data into this repo.
 
 ## Writing Zak code

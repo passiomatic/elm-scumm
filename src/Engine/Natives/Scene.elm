@@ -13,7 +13,6 @@ import Color exposing (Color)
 import Color.Extra
 import Dict
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Animation as Animation
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene, SceneId)
@@ -246,13 +245,7 @@ initialState world value actor =
     case Zak.getField "initial_state" value world of
         Just (String name) ->
             if Actor.hasState actor then
-                let
-                    playback =
-                        Animation.resting name (Actor.appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault [])
-                            |> Maybe.map .playback
-                            |> Maybe.withDefault Animation.Settled
-                in
-                ( Actor.setState name playback actor
+                ( Actor.setStateAtRest name actor
                 , Actor.stateWarning name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
                 )
 

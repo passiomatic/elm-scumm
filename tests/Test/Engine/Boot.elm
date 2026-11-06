@@ -292,8 +292,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
-                            |> Maybe.andThen Actor.target
-                            |> Maybe.map .hotspot
+                            |> Maybe.andThen (Actor.save Dict.empty >> .hotspot)
                             |> Expect.notEqual (Just Rect.zero)
 
                     Err err ->
@@ -308,8 +307,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
-                            |> Maybe.andThen Actor.characterData
-                            |> Maybe.map .hiddenLayers
+                            |> Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers)
                             |> Expect.equal
                                 (Just
                                     (Set.fromList
@@ -450,7 +448,7 @@ suite =
                         Expect.all
                             [ \_ ->
                                 Dict.get 3001 newActors
-                                    |> Maybe.map (\radio -> ( Actor.state radio, Actor.appearance radio |> Maybe.andThen .animation ))
+                                    |> Maybe.map (\radio -> ( Actor.state radio, Actor.animation radio ))
                                     |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
                             , \_ ->
                                 Dict.get 3000 newActors
@@ -529,7 +527,7 @@ suite =
                         Expect.all
                             [ \_ ->
                                 [ 3000, 3001 ]
-                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation)
+                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen Actor.animation)
                                     |> Expect.equal
                                         [ Just { name = "state0", playback = Animation.looping }
                                         , Just { name = "on", playback = Settled }

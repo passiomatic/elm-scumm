@@ -61,7 +61,7 @@ Everything is keyed by name, never by engine id, since ids shift when a scene is
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn (`Actor.Appearance`), `interactive` and `usePlace` only for characters and objects (`Actor.Target`), `hotspot` for them and triggers, `state` only for objects and props, `direction`, `facingLock`, `animationRemap`, `hiddenLayers` and `ignoresWalkboxes` only for characters (`Actor.CharacterData`), and a trigger's `triggerEnabled` |
+| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn, `interactive` and `usePlace` only for characters and objects, `hotspot` for them and triggers, `state` only for objects and props, `direction`, `facingLock`, `animationRemap`, `hiddenLayers` and `ignoresWalkboxes` only for characters, and a trigger's `triggerEnabled` (`Actor.Saved`, which `Actor.save` and `Actor.restore` capture and lay back) |
 | Each character, too | its scene, by name |
 | Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on |
 | The game | the current scene, the selected actor (by name), `gameTime`, the yacks' once-flags |

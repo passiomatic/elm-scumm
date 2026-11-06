@@ -185,7 +185,7 @@ useOffset offset facing =
 -}
 offsetOf : Actor -> Maybe Vec2
 offsetOf actor =
-    Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
+    (Actor.save Dict.empty actor).offset
 
 
 suite : Test
@@ -1155,9 +1155,7 @@ walkboxPathfindingSuite =
                     |> Expect.equal [ vec2 90 90 ]
         , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
             \_ ->
-                Actor.character 1000 "Hero"
-                    |> Actor.characterData
-                    |> Maybe.map .ignoresWalkboxes
+                (Actor.save Dict.empty (Actor.character 1000 "Hero")).ignoresWalkboxes
                     |> Expect.equal (Just False)
         ]
 
@@ -1236,7 +1234,7 @@ queryStateSuite =
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 100 0) [] (vec2 0 0) Nothing
                 in
                 Expect.all
-                    [ \_ -> Actor.characterData locked |> Maybe.map .direction |> Expect.equal (Just Left)
+                    [ \_ -> (Actor.save Dict.empty locked).direction |> Expect.equal (Just Left)
                     , \_ -> Actor.shownDirection locked |> Expect.equal Front
                     , \_ -> askAbout [ locked ] "return Actor.facing(Dave)" state |> Expect.equal (Ok (String "Front"))
                     , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
@@ -1558,7 +1556,7 @@ reachAnimations setup verb =
             Zak.tick 0.25 dispatched
 
         animation world =
-            Game.findActor 1000 (Zak.game world) |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation
+            Game.findActor 1000 (Zak.game world) |> Maybe.andThen Actor.animation
 
         changedTo before after =
             if animation after /= before then
@@ -1567,7 +1565,7 @@ reachAnimations setup verb =
             else
                 []
     in
-    ( changedTo (Actor.appearance standing |> Maybe.andThen .animation) dispatched, changedTo (animation dispatched) later )
+    ( changedTo (Actor.animation standing) dispatched, changedTo (animation dispatched) later )
 
 
 object : String -> String

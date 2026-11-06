@@ -249,28 +249,28 @@ actOnDrawn native world value act =
     actOn world
         value
         (\actor ->
-            if Actor.appearance actor == Nothing then
-                Err (Problem (native ++ ": " ++ actor.name ++ " isn't drawn"))
+            if Actor.isDrawn actor then
+                act actor
 
             else
-                act actor
+                Err (Problem (native ++ ": " ++ actor.name ++ " isn't drawn"))
         )
 
 
 {-| `actOn`, for a native that changes how the actor is clicked
 (`native`, for the error): only a character or an object is
-(`Actor.Target`), so anything else is an error.
+(`Actor.isClickable`), so anything else is an error.
 -}
-actOnTarget : String -> World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
-actOnTarget native world value act =
+actOnClickable : String -> World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
+actOnClickable native world value act =
     actOn world
         value
         (\actor ->
-            if Actor.target actor == Nothing then
-                Err (Problem (native ++ ": " ++ actor.name ++ " can't be clicked"))
+            if Actor.isClickable actor then
+                act actor
 
             else
-                act actor
+                Err (Problem (native ++ ": " ++ actor.name ++ " can't be clicked"))
         )
 
 
@@ -625,7 +625,7 @@ setUsePosition : List Value -> World Game -> Result Problem ( Value, World Game 
 setUsePosition args world =
     case args of
         [ actorValue, targetValue ] ->
-            actOnTarget "Actor.set_use_position"
+            actOnClickable "Actor.set_use_position"
                 world
                 actorValue
                 (\actor ->
@@ -748,7 +748,7 @@ setInteractive : List Value -> World Game -> Result Problem ( Value, World Game 
 setInteractive args world =
     case args of
         [ objectValue, Bool interactive ] ->
-            actOnTarget "Actor.set_interactive" world objectValue (\object -> Ok (update object (Actor.setInteractive interactive) world))
+            actOnClickable "Actor.set_interactive" world objectValue (\object -> Ok (update object (Actor.setInteractive interactive) world))
 
         [ _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
@@ -808,7 +808,7 @@ setVisibleTo visible args world =
 DeloresDev's `objectOffset(object, point)` and `objectOffsetTo(object,
 point, time[, curve])`: shifts what's drawn of the object, its hotspot and
 its use position by `{ x, y }` from its position, which itself stays put
-(its appearance's `offset`, `Engine.Actor.Appearance`). Replaces any earlier offset;
+(its `offset`, `Actor.setOffset` and `Actor.slideOffset`). Replaces any earlier offset;
 `{ x = 0, y = 0 }` puts it back. Works on characters too, as in TWP.
 
 With no `time` (or 0) the shift is at once, and stops a slide under way.

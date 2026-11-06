@@ -1,27 +1,20 @@
 module Engine.Actor exposing
     ( Actor
     , ActorId
-    , Appearance
-    , CharacterData
     , Crossing(..)
     , Kind
-    , ObjectData
     , Place
-    , PropData
+    , Saved
     , SheetAssets
-    , SpotData
-    , Target
-    , TriggerData
     , UsePlace(..)
     , absAnchor
     , absHotspot
     , actionThreadsOwner
     , actorZOrder
     , actorsInScene
-    , appearance
+    , animation
     , approach
     , character
-    , characterData
     , crossTriggers
     , findAt
     , firstCharacterId
@@ -32,24 +25,28 @@ module Engine.Actor exposing
     , ignoreWalkboxes
     , isAnimating
     , isCharacter
+    , isClickable
     , isCloseTo
+    , isDrawn
     , isInteractive
     , isTalking
     , isTemporary
     , isTrigger
     , isTriggerEnabled
+    , isVisible
     , isWalking
     , object
     , objectZOrder
-    , offsetOf
     , placeIntoScene
     , prop
     , renderScale
     , resetTriggers
     , resolveAnimation
     , resolveUsePlace
+    , restore
     , runCrossing
     , runEnter
+    , save
     , say
     , sayLine
     , sceneObject
@@ -66,12 +63,14 @@ module Engine.Actor exposing
     , setPosition
     , setScene
     , setState
+    , setStateAtRest
     , setTriggerEnabled
     , setUsePlace
     , setVisible
     , setZOrder
     , setZakBehavior
     , settleIfFinished
+    , sheet
     , shownDirection
     , shutUp
     , skipLine
@@ -81,15 +80,12 @@ module Engine.Actor exposing
     , stateWarning
     , stopWalking
     , talkColor
-    , target
     , temporaryObject
     , toEntity
     , trigger
     , triggersReached
     , update
-    , updateAppearance
-    , updateCharacter
-    , updateTarget
+    , usesLighting
     , visibleLayers
     , walkRoute
     , walkSpeed
@@ -245,8 +241,64 @@ type Kind
     | Trigger TriggerData
 
 
-{-| A character's own: how it looks, how it's clicked, and everything
-about how it walks, faces and talks.
+{-| A character's own. The fields every drawn kind has, a character, an
+object and a prop:
+
+  - `costume`: the animations it can show and the sprite sheet their
+    frames are cut from. A character's is a costume file (`Actor.define`,
+    `Actor.set_costume`); a scene object's is its own animations in the
+    scene's file, cut from the scene's sheet (`sceneObject`). One with no
+    animations shows nothing: a hotspot-only object, a character not
+    given a costume.
+  - `animation`: what it shows now (`Engine.Animation.Current`). A
+    character starts on `"stand"`; an object on its `"default"`
+    animation, or the `initial_state` its definition gives
+    (`Engine.Animation.resting`). `Nothing` when it shows nothing, until
+    a script gives it a state.
+  - `zOrder`: its draw-order key, highest drawn last, which `findAt` also
+    picks the front-most by. An object's is set once from its scene's
+    file (`objectZOrder`); a character's is refreshed every frame from
+    where it stands (`actorZOrder`, by `Main`), so it interleaves with
+    the objects: an actor behind a counter is drawn behind it.
+  - `visible`: whether it's drawn, TWP's node visibility, set by
+    `Actor.hide`, `Actor.show` and `Actor.set_visible`. An actor that
+    isn't visible can't be touched either (`findAt`), whatever
+    `interactive` says, as in TWP, where `isTouchable` is false for an
+    invisible node.
+  - `useLighting`: whether the scene's lights and ambient color light it
+    (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
+    `objectUseLighting`. On for characters and off for objects and
+    props: `actorUseLighting` is never called in DeloresDev's scripts
+    while `objectUseLighting(obj, YES)` is, so characters presumably
+    start lit and objects opt in. No native sets it yet.
+  - `offset`: how far what's drawn is shifted from `position`
+    (`Actor.set_offset`), DeloresDev's `objectOffset`/`objectOffsetTo`,
+    TWP's `Node::_offset`: set at once (`setOffset`), or slid over time
+    by the slide motor (`slideOffset`). It moves what's drawn, the
+    hotspot and the use position (`toEntity`, `absHotspot`,
+    `resolveUsePlace`), but not `position` itself: scripts still read
+    the unshifted position (`Actor.position`), and the shift is worked
+    out from it (the Diner's fireball). Nor z-order or pathfinding. Back
+    to zero, and any slide stopped, when the actor changes scene
+    (`placeIntoScene`), as TWP's `Object::setRoom` does.
+  - `motors`: its walk, its line and its slide (`Engine.Motor`). An
+    object or a prop only ever slides.
+
+The fields every clicked kind has, a character and an object. TWP keeps
+them on every object, but only its `otNone` ones are ever touched
+(`Object::isTouchable`).
+
+  - `hotspot`: the clickable region, relative to the actor's position,
+    moved by its offset (`absHotspot`). An object's comes from its scene
+    file, a character's from `Actor.set_hotspot`.
+  - `usePlace`: where another actor stands to use it, and which way it
+    faces there (`resolveUsePlace`).
+  - `interactive`: whether it can be hovered and clicked (`findAt`),
+    DeloresDev's `objectTouchable`, set by `Actor.set_interactive`, and
+    off once an object's state is `"gone"` (`setState`).
+
+And what only a character has, everything about how it walks, faces and
+talks:
 
   - `direction`: the way it faces, which walking and `Actor.face` change.
   - `facingLock`: a direction it's always shown facing, whatever it does
@@ -257,28 +309,15 @@ about how it walks, faces and talks.
     DeloresDev's `actorRemapAnimation` (`Actor.remap_animations`): on the
     BookStore's ladders, `"walk"` shows `"climb_walk"`. Applied when the
     name is looked up (`resolveAnimation`), before the facing suffix, so
-    the appearance's `animation` keeps the name asked for, and an emptied
-    remap shows the usual animations from the next frame on, mid-walk
-    included. One level only: a remapped name isn't remapped again.
+    `animation` keeps the name asked for, and an emptied remap shows the
+    usual animations from the next frame on, mid-walk included. One
+    level only: a remapped name isn't remapped again.
   - `hiddenLayers`: the layers of its costume not drawn (`visibleLayers`),
     DeloresDev's `actorHideLayer`/`actorShowLayer` (`Actor.hide_layer`,
     `Actor.show_layer`, `Actor.set_layer_visible`). A costume carries
     every layer it was authored with (every head, hats, eyes, `blink`),
     and all of them draw unless hidden: `define_actor` hides the default
     ones, as DeloresDev's `hide_default_layers()` does.
-  - `offset`: how far what's drawn is shifted from `position`
-    (`Actor.set_offset`), DeloresDev's `objectOffset`/`objectOffsetTo`,
-    TWP's `Node::_offset`: set at once (`setOffset`), or slid over time
-    by the slide motor (`slideOffset`). It moves what's drawn, the
-    hotspot and the use position (`toEntity`, `absHotspot`,
-    `resolveUsePlace`), but not `position` itself: scripts still read
-    the unshifted position (`Actor.position`), and the shift is worked
-    out from it (the Diner's fireball). Nor z-order or pathfinding. Back
-    to zero, and any slide stopped, when the actor changes scene
-    (`placeIntoScene`), as TWP's `Object::setRoom` does. Objects and
-    props have one too.
-  - `motors`: its walk, its line and its slide (`Engine.Motor`). Objects
-    and props have them too, and only ever slide.
   - `isFastWalking`: whether its walk goes faster (`Engine.Motor`),
     DeloresDev's `actorFastWalk` (`setFastWalking`). Only ever on during
     a walk: arriving or stopping turns it off, and a new destination
@@ -289,10 +328,16 @@ about how it walks, faces and talks.
 
 -}
 type alias CharacterData =
-    { appearance : Appearance
-    , target : Target
+    { costume : Costume
+    , animation : Maybe Animation.Current
+    , zOrder : Int
+    , visible : Bool
+    , useLighting : Bool
     , offset : Vec2
     , motors : Motor.Motors
+    , hotspot : Rect
+    , usePlace : UsePlace
+    , interactive : Bool
     , direction : Direction
     , facingLock : Maybe Direction
     , animationRemap : Dict String String
@@ -302,25 +347,34 @@ type alias CharacterData =
     }
 
 
-{-| An object's own: how it looks, how it's clicked, its offset and its
-motors (as a character's), its state (`state`), and whether a script
-made it.
+{-| An object's own: the drawn and clicked fields, as a character's, its
+state (`state`), and whether a script made it (`temporaryObject`).
 -}
 type alias ObjectData =
-    { appearance : Appearance
-    , target : Target
+    { costume : Costume
+    , animation : Maybe Animation.Current
+    , zOrder : Int
+    , visible : Bool
+    , useLighting : Bool
     , offset : Vec2
     , motors : Motor.Motors
+    , hotspot : Rect
+    , usePlace : UsePlace
+    , interactive : Bool
     , state : Maybe String
     , temporary : Bool
     }
 
 
-{-| A prop's own: how it looks, its offset and its motors (as a
-character's), and its state (`state`).
+{-| A prop's own: the drawn fields, as a character's, and its state
+(`state`).
 -}
 type alias PropData =
-    { appearance : Appearance
+    { costume : Costume
+    , animation : Maybe Animation.Current
+    , zOrder : Int
+    , visible : Bool
+    , useLighting : Bool
     , offset : Vec2
     , motors : Motor.Motors
     , state : Maybe String
@@ -347,27 +401,6 @@ type alias TriggerData =
     }
 
 
-{-| How the player clicks an actor, and where another actor stands to use
-it: a character's or an object's. TWP keeps the same on every object, but
-only its `otNone` ones are ever touched (`Object::isTouchable`).
-
-  - `hotspot`: the clickable region, relative to the actor's position,
-    moved by its offset (`absHotspot`). An object's comes
-    from its scene file, a character's from `Actor.set_hotspot`.
-  - `interactive`: whether it can be hovered and clicked (`findAt`),
-    DeloresDev's `objectTouchable`, set by `Actor.set_interactive`, and
-    off once an object's state is `"gone"` (`setState`).
-  - `usePlace`: where another actor stands to use it, and which way it
-    faces there (`resolveUsePlace`).
-
--}
-type alias Target =
-    { hotspot : Rect
-    , usePlace : UsePlace
-    , interactive : Bool
-    }
-
-
 {-| Where an actor stands to use another, and which way it faces.
 
   - `Relative`: an offset from the actor, so it moves with it. An
@@ -384,84 +417,34 @@ type UsePlace
     | Fixed Place
 
 
-{-| How a drawn actor looks: a character's, an object's or a prop's.
-Spots and triggers aren't drawn, so they have none.
-
-  - `costume`: the animations it can show and the sprite sheet their
-    frames are cut from. A character's is a costume file (`Actor.define`,
-    `Actor.set_costume`); a scene object's is its own animations in the
-    scene's file, cut from the scene's sheet (`sceneObject`). One with no
-    animations shows nothing: a hotspot-only object, a character not
-    given a costume.
-  - `animation`: what it shows now (`Engine.Animation.Current`). A
-    character starts on `"stand"`; an object on its `"default"`
-    animation, or the `initial_state` its definition gives
-    (`Engine.Animation.resting`). `Nothing` when it shows nothing, until
-    a script gives it a state.
-  - `zOrder`: its draw-order key, highest drawn last, which `findAt` also
-    picks the front-most by. An object's is set once from its scene's
-    file (`objectZOrder`); a character's is refreshed every frame from
-    where it stands (`actorZOrder`, by `Main`), so it interleaves with
-    the objects: an actor behind a counter is drawn behind it.
-  - `visible`: whether it's drawn, TWP's node visibility, set by
-    `Actor.hide`, `Actor.show` and `Actor.set_visible`. An actor that
-    isn't visible can't be touched either (`findAt`), whatever
-    `interactive` says, as in TWP, where `isTouchable` is false for an
-    invisible node.
-  - `useLighting`: whether the scene's lights and ambient color light it
-    (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
-    `objectUseLighting`. On for characters and off for objects:
-    `actorUseLighting` is never called in DeloresDev's scripts while
-    `objectUseLighting(obj, YES)` is, so characters presumably start lit
-    and objects opt in. No native sets it yet.
-
+{-| Where a new clickable actor is used from: its own position, facing
+right.
 -}
-type alias Appearance =
-    { costume : Costume
-    , animation : Maybe Animation.Current
-    , zOrder : Int
-    , visible : Bool
-    , useLighting : Bool
-    }
-
-
-{-| How a new drawn actor looks until something sets it: no costume,
-standing, in front of the scene's objects, visible, unlit.
--}
-blankAppearance : Appearance
-blankAppearance =
-    { costume = Animation.noCostume
-    , animation = Just { name = "stand", playback = Animation.looping }
-    , zOrder = objectZOrder 0
-    , visible = True
-    , useLighting = False
-    }
-
-
-{-| How a new clickable actor is clicked until something sets it: no
-hotspot, interactive, used from its own position, facing right.
--}
-blankTarget : Target
-blankTarget =
-    { hotspot = Rect.zero
-    , usePlace = Relative { offset = Vector2.zero, facing = Right }
-    , interactive = True
-    }
+noUsePlace : UsePlace
+noUsePlace =
+    Relative { offset = Vector2.zero, facing = Right }
 
 
 {-| A character numbered `id`, named `name`, in no scene, with nothing
-set yet (`Actor.define`): no costume, standing, facing right, lit by the
-scene's lights, with no hotspot and used from its feet.
+set yet (`Actor.define`): no costume, standing, in front of the scene's
+objects, visible, lit by the scene's lights, not shifted, with no
+hotspot and used from its feet, facing right.
 -}
 character : ActorId -> String -> Actor
 character id name =
     make id
         name
         (Character
-            { appearance = { blankAppearance | useLighting = True }
-            , target = blankTarget
+            { costume = Animation.noCostume
+            , animation = standing
+            , zOrder = objectZOrder 0
+            , visible = True
+            , useLighting = True
             , offset = Vector2.zero
             , motors = Motor.none
+            , hotspot = Rect.zero
+            , usePlace = noUsePlace
+            , interactive = True
             , direction = Right
             , facingLock = Nothing
             , animationRemap = Dict.empty
@@ -473,19 +456,32 @@ character id name =
 
 
 {-| An object numbered `id`, named `name`, in no scene, with nothing set
-yet: no art, no state, clickable but with no hotspot, used from its
-position.
+yet: no art, no state, unlit, clickable but with no hotspot, used from
+its position.
 -}
 object : ActorId -> String -> Actor
 object id name =
-    make id name (Object blankObject)
+    make id name (Object (objectData False))
 
 
-{-| A prop numbered `id`, named `name`, in no scene, with no art yet.
+{-| A prop numbered `id`, named `name`, in no scene, with no art yet,
+unlit.
 -}
 prop : ActorId -> String -> Actor
 prop id name =
-    make id name (Prop { appearance = blankAppearance, offset = Vector2.zero, motors = Motor.none, state = Nothing })
+    make id
+        name
+        (Prop
+            { costume = Animation.noCostume
+            , animation = standing
+            , zOrder = objectZOrder 0
+            , visible = True
+            , useLighting = False
+            , offset = Vector2.zero
+            , motors = Motor.none
+            , state = Nothing
+            }
+        )
 
 
 {-| A spot numbered `id`, named `name`, in no scene: an actor put there
@@ -505,12 +501,31 @@ trigger id name zone =
     make id name (Trigger { hotspot = zone, enabled = True, inside = False })
 
 
-{-| An object's own, with nothing set yet: `object`'s and
-`temporaryObject`'s.
+{-| An object's own, with nothing set yet, `temporary` if a script made
+it: `object`'s and `temporaryObject`'s.
 -}
-blankObject : ObjectData
-blankObject =
-    { appearance = blankAppearance, target = blankTarget, offset = Vector2.zero, motors = Motor.none, state = Nothing, temporary = False }
+objectData : Bool -> ObjectData
+objectData temporary =
+    { costume = Animation.noCostume
+    , animation = standing
+    , zOrder = objectZOrder 0
+    , visible = True
+    , useLighting = False
+    , offset = Vector2.zero
+    , motors = Motor.none
+    , hotspot = Rect.zero
+    , usePlace = noUsePlace
+    , interactive = True
+    , state = Nothing
+    , temporary = temporary
+    }
+
+
+{-| What a new drawn actor shows: its `"stand"` animation, looping.
+-}
+standing : Maybe Animation.Current
+standing =
+    Just { name = "stand", playback = Animation.looping }
 
 
 {-| The core every actor has, numbered `id`, named `name`, in no scene,
@@ -573,48 +588,66 @@ isTemporary actor =
             False
 
 
-{-| How the actor looks, if it's drawn: `Nothing` for a spot or a
-trigger.
+{-| Whether the actor is drawn: a character, an object or a prop. A spot
+or a trigger isn't.
 -}
-appearance : Actor -> Maybe Appearance
-appearance actor =
-    case actor.kind of
-        Character data ->
-            Just data.appearance
-
-        Object data ->
-            Just data.appearance
-
-        Prop data ->
-            Just data.appearance
-
-        Spot _ ->
-            Nothing
-
-        Trigger _ ->
-            Nothing
+isDrawn : Actor -> Bool
+isDrawn actor =
+    readDrawn (always ()) (always ()) (always ()) actor /= Nothing
 
 
-{-| Changes how the actor looks; a spot or a trigger, not drawn, stays as
-it is.
+{-| Whether the actor can be clicked: a character or an object, as TWP
+touches only its `otNone` objects. A prop, a spot or a trigger can't,
+whatever happens to it.
 -}
-updateAppearance : (Appearance -> Appearance) -> Actor -> Actor
-updateAppearance change actor =
-    case actor.kind of
-        Character data ->
-            { actor | kind = Character { data | appearance = change data.appearance } }
+isClickable : Actor -> Bool
+isClickable actor =
+    readClickable (always ()) (always ()) actor /= Nothing
 
-        Object data ->
-            { actor | kind = Object { data | appearance = change data.appearance } }
 
-        Prop data ->
-            { actor | kind = Prop { data | appearance = change data.appearance } }
+{-| Whether the actor is drawn and shown (`Actor.hide`, `Actor.show`):
+`False` for a spot or a trigger, never drawn.
+-}
+isVisible : Actor -> Bool
+isVisible actor =
+    readDrawn .visible .visible .visible actor |> Maybe.withDefault False
 
-        Spot _ ->
-            actor
 
-        Trigger _ ->
-            actor
+{-| What the actor shows now, if it's drawn and shows anything.
+-}
+animation : Actor -> Maybe Animation.Current
+animation actor =
+    readDrawn .animation .animation .animation actor |> Maybe.andThen identity
+
+
+{-| The sprite sheet the actor's art is cut from (its costume's), if it's
+drawn: what `Main` finds the loaded sheet by.
+-}
+sheet : Actor -> Maybe String
+sheet actor =
+    costumeOf actor |> Maybe.map .sheet
+
+
+{-| Whether the actor is lit by the scene's lights (its `useLighting`):
+`False` for a spot or a trigger, never drawn.
+-}
+usesLighting : Actor -> Bool
+usesLighting actor =
+    readDrawn .useLighting .useLighting .useLighting actor |> Maybe.withDefault False
+
+
+{-| The actor's costume, if it's drawn.
+-}
+costumeOf : Actor -> Maybe Costume
+costumeOf =
+    readDrawn .costume .costume .costume
+
+
+{-| The actor's draw-order key, if it's drawn.
+-}
+zOrderOf : Actor -> Maybe Int
+zOrderOf =
+    readDrawn .zOrder .zOrder .zOrder
 
 
 {-| What only a character has, if the actor is one.
@@ -658,45 +691,13 @@ isTalking actor =
     characterData actor |> Maybe.map Motor.isTalking |> Maybe.withDefault False
 
 
-{-| How the actor is clicked, if it can be: `Nothing` for a prop, a spot
-or a trigger.
--}
-target : Actor -> Maybe Target
-target actor =
-    case actor.kind of
-        Character data ->
-            Just data.target
-
-        Object data ->
-            Just data.target
-
-        _ ->
-            Nothing
-
-
-{-| Changes how the actor is clicked; a prop, a spot or a trigger, never
-clicked, stays as it is.
--}
-updateTarget : (Target -> Target) -> Actor -> Actor
-updateTarget change actor =
-    case actor.kind of
-        Character data ->
-            { actor | kind = Character { data | target = change data.target } }
-
-        Object data ->
-            { actor | kind = Object { data | target = change data.target } }
-
-        _ ->
-            actor
-
-
-{-| Whether the player can hover and click the actor (`Target`'s
-`interactive`): never a prop, a spot or a trigger, as TWP's `isTouchable`
-is false for any object that isn't `otNone`.
+{-| Whether the player can hover and click the actor (its `interactive`):
+never a prop, a spot or a trigger, as TWP's `isTouchable` is false for any
+object that isn't `otNone`.
 -}
 isInteractive : Actor -> Bool
 isInteractive actor =
-    target actor |> Maybe.map .interactive |> Maybe.withDefault False
+    readClickable .interactive .interactive actor |> Maybe.withDefault False
 
 
 {-| How far what's drawn of the actor is shifted from its position (its
@@ -735,9 +736,10 @@ slideOffset offset duration ease =
 
 
 {-| Changes a drawn actor, with the change for each kind that's drawn:
-a character, an object, a prop. A spot or a trigger stays as it is. The
-same let-bound change can be given for all three: Elm makes it work on
-each kind's own record.
+a character, an object, a prop. A spot or a trigger stays as it is. Elm
+can't take one change that works on three record types as a single
+argument, but a let-bound change works on each kind's record, so it's
+given once per kind: `mapDrawn show show show`.
 -}
 mapDrawn : (CharacterData -> CharacterData) -> (ObjectData -> ObjectData) -> (PropData -> PropData) -> Actor -> Actor
 mapDrawn forCharacter forObject forProp actor =
@@ -755,8 +757,9 @@ mapDrawn forCharacter forObject forProp actor =
             actor
 
 
-{-| Reads a drawn actor, with the reading for each kind that's drawn;
-`Nothing` for a spot or a trigger.
+{-| Reads a drawn actor, with the reading for each kind that's drawn
+(`readDrawn .visible .visible .visible`); `Nothing` for a spot or a
+trigger.
 -}
 readDrawn : (CharacterData -> a) -> (ObjectData -> a) -> (PropData -> a) -> Actor -> Maybe a
 readDrawn fromCharacter fromObject fromProp actor =
@@ -769,6 +772,38 @@ readDrawn fromCharacter fromObject fromProp actor =
 
         Prop data ->
             Just (fromProp data)
+
+        _ ->
+            Nothing
+
+
+{-| Changes a clicked actor, a character or an object, as `mapDrawn`
+does; anything else stays as it is.
+-}
+mapClickable : (CharacterData -> CharacterData) -> (ObjectData -> ObjectData) -> Actor -> Actor
+mapClickable forCharacter forObject actor =
+    case actor.kind of
+        Character data ->
+            { actor | kind = Character (forCharacter data) }
+
+        Object data ->
+            { actor | kind = Object (forObject data) }
+
+        _ ->
+            actor
+
+
+{-| Reads a clicked actor, a character or an object, as `readDrawn`
+does; `Nothing` for anything else.
+-}
+readClickable : (CharacterData -> a) -> (ObjectData -> a) -> Actor -> Maybe a
+readClickable fromCharacter fromObject actor =
+    case actor.kind of
+        Character data ->
+            Just (fromCharacter data)
+
+        Object data ->
+            Just (fromObject data)
 
         _ ->
             Nothing
@@ -829,11 +864,15 @@ setPosition position actor =
 
 
 {-| Where another actor stands to use this one, a character or an object
-(`Target`'s `usePlace`); anything else stays as it is.
+(its `usePlace`); anything else stays as it is.
 -}
 setUsePlace : UsePlace -> Actor -> Actor
 setUsePlace value =
-    updateTarget (\target_ -> { target_ | usePlace = value })
+    let
+        usedFrom clicked =
+            { clicked | usePlace = value }
+    in
+    mapClickable usedFrom usedFrom
 
 
 {-| Turns a character to `direction`; any other kind stays as it is.
@@ -843,7 +882,7 @@ setDirection direction =
     updateCharacter (\character_ -> { character_ | direction = direction })
 
 
-{-| The clickable region of a character or an object (`Target`), or the
+{-| The clickable region of a character or an object (its `hotspot`), or the
 zone of a trigger (`TriggerData`), relative to its position. A prop or a
 spot stays as it is.
 -}
@@ -854,7 +893,11 @@ setHotspot rect actor =
             { actor | kind = Trigger { trigger_ | hotspot = rect } }
 
         _ ->
-            updateTarget (\target_ -> { target_ | hotspot = rect }) actor
+            let
+                region clicked =
+                    { clicked | hotspot = rect }
+            in
+            mapClickable region region actor
 
 
 {-| Backs `Actor.set_layer_visible`, `Actor.show_layer` and
@@ -886,17 +929,25 @@ setScene sceneId actor =
     { actor | sceneId = Just sceneId }
 
 
-{-| Whether the player can click a character or an object (`Target`'s
+{-| Whether the player can click a character or an object (its
 `interactive`); anything else stays as it is.
 -}
 setInteractive : Bool -> Actor -> Actor
 setInteractive value =
-    updateTarget (\target_ -> { target_ | interactive = value })
+    let
+        touchable clicked =
+            { clicked | interactive = value }
+    in
+    mapClickable touchable touchable
 
 
 setVisible : Bool -> Actor -> Actor
 setVisible value =
-    updateAppearance (\look -> { look | visible = value })
+    let
+        shown drawn =
+            { drawn | visible = value }
+    in
+    mapDrawn shown shown shown
 
 
 {-| Attaches the Zak table `define_actor`/`define_object` returned for
@@ -951,7 +1002,11 @@ nothing (`toEntity`).
 -}
 setAnimation : String -> Playback -> Actor -> Actor
 setAnimation name playback =
-    updateAppearance (Animation.set name playback)
+    let
+        shows drawn =
+            Animation.set name playback drawn
+    in
+    mapDrawn shows shows shows
 
 
 {-| DeloresDev's `objectState`: an object or a prop records `state_`
@@ -969,8 +1024,7 @@ setState : String -> Playback -> Actor -> Actor
 setState state_ playback actor =
     case actor.kind of
         Object data ->
-            { actor | kind = Object { data | state = Just state_ } }
-                |> updateTarget (\target_ -> { target_ | interactive = target_.interactive && state_ /= "gone" })
+            { actor | kind = Object { data | state = Just state_, interactive = data.interactive && state_ /= "gone" } }
                 |> setAnimation state_ playback
 
         Prop data ->
@@ -979,6 +1033,23 @@ setState state_ playback actor =
 
         _ ->
             actor
+
+
+{-| `setState`, with the state's animation shown at rest
+(`Engine.Animation.resting`): settled on its last frame, as
+`Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
+to loop (the Diner's hot dogs). What a definition's `initial_state` sets.
+-}
+setStateAtRest : String -> Actor -> Actor
+setStateAtRest state_ actor =
+    let
+        playback =
+            costumeOf actor
+                |> Maybe.andThen (.animations >> Animation.resting state_)
+                |> Maybe.map .playback
+                |> Maybe.withDefault Animation.Settled
+    in
+    setState state_ playback actor
 
 
 {-| Whether the actor has a state (`state`): an object or a prop.
@@ -1026,7 +1097,7 @@ stateWarning : String -> Actor -> Maybe String
 stateWarning state_ actor =
     let
         animations =
-            appearance actor |> Maybe.map (.costume >> .animations) |> Maybe.withDefault []
+            costumeOf actor |> Maybe.map .animations |> Maybe.withDefault []
     in
     if List.isEmpty animations || Animation.find state_ animations /= Nothing then
         Nothing
@@ -1185,15 +1256,15 @@ trigger, in DeloresDev or here.
 sceneObject : ActorId -> Scene -> ObjectEntry -> Actor
 sceneObject id scene entry =
     let
+        dress art =
+            { art
+                | costume = { sheet = scene.sheet, animations = entry.animations }
+                , animation = Animation.resting "default" entry.animations
+            }
+
         drawn =
             setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder entry.zOrder))
-                >> updateAppearance
-                    (\look ->
-                        { look
-                            | costume = { sheet = scene.sheet, animations = entry.animations }
-                            , animation = Animation.resting "default" entry.animations
-                        }
-                    )
+                >> mapDrawn dress dress dress
 
         made =
             case entry.kind of
@@ -1230,7 +1301,7 @@ front of the scene's objects, as TWP's `setZSort(1)` puts it, and it's
 gives it them, as DeloresDev's `_create_dust` does.
 -}
 temporaryObject : ActorId -> String -> SceneId -> String -> String -> Actor
-temporaryObject id name sceneId sheet frame =
+temporaryObject id name sceneId sheet_ frame =
     let
         default =
             { name = "default"
@@ -1241,21 +1312,21 @@ temporaryObject id name sceneId sheet frame =
             , layer = Nothing
             , triggers = []
             }
+
+        dress art =
+            { art
+                | costume = { sheet = sheet_, animations = [ default ] }
+                , animation = Animation.resting "default" [ default ]
+            }
     in
-    make id name (Object { blankObject | temporary = True })
+    make id name (Object (objectData True))
         |> setScene sceneId
         |> setZOrder (objectZOrder 1)
-        |> updateAppearance
-            (\look ->
-                { look
-                    | costume = { sheet = sheet, animations = [ default ] }
-                    , animation = Animation.resting "default" [ default ]
-                }
-            )
+        |> mapDrawn dress dress dress
 
 
 {-| Where the actor's hotspot is in the scene: a character's or an
-object's clickable region (`Target`), moved by its offset, or a trigger's
+object's clickable region (its `hotspot`), moved by its offset, or a trigger's
 zone. `Nothing` for a prop or a spot, which have none.
 -}
 absHotspot : Actor -> Maybe Rect
@@ -1269,7 +1340,7 @@ absHotspot actor =
             Just (placed Vector2.zero trigger_.hotspot)
 
         _ ->
-            target actor |> Maybe.map (.hotspot >> placed (offsetOf actor))
+            readClickable .hotspot .hotspot actor |> Maybe.map (placed (offsetOf actor))
 
 
 {-| How far a character's feet (`defaultAnchor`, a 0..1 ratio of its
@@ -1357,12 +1428,16 @@ old costume, and the new one may not have it, which would draw nothing.
 -}
 setCostume : Costume -> Actor -> Actor
 setCostume costume actor =
+    let
+        dress drawn =
+            { drawn | costume = costume }
+    in
     actor
-        |> updateAppearance (\look -> { look | costume = costume })
+        |> mapDrawn dress dress dress
         |> setAnimation "stand" Animation.looping
 
 
-{-| Sets the actor's `zOrder` (`Appearance`) -- `sceneObject`'s own use (from an object's
+{-| Sets the actor's `zOrder` -- `sceneObject`'s own use (from an object's
 authored `ObjectEntry.zOrder`, scaled through `objectZOrder`) sets it
 once, at promotion, for a static object-actor. A costumed actor's own
 value is kept fresh a different way -- refreshed every frame from its
@@ -1371,7 +1446,11 @@ current position (`actorZOrder`), by `Main.elm`'s `playingUpdate`
 -}
 setZOrder : Int -> Actor -> Actor
 setZOrder zOrder =
-    updateAppearance (\look -> { look | zOrder = zOrder })
+    let
+        order drawn =
+            { drawn | zOrder = zOrder }
+    in
+    mapDrawn order order order
 
 
 {-| The head layer a talking actor shows at `time`, out of `layerNames`
@@ -1413,29 +1492,29 @@ costume's animations settles too, as TWP has no animation to play then.
 -}
 settleIfFinished : Posix -> Actor -> Actor
 settleIfFinished time actor =
-    actor
-        |> updateAppearance
-            (\look ->
-                case look.animation of
-                    Just current ->
-                        let
-                            finished =
-                                case resolveAnimation actor current.name look.costume.animations of
-                                    Just animation ->
-                                        Animation.isFinished time current.playback animation
+    let
+        settle drawn =
+            case drawn.animation of
+                Just current ->
+                    let
+                        finished =
+                            case resolveAnimation actor current.name drawn.costume.animations of
+                                Just shown ->
+                                    Animation.isFinished time current.playback shown
 
-                                    Nothing ->
-                                        True
-                        in
-                        if finished then
-                            { look | animation = Just { current | playback = Settled } }
+                                Nothing ->
+                                    True
+                    in
+                    if finished then
+                        { drawn | animation = Just { current | playback = Settled } }
 
-                        else
-                            look
+                    else
+                        drawn
 
-                    Nothing ->
-                        look
-            )
+                Nothing ->
+                    drawn
+    in
+    mapDrawn settle settle settle actor
 
 
 {-| The animation triggers the actor reaches between the frame shown at
@@ -1453,7 +1532,7 @@ its next frame on.
 -}
 triggersReached : Posix -> Posix -> Maybe Animation.Current -> Actor -> List String
 triggersReached before now previous actor =
-    case appearance actor |> Maybe.andThen (\look -> Maybe.map (Tuple.pair look.costume) look.animation) of
+    case Maybe.map2 Tuple.pair (costumeOf actor) (animation actor) of
         Just ( costume, current ) ->
             let
                 from =
@@ -1469,8 +1548,8 @@ triggersReached before now previous actor =
                             now
             in
             case resolveAnimation actor current.name costume.animations of
-                Just animation ->
-                    Animation.triggersReached from now current.playback animation
+                Just shown ->
+                    Animation.triggersReached from now current.playback shown
 
                 Nothing ->
                     []
@@ -1486,7 +1565,7 @@ one, `"walk"` included, plays until replaced.
 -}
 isAnimating : Actor -> Bool
 isAnimating actor =
-    case appearance actor |> Maybe.andThen .animation of
+    case animation actor of
         Just { name, playback } ->
             case playback of
                 Playing _ ->
@@ -1574,7 +1653,7 @@ renderScale scale actor =
 
 {-| An actor's own entities for this frame, one path for every actor:
 
-  - the animation it shows (`Appearance`) is looked up in its costume's animations for the
+  - the animation it shows (`animation`) is looked up in its costume's animations for the
     direction the actor is shown facing, through its remap
     (`resolveAnimation`);
   - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
@@ -1597,13 +1676,13 @@ visibly detach from the ground (see `Engine.Sprite.toEntity`).
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> SheetAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
 toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor actor =
-    case appearance actor |> Maybe.andThen (\look -> Maybe.map (Tuple.pair look) look.animation) of
+    case Maybe.map3 (\costume zOrder current -> { costume = costume, zOrder = zOrder, current = current }) (costumeOf actor) (zOrderOf actor) (animation actor) of
         Nothing ->
             -- Nothing to show: a trigger, a spot, a hotspot-only object, or
             -- an object with no `default` art and no state yet.
             []
 
-        Just ( look, current ) ->
+        Just { costume, zOrder, current } ->
             let
                 direction =
                     shownDirection actor
@@ -1617,24 +1696,24 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
                 offset =
                     offsetOf actor
 
-                sprite zOrder position frameName =
+                sprite order position frameName =
                     SpriteSheet.frame frameName sheetAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
-                                ( zOrder
+                                ( order
                                 , Sprite.toEntity projectionMatrix camera ambientColor sheetAssets.texture (Vector2.add position offset) (Vector2.add anchor offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 
-                layerSprite animation ( index, layer ) =
-                    Animation.frameAt time current.playback animation layer
+                layerSprite shown ( index, layer ) =
+                    Animation.frameAt time current.playback shown layer
                         |> Maybe.andThen
                             (\frame ->
-                                sprite (look.zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
+                                sprite (zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
                             )
             in
-            resolveAnimation actor current.name look.costume.animations
-                |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
+            resolveAnimation actor current.name costume.animations
+                |> Maybe.map (\shown -> visibleLayers time actor (Animation.layers shown) |> List.filterMap (layerSprite shown))
                 |> Maybe.withDefault []
 
 
@@ -1644,7 +1723,7 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
 
 {-| The frontmost interactive actor whose hotspot contains `point`, never
 `currentActorId` itself -- what the cursor hovers and a click targets.
-Only characters and objects are clicked (`Target`): a trigger's zone
+Only characters and objects are clicked (`isClickable`): a trigger's zone
 under the cursor isn't.
 
 Ported from `engines/twp`'s `objsAt`/`GetByZOrder` (`twp.cpp`): skip the
@@ -1668,10 +1747,10 @@ findAt currentActorId point actors =
             (\actor ->
                 (Just actor.id /= currentActorId)
                     && isInteractive actor
-                    && (appearance actor |> Maybe.map .visible |> Maybe.withDefault False)
+                    && isVisible actor
                     && (absHotspot actor |> Maybe.map (Rect.isPointInside point) |> Maybe.withDefault False)
             )
-        |> List.Extra.maximumBy (\actor -> ( appearance actor |> Maybe.map .zOrder |> Maybe.withDefault 0, actor.id ))
+        |> List.Extra.maximumBy (\actor -> ( zOrderOf actor |> Maybe.withDefault 0, actor.id ))
 
 
 get : ActorId -> Dict ActorId Actor -> Maybe Actor
@@ -1904,7 +1983,7 @@ approach walkerFeet targetSize target_ =
 
 
 {-| Where an actor goes to use `target_`, and which way it then faces.
-For a character or an object, its use place (`Target`'s `usePlace`),
+For a character or an object, its use place (its `usePlace`),
 resolved into the scene:
 
   - `Relative`: `target_`'s anchor plus its offset and the use offset, and
@@ -1938,7 +2017,7 @@ resolveUsePlace targetSize target_ =
             Just { position = target_.position, facing = spot_.facing }
 
         _ ->
-            target target_ |> Maybe.map (.usePlace >> resolve)
+            readClickable .usePlace .usePlace target_ |> Maybe.map resolve
 
 
 {-| TWP's `angleToFacing`: the direction of travel for an angle in degrees
@@ -1961,6 +2040,160 @@ angleToFacing degrees =
 
     else
         Right
+
+
+
+-- SAVES
+
+
+{-| What a save keeps of an actor (`Engine.SaveGame`): the fields scripts
+change, each only for the kinds that have it, so a load lays it over the
+booted actor (`restore`) and whatever it doesn't mention keeps what the
+boot gave it.
+
+  - `position`, every kind's.
+  - `visible`, `offset` and `useLighting`, a drawn actor's.
+  - `costume`, a character's, by the name of its costume file
+    (`Game.costumes`). An object's comes from its scene's file, so it
+    isn't saved.
+  - `interactive` and `hotspot`, a character's or an object's; `hotspot`
+    is a trigger's zone too. `usePlace` only when it's `Fixed`: a
+    `Relative` one comes from the scene's file, so an edit to the file
+    still shows after a load.
+  - `state`, an object's or a prop's.
+  - `direction`, `facingLock`, `animationRemap` (only when it isn't
+    empty), `hiddenLayers` and `ignoresWalkboxes`, a character's.
+  - `triggerEnabled`, a trigger's.
+
+-}
+type alias Saved =
+    { position : Vec2
+    , direction : Maybe Direction
+    , facingLock : Maybe Direction
+    , animationRemap : Maybe (Dict String String)
+    , visible : Maybe Bool
+    , interactive : Maybe Bool
+    , hotspot : Maybe Rect
+    , state : Maybe String
+    , costume : Maybe String
+    , hiddenLayers : Maybe (Set String)
+    , usePlace : Maybe Place
+    , offset : Maybe Vec2
+    , ignoresWalkboxes : Maybe Bool
+    , useLighting : Maybe Bool
+    , triggerEnabled : Maybe Bool
+    }
+
+
+{-| What a save keeps of `actor` (`Saved`). `costumes` are the game's
+costume files by name, to name a character's.
+-}
+save : Dict String Costume -> Actor -> Saved
+save costumes actor =
+    let
+        own =
+            characterData actor
+
+        fixed usePlace =
+            case usePlace of
+                Fixed place ->
+                    Just place
+
+                Relative _ ->
+                    Nothing
+
+        costumeName worn =
+            costumes
+                |> Dict.filter (\_ costume -> costume == worn)
+                |> Dict.keys
+                |> List.head
+    in
+    { position = actor.position
+    , direction = own |> Maybe.map .direction
+    , facingLock = own |> Maybe.andThen .facingLock
+    , animationRemap =
+        own
+            |> Maybe.map .animationRemap
+            |> Maybe.andThen
+                (\remap ->
+                    if Dict.isEmpty remap then
+                        Nothing
+
+                    else
+                        Just remap
+                )
+    , visible = readDrawn .visible .visible .visible actor
+    , interactive = readClickable .interactive .interactive actor
+    , hotspot =
+        case actor.kind of
+            Trigger trigger_ ->
+                Just trigger_.hotspot
+
+            _ ->
+                readClickable .hotspot .hotspot actor
+    , state = state actor
+    , costume = own |> Maybe.andThen (.costume >> costumeName)
+    , hiddenLayers = own |> Maybe.map .hiddenLayers
+    , usePlace = readClickable .usePlace .usePlace actor |> Maybe.andThen fixed
+    , offset = readDrawn .offset .offset .offset actor
+    , ignoresWalkboxes = own |> Maybe.map .ignoresWalkboxes
+    , useLighting = readDrawn .useLighting .useLighting .useLighting actor
+    , triggerEnabled =
+        case actor.kind of
+            Trigger trigger_ ->
+                Just trigger_.enabled
+
+            _ ->
+                Nothing
+    }
+
+
+{-| Lays `saved` over `actor`, as the boot made it: what `saved` has for
+the actor's kind replaces the boot's, the rest stays. The state first, as
+`Actor.set_state` would set it, then the rest, so a saved `interactive`
+wins over what a `"gone"` state turns off. `costumes` are the game's
+costume files by name, to find a character's.
+-}
+restore : Dict String Costume -> Saved -> Actor -> Actor
+restore costumes saved actor =
+    let
+        withState =
+            case saved.state of
+                Just state_ ->
+                    setState state_ Settled actor
+
+                Nothing ->
+                    actor
+
+        looks drawn =
+            { drawn
+                | visible = Maybe.withDefault drawn.visible saved.visible
+                , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault drawn.costume
+                , useLighting = Maybe.withDefault drawn.useLighting saved.useLighting
+            }
+
+        clicked clickable =
+            { clickable
+                | interactive = Maybe.withDefault clickable.interactive saved.interactive
+                , usePlace = Maybe.withDefault clickable.usePlace (Maybe.map Fixed saved.usePlace)
+            }
+
+        own character_ =
+            { character_
+                | direction = Maybe.withDefault character_.direction saved.direction
+                , facingLock = saved.facingLock
+                , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
+                , hiddenLayers = Maybe.withDefault character_.hiddenLayers saved.hiddenLayers
+                , ignoresWalkboxes = Maybe.withDefault character_.ignoresWalkboxes saved.ignoresWalkboxes
+            }
+    in
+    { withState | position = saved.position }
+        |> updateCharacter own
+        |> mapDrawn looks looks looks
+        |> (saved.offset |> Maybe.map setOffset |> Maybe.withDefault identity)
+        |> mapClickable clicked clicked
+        |> (saved.hotspot |> Maybe.map setHotspot |> Maybe.withDefault identity)
+        |> (saved.triggerEnabled |> Maybe.map setTriggerEnabled |> Maybe.withDefault identity)
 
 
 

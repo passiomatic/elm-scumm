@@ -279,6 +279,6 @@ suite =
         , test "characters use lighting by default, objects don't" <|
             \_ ->
                 [ Actor.character Actor.firstCharacterId "Delores", Actor.object Actor.firstObjectId "hotDog1" ]
-                    |> List.map (Actor.appearance >> Maybe.map .useLighting)
-                    |> Expect.equal [ Just True, Just False ]
+                    |> List.map Actor.usesLighting
+                    |> Expect.equal [ True, False ]
         ]

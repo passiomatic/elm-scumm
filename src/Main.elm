@@ -224,7 +224,7 @@ debug overlay shows.
 -}
 notHidden : Actor -> Bool
 notHidden actor =
-    Actor.appearance actor |> Maybe.map .visible |> Maybe.withDefault True
+    not (Actor.isDrawn actor) || Actor.isVisible actor
 
 
 {-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
@@ -1893,7 +1893,7 @@ fireAnimationTriggers before now previousActors model =
         fire actor accum =
             case actor.zakBehavior of
                 Just actorValue ->
-                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.appearance |> Maybe.andThen .animation) actor
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.animation) actor
                         |> List.foldl
                             (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
                             accum
@@ -2070,8 +2070,8 @@ value is used (only a real costumed actor's rig, never a static object).
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
-    case Actor.appearance actor |> Maybe.andThen (\look -> sheetAssetsFor look.costume.sheet model |> Maybe.map (Tuple.pair look)) of
-        Just ( look, sheetAssets ) ->
+    case Actor.sheet actor |> Maybe.andThen (\sheet -> sheetAssetsFor sheet model) of
+        Just sheetAssets ->
             let
                 size =
                     Game.actorSize model.world actor
@@ -2086,7 +2086,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- DeloresDev does (`Engine.Lighting`); white, which leaves
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
-                    if look.useLighting then
+                    if Actor.usesLighting actor then
                         Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting anchor
 
                     else

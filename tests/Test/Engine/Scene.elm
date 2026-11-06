@@ -410,7 +410,7 @@ suite =
                                     showing name =
                                         Dict.values (gameIn [ { bank | id = 2 } ]).actors
                                             |> List.filter (\actor -> actor.name == name)
-                                            |> List.map (EngineActor.appearance >> Maybe.andThen .animation >> Maybe.map .name)
+                                            |> List.map (EngineActor.animation >> Maybe.map .name)
                                 in
                                 ( showing "bankRope", showing "wallClock" )
                                     |> Expect.equal ( [ Just "default" ], [ Nothing ] )
@@ -1314,7 +1314,7 @@ suite =
                                     bank =
                                         Zipper.current game.scenes
                                 in
-                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, EngineActor.characterData hero |> Maybe.map .direction ))
+                                ( Game.findActor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, (EngineActor.save Dict.empty hero).direction ))
                                 , bank.id
                                 , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )

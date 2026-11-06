@@ -2,6 +2,7 @@ module Test.Engine.Motor exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
 import Color
+import Dict
 import Ease
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Direction exposing (Direction(..))
@@ -68,7 +69,7 @@ motorsSuite =
             \_ ->
                 let
                     shown =
-                        Actor.appearance >> Maybe.andThen .animation >> Maybe.map .name
+                        Actor.animation >> Maybe.map .name
 
                     walking =
                         Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
@@ -169,7 +170,7 @@ motorsSuite =
                         |> Actor.update 1
                         |> Expect.all
                             [ Tuple.first >> Expect.equal True
-                            , Tuple.second >> isFastWalking >> Expect.equal False
+                            , Tuple.second >> walksFast >> Expect.equal False
                             ]
             , test "ends when the walk is stopped" <|
                 \_ ->
@@ -177,7 +178,7 @@ motorsSuite =
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
                         |> Actor.setFastWalking True
                         |> Actor.stopWalking
-                        |> isFastWalking
+                        |> walksFast
                         |> Expect.equal False
             , test "a new destination mid-walk doesn't end it" <|
                 \_ ->
@@ -187,7 +188,7 @@ motorsSuite =
                         |> Actor.update 0.1
                         |> Tuple.second
                         |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 100) Nothing
-                        |> isFastWalking
+                        |> walksFast
                         |> Expect.equal True
             , test "the walk animation keeps its pace" <|
                 \_ ->
@@ -196,7 +197,7 @@ motorsSuite =
                             Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 0) Nothing
 
                         animation =
-                            Actor.appearance >> Maybe.andThen .animation
+                            Actor.animation
                     in
                     animation (Actor.setFastWalking True walking)
                         |> Expect.equal (animation walking)
@@ -412,17 +413,28 @@ talkingText actor =
     Actor.sayLine actor |> Maybe.map .text
 
 
-{-| Whether the character walks fast (`CharacterData`'s `isFastWalking`).
+{-| Whether the character walks fast: a walk 100 px to the right, from
+where it is, goes further than 8.6 px, its normal pace, in 0.1 s. A new
+destination keeps fast walking, so this is the same walk, re-aimed.
 -}
-isFastWalking : Actor -> Bool
-isFastWalking =
-    Actor.characterData >> Maybe.map .isFastWalking >> Maybe.withDefault False
+walksFast : Actor -> Bool
+walksFast actor =
+    let
+        start =
+            actor.position
+
+        ( _, moved ) =
+            actor
+                |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 (start.x + 100) start.y) Nothing
+                |> Actor.update 0.1
+    in
+    moved.position.x - start.x > 8.6 + 0.5
 
 
 {-| `Motor.slide` and `Motor.setOffset`: the offset slides along its curve
 over its time, lands exactly on its target, and an instant offset or a
-new slide replaces it. They work on the offset and the slide of an
-appearance (`Engine.Actor.Appearance`), here on just those two fields.
+new slide replaces it. They work on a drawn actor's offset and motors,
+here on just those two fields.
 -}
 slideSuite : Test
 slideSuite =
@@ -506,11 +518,11 @@ slideSuite =
                             |> Actor.update 0.25
                             |> Tuple.second
                 in
-                ( Actor.isWalking actor, Actor.offsetOf actor )
-                    |> Expect.equal ( True, vec2 0 -10 )
+                ( Actor.isWalking actor, (Actor.save Dict.empty actor).offset )
+                    |> Expect.equal ( True, Just (vec2 0 -10) )
         , test "an object slides through Actor.update too; a spot, not drawn, doesn't slide" <|
             \_ ->
                 [ Actor.object 3001 "ladder", Actor.spot 3002 "daveSpot1" Front ]
-                    |> List.map (Actor.slideOffset (vec2 -58 0) 1 Ease.linear >> Actor.update 0.5 >> Tuple.second >> Actor.offsetOf)
-                    |> Expect.equal [ vec2 -29 0, vec2 0 0 ]
+                    |> List.map (Actor.slideOffset (vec2 -58 0) 1 Ease.linear >> Actor.update 0.5 >> Tuple.second >> Actor.save Dict.empty >> .offset)
+                    |> Expect.equal [ Just (vec2 -29 0), Nothing ]
         ]

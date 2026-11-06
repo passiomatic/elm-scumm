@@ -17,19 +17,17 @@ effects, the sounds.
 
 -}
 
-import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine.Actor as Actor exposing (Actor, ActorId, Place, UsePlace(..))
-import Engine.Animation exposing (Costume, Playback(..))
+import Engine.Actor as Actor exposing (Actor, ActorId, Place)
 import Engine.Conversation as Conversation exposing (OnceKey)
-import Engine.Direction as Direction exposing (Direction)
+import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
 import Engine.Lighting as Lighting
-import Engine.Rect as Rect exposing (Rect)
+import Engine.Rect as Rect
 import Engine.SaveGame.Zak as SavedZak
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Json.Decode as Decode
@@ -58,7 +56,7 @@ type alias Data =
     , scene : String
     , actor : Maybe String
     , characters : Dict String Character
-    , objects : Dict String (Dict String ActorState)
+    , objects : Dict String (Dict String Actor.Saved)
     , scenes : Dict String SceneState
     , onceFlags : Set OnceKey
     , zak : SavedZak.Data
@@ -70,40 +68,7 @@ between scenes, objects don't.
 -}
 type alias Character =
     { scene : Maybe String
-    , actor : ActorState
-    }
-
-
-{-| An actor's fields that scripts change. `interactive` and `usePlace`
-are how a character or an object is clicked (`Actor.Target`), and only
-theirs; `usePlace` only when it's `Fixed`: a `Relative` one comes from the
-scene's file, so an edit to the file still shows after a load. `hotspot`
-is a character's, an object's or a trigger's. `direction`, `facingLock`,
-`animationRemap`, `hiddenLayers` and `ignoresWalkboxes` are a
-character's own (`Actor.CharacterData`), and only a character's;
-`animationRemap` only when it isn't empty.
-`costume` is the name of a character's costume file (`Game.costumes`); an
-object's costume comes from its scene's file, so it isn't saved.
-`visible`, `offset` and `useLighting` are how a drawn actor looks
-(`Actor.Appearance`), and only a drawn actor's; `triggerEnabled` is a
-trigger's own (`Actor.TriggerData`), and only a trigger's.
--}
-type alias ActorState =
-    { position : Vec2
-    , direction : Maybe Direction
-    , facingLock : Maybe Direction
-    , animationRemap : Maybe (Dict String String)
-    , visible : Maybe Bool
-    , interactive : Maybe Bool
-    , hotspot : Maybe Rect
-    , state : Maybe String
-    , costume : Maybe String
-    , hiddenLayers : Maybe (Set String)
-    , usePlace : Maybe Place
-    , offset : Maybe Vec2
-    , ignoresWalkboxes : Maybe Bool
-    , useLighting : Maybe Bool
-    , triggerEnabled : Maybe Bool
+    , actor : Actor.Saved
     }
 
 
@@ -149,7 +114,7 @@ capture time world =
         addObject actor objects =
             case sceneName actor of
                 Just name ->
-                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (actorState game.costumes actor) >> Just) objects
+                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (Actor.save game.costumes actor) >> Just) objects
 
                 Nothing ->
                     objects
@@ -163,7 +128,7 @@ capture time world =
         , characters =
             actors
                 |> List.filter Actor.isCharacter
-                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState game.costumes actor } ))
+                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = Actor.save game.costumes actor } ))
                 |> Dict.fromList
         , objects =
             actors
@@ -175,71 +140,6 @@ capture time world =
         }
     , warnings
     )
-
-
-actorState : Dict String Costume -> Actor -> ActorState
-actorState costumes actor =
-    { position = actor.position
-    , direction = Actor.characterData actor |> Maybe.map .direction
-    , facingLock = Actor.characterData actor |> Maybe.andThen .facingLock
-    , animationRemap =
-        Actor.characterData actor
-            |> Maybe.map .animationRemap
-            |> Maybe.andThen
-                (\remap ->
-                    if Dict.isEmpty remap then
-                        Nothing
-
-                    else
-                        Just remap
-                )
-    , visible = Actor.appearance actor |> Maybe.map .visible
-    , interactive = Actor.target actor |> Maybe.map .interactive
-    , hotspot =
-        if Actor.isTrigger actor then
-            -- Nothing shifts a trigger's zone, as it isn't drawn: where it
-            -- is in the scene, less the trigger's position, is the zone.
-            Actor.absHotspot actor |> Maybe.map (\zone -> { zone | x = zone.x - actor.position.x, y = zone.y - actor.position.y })
-
-        else
-            Actor.target actor |> Maybe.map .hotspot
-    , state = Actor.state actor
-    , costume = costumeName costumes actor
-    , hiddenLayers = Actor.characterData actor |> Maybe.map .hiddenLayers
-    , usePlace =
-        case Actor.target actor |> Maybe.map .usePlace of
-            Just (Fixed place) ->
-                Just place
-
-            _ ->
-                Nothing
-    , offset =
-        Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
-    , ignoresWalkboxes = Actor.characterData actor |> Maybe.map .ignoresWalkboxes
-    , useLighting = Actor.appearance actor |> Maybe.map .useLighting
-    , triggerEnabled =
-        if Actor.isTrigger actor then
-            Just (Actor.isTriggerEnabled actor)
-
-        else
-            Nothing
-    }
-
-
-{-| The name of the costume file a character wears, found among the game's
-costumes. `Nothing` for an object, and for a character with no costume.
--}
-costumeName : Dict String Costume -> Actor -> Maybe String
-costumeName costumes actor =
-    case ( Actor.isCharacter actor, Actor.appearance actor ) of
-        ( True, Just look ) ->
-            costumes
-                |> Dict.filter (\_ costume -> costume == look.costume)
-                |> Dict.keys
-                |> List.head
-
-        _ ->
-            Nothing
 
 
 sceneState : Scene -> SceneState
@@ -435,7 +335,7 @@ applyCharacter sceneIds characterIds name saved ( game, warnings ) =
                             []
 
                 update actor =
-                    applyActorState game.costumes saved.actor { actor | sceneId = sceneId actor.sceneId }
+                    Actor.restore game.costumes saved.actor { actor | sceneId = sceneId actor.sceneId }
             in
             ( updateActor id update game, sceneWarnings ++ costumeWarnings ++ warnings )
 
@@ -443,7 +343,7 @@ applyCharacter sceneIds characterIds name saved ( game, warnings ) =
             ( game, ("the game has no character " ++ name) :: warnings )
 
 
-applyObjects : Dict String SceneId -> String -> Dict String ActorState -> ( Game, List String ) -> ( Game, List String )
+applyObjects : Dict String SceneId -> String -> Dict String Actor.Saved -> ( Game, List String ) -> ( Game, List String )
 applyObjects sceneIds sceneName saved ( game, warnings ) =
     case Dict.get sceneName sceneIds of
         Just sceneId ->
@@ -457,7 +357,7 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
                 applyOne name state ( acc, accWarnings ) =
                     case Dict.get name objectIds of
                         Just id ->
-                            ( updateActor id (applyActorState acc.costumes state) acc, accWarnings )
+                            ( updateActor id (Actor.restore acc.costumes state) acc, accWarnings )
 
                         Nothing ->
                             ( acc, (sceneName ++ " has no object " ++ name) :: accWarnings )
@@ -467,51 +367,6 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
         Nothing ->
             -- `applyScenes` already warned about the scene.
             ( game, warnings )
-
-
-{-| The state first, as `Actor.set_state` would set it, then the rest, so
-a saved `interactive` wins over what a `"gone"` state turns off.
--}
-applyActorState : Dict String Costume -> ActorState -> Actor -> Actor
-applyActorState costumes saved actor =
-    let
-        withState =
-            case saved.state of
-                Just state ->
-                    Actor.setState state Settled actor
-
-                Nothing ->
-                    actor
-
-        looks look =
-            { look
-                | visible = Maybe.withDefault look.visible saved.visible
-                , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault look.costume
-                , useLighting = Maybe.withDefault look.useLighting saved.useLighting
-            }
-
-        clicked target =
-            { target
-                | interactive = Maybe.withDefault target.interactive saved.interactive
-                , usePlace = Maybe.withDefault target.usePlace (Maybe.map Fixed saved.usePlace)
-            }
-
-        own character =
-            { character
-                | direction = Maybe.withDefault character.direction saved.direction
-                , facingLock = saved.facingLock
-                , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
-                , hiddenLayers = Maybe.withDefault character.hiddenLayers saved.hiddenLayers
-                , ignoresWalkboxes = Maybe.withDefault character.ignoresWalkboxes saved.ignoresWalkboxes
-            }
-    in
-    { withState | position = saved.position }
-        |> Actor.updateCharacter own
-        |> Actor.updateAppearance looks
-        |> (saved.offset |> Maybe.map Actor.setOffset |> Maybe.withDefault identity)
-        |> Actor.updateTarget clicked
-        |> (saved.hotspot |> Maybe.map Actor.setHotspot |> Maybe.withDefault identity)
-        |> (saved.triggerEnabled |> Maybe.map Actor.setTriggerEnabled |> Maybe.withDefault identity)
 
 
 applySelection : Data -> Dict String ActorId -> Game -> ( Game, List String )
@@ -599,7 +454,7 @@ codec =
         |> Codec.field "scene" .scene Codec.string
         |> Codec.optionalField "actor" .actor Codec.string
         |> Codec.field "characters" .characters (Codec.dict characterCodec)
-        |> Codec.field "objects" .objects (Codec.dict (Codec.dict actorStateCodec))
+        |> Codec.field "objects" .objects (Codec.dict (Codec.dict savedActorCodec))
         |> Codec.field "scenes" .scenes (Codec.dict sceneStateCodec)
         |> Codec.optionalField "onceFlags" (.onceFlags >> Just) (Codec.set onceKeyCodec)
         |> Codec.field "zak" .zak SavedZak.codec
@@ -623,13 +478,13 @@ characterCodec : Codec Character
 characterCodec =
     Codec.object Character
         |> Codec.optionalField "scene" .scene Codec.string
-        |> Codec.field "actor" .actor actorStateCodec
+        |> Codec.field "actor" .actor savedActorCodec
         |> Codec.buildObject
 
 
-actorStateCodec : Codec ActorState
-actorStateCodec =
-    Codec.object ActorState
+savedActorCodec : Codec Actor.Saved
+savedActorCodec =
+    Codec.object Actor.Saved
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "direction" .direction Direction.codec
         |> Codec.optionalField "facingLock" .facingLock Direction.codec

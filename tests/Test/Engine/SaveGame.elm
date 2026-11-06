@@ -327,8 +327,8 @@ suite =
                         ++ "}"
                     )
                     |> Result.map (applyTo booted)
-                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.andThen Actor.appearance |> Maybe.map .costume, warnings ))
-                    |> Expect.equal (Ok ( Just deloresCostume, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
+                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.andThen Actor.sheet, warnings ))
+                    |> Expect.equal (Ok ( Just deloresCostume.sheet, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
         , test "a save in another format is refused" <|
             \_ ->
                 SaveGame.decode """{"format": 2}"""
@@ -375,10 +375,10 @@ suite =
                     |> Result.map (applyTo played)
                     |> Result.map
                         (\( game, warnings ) ->
-                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, Actor.appearance delores |> Maybe.map .costume ))
+                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, Actor.sheet delores ))
                             , ( Dict.get 3000 game.actors |> Maybe.andThen Actor.state, game.currentActorId )
                             , warnings
                             )
                         )
-                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Just wetCostume ), ( Just "open", Nothing ), [] ))
+                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Just wetCostume.sheet ), ( Just "open", Nothing ), [] ))
         ]

@@ -34,26 +34,56 @@ dancingCostume =
     { sheet = "DeloresDancing", animations = [] }
 
 
-{-| `actor` in a costume of these animations, cut from no sheet: what the
-animation tests need of it.
+{-| `actor` in a costume of these animations, cut from no sheet, still
+showing what it showed: what the animation tests need of it.
 -}
 wearing : List Animation -> Actor -> Actor
 wearing animations actor =
-    Actor.updateAppearance (\look -> { look | costume = { sheet = "", animations = animations } }) actor
+    let
+        keep =
+            case Actor.animation actor of
+                Just current ->
+                    Actor.setAnimation current.name current.playback
+
+                Nothing ->
+                    identity
+    in
+    actor
+        |> Actor.setCostume { sheet = "", animations = animations }
+        |> keep
 
 
-{-| What the actor shows now: its appearance's animation.
+{-| What the actor shows now.
 -}
 shownBy : Actor -> Maybe Animation.Current
-shownBy actor =
-    Actor.appearance actor |> Maybe.andThen .animation
+shownBy =
+    Actor.animation
 
 
 {-| How far the actor is shifted, if it's drawn: its offset.
 -}
 offsetOf : Actor -> Maybe Vec2
 offsetOf actor =
-    Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
+    (Actor.save Dict.empty actor).offset
+
+
+{-| An object numbered `id`, named `name`, from a scene's file, with no
+art: it shows nothing.
+-}
+artless : Int -> String -> Actor
+artless id name =
+    Actor.sceneObject id
+        (Scene.make "Diner")
+        { name = name
+        , kind = Scene.Default
+        , position = vec2 0 0
+        , usePosition = Nothing
+        , hotspot = Nothing
+        , useDirection = Nothing
+        , zOrder = Nothing
+        , animations = []
+        , layer = Nothing
+        }
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -200,13 +230,13 @@ suite =
             [ test "define_actor dresses the character in its default_costume" <|
                 \_ ->
                     objectAfter 1000 "define_actor(\"Taylor\", { default_costume = \"DeloresDancingAnimation\" })"
-                        |> Result.map (Maybe.andThen Actor.appearance >> Maybe.map .costume)
-                        |> Expect.equal (Ok (Just dancingCostume))
+                        |> Result.map (Maybe.andThen Actor.sheet)
+                        |> Expect.equal (Ok (Just dancingCostume.sheet))
             , test "with no costume, the character shows nothing until one is set" <|
                 \_ ->
                     taylorAfter ""
-                        |> Result.map (Maybe.andThen Actor.appearance >> Maybe.map .costume)
-                        |> Expect.equal (Ok (Just Animation.noCostume))
+                        |> Result.map (Maybe.andThen Actor.sheet)
+                        |> Expect.equal (Ok (Just Animation.noCostume.sheet))
             , test "a costume the game doesn't have is an error" <|
                 \_ ->
                     runWithState "return Actor.define(\"Taylor\", {}, \"DeloresFlyingAnimation\")"
@@ -233,12 +263,12 @@ suite =
                         |> Result.map
                             (Maybe.andThen
                                 (\object ->
-                                    Actor.appearance object
+                                    Actor.sheet object
                                         |> Maybe.map
-                                            (\look ->
+                                            (\sheet ->
                                                 ( ( object.sceneId, Actor.isTemporary object )
-                                                , ( look.costume.sheet, List.map .content look.costume.animations )
-                                                , look.animation
+                                                , sheet
+                                                , Actor.animation object
                                                 )
                                             )
                                 )
@@ -247,7 +277,7 @@ suite =
                             (Ok
                                 (Just
                                     ( ( Just 5, True )
-                                    , ( "Inventory", [ Frames [ "speck_of_dust_room" ] ] )
+                                    , "Inventory"
                                     , Just { name = "default", playback = Settled }
                                     )
                                 )
@@ -574,7 +604,7 @@ suite =
             [ test "hides the object at once" <|
                 \_ ->
                     objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.set_visible(door, false)"
-                        |> Result.map (Maybe.andThen Actor.appearance >> Maybe.map .visible)
+                        |> Result.map (Maybe.map Actor.isVisible)
                         |> Expect.equal (Ok (Just False))
             , test "wrong second argument type" <|
                 \_ ->
@@ -690,7 +720,7 @@ suite =
                     [ objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.hide(door)"
                     , objectAfter 3001 "let door = define_object(\"door\", {})\ndoor._id = 3001\nActor.hide(door)\nActor.show(door)"
                     ]
-                        |> List.map (Result.map (Maybe.andThen Actor.appearance >> Maybe.map .visible))
+                        |> List.map (Result.map (Maybe.map Actor.isVisible))
                         |> Expect.equal [ Ok (Just False), Ok (Just True) ]
             , test "an object the game doesn't have is an error" <|
                 \_ ->
@@ -709,7 +739,7 @@ suite =
             [ test "from then on the actor ignores the walkboxes" <|
                 \_ ->
                     taylorAfter "Actor.ignore_walkboxes(taylor)"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map .ignoresWalkboxes)
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .ignoresWalkboxes))
                         |> Expect.equal (Ok (Just True))
             , test "it takes the actor only" <|
                 \_ ->
@@ -963,8 +993,8 @@ suite =
             [ test "the actor wears the costume at once" <|
                 \_ ->
                     taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
-                        |> Result.map (Maybe.andThen Actor.appearance >> Maybe.map .costume)
-                        |> Expect.equal (Ok (Just dancingCostume))
+                        |> Result.map (Maybe.andThen Actor.sheet)
+                        |> Expect.equal (Ok (Just dancingCostume.sheet))
             , test "a costume the game doesn't have is an error" <|
                 \_ ->
                     taylorAfter "Actor.set_costume(taylor, \"DeloresFlyingAnimation\")"
@@ -995,12 +1025,12 @@ suite =
             [ test "lock_facing locks the facing at once" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .facingLock))
                         |> Expect.equal (Ok (Just Front))
             , test "unlock_facing unlocks it" <|
                 \_ ->
                     taylorAfter "Actor.lock_facing(taylor, \"Front\")\nActor.unlock_facing(taylor)"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.andThen .facingLock)
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .facingLock))
                         |> Expect.equal (Ok Nothing)
             , test "an unrecognized direction is a TypeError" <|
                 \_ ->
@@ -1036,14 +1066,14 @@ suite =
             [ test "sets the actor's remap at once" <|
                 \_ ->
                     taylorAfter "Actor.remap_animations(taylor, { stand = \"climb_stand\", walk = \"climb_walk\" })"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList))
+                        |> Result.map (Maybe.map (Actor.save Dict.empty >> .animationRemap >> Maybe.map Dict.toList >> Maybe.withDefault []))
                         |> Expect.equal (Ok (Just [ ( "stand", "climb_stand" ), ( "walk", "climb_walk" ) ]))
             , test "a new table replaces the old one, and {} clears it" <|
                 \_ ->
                     ( taylorAfter "Actor.remap_animations(taylor, { stand = \"a\", walk = \"b\" })\nActor.remap_animations(taylor, { walk = \"c\" })"
                     , taylorAfter "Actor.remap_animations(taylor, { stand = \"a\" })\nActor.remap_animations(taylor, {})"
                     )
-                        |> Tuple.mapBoth (Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList))) (Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.animationRemap >> Dict.toList)))
+                        |> Tuple.mapBoth (Result.map (Maybe.map (Actor.save Dict.empty >> .animationRemap >> Maybe.map Dict.toList >> Maybe.withDefault []))) (Result.map (Maybe.map (Actor.save Dict.empty >> .animationRemap >> Maybe.map Dict.toList >> Maybe.withDefault [])))
                         |> Expect.equal ( Ok (Just [ ( "walk", "c" ) ]), Ok (Just []) )
             , test "a name that isn't a string, or remaps that aren't a table, are TypeErrors" <|
                 \_ ->
@@ -1102,7 +1132,7 @@ suite =
             [ test "turns the actor at once" <|
                 \_ ->
                     taylorAfter "Actor.face(taylor, \"Back\")"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map .direction)
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .direction))
                         |> Expect.equal (Ok (Just Back))
             , test "an unrecognized direction string is a TypeError, not a crash" <|
                 \_ ->
@@ -1129,8 +1159,8 @@ suite =
             [ test "copies the target's use place as a fixed one (a spot, here a stand-in table with the id of one the game has)" <|
                 \_ ->
                     taylorAfter "Actor.set_use_position(taylor, { _id = 3002 })"
-                        |> Result.map (Maybe.andThen Actor.target >> Maybe.map .usePlace)
-                        |> Expect.equal (Ok (Just (Actor.Fixed { position = vec2 0 0, facing = Front })))
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .usePlace))
+                        |> Expect.equal (Ok (Just { position = vec2 0 0, facing = Front }))
             , test "a target with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1214,7 +1244,7 @@ suite =
             [ test "sets the hotspot from its two corners, over define_actor's default one" <|
                 \_ ->
                     taylorAfter "Actor.set_hotspot(taylor, { x = -10, y = -5 }, { x = 10, y = 40 })"
-                        |> Result.map (Maybe.andThen Actor.target >> Maybe.map .hotspot)
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .hotspot))
                         |> Expect.equal (Ok (Just { x = -10, y = -5, width = 20, height = 45 }))
             , test "a corner table missing x/y is a TypeError, not a crash" <|
                 \_ ->
@@ -1247,20 +1277,20 @@ suite =
             [ test "set_layer_visible hides and shows" <|
                 \_ ->
                     [ taylorAfter "Actor.set_layer_visible(taylor, \"head1\", false)"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers) >> Maybe.map (Set.member "head1"))
                     , taylorAfter "Actor.set_layer_visible(taylor, \"pirate_hat\", true)"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers) >> Maybe.map (Set.member "pirate_hat"))
                     ]
                         |> Expect.equal [ Ok (Just True), Ok (Just False) ]
             , test "hide_layer hides" <|
                 \_ ->
                     taylorAfter "Actor.hide_layer(taylor, \"head1\")"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "head1"))
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers) >> Maybe.map (Set.member "head1"))
                         |> Expect.equal (Ok (Just True))
             , test "show_layer shows" <|
                 \_ ->
                     taylorAfter "Actor.show_layer(taylor, \"pirate_hat\")"
-                        |> Result.map (Maybe.andThen Actor.characterData >> Maybe.map (.hiddenLayers >> Set.member "pirate_hat"))
+                        |> Result.map (Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers) >> Maybe.map (Set.member "pirate_hat"))
                         |> Expect.equal (Ok (Just False))
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
@@ -1300,16 +1330,18 @@ suite =
                 \_ ->
                     Actor.character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
-                        |> Actor.characterData
-                        |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
+                        |> Actor.save Dict.empty
+                        |> .hiddenLayers
+                        |> Maybe.map (Set.member "pirate_hat")
                         |> Expect.equal (Just True)
             , test "visible = True removes it again" <|
                 \_ ->
                     Actor.character 1000 "Taylor"
                         |> Actor.setLayerVisible "pirate_hat" False
                         |> Actor.setLayerVisible "pirate_hat" True
-                        |> Actor.characterData
-                        |> Maybe.map (.hiddenLayers >> Set.member "pirate_hat")
+                        |> Actor.save Dict.empty
+                        |> .hiddenLayers
+                        |> Maybe.map (Set.member "pirate_hat")
                         |> Expect.equal (Just False)
             ]
         , describe "Actor.visibleLayers (pure -- which of a layered animation's own layers should draw, no SpriteSheet/WebGL involved)" <|
@@ -1583,7 +1615,8 @@ suite =
                     let
                         door =
                             Actor.object 3002 "door"
-                                |> Actor.updateAppearance (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
+                                |> wearing [ flat "closed" False, flat "open" False ]
+                                |> Actor.setAnimation "closed" Settled
                     in
                     Actor.setState "open" Settled door
                         |> (\a -> ( Actor.state a, shownBy a ))
@@ -1611,6 +1644,11 @@ suite =
                     in
                     ( Actor.isInteractive bottle, Actor.isInteractive (Actor.setState "here" Settled bottle) )
                         |> Expect.equal ( False, False )
+            , test "what each kind is: drawn (a character, an object, a prop), clickable (a character, an object)" <|
+                \_ ->
+                    [ Actor.character 1000 "Taylor", Actor.object 3001 "radio", Actor.prop 3002 "flies", Actor.spot 3003 "daveSpot1" Front, Actor.trigger 3004 "gasOffTrigger" Engine.Rect.zero ]
+                        |> List.map (\actor -> ( Actor.isDrawn actor, Actor.isClickable actor ))
+                        |> Expect.equal [ ( True, True ), ( True, True ), ( True, False ), ( False, False ), ( False, False ) ]
             , test "a prop keeps a state too, gone included; a character, a spot or a trigger has none" <|
                 \_ ->
                     [ Actor.prop 3004 "dollEyes"
@@ -1628,8 +1666,7 @@ suite =
                         |> Expect.equal True
             , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->
-                    Actor.object 3004 "poster"
-                        |> Actor.updateAppearance (\a -> { a | animation = Nothing })
+                    artless 3004 "poster"
                         |> Actor.setState "on" Settled
                         |> (\a -> ( Actor.state a, shownBy a ))
                         |> Expect.equal ( Just "on", Just { name = "on", playback = Settled } )
@@ -1731,7 +1768,7 @@ suite =
                     , showing "walk" True
                     , showing "flare" False |> Actor.setAnimation "flare" Settled
                     , showing "stand" True
-                    , showing "flare" False |> Actor.updateAppearance (\a -> { a | animation = Nothing })
+                    , artless 3005 "flare"
                     ]
                         |> List.map Actor.isAnimating
                         |> Expect.equal [ True, True, False, False, False ]

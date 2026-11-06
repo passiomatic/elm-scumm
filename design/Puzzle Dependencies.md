@@ -81,7 +81,7 @@ flowchart TB
 
     %% ---------- Bottle ----------
     BOTTLE["Pick up the bottle<br/><i>AStreet</i>"]:::done
-    NICKEL["Give the bottle to Leonard: a nickel<br/><i>QuickiePal</i>"]:::todo
+    NICKEL["Give the bottle to Leonard: a nickel<br/><i>QuickiePal</i>"]:::done
     BOTTLE --> NICKEL
 
     %% ---------- Lenore and the Bank ----------
@@ -129,7 +129,7 @@ flowchart TB
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
         S_WILDLIFE{{"wildlife"}}:::partial
-        S_JEFFERSON{{"jefferson"}}:::todo
+        S_JEFFERSON{{"jefferson"}}:::partial
         S_SELFIE{{"selfie"}}:::partial
         S_DISGUSTING{{"disgusting"}}:::partial
         S_CATS{{"cats"}}:::partial
@@ -218,7 +218,7 @@ These need the subject's scene and the story to be active, nothing else.
 ## Where the port stands
 
 **Ported steps (green):**
-- picking up the bottle;
+- picking up the bottle, and giving it to Leonard for its nickel deposit;
 - the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop. It stays on, as DeloresDev's `bathroom_power` pref keeps it into later sessions: there are no sessions here, and the saved game keeps `Bathroom.has_power` (`design/Save Games.md`);
 - Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
@@ -239,7 +239,7 @@ These need the subject's scene and the story to be active, nothing else.
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
 - taking a photo doesn't bounce the assignment's icon (`bounceInventory`);
-- 27 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job, cleaning_up), but not turned in yet.
+- 28 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job, cleaning_up, jefferson), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Close-ups: Assignment (DeloresDev's Note), Book and Newspaper ported, the Ending not started (see `design/Unimplemented.md`). Won't do: StartScreen.
 

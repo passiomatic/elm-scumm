@@ -10,7 +10,8 @@
 #
 #  Ported so far: the two items Delores starts with (real
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
-#  photos), the photos it takes, the bottle she can pick up in AStreet,
+#  photos), the photos it takes, the bottle she can pick up in AStreet
+#  and the nickel Leonard gives for it,
 #  the glass, the ThimbleCon poster, the Ransome candy dispenser, the
 #  screwdriver, the Fortran book from the BookStore, Leonard's letter
 #  with Natalie's stamps, and the specks of dust -- see
@@ -523,9 +524,9 @@ const Items = {
         end
     }),
 
-    # Real `bottle` (`Inventory.dinky:358-386`) -- only `verb_look_at` so
-    # far; its `verb_give_to` (to Leonard, for the nickel deposit) needs
-    # a nickel and a cutscene.
+    # Real `bottle` (`Inventory.dinky:358-386`), from AStreet. Given to
+    # Leonard, it's the nickel's deposit: a cutscene with no skip, as the
+    # real one, while his ramble (`QuickiePal.start_ramble`) waits.
     bottle = define_inventory("bottle", {
         icon = "bottle",
         name = "bottle",
@@ -534,6 +535,54 @@ const Items = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
+            return nil
+        end,
+        can_give_to = function(self, noun2 = nil):
+            return noun2 == Leonard
+        end,
+        verb_give_to = function(self, noun2):
+            Cutscene.run(function():
+                QuickiePal.stop_ramble(QuickiePal)
+                Actor.walk_to(Leonard, QuickiePal.leonardSpot)
+                Thread.wait_while_walking(Leonard)
+                Actor.say_line(Leonard, "Thanks for recycling! Here is your nickel deposit back.")
+                Thread.wait_while_talking(Leonard)
+                actor_quick_reach(Leonard, REACH_MED)
+                Thread.wait_for(0.25)
+                actor_quick_reach(Delores, REACH_MED)
+                remove_inventory(Items.bottle)
+                pickup_object(Items.nickel)
+                QuickiePal.start_ramble(QuickiePal)
+                return nil
+            end)
+            return nil
+        end
+    }),
+
+    # Real `nickel` (`Inventory.dinky:388-410`): the bottle's deposit, for
+    # the jefferson story. Leonard won't take it back.
+    nickel = define_inventory("nickel", {
+        icon = "nickel",
+        name = "nickel",
+        article = "a",
+        for_story = "jefferson",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I wonder why they put presidents' heads on these and not cool people like Ada Lovelace.")
+            return nil
+        end,
+        can_give_to = function(self, noun2 = nil):
+            return noun2 == Leonard
+        end,
+        verb_give_to = function(self, noun2):
+            Cutscene.run(function():
+                QuickiePal.stop_ramble(QuickiePal)
+                Actor.walk_to(Leonard, QuickiePal.leonardSpot)
+                Thread.wait_while_walking(Leonard)
+                Actor.say_line(Leonard, "It's your nickel, you earned it by helping to clean up the environment!")
+                QuickiePal.start_ramble(QuickiePal)
+                return nil
+            end)
             return nil
         end
     }),

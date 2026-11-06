@@ -56,7 +56,7 @@ losing any of it. Encoding writes the keys in the files' own order, so an
 unedited scene encodes back to the same bytes (with `JSON.stringify`'s
 4-space indent).
 
-**`objects[].animations` reuses `Engine.Animation.Animation`/`animationCodec`
+**`objects[].animations` reuses `Engine.Animation.Animation`/`Engine.Animation.codec`
 directly, rather than a smaller, bespoke type just for this.** Bank.json's
 own per-object animations are always flat (`{"name": "closed", "frames":
 [...]}`, no `"layers"` key in any of the 28 real entries checked), which
@@ -519,7 +519,7 @@ objectEntryCodec =
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
-        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
+        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.codec)
         |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec

@@ -211,7 +211,7 @@ init lastAnimationFileName =
             ( { model | costume = Loading }
             , Http.get
                 { url = "./" ++ Manifest.baseFolder ++ "/Costumes/" ++ fileName
-                , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.codec)
+                , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.costumeCodec)
                 }
             )
 
@@ -241,7 +241,7 @@ update msg model =
             )
 
         GotDroppedAnimationFileContent fileName raw ->
-            case Codec.decodeString Animation.codec raw of
+            case Codec.decodeString Animation.costumeCodec raw of
                 Ok costume ->
                     -- A drop replaces whatever was loaded before -- reset
                     -- playback state so nothing from the old costume lingers,

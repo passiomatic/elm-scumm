@@ -370,7 +370,7 @@ init flags =
 
         ( costumes, costumesCmd ) =
             Assets.startAll Manifest.costumes
-                (\key path -> Assets.fetchJson path Animation.codec (CostumeReceived key))
+                (\key path -> Assets.fetchJson path Animation.costumeCodec (CostumeReceived key))
 
         ( yacks, yacksCmd ) =
             Assets.startAll Manifest.yacks

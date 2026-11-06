@@ -5,8 +5,8 @@ module Engine.Animation exposing
     , Current
     , Layer
     , Playback(..)
-    , animationCodec
     , codec
+    , costumeCodec
     , find
     , frameAt
     , frameDurationMs
@@ -86,7 +86,7 @@ decoding an entry with both fails rather than picking one.
 **Reused by `Engine.Scene` for `Bank.json`'s own `objects[].animations`**
 — those are always flat (`{"name": "closed", "frames": [...]}`, no
 `"layers"` key at all in any of the 28 real entries checked), fitting
-`Animation`'s `frames`-without-`layers` shape exactly (`animationCodec`).
+`Animation`'s `frames`-without-`layers` shape exactly (`codec`).
 `Bank.json`'s own
 per-object animation entries also have `loop`/`layer` keys (`loop: 1`
 once, on `trashcanFire`'s `"fire"` animation; `layer: 2` three times, all
@@ -183,7 +183,7 @@ defaultFps =
 
 
 {-| A costume: an actor's animations and the sprite sheet their frames are
-cut from. A character's is a `Costumes/<Name>.json` file (`codec`); a
+cut from. A character's is a `Costumes/<Name>.json` file (`costumeCodec`); a
 scene object's is its own animations in its scene's file, with the scene's
 sheet (`Engine.Actor.sceneObject`).
 -}
@@ -241,11 +241,11 @@ type alias Layer =
 
 {-| A costume file (`Costume`).
 -}
-codec : Codec Costume
-codec =
+costumeCodec : Codec Costume
+costumeCodec =
     Codec.object Costume
         |> Codec.field "sheet" .sheet Codec.string
-        |> Codec.field "animations" .animations (Codec.list animationCodec)
+        |> Codec.field "animations" .animations (Codec.list codec)
         |> Codec.buildObject
 
 
@@ -254,8 +254,8 @@ read as it's authored (`RawAnimation`, both lists optional), then turned
 into its `Content`: non-empty `layers` is `Layers`, anything else is
 `Frames` (possibly `[]`), and both non-empty fails.
 -}
-animationCodec : Codec Animation
-animationCodec =
+codec : Codec Animation
+codec =
     rawAnimationCodec
         |> Codec.andThen fromRaw toRaw
 
@@ -345,7 +345,7 @@ found, `Delores/Diner.json`'s `hotDog1`-`4`/`fireball`/`fireball1`-`6`,
 is `"loop": 1`, never present-and-false). This maps that convention onto
 a plain `Bool`, symmetric for encoding too. Real rig animations
 (`DeloresAnimation.json`) never carry this key at all -- `Maybe.withDefault
-False` in `animationCodec` above is what an absent field decodes to.
+False` in `codec` above is what an absent field decodes to.
 -}
 loopCodec : Codec Bool
 loopCodec =

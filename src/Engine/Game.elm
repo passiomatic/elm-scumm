@@ -43,7 +43,6 @@ import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
 import Engine.Direction as Direction
-import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
@@ -179,17 +178,17 @@ cutsceneHost =
     }
 
 
-{-| Everyone stops talking, queued lines included (`Motor.shutUp`):
+{-| Everyone stops talking, queued lines included (`Actor.shutUp`):
 `Actor.shut_up()`, and skipping a cutscene.
 -}
 shutUpEveryone : Game -> Game
 shutUpEveryone game =
-    { game | actors = Dict.map (\_ -> Actor.updateCharacter Motor.shutUp) game.actors }
+    { game | actors = Dict.map (\_ -> Actor.shutUp) game.actors }
 
 
 {-| The player's skip of the lines on screen (the `.` key): each actor in
 the current scene moves on to its next queued line, or stops talking
-(`Motor.skipLine`). Only the current scene's, as TWP's skip text only
+(`Actor.skipLine`). Only the current scene's, as TWP's skip text only
 reaches its room's: a line elsewhere isn't on screen.
 -}
 skipLines : Game -> Game
@@ -203,7 +202,7 @@ skipLines game =
             Dict.map
                 (\_ a ->
                     if a.sceneId == sceneId then
-                        Actor.updateCharacter Motor.skipLine a
+                        Actor.skipLine a
 
                     else
                         a

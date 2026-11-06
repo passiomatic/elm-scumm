@@ -1,7 +1,6 @@
 module Engine.Motor exposing
     ( Motors
     , Slider
-    , Sliding
     , Walker
     , defaultWalkSpeed
     , isTalking
@@ -25,15 +24,16 @@ module Engine.Motor exposing
 TWP's motors (`engines/twp/motor.cpp`). An actor has at most one of each
 at once, and they can run together: Delores talks while she walks.
 
-The functions take the fields they need as an extensible record
-(`Walker`, `Slider`, or just `{ a | motors : Motors }`), so they work on
-an `Engine.Actor.CharacterData`, or a slide on an
-`Engine.Actor.Appearance`, without this module importing it. A walk moves
+The three are kept together, in `Motors`. The functions take the fields
+they need as an extensible record (`Walker`, `Slider`, or just
+`{ a | motors : Motors }`), so they work on what a kind of
+`Engine.Actor.Actor` has without this module importing it: a character
+walks, talks and slides, an object or a prop only slides. A walk moves
 the actor's position, which every kind of actor has, so it's given to
 the walk and handed back (`walk`, `update`). What needs more of the actor stays
 there: where a walk goes (`Engine.Actor.walkTo`, from the costume's anchor
 and the scene's walkboxes, then `walk`), the animations a walk plays
-(`Engine.Actor.walkTo`, `Engine.Actor.updateMotors`), its speed
+(`Engine.Actor.walkTo`, `Engine.Actor.update`), its speed
 (`Engine.Actor.walkSpeed`) and a line's color (`Engine.Actor.talkColor`),
 both from its Zak table, then `walk` and `say`.
 
@@ -89,13 +89,14 @@ arrivalDistance =
 -- TYPES
 
 
-{-| What an actor is doing over time: walking, talking, both together,
-or nothing (`none`). A slide is its appearance's (`Slider`).
+{-| What an actor is doing over time: walking, talking, sliding its
+offset, any of them together, or nothing (`none`).
 -}
 type Motors
     = Motors
         { walking : Maybe Walking
         , talking : Maybe Talking
+        , sliding : Maybe Sliding
         }
 
 
@@ -169,13 +170,13 @@ type alias Walker a =
 
 
 {-| The fields a slide reads and changes: the offset, how far what's
-drawn is shifted from the actor's position, and the slide under way, if
-any (`Engine.Actor.Appearance`'s).
+drawn is shifted from the actor's position, and the motors, the slide
+under way among them.
 -}
 type alias Slider a =
     { a
-        | offset : Vec2
-        , sliding : Maybe Sliding
+        | motors : Motors
+        , offset : Vec2
     }
 
 
@@ -183,27 +184,32 @@ type alias Slider a =
 -}
 none : Motors
 none =
-    Motors { walking = Nothing, talking = Nothing }
+    Motors { walking = Nothing, talking = Nothing, sliding = Nothing }
 
 
 
 -- UPDATE
 
 
-{-| Advances walking and talking by `dt` seconds, for a walker at
-`position`, giving back where it is then. `arrived` is `True` on the
+{-| Advances a character's three motors by `dt` seconds, its walk, its
+line and its slide, for a walker at `position`, giving back where it is
+then. `arrived` is `True` on the
 frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
 (`Shared/SystemHelpers.zak`), which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}
-update : Float -> Vec2 -> Walker a -> { arrived : Bool, position : Vec2, walker : Walker a }
+update :
+    Float
+    -> Vec2
+    -> { a | motors : Motors, direction : Direction, isFastWalking : Bool, offset : Vec2 }
+    -> { arrived : Bool, position : Vec2, walker : { a | motors : Motors, direction : Direction, isFastWalking : Bool, offset : Vec2 } }
 update dt position walker =
     let
         walked =
             updateWalking dt position walker
     in
-    { walked | walker = updateTalking dt walked.walker }
+    { walked | walker = walked.walker |> updateTalking dt |> updateSliding dt }
 
 
 
@@ -539,7 +545,7 @@ lands exactly on `to` and the slide ends, whatever the frame rate.
 -}
 updateSliding : Float -> Slider a -> Slider a
 updateSliding dt actor =
-    case actor.sliding of
+    case sliding actor of
         Just data ->
             let
                 elapsed =
@@ -560,6 +566,19 @@ updateSliding dt actor =
             actor
 
 
-setSliding : Maybe Sliding -> Slider a -> Slider a
+sliding : { a | motors : Motors } -> Maybe Sliding
+sliding actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    motors.sliding
+
+
+setSliding : Maybe Sliding -> { a | motors : Motors } -> { a | motors : Motors }
 setSliding data actor =
-    { actor | sliding = data }
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    { actor | motors = Motors { motors | sliding = data } }

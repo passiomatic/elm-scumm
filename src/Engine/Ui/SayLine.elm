@@ -14,7 +14,6 @@ instead, centered, at 90% of its height (its y points up).
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Color
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
 import Engine.Ui.Placement as Placement
 import Html as H exposing (Html)
 import Html.Attributes as A
@@ -77,7 +76,7 @@ sayLineView screen scaling translation actor =
                     [ H.text text ]
                 ]
         )
-        (Actor.characterData actor |> Maybe.andThen Motor.sayLine)
+        (Actor.sayLine actor)
         (Actor.absHotspot actor)
 
 

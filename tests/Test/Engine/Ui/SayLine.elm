@@ -17,7 +17,7 @@ suite =
                 SayLine.view screen
                     3
                     (vec2 0 0)
-                    [ Actor.character 1000 "Delores" |> Actor.updateCharacter (Motor.say Color.white 1 "Hi" [])
+                    [ Actor.character 1000 "Delores" |> Actor.say Color.white 1 "Hi" []
                     , Actor.character 1001 "Dave"
                     ]
                     |> List.length

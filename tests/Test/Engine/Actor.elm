@@ -49,11 +49,11 @@ shownBy actor =
     Actor.appearance actor |> Maybe.andThen .animation
 
 
-{-| How far the actor is shifted: its appearance's offset.
+{-| How far the actor is shifted, if it's drawn: its offset.
 -}
 offsetOf : Actor -> Maybe Vec2
 offsetOf actor =
-    Actor.appearance actor |> Maybe.map .offset
+    Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -130,7 +130,7 @@ walkAfter source =
             (\( _, world ) ->
                 ( walkTarget 1000 world
                 , Game.findActor 1000 (Zak.game world)
-                    |> Maybe.map (Actor.updateMotors 100 >> Tuple.second >> (\arrived -> ( arrived.position, Actor.shownDirection arrived )))
+                    |> Maybe.map (Actor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, Actor.shownDirection arrived )))
                 )
             )
 
@@ -756,12 +756,12 @@ suite =
             , test "with a time and a curve, slides there over that time" <|
                 \_ ->
                     objectAfter 3001 "let door = define_object(\"jailDoor\", {})\ndoor._id = 3001\nActor.set_offset(door, { x = -58, y = 0 }, 1.2, EASE_IN)"
-                        |> Result.map (Maybe.map (\door -> ( offsetOf door, offsetOf (Actor.updateMotors 1.2 door |> Tuple.second) )))
+                        |> Result.map (Maybe.map (\door -> ( offsetOf door, offsetOf (Actor.update 1.2 door |> Tuple.second) )))
                         |> Expect.equal (Ok (Just ( Just (vec2 0 0), Just (vec2 -58 0) )))
             , test "with a time and no curve, the slide is linear" <|
                 \_ ->
                     objectAfter 3001 "let rat = define_object(\"rat\", {})\nrat._id = 3001\nActor.set_offset(rat, { x = 1, y = -1 }, 0.2)"
-                        |> Result.map (Maybe.andThen (\rat -> Actor.updateMotors 0.1 rat |> Tuple.second |> offsetOf |> Maybe.map .x))
+                        |> Result.map (Maybe.andThen (\rat -> Actor.update 0.1 rat |> Tuple.second |> offsetOf |> Maybe.map .x))
                         |> Result.withDefault Nothing
                         |> Maybe.withDefault 0
                         |> Expect.within (Expect.Absolute 0.001) 0.5
@@ -771,7 +771,7 @@ suite =
                         |> List.map
                             (\curve ->
                                 objectAfter 3001 ("let door = define_object(\"jailDoor\", {})\ndoor._id = 3001\nActor.set_offset(door, { x = 100, y = 0 }, 1, " ++ curve ++ ")")
-                                    |> Result.map (Maybe.andThen (\door -> Actor.updateMotors 0.25 door |> Tuple.second |> offsetOf |> Maybe.map .x))
+                                    |> Result.map (Maybe.andThen (\door -> Actor.update 0.25 door |> Tuple.second |> offsetOf |> Maybe.map .x))
                             )
                         |> Expect.equal (List.map (Just >> Ok) [ 25, 100 * 0.25 ^ 4, 100 * (1 - 0.75 ^ 4), 100 * 8 * 0.25 ^ 4 ])
             , test "a negative time is a Problem" <|
@@ -1365,7 +1365,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.character id "Taylor" |> resting |> Actor.updateCharacter (Motor.say Color.white 1 "Hello there, how are you?" [])
+                        Actor.character id "Taylor" |> resting |> Actor.say Color.white 1 "Hello there, how are you?" []
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList
@@ -1560,7 +1560,7 @@ suite =
                             Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
-                            walking |> Actor.updateMotors 1.0 |> Tuple.second |> Actor.updateMotors 1.0
+                            walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
                     in
                     ( currentName walking, currentName arrived )
                         |> Expect.equal ( Just "walk", Just "stand" )

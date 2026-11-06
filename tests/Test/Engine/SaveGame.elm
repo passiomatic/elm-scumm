@@ -144,7 +144,7 @@ played =
                             >> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ) ])
                             >> Actor.setCostume wetCostume
                             >> Actor.setLayerVisible "blink" False
-                            >> Actor.updateAppearance (Motor.setOffset (vec2 3 -2))
+                            >> Actor.setOffset (vec2 3 -2)
                             >> Actor.ignoreWalkboxes
                         )
                     )

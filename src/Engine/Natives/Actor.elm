@@ -17,7 +17,6 @@ import Engine.Actor as Actor exposing (Actor, ActorId, Place)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
-import Engine.Motor as Motor
 import Engine.Natives.Shared as Shared
 import Engine.Rect as Rect
 import Engine.Scene exposing (SceneId)
@@ -331,7 +330,7 @@ sayLine args world =
                             Ok world
 
                         Ok (text :: queued) ->
-                            Ok (update actor (Actor.updateCharacter (Motor.say (Actor.talkColor world actor) (Zak.game world).textSpeed text queued)) world)
+                            Ok (update actor (Actor.say (Actor.talkColor world actor) (Zak.game world).textSpeed text queued) world)
                 )
 
         _ ->
@@ -374,7 +373,7 @@ sayLineTexts values =
 
 {-| `Actor.shut_up()`, the reference engine's no-argument `sayLine()`:
 every actor stops talking, its queued lines dropped too
-(`Engine.Motor.shutUp`).
+(`Actor.shutUp`).
 -}
 shutUp : List Value -> World Game -> Result Problem ( Value, World Game )
 shutUp args world =
@@ -815,7 +814,7 @@ its use position by `{ x, y }` from its position, which itself stays put
 With no `time` (or 0) the shift is at once, and stops a slide under way.
 With a `time` in seconds, the offset slides there from wherever it is,
 along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
-(`Shared/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
+(`Shared/Helpers.zak`, `easing`), `Actor.slideOffset`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
 A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
@@ -904,7 +903,7 @@ offsetBy world objectValue pointValue time ease =
         (\object ->
             Shared.pointArg world pointValue
                 |> Result.fromMaybe (TypeError { expected = "an { x, y } offset", got = pointValue })
-                |> Result.map (\offset -> update object (Actor.updateAppearance (Motor.slide offset time ease)) world)
+                |> Result.map (\offset -> update object (Actor.slideOffset offset time ease) world)
         )
 
 

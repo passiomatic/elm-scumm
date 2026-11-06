@@ -181,11 +181,11 @@ useOffset offset facing =
     Actor.setUsePlace (Actor.Relative { offset = offset, facing = facing })
 
 
-{-| How far the actor is shifted: its appearance's offset.
+{-| How far the actor is shifted, if it's drawn: its offset.
 -}
 offsetOf : Actor -> Maybe Vec2
 offsetOf actor =
-    Actor.appearance actor |> Maybe.map .offset
+    Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
 
 
 suite : Test
@@ -919,7 +919,7 @@ walkFacingSuite =
                         Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
-                        Actor.updateMotors 1.0 walking
+                        Actor.update 1.0 walking
                 in
                 Expect.all
                     [ \_ -> Actor.shownDirection walking |> Expect.equal Right
@@ -933,7 +933,7 @@ walkFacingSuite =
                         Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
 
                     ( arrived, after ) =
-                        Actor.updateMotors 0.016 walking
+                        Actor.update 0.016 walking
                 in
                 ( ( Actor.shownDirection walking, Actor.isWalking walking ), ( arrived, Actor.shownDirection after, Actor.isWalking after ) )
                     |> Expect.equal ( ( Right, True ), ( True, Left, False ) )
@@ -990,7 +990,7 @@ approachSuite =
                 character
                     |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back })
                     |> Actor.setPosition (vec2 300 90)
-                    |> Actor.updateAppearance (Motor.setOffset (vec2 7 7))
+                    |> Actor.setOffset (vec2 7 7)
                     |> Actor.resolveUsePlace (vec2 20 60)
                     |> Expect.equal (Just { position = vec2 252 120, facing = Back })
         , test "resolveUsePlace on a spot: its position, facing its facing" <|
@@ -1019,7 +1019,7 @@ offsetSuite =
             Actor.object 3005 "fireball"
                 |> Actor.setPosition (vec2 100 50)
                 |> Actor.setHotspot { x = -5, y = -10, width = 10, height = 10 }
-                |> Actor.updateAppearance (Motor.setOffset (vec2 20 -3))
+                |> Actor.setOffset (vec2 20 -3)
     in
     describe "Actor offset"
         [ test "moves the hotspot" <|
@@ -1037,7 +1037,7 @@ offsetSuite =
                     |> Expect.equal ( vec2 100 50, vec2 100 50 )
         , test "a second offset replaces the first" <|
             \_ ->
-                Actor.updateAppearance (Motor.setOffset (vec2 -7 0)) fireball
+                Actor.setOffset (vec2 -7 0) fireball
                     |> offsetOf
                     |> Expect.equal (Just (vec2 -7 0))
         , test "placing into another scene clears it; into the same scene keeps it" <|
@@ -1053,9 +1053,9 @@ offsetSuite =
         , test "placing into another scene also stops a slide under way" <|
             \_ ->
                 Actor.setScene 3 fireball
-                    |> Actor.updateAppearance (Motor.slide (vec2 -58 0) 1 Ease.linear)
+                    |> Actor.slideOffset (vec2 -58 0) 1 Ease.linear
                     |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 4
-                    |> Actor.updateMotors 0.5
+                    |> Actor.update 0.5
                     |> Tuple.second
                     |> offsetOf
                     |> Expect.equal (Just (vec2 0 0))
@@ -1074,7 +1074,7 @@ offsetSuite =
 
 {-| Four strips tiling a "picture frame" around a real, unwalkable hole at
 `(30,30)`-`(70,70)` -- the same fixture shape `Test.Engine.Pathfinding`
-already uses, here exercising the whole `walkTo` -> `Actor.updateMotors` motor
+already uses, here exercising the whole `walkTo` -> `Actor.update` motor
 loop end to end, not just `Engine.Pathfinding.findPath` in isolation.
 -}
 frameWalkboxes : List Walkbox.Walkbox
@@ -1086,7 +1086,7 @@ frameWalkboxes =
     ]
 
 
-{-| Steps `Actor.updateMotors` with a small, fixed `dt` until the actor stops
+{-| Steps `Actor.update` with a small, fixed `dt` until the actor stops
 walking (or `budget` ticks run out, whichever comes first) -- `budget` is
 generous relative to any real leg length here, so hitting it (rather than
 naturally stopping) is itself a real failure signal a test below checks
@@ -1098,7 +1098,7 @@ walkUntilStopped budget actor =
         actor
 
     else
-        walkUntilStopped (budget - 1) (Actor.updateMotors 0.05 actor |> Tuple.second)
+        walkUntilStopped (budget - 1) (Actor.update 0.05 actor |> Tuple.second)
 
 
 walkboxPathfindingSuite : Test
@@ -1112,7 +1112,7 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                Actor.walkRoute actor0
                     |> List.length
                     |> Expect.atLeast 2
         , test "walking that multi-leg path all the way through eventually arrives and stops, not stuck mid-route" <|
@@ -1139,7 +1139,7 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
-                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                Actor.walkRoute actor0
                     |> List.length
                     |> Expect.equal 1
         , test "an actor with ignoresWalkboxes set walks a direct line straight through the same obstacle, unconstrained" <|
@@ -1151,7 +1151,7 @@ walkboxPathfindingSuite =
                             |> Actor.ignoreWalkboxes
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                (Actor.characterData actor0 |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                Actor.walkRoute actor0
                     |> Expect.equal [ vec2 90 90 ]
         , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
             \_ ->
@@ -1183,7 +1183,7 @@ anchorSuite =
                     actor =
                         Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
                 in
-                (Actor.characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [])
+                Actor.walkRoute actor
                     |> List.head
                     |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
@@ -1252,7 +1252,7 @@ queryStateSuite =
                         Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Actor.updateCharacter (Motor.say Color.white 1 "Hi" [])
+                            |> Actor.say Color.white 1 "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
                             |> Actor.setDirection Back

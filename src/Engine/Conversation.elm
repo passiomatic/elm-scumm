@@ -34,7 +34,6 @@ import Array
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Callback as Callback
-import Engine.Motor as Motor
 import Engine.Scene as Scene exposing (SceneId)
 import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
 import List.Extra
@@ -783,7 +782,7 @@ say : Host game -> ActorId -> String -> World game -> World game
 say host id text world =
     case Dict.get id (host.actors (Zak.game world)) of
         Just actor ->
-            Zak.updateGame (host.updateActor id (Actor.updateCharacter (Motor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text []))) world
+            Zak.updateGame (host.updateActor id (Actor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text [])) world
 
         Nothing ->
             world

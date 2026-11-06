@@ -41,6 +41,7 @@ module Engine.Actor exposing
     , isWalking
     , object
     , objectZOrder
+    , offsetOf
     , placeIntoScene
     , prop
     , renderScale
@@ -49,6 +50,8 @@ module Engine.Actor exposing
     , resolveUsePlace
     , runCrossing
     , runEnter
+    , say
+    , sayLine
     , sceneObject
     , setAnimation
     , setAnimationRemap
@@ -59,6 +62,7 @@ module Engine.Actor exposing
     , setHotspot
     , setInteractive
     , setLayerVisible
+    , setOffset
     , setPosition
     , setScene
     , setState
@@ -69,6 +73,9 @@ module Engine.Actor exposing
     , setZakBehavior
     , settleIfFinished
     , shownDirection
+    , shutUp
+    , skipLine
+    , slideOffset
     , spot
     , state
     , stateWarning
@@ -79,11 +86,12 @@ module Engine.Actor exposing
     , toEntity
     , trigger
     , triggersReached
+    , update
     , updateAppearance
     , updateCharacter
-    , updateMotors
     , updateTarget
     , visibleLayers
+    , walkRoute
     , walkSpeed
     , walkTo
     )
@@ -105,6 +113,7 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
+import Ease exposing (Easing)
 import Engine.Animation as Animation exposing (Animation, Costume, Layer, Playback(..))
 import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction(..))
@@ -257,7 +266,19 @@ about how it walks, faces and talks.
     every layer it was authored with (every head, hats, eyes, `blink`),
     and all of them draw unless hidden: `define_actor` hides the default
     ones, as DeloresDev's `hide_default_layers()` does.
-  - `motors`: its walk and its line (`Engine.Motor`).
+  - `offset`: how far what's drawn is shifted from `position`
+    (`Actor.set_offset`), DeloresDev's `objectOffset`/`objectOffsetTo`,
+    TWP's `Node::_offset`: set at once (`setOffset`), or slid over time
+    by the slide motor (`slideOffset`). It moves what's drawn, the
+    hotspot and the use position (`toEntity`, `absHotspot`,
+    `resolveUsePlace`), but not `position` itself: scripts still read
+    the unshifted position (`Actor.position`), and the shift is worked
+    out from it (the Diner's fireball). Nor z-order or pathfinding. Back
+    to zero, and any slide stopped, when the actor changes scene
+    (`placeIntoScene`), as TWP's `Object::setRoom` does. Objects and
+    props have one too.
+  - `motors`: its walk, its line and its slide (`Engine.Motor`). Objects
+    and props have them too, and only ever slide.
   - `isFastWalking`: whether its walk goes faster (`Engine.Motor`),
     DeloresDev's `actorFastWalk` (`setFastWalking`). Only ever on during
     a walk: arriving or stopping turns it off, and a new destination
@@ -270,31 +291,38 @@ about how it walks, faces and talks.
 type alias CharacterData =
     { appearance : Appearance
     , target : Target
+    , offset : Vec2
+    , motors : Motor.Motors
     , direction : Direction
     , facingLock : Maybe Direction
     , animationRemap : Dict String String
     , hiddenLayers : Set String
-    , motors : Motor.Motors
     , isFastWalking : Bool
     , ignoresWalkboxes : Bool
     }
 
 
-{-| An object's own: how it looks, how it's clicked, its state
-(`state`), and whether a script made it.
+{-| An object's own: how it looks, how it's clicked, its offset and its
+motors (as a character's), its state (`state`), and whether a script
+made it.
 -}
 type alias ObjectData =
     { appearance : Appearance
     , target : Target
+    , offset : Vec2
+    , motors : Motor.Motors
     , state : Maybe String
     , temporary : Bool
     }
 
 
-{-| A prop's own: how it looks, and its state (`state`).
+{-| A prop's own: how it looks, its offset and its motors (as a
+character's), and its state (`state`).
 -}
 type alias PropData =
     { appearance : Appearance
+    , offset : Vec2
+    , motors : Motor.Motors
     , state : Maybe String
     }
 
@@ -324,7 +352,7 @@ it: a character's or an object's. TWP keeps the same on every object, but
 only its `otNone` ones are ever touched (`Object::isTouchable`).
 
   - `hotspot`: the clickable region, relative to the actor's position,
-    moved by its appearance's offset (`absHotspot`). An object's comes
+    moved by its offset (`absHotspot`). An object's comes
     from its scene file, a character's from `Actor.set_hotspot`.
   - `interactive`: whether it can be hovered and clicked (`findAt`),
     DeloresDev's `objectTouchable`, set by `Actor.set_interactive`, and
@@ -380,15 +408,6 @@ Spots and triggers aren't drawn, so they have none.
     isn't visible can't be touched either (`findAt`), whatever
     `interactive` says, as in TWP, where `isTouchable` is false for an
     invisible node.
-  - `offset`: how far it's shifted from `position` (`Actor.set_offset`),
-    DeloresDev's `objectOffset`/`objectOffsetTo`, TWP's `Node::_offset`:
-    set at once, or slid over time (`sliding`, `Engine.Motor.slide`). It
-    moves what's drawn, the hotspot and the use position (`toEntity`,
-    `absHotspot`, `resolveUsePlace`), but not `position` itself: scripts
-    still read the unshifted position (`Actor.position`), and the shift is
-    worked out from it (the Diner's fireball). Nor z-order or
-    pathfinding. Back to zero, and any slide stopped, when the actor
-    changes scene (`placeIntoScene`), as TWP's `Object::setRoom` does.
   - `useLighting`: whether the scene's lights and ambient color light it
     (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
     `objectUseLighting`. On for characters and off for objects:
@@ -402,14 +421,12 @@ type alias Appearance =
     , animation : Maybe Animation.Current
     , zOrder : Int
     , visible : Bool
-    , offset : Vec2
-    , sliding : Maybe Motor.Sliding
     , useLighting : Bool
     }
 
 
 {-| How a new drawn actor looks until something sets it: no costume,
-standing, in front of the scene's objects, visible, not shifted, unlit.
+standing, in front of the scene's objects, visible, unlit.
 -}
 blankAppearance : Appearance
 blankAppearance =
@@ -417,8 +434,6 @@ blankAppearance =
     , animation = Just { name = "stand", playback = Animation.looping }
     , zOrder = objectZOrder 0
     , visible = True
-    , offset = Vector2.zero
-    , sliding = Nothing
     , useLighting = False
     }
 
@@ -445,11 +460,12 @@ character id name =
         (Character
             { appearance = { blankAppearance | useLighting = True }
             , target = blankTarget
+            , offset = Vector2.zero
+            , motors = Motor.none
             , direction = Right
             , facingLock = Nothing
             , animationRemap = Dict.empty
             , hiddenLayers = Set.empty
-            , motors = Motor.none
             , isFastWalking = False
             , ignoresWalkboxes = False
             }
@@ -469,7 +485,7 @@ object id name =
 -}
 prop : ActorId -> String -> Actor
 prop id name =
-    make id name (Prop { appearance = blankAppearance, state = Nothing })
+    make id name (Prop { appearance = blankAppearance, offset = Vector2.zero, motors = Motor.none, state = Nothing })
 
 
 {-| A spot numbered `id`, named `name`, in no scene: an actor put there
@@ -494,7 +510,7 @@ trigger id name zone =
 -}
 blankObject : ObjectData
 blankObject =
-    { appearance = blankAppearance, target = blankTarget, state = Nothing, temporary = False }
+    { appearance = blankAppearance, target = blankTarget, offset = Vector2.zero, motors = Motor.none, state = Nothing, temporary = False }
 
 
 {-| The core every actor has, numbered `id`, named `name`, in no scene,
@@ -683,12 +699,79 @@ isInteractive actor =
     target actor |> Maybe.map .interactive |> Maybe.withDefault False
 
 
-{-| How far what's drawn of the actor is shifted from its position
-(`Appearance`'s `offset`): none for a spot or a trigger.
+{-| How far what's drawn of the actor is shifted from its position (its
+`offset`): none for a spot or a trigger.
 -}
 offsetOf : Actor -> Vec2
 offsetOf actor =
-    appearance actor |> Maybe.map .offset |> Maybe.withDefault Vector2.zero
+    readDrawn .offset .offset .offset actor |> Maybe.withDefault Vector2.zero
+
+
+{-| Sets how far what's drawn of the actor is shifted from its position,
+at once (`Actor.set_offset` with no time), stopping a slide under way, as
+TWP's `objectOffset` does. A spot or a trigger stays as it is.
+-}
+setOffset : Vec2 -> Actor -> Actor
+setOffset offset =
+    let
+        shift drawn =
+            Motor.setOffset offset drawn
+    in
+    mapDrawn shift shift shift
+
+
+{-| Slides what's drawn of the actor from where it's shifted now to
+`offset`, over `duration` seconds, along `ease` (`Actor.set_offset` with
+a time), TWP's `OffsetTo` (`Engine.Motor.slide`); a `duration` of 0 or
+less is `setOffset`. A spot or a trigger stays as it is.
+-}
+slideOffset : Vec2 -> Float -> Easing -> Actor -> Actor
+slideOffset offset duration ease =
+    let
+        slide drawn =
+            Motor.slide offset duration ease drawn
+    in
+    mapDrawn slide slide slide
+
+
+{-| Changes a drawn actor, with the change for each kind that's drawn:
+a character, an object, a prop. A spot or a trigger stays as it is. The
+same let-bound change can be given for all three: Elm makes it work on
+each kind's own record.
+-}
+mapDrawn : (CharacterData -> CharacterData) -> (ObjectData -> ObjectData) -> (PropData -> PropData) -> Actor -> Actor
+mapDrawn forCharacter forObject forProp actor =
+    case actor.kind of
+        Character data ->
+            { actor | kind = Character (forCharacter data) }
+
+        Object data ->
+            { actor | kind = Object (forObject data) }
+
+        Prop data ->
+            { actor | kind = Prop (forProp data) }
+
+        _ ->
+            actor
+
+
+{-| Reads a drawn actor, with the reading for each kind that's drawn;
+`Nothing` for a spot or a trigger.
+-}
+readDrawn : (CharacterData -> a) -> (ObjectData -> a) -> (PropData -> a) -> Actor -> Maybe a
+readDrawn fromCharacter fromObject fromProp actor =
+    case actor.kind of
+        Character data ->
+            Just (fromCharacter data)
+
+        Object data ->
+            Just (fromObject data)
+
+        Prop data ->
+            Just (fromProp data)
+
+        _ ->
+            Nothing
 
 
 {-| The engine id stamped onto an actor's or an object's Zak table as
@@ -1016,7 +1099,7 @@ placeIntoScene sourceSize position turn sceneId actor =
                 actor
 
             else
-                updateAppearance (Motor.setOffset Vector2.zero) actor
+                setOffset Vector2.zero actor
     in
     { offsetReset | sceneId = Just sceneId }
         |> (turn |> Maybe.map setDirection |> Maybe.withDefault identity)
@@ -1531,12 +1614,15 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
 
                 -- `offset` moves the whole sprite, the anchor it scales
                 -- around included.
+                offset =
+                    offsetOf actor
+
                 sprite zOrder position frameName =
                     SpriteSheet.frame frameName sheetAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor sheetAssets.texture (Vector2.add position look.offset) (Vector2.add anchor look.offset) (renderScale scale actor) flipped geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor sheetAssets.texture (Vector2.add position offset) (Vector2.add anchor offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 
@@ -1674,34 +1760,75 @@ stopWalking actor =
         actor
 
 
-{-| Advances the actor's motors by `dt` seconds (`Engine.Motor.update`):
-its walk, its line, and the slide of its appearance's offset
-(`Engine.Motor.updateSliding`). A walk that ends plays `"stand"`. The
-`Bool` is `True` on the frame a walk ends.
+{-| One frame of the actor, `dt` seconds long: its motors move on
+(`Engine.Motor`), a character's walk, line and slide, an object's or a
+prop's slide. A walk that ends plays `"stand"`. The `Bool` is `True` on
+the frame a walk ends.
 -}
-updateMotors : Float -> Actor -> ( Bool, Actor )
-updateMotors dt actor =
-    let
-        ( arrived, moved ) =
-            case actor.kind of
-                Character data ->
-                    let
-                        step =
-                            Motor.update dt actor.position data
+update : Float -> Actor -> ( Bool, Actor )
+update dt actor =
+    case actor.kind of
+        Character data ->
+            let
+                step =
+                    Motor.update dt actor.position data
 
-                        stepped =
-                            { actor | position = step.position, kind = Character step.walker }
-                    in
-                    if step.arrived then
-                        ( True, setAnimation "stand" Animation.looping stepped )
+                stepped =
+                    { actor | position = step.position, kind = Character step.walker }
+            in
+            if step.arrived then
+                ( True, setAnimation "stand" Animation.looping stepped )
 
-                    else
-                        ( False, stepped )
+            else
+                ( False, stepped )
 
-                _ ->
-                    ( False, actor )
-    in
-    ( arrived, updateAppearance (Motor.updateSliding dt) moved )
+        _ ->
+            let
+                slid drawn =
+                    Motor.updateSliding dt drawn
+            in
+            ( False, mapDrawn slid slid slid actor )
+
+
+{-| The character starts saying `text`, then each of `queued`, in
+`color`, each line lasting as `textSpeed` says (`Engine.Motor.say`),
+replacing what it was saying. Any other kind stays as it is.
+-}
+say : Color -> Float -> String -> List String -> Actor -> Actor
+say color textSpeed text queued =
+    updateCharacter (Motor.say color textSpeed text queued)
+
+
+{-| The character stops talking, its queued lines dropped
+(`Engine.Motor.shutUp`).
+-}
+shutUp : Actor -> Actor
+shutUp =
+    updateCharacter Motor.shutUp
+
+
+{-| The character moves on to its next queued line, or stops talking
+(`Engine.Motor.skipLine`).
+-}
+skipLine : Actor -> Actor
+skipLine =
+    updateCharacter Motor.skipLine
+
+
+{-| The line the character is saying, and its color; `Nothing` when it
+isn't talking, and for anything but a character.
+-}
+sayLine : Actor -> Maybe { text : String, color : Color }
+sayLine actor =
+    characterData actor |> Maybe.andThen Motor.sayLine
+
+
+{-| The points the character still has to walk through, the current
+leg's target first; `[]` when it isn't walking (`Engine.Motor.walkRoute`).
+-}
+walkRoute : Actor -> List Vec2
+walkRoute actor =
+    characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault []
 
 
 {-| Where an actor whose feet are at `walkerFeet` walks to reach `target`

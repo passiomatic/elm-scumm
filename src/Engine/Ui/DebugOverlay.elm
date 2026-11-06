@@ -22,7 +22,6 @@ or hides all of it at once (the `d` key, in `Main`).
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene exposing (Scene)
 import Html as H exposing (Html)
@@ -130,7 +129,7 @@ walkboxes { scaling, translation, actorSize } scene actors =
             actors
                 |> List.filterMap
                     (\actor ->
-                        case Actor.characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault [] of
+                        case Actor.walkRoute actor of
                             [] ->
                                 Nothing
 

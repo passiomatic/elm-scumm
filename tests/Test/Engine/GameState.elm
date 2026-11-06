@@ -19,15 +19,15 @@ lines : World Game -> List ( ActorId, String )
 lines world =
     (Zak.game world).actors
         |> Dict.values
-        |> List.filterMap (\actor -> Actor.characterData actor |> Maybe.andThen Motor.sayLine |> Maybe.map (\line -> ( actor.id, line.text )))
+        |> List.filterMap (\actor -> Actor.sayLine actor |> Maybe.map (\line -> ( actor.id, line.text )))
 
 
 {-| Where the actor with this id is walking to in the game (the last point
-of its route, `Motor.walkRoute`), or `Nothing` when it isn't walking.
+of its route, `Actor.walkRoute`), or `Nothing` when it isn't walking.
 -}
 walkTarget : ActorId -> World Game -> Maybe Vec2
 walkTarget id world =
-    Game.findActor id (Zak.game world) |> Maybe.andThen Actor.characterData |> Maybe.andThen (Motor.walkRoute >> List.reverse >> List.head)
+    Game.findActor id (Zak.game world) |> Maybe.andThen (Actor.walkRoute >> List.reverse >> List.head)
 
 
 {-| Which way the actor with this id faces in the game.
@@ -49,9 +49,9 @@ one, its motor run on through each line's time (`Motor.lineDuration`).
 -}
 spoken : Actor -> List String
 spoken actor =
-    case Actor.characterData actor |> Maybe.andThen Motor.sayLine of
+    case Actor.sayLine actor of
         Just line ->
-            line.text :: spoken (actor |> Actor.updateMotors (Motor.lineDuration line.text) |> Tuple.second |> Actor.updateMotors 0 |> Tuple.second)
+            line.text :: spoken (actor |> Actor.update (Motor.lineDuration line.text) |> Tuple.second |> Actor.update 0 |> Tuple.second)
 
         Nothing ->
             []

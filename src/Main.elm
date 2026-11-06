@@ -1472,18 +1472,18 @@ playingUpdate msg model =
                     Actor.actorsInScene (Just scene.id) (game model).actors
                         |> List.map .id
 
-                updateMotors id accum =
+                advance id accum =
                     case Actor.get id (game accum).actors of
                         Just a ->
-                            updateMotor a accum
+                            advanceActor a accum
 
                         Nothing ->
                             accum
 
-                updateMotor a accum =
+                advanceActor a accum =
                     let
                         ( arrived, updatedActor ) =
-                            Actor.updateMotors dt a
+                            Actor.update dt a
 
                         -- Keeps a character's `zOrder` genuinely
                         -- position-driven, refreshed every frame
@@ -1522,7 +1522,7 @@ playingUpdate msg model =
                             accumWithActor
 
                 newModel =
-                    List.foldl updateMotors
+                    List.foldl advance
                         -- The frame's time first, so what a native starts
                         -- during the frame starts now.
                         (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)

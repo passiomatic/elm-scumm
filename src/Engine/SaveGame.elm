@@ -29,7 +29,6 @@ import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Lighting as Lighting
-import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
 import Engine.SaveGame.Zak as SavedZak
 import Engine.Scene as Scene exposing (Scene, SceneId)
@@ -214,7 +213,8 @@ actorState costumes actor =
 
             _ ->
                 Nothing
-    , offset = Actor.appearance actor |> Maybe.map .offset
+    , offset =
+        Actor.appearance actor |> Maybe.map (\_ -> Actor.offsetOf actor)
     , ignoresWalkboxes = Actor.characterData actor |> Maybe.map .ignoresWalkboxes
     , useLighting = Actor.appearance actor |> Maybe.map .useLighting
     , triggerEnabled =
@@ -489,7 +489,6 @@ applyActorState costumes saved actor =
                 , costume = saved.costume |> Maybe.andThen (\name -> Dict.get name costumes) |> Maybe.withDefault look.costume
                 , useLighting = Maybe.withDefault look.useLighting saved.useLighting
             }
-                |> (saved.offset |> Maybe.map Motor.setOffset |> Maybe.withDefault identity)
 
         clicked target =
             { target
@@ -509,6 +508,7 @@ applyActorState costumes saved actor =
     { withState | position = saved.position }
         |> Actor.updateCharacter own
         |> Actor.updateAppearance looks
+        |> (saved.offset |> Maybe.map Actor.setOffset |> Maybe.withDefault identity)
         |> Actor.updateTarget clicked
         |> (saved.hotspot |> Maybe.map Actor.setHotspot |> Maybe.withDefault identity)
         |> (saved.triggerEnabled |> Maybe.map Actor.setTriggerEnabled |> Maybe.withDefault identity)

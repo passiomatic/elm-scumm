@@ -47,9 +47,10 @@ type alias Slot =
 
 
 {-| DeloresDev's own values: `imageScale(image, 3.0)`,
-`SETTING(inventory_spacing)` (`point(10, 70)`), the 16 px minimum width,
-and `INVENTORY_OFFSET`'s 50 px above the bottom edge
-(`Scripts/Helpers/UIHelpers.dinky`, `Settings.dinky`).
+`SETTING(inventory_spacing)` (`point(10, 70)`), the 16 px minimum width
+an icon takes in the row, and `INVENTORY_OFFSET`'s 50 px above the bottom
+edge (`Scripts/Helpers/UIHelpers.dinky`, `Settings.dinky`). Ours, not
+DeloresDev's: `hitTest` gives the icon's box that minimum in height too.
 -}
 iconScale : Float
 iconScale =
@@ -61,8 +62,8 @@ spacing =
     vec2 10 70
 
 
-minWidth : Float
-minWidth =
+minSize : Float
+minSize =
     16
 
 
@@ -101,7 +102,7 @@ layout screenWidth screenHeight sheet entries =
                             Vector2.scale iconScale geometry.sourceSize
 
                         width =
-                            max minWidth size.x
+                            max minSize size.x
 
                         ( x0, row0 ) =
                             if x < rowStart && x - width - spacing.x < -screenWidth then
@@ -129,13 +130,15 @@ layout screenWidth screenHeight sheet entries =
     List.reverse placed
 
 
-{-| The slot whose icon box contains `point` (screen pixels), if any.
+{-| The slot whose icon box contains `point` (screen pixels), if any. The
+box is at least 16 px each way, centered on the icon, so a tiny one
+(the 1×1 `speck_of_dust_1`) can still be pointed at.
 -}
 hitTest : Vec2 -> List Slot -> Maybe Slot
 hitTest point slots =
     let
         inside slot =
-            abs (point.x - slot.center.x) <= max minWidth slot.size.x / 2 && abs (point.y - slot.center.y) <= slot.size.y / 2
+            abs (point.x - slot.center.x) <= max minSize slot.size.x / 2 && abs (point.y - slot.center.y) <= max minSize slot.size.y / 2
     in
     List.filter inside slots |> List.head
 

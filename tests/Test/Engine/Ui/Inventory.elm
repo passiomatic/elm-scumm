@@ -84,6 +84,16 @@ suite =
                     Inventory.layout 1280 720 sheet [ entry 1 "tasks", entry 2 "polaroid_camera" ]
                         |> Inventory.hitTest (vec2 1178 670)
                         |> Expect.equal Nothing
+            , test "a tiny icon's box is 16 px each way, centered on it" <|
+                \_ ->
+                    let
+                        slots =
+                            Inventory.layout 1280 720 sheet [ entry 1 "speck_of_dust_1" ]
+                    in
+                    -- The speck is drawn 3x3 at (1262, 670).
+                    [ vec2 1262 663, vec2 1262 677, vec2 1255 670, vec2 1262 661 ]
+                        |> List.map (\point -> Inventory.hitTest point slots |> Maybe.map .icon)
+                        |> Expect.equal [ Just "speck_of_dust_1", Just "speck_of_dust_1", Just "speck_of_dust_1", Nothing ]
             , test "a point above the row finds nothing" <|
                 \_ ->
                     Inventory.layout 1280 720 sheet [ entry 1 "tasks" ]

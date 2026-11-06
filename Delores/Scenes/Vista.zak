@@ -126,6 +126,7 @@ let defineVista = function():
                 if self.sploded:
                     return "mansion"
                 end
+                return nil
             end,
             bad_story = ["mansion", "The Mansion mansion is in great shape. I need a photo for home demolition."],
             verb_look_at = function(self):

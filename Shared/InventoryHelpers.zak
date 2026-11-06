@@ -168,6 +168,7 @@ let _drop_sentence = function(item, target):
             return sentence
         end
     end
+    return nil
 end
 
 # What the engine calls for the inventory row (`guide/Inventory.md`), set

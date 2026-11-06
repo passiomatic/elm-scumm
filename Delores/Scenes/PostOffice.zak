@@ -156,6 +156,7 @@ let definePostOffice = function():
                 if self.broken:
                     return "vandalism"
                 end
+                return nil
             end,
             initial_state = "damaged",
             bad_story = ["vandalism", "The mailbox damage is really minor. Not good enough for the photo."],

@@ -388,6 +388,7 @@ helpersSource =
                 return element
             end
         end
+        return nil
     end
 
     Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
@@ -590,6 +591,7 @@ systemHelpersSource =
         if noun2 != nil and not in_inventory(noun2):
             return noun2
         end
+        return nil
     end
 
     Game.on_actor_arrived = function(actor):
@@ -1188,6 +1190,7 @@ inventoryHelpersSource =
                 return sentence
             end
         end
+        return nil
     end
 
     Inventory.items = function(actor):

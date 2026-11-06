@@ -35,6 +35,7 @@ Array.find = function(array, predicate):
             return element
         end
     end
+    return nil
 end
 
 # `Math.distance`, tried here before it goes in the stdlib too: the

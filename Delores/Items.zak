@@ -327,6 +327,7 @@ const Items = {
             if self.filled_with == "water":
                 return "bad_water"
             end
+            return nil
         end,
         bad_story = ["bad_water", "A photo of an empty glass isn't good enough."],
 

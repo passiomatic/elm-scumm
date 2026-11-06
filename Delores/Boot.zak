@@ -204,6 +204,7 @@ let start_debug_scenario = function(name):
     else:
         Debug.log_warning("Unknown debug scenario: %s", name)
     end
+    return nil
 end
 
 # Real `doOpening`'s override (`StartScreen.dinky:32-47`), where the

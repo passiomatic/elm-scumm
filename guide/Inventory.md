@@ -55,6 +55,7 @@ Inventory.on_drag = function(item, target):
     if item == key and target == door:
         return "Use key with door"
     end
+    return nil
 end
 
 Inventory.on_drop = function(item, target):

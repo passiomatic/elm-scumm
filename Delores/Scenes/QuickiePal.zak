@@ -179,6 +179,7 @@ let defineQuickiePal = function():
                 if Actor.state(self) == "start_snapping":
                     return "wildlife"
                 end
+                return nil
             end,
             photo_dir = function(self):
                 if Actor.state(self) == "start_snapping":

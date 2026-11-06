@@ -329,6 +329,7 @@ let define_all_actors = function():
             if Scene.current() == Bank and hired_lenore_state != 0:
                 return "bankteller"
             end
+            return nil
         end,
 
         init = function(self):

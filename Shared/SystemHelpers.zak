@@ -258,6 +258,7 @@ let _scene_noun = function(noun1, noun2):
     if noun2 != nil and not in_inventory(noun2):
         return noun2
     end
+    return nil
 end
 
 # ENGINE-CALLED -- the engine calls this when an actor's walk ends, a

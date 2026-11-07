@@ -14,7 +14,7 @@ the text's color as the sprite did:
   the font's own letters do.
 
 Usage: python3 add_checkmark_glyph.py DeloresDev/Fonts/Savior1.ttf
-       Delores/SpriteSheets/GameSheet.json Misc/savior1.ttf
+       Delores/SpriteSheets/GameSheet.json misc/savior1.ttf
 
 Needs fontTools and Pillow (requirements.txt).
 """

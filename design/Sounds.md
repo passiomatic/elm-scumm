@@ -395,7 +395,7 @@ So loading everything at boot is out: sounds load per scene (see [Loading](#load
 
 - **Scripts:** the converter writes each variant's `channels`, and `manifest.py` lists `Sounds/Sounds.json` as `Manifest.soundTable`. MP3s stay out of the manifest.
 - **`elm-audio`:** `MartinSStewart/elm-audio` 4.0.4, plus `ianmackenzie/elm-units` for `Duration`.
-- **Its JS is copied to `Misc/elm-audio.js`** (MIT; master at `39c7df9`, the same port protocol as 4.0.4). `game.html` calls `startAudio(app)`. Two local changes, marked `elm-adventure:` in the file:
+- **Its JS is copied to `misc/elm-audio.js`** (MIT; master at `39c7df9`, the same port protocol as 4.0.4). `game.html` calls `startAudio(app)`. Two local changes, marked `elm-adventure:` in the file:
   - the `AudioContext` resumes on the first `pointerdown`/`keydown`, since browsers create it suspended and the original never resumes it;
   - a looping sound's buffer is no longer copied when its loop fits in it. The original copies every looping buffer plus 10 s of silence when it starts, in case the loop end moves later, which would double a loop's memory while it plays (61 MB more for `music/town`). "Fits" allows one sample over (fixed in phase 6): Chromium decodes at 48 kHz, and every looping file came out up to 0.02 ms shorter than its loop end, so the exact check copied all of them anyway; Web Audio clamps such a loop end to the buffer's.
 - **`Engine.Sound`:** the table's types and codec, `Sound.event`, and `Sound.smallFiles` (events under 2,000,000 decoded bytes). Tested in `tests/Test/Engine/Sound.elm`.

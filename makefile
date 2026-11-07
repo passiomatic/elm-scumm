@@ -25,7 +25,7 @@ copy:
 	mkdir -p build
 	cp -r $(GAME) build/
 	cp -r Shared build/
-	cp Misc/* build/
+	cp misc/* build/
 
 build: clean copy manifest
 	npx elm make src/Main.elm --output build/app.js

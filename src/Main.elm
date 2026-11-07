@@ -529,7 +529,7 @@ port logToConsole : List { level : String, message : String } -> Cmd msg
 
 
 {-| `elm-audio`'s two ports (the names are fixed by the package), served
-by `Misc/elm-audio.js`'s `startAudio(app)` in `game.html`.
+by `misc/elm-audio.js`'s `startAudio(app)` in `game.html`.
 -}
 port audioPortToJS : Encode.Value -> Cmd msg
 

@@ -120,7 +120,7 @@ Adds a new character to the game, with `table` as its own, dressed in `costume`,
 Actor.define("Cook", {
     talk_color = "#c69c6dff",
     walk_speed = 60
-}, "CookAnimation")
+}, "Cook")
 Actor.place(Cook, Kitchen, Kitchen.stove)
 ```
 
@@ -351,9 +351,9 @@ Actor.unlock_facing(Hero)
 Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
 
 ```
-Actor.set_costume(Hero, "HeroWetAnimation")
+Actor.set_costume(Hero, "HeroWet")
 Thread.wait_for(3)
-Actor.set_costume(Hero, "HeroAnimation")
+Actor.set_costume(Hero, "Hero")
 ```
 
 ### Actor.hide_layer(actor, layer)

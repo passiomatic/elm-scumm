@@ -177,7 +177,7 @@ runWithNatives natives source =
                         { g
                             | actors = Dict.union g.actors handStamped
                             , soundLengths = sounds
-                            , costumes = Dict.singleton "DeloresDancingAnimation" dancingCostume
+                            , costumes = Dict.singleton "DeloresDancing" dancingCostume
                         }
                     )
 
@@ -231,7 +231,7 @@ suite =
         , describe "Actor.define(name, table, costume) -- TWP's createActor, which DeloresDev's _defineActor calls with actor?.default_costume"
             [ test "define_actor dresses the character in its default_costume" <|
                 \_ ->
-                    objectAfter 1000 "define_actor(\"Taylor\", { default_costume = \"DeloresDancingAnimation\" })"
+                    objectAfter 1000 "define_actor(\"Taylor\", { default_costume = \"DeloresDancing\" })"
                         |> Result.map (Maybe.andThen Actor.sheet)
                         |> Expect.equal (Ok (Just dancingCostume.sheet))
             , test "with no costume, the character shows nothing until one is set" <|
@@ -241,9 +241,9 @@ suite =
                         |> Expect.equal (Ok (Just Animation.noCostume.sheet))
             , test "a costume the game doesn't have is an error" <|
                 \_ ->
-                    runWithState "return Actor.define(\"Taylor\", {}, \"DeloresFlyingAnimation\")"
+                    runWithState "return Actor.define(\"Taylor\", {}, \"DeloresFlying\")"
                         |> Result.map Tuple.first
-                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
+                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlying"))
             ]
         , describe "Scene.create_object(table, sheet, frame) -- TWP's createObject" <|
             let
@@ -729,7 +729,7 @@ suite =
                 , "Actor.set_visible(spot, true)"
                 , "Actor.set_offset(spot, { x = 1, y = 0 })"
                 , "Actor.play_animation(spot, \"wave\")"
-                , "Actor.set_costume(spot, \"DeloresDancingAnimation\")"
+                , "Actor.set_costume(spot, \"DeloresDancing\")"
                 ]
                     |> List.map (\call -> runWithState ("let spot = define_object(\"daveSpot1\", {})\nspot._id = 3002\nreturn " ++ call) |> Result.map Tuple.first)
                     |> Expect.equal
@@ -1092,16 +1092,16 @@ suite =
         , describe "Actor.set_costume(actor, costume)" <|
             [ test "the actor wears the costume at once" <|
                 \_ ->
-                    taylorAfter "Actor.set_costume(taylor, \"DeloresDancingAnimation\")"
+                    taylorAfter "Actor.set_costume(taylor, \"DeloresDancing\")"
                         |> Result.map (Maybe.andThen Actor.sheet)
                         |> Expect.equal (Ok (Just dancingCostume.sheet))
             , test "a costume the game doesn't have is an error" <|
                 \_ ->
-                    taylorAfter "Actor.set_costume(taylor, \"DeloresFlyingAnimation\")"
-                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlyingAnimation"))
+                    taylorAfter "Actor.set_costume(taylor, \"DeloresFlying\")"
+                        |> Expect.equal (Err (Problem "the game has no costume DeloresFlying"))
             , test "the actor stands in it: an animation it was playing stops, as TWP's setCostume does" <|
                 \_ ->
-                    taylorAfter "Actor.play_animation(taylor, \"airpunch\")\nActor.set_costume(taylor, \"DeloresDancingAnimation\")"
+                    taylorAfter "Actor.play_animation(taylor, \"airpunch\")\nActor.set_costume(taylor, \"DeloresDancing\")"
                         |> Result.map (Maybe.andThen shownBy >> Maybe.map .name)
                         |> Expect.equal (Ok (Just "stand"))
             , test "wrong second argument type" <|
@@ -1110,7 +1110,7 @@ suite =
                         |> Expect.equal (Err (TypeError { expected = "String", got = Number 1 }))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.set_costume({ health = 100 }, \"DeloresDancingAnimation\")" of
+                    case runWithState "return Actor.set_costume({ health = 100 }, \"DeloresDancing\")" of
                         Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
@@ -1118,7 +1118,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithState "return Actor.set_costume(\"DeloresDancingAnimation\")"
+                    runWithState "return Actor.set_costume(\"DeloresDancing\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.lock_facing(actor, direction) / Actor.unlock_facing(actor) -- DeloresDev's actorLockFacing" <|

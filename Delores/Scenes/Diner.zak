@@ -197,7 +197,7 @@ let Diner = define_scene("Diner", {
         Cutscene.run(function():
             Actor.walk_to(Delores, Scene.current().dance_spot)
             Thread.wait_while_walking(Delores)
-            Actor.set_costume(Delores, "DeloresDancingAnimation")
+            Actor.set_costume(Delores, "DeloresDancing")
             let moves = [
                 ["swirl_left", "moonwalk_loop", "moonwalk"],
                 ["cabbage_start", "cabbage_loop", "cabbage_loop", "cabbage_loop", "cabbage_loop"],
@@ -211,7 +211,7 @@ let Diner = define_scene("Diner", {
             Cutscene.skip()
         end, function():
             Thread.wait_while_animating(Delores)
-            Actor.set_costume(Delores, "DeloresDancingAnimation")
+            Actor.set_costume(Delores, "DeloresDancing")
             Actor.play_animation(Delores, "airpunch")
             Thread.wait_while_animating(Delores)
             Actor.set_costume(Delores, Delores.default_costume)

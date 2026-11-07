@@ -10,13 +10,13 @@ as a .wimpy file) into this repo's JSON costume format
     room space points it down, so nothing needs to flip it again at
     runtime;
   - `triggers` entries `NULL` to JSON `null`, a layer's and a flat
-    animation's own (`DeloresVomitAnimation`'s `vomit_right`).
+    animation's own (`DeloresVomit`'s `vomit_right`).
 
 Everything else is kept verbatim. Validated against the three costumes in
 Delores/Costumes (Delores, Dave, Coroner): without the y flip it reproduces
 them exactly.
 
-Usage: python3 convert_animation.py path/to/NameAnimation.json path/to/NameAnimation.json
+Usage: python3 convert_animation.py path/to/NameAnimation.json path/to/Name.json
 """
 
 import json

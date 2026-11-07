@@ -37,7 +37,7 @@ let define_all_actors = function():
     define_actor("Delores", {
         name = "Delores",
         talk_color = "#bd8cbfff",
-        default_costume = "DeloresAnimation",
+        default_costume = "Delores",
         idle_time = 5.0,
         idle_animations = ["stand", "brushhair", "shift_bag", "shift_weight"],
         footstep_sound = Sounds.footstep_normal,
@@ -59,7 +59,7 @@ let define_all_actors = function():
     define_actor("Willie", {
         name = "Willie",
         talk_color = "#c69c6dff",
-        default_costume = "WillieAnimation",
+        default_costume = "Willie",
         article = "",
 
         # DeloresDev's `VERB(lookat) {}`: looking at him says nothing.
@@ -69,7 +69,7 @@ let define_all_actors = function():
     define_actor("Natalie", {
         name = "Natalie",
         talk_color = "#aaaaaaff",
-        default_costume = "NatalieAnimation",
+        default_costume = "Natalie",
         default_verb = "verb_talk_to",
         article = "",
         for_story = "editor",
@@ -106,7 +106,7 @@ let define_all_actors = function():
     define_actor("Ransome", {
         name = "Ransome",
         talk_color = "#ff5f75ff",
-        default_costume = "RansomeAnimation",
+        default_costume = "Ransome",
         footstep_sound = Sounds.footstep_ransome,
 
         init = function(self):
@@ -124,7 +124,7 @@ let define_all_actors = function():
     define_actor("Leonard", {
         name = "Leonard",
         talk_color = "#f8941dff",
-        default_costume = "LeonardAnimation",
+        default_costume = "Leonard",
         idle_time = 5.0,
         idle_animations = ["stand", "stand", "stand_scratch_face", "stand_scratch_face", "stand_scratch_face2", "stand_nametag"],
         default_verb = "verb_talk_to",
@@ -146,7 +146,7 @@ let define_all_actors = function():
     define_actor("Sheriff", {
         name = "Sheriff",
         talk_color = "#fff845ff",
-        default_costume = "SheriffAnimation",
+        default_costume = "Sheriff",
         idle_time = 6.0,
         idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
@@ -187,7 +187,7 @@ let define_all_actors = function():
     define_actor("Coroner", {
         name = "Coroner",
         talk_color = "#dbd64aff",
-        default_costume = "CoronerAnimation",
+        default_costume = "Coroner",
         idle_time = 6.0,
         idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
@@ -216,7 +216,7 @@ let define_all_actors = function():
     define_actor("Dave", {
         name = "Dave",
         talk_color = "#d17b00ff",
-        default_costume = "DaveAnimation",
+        default_costume = "Dave",
         default_verb = "verb_talk_to",
         article = "",
         for_story = "",
@@ -234,7 +234,7 @@ let define_all_actors = function():
     define_actor("Sandy", {
         name = "Sandy",
         talk_color = "#fcfc54ff",
-        default_costume = "SandyAnimation",
+        default_costume = "Sandy",
         default_verb = "verb_talk_to",
         article = "",
 
@@ -247,7 +247,7 @@ let define_all_actors = function():
     define_actor("Morena", {
         name = "Madame Morena",
         talk_color = "#80bdb8ff",
-        default_costume = "MorenaAnimation",
+        default_costume = "Morena",
         idle_time = 6.0,
         idle_animations = ["stand", "stand", "stand", "stand", "pull_up_skirt", "hands_on_hips8", "hands_on_hips4", "rubbing_hands", "rubbing_hands", "rubbing_hands"],
         default_verb = "verb_talk_to",
@@ -262,7 +262,7 @@ let define_all_actors = function():
     define_actor("PostalWorker", {
         name = "George",
         talk_color = "#9bcee4ff",
-        default_costume = "PostalWorkerAnimation",
+        default_costume = "PostalWorker",
         default_verb = "verb_talk_to",
         article = "",
         footstep_sound = Sounds.footstep_normal,
@@ -311,7 +311,7 @@ let define_all_actors = function():
     define_actor("Lenore", {
         name = "Lenore",
         talk_color = "#f8941dff",
-        default_costume = "LenoreAnimation",
+        default_costume = "Lenore",
         idle_time = 6.0,
         idle_animations = ["stand"],
         default_verb = "verb_talk_to",
@@ -356,7 +356,7 @@ let define_all_actors = function():
     define_actor("Peter", {
         name = "Peter",
         talk_color = "#b7905cff",
-        default_costume = "PeterAnimation",
+        default_costume = "Peter",
         default_verb = "verb_talk_to",
         article = "",
         tried_to_talk = false,
@@ -383,7 +383,7 @@ let define_all_actors = function():
     define_actor("Chuckie", {
         name = "Chuckie",
         talk_color = "#00aeefff",
-        default_costume = "ChuckieAnimation",
+        default_costume = "Chuckie",
         idle_time = 6.0,
         idle_animations = ["sit"],
         default_verb = "verb_talk_to",

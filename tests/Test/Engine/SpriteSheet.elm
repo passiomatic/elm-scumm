@@ -151,7 +151,7 @@ bankAnimationFrameNames =
 not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
 Fixture` is now a trimmed slice of that file (see its own doc), so this
 list is a fixed regression fixture at this point, not a live check
-against the full 419 real names `Delores/Costumes/DeloresAnimation.json`
+against the full 419 real names `Delores/Costumes/Delores.json`
 references.
 -}
 deloresAnimationFrameNames : List String

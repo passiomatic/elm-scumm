@@ -530,7 +530,7 @@ The name followed `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14; it 
 - Our frames are worked out from the time, so `Main` compares each actor's frame at the last engine frame and at this one, for actors in the current scene. An animation that replaced another since the last frame fires as a fresh start (`Actor.triggersReached`). Stand and walk run on a shared clock that started at the epoch, so one that just came in fires from its next frame on, not on the frame it shows first.
 - It runs before finished animations settle, so a trigger on a non-looping animation's last frame still fires (George's `package`). What the scripts ask for is applied the next frame, as for a trigger's `trigger_enter`.
 
-**A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomitAnimation`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
+**A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomit`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
 
 **Actors (`Delores/Actors.zak`):**
 - `footstep_sound`: `footstep_normal` for Delores and George, `footstep_ransome` for Ransome. Willie's walk has only `@1`, so he walks silently, as in DeloresDev.

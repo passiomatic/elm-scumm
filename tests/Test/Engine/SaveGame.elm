@@ -73,7 +73,7 @@ booted =
         game =
             Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ])
                 (Camera.init { pixelScale = 4, size = vec2 320 180 })
-                (Dict.fromList [ ( "DeloresAnimation", deloresCostume ), ( "DeloresWetAnimation", wetCostume ) ])
+                (Dict.fromList [ ( "Delores", deloresCostume ), ( "DeloresWet", wetCostume ) ])
                 Dict.empty
     in
     { game
@@ -317,7 +317,7 @@ suite =
                         "characters": {
                             "Delores": { "scene": "Diner", "actor": {
                                 "position": {"x": 5, "y": 6}, "direction": "Front", "visible": true, "interactive": true,
-                                "hotspot": {"x": 0, "y": 0, "width": 0, "height": 0}, "hiddenLayers": [], "costume": "DeloresMuddyAnimation",
+                                "hotspot": {"x": 0, "y": 0, "width": 0, "height": 0}, "hiddenLayers": [], "costume": "DeloresMuddy",
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
@@ -328,7 +328,7 @@ suite =
                     )
                     |> Result.map (applyTo booted)
                     |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.andThen Actor.sheet, warnings ))
-                    |> Expect.equal (Ok ( Just deloresCostume.sheet, [ "Delores wears a costume the game has no more: DeloresMuddyAnimation" ] ))
+                    |> Expect.equal (Ok ( Just deloresCostume.sheet, [ "Delores wears a costume the game has no more: DeloresMuddy" ] ))
         , test "a save in another format is refused" <|
             \_ ->
                 SaveGame.decode """{"format": 2}"""

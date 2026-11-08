@@ -127,7 +127,7 @@ body {
 body {
     font: normal 150%/1.5rem var(--base-font);
     color: white;
-    background: #222;
+    background: #000;
 }
 
 /* Loading */
@@ -186,6 +186,7 @@ main {
 .scene__canvas canvas {
     display: block;
     user-select: none;
+    border-radius: 0.5rem;
 }
 
 /* The text following the mouse over an object. Its box
@@ -211,7 +212,14 @@ main {
 .hover-text__text {
     flex: none;
     margin-inline: auto;
-    text-shadow: 0 0 1px black, 0 0 2px black, 0 0 3px black, 0 0 4px black;
+    text-shadow: 3px 0 0px black, /* Right */
+        -3px 0 0px black, /* Left */
+        0 3px 0px black, /* Down */
+        0 -3px 0px black, /* Up */
+        3px 3px 0px black, /* Bottom right */
+        3px -3px 0px black, /* Top right */
+        -3px -3px 0px black, /* Top left */ 
+        -3px 3px 0px black; /* Bottom left */
     white-space: nowrap;
     font-family: Savior1, sans-serif;
     font-size: 3rem;
@@ -355,10 +363,17 @@ main {
     margin: 0;
     padding: 0;
     list-style: none;
-    text-shadow: 3px 0 0px black, -3px 0 0px black, 0 3px 0px black, 0 -3px 0px black;
+    text-shadow: 3px 0 0px black, /* Right */
+        -3px 0 0px black, /* Left */
+        0 3px 0px black, /* Down */
+        0 -3px 0px black, /* Up */
+        3px 3px 0px black, /* Bottom right */
+        3px -3px 0px black, /* Top right */
+        -3px -3px 0px black, /* Top left */ 
+        -3px 3px 0px black; /* Bottom left */
     font-family: NokiaSmallBold, sans-serif;
-    font-size: 2.5rem;
-    line-height: 1;
+    font-size: 3rem;
+    line-height: .75;
     user-select: none;
 }
 
@@ -453,7 +468,14 @@ main {
     flex: none;
     width: max-content;
     margin: auto auto 0;
-    text-shadow: 3px 0 0px black, -3px 0 0px black, 0 3px 0px black, 0 -3px 0px black;
+    text-shadow: 3px 0 0px black, /* Right */
+        -3px 0 0px black, /* Left */
+        0 3px 0px black, /* Down */
+        0 -3px 0px black, /* Up */
+        3px 3px 0px black, /* Bottom right */
+        3px -3px 0px black, /* Top right */
+        -3px -3px 0px black, /* Top left */ 
+        -3px 3px 0px black; /* Bottom left */
     font-family: NokiaSmallBold, sans-serif;
     font-size: 2.75rem;
     line-height: 0.75;

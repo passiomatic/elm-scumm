@@ -122,6 +122,7 @@ view button =
     H.button
         [ A.class "ui-button"
         , A.attribute "style" style
+        , A.type_ "button" 
         , Events.custom "mousedown"
             (Decode.field "button" Decode.int
                 |> Decode.map (\pressed -> { message = button.press pressed, stopPropagation = True, preventDefault = True })

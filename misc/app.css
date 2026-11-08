@@ -29,7 +29,7 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --color-orange-dark: #ce5c00;
     --color-brown-dark: #8f5902;
     --color-green-dark: #4e9a06;
-    --color-blue-dark: #204a87;
+    --color-blue-dark: #1d3354;
     --color-violet-dark: #5c3566;
     --color-red-dark: #a40000;
     --color-silver-dark: #babdb6;
@@ -384,11 +384,13 @@ main {
 /* The options dialog (`Engine.Ui.Options`), a modal: one row per slider,
    Done at the bottom right. */
 .options {
-    border: 3px solid white;
+    border: 5px solid white;
     border-radius: .5rem;
     padding: 3rem;
     background: var(--color-blue-dark);
     color: white;
+    font-family: Savior1, sans-serif;
+    font-size: 2rem;
 }
 
 .options::backdrop {
@@ -418,8 +420,7 @@ main {
     border: 0;
     border-radius: .25rem;
     cursor: pointer;
-    color: white;
-    background: var(--color-yellow-dark);
+    background: var(--color-yellow);
     box-shadow: 4px 4px 0 var(--color-blue);
     padding: .5rem 1rem;
 }

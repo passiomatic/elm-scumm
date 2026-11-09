@@ -1,6 +1,7 @@
 module Test.Engine.Actor exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict
 import Engine.Actor as Actor exposing (Actor)
@@ -33,7 +34,7 @@ has (`runWithNatives`).
 -}
 dancingCostume : Animation.Costume
 dancingCostume =
-    { sheet = "DeloresDancing", animations = [], size = vec2 0 0 }
+    { sheet = "DeloresDancing", animations = [], size = Vector2.zero }
 
 
 {-| `actor` in a costume of these animations, cut from no sheet, still
@@ -51,7 +52,7 @@ wearing animations actor =
                     identity
     in
     actor
-        |> Actor.setCostume { sheet = "", animations = animations, size = vec2 0 0 }
+        |> Actor.setCostume { sheet = "", animations = animations, size = Vector2.zero }
         |> keep
 
 
@@ -1688,7 +1689,7 @@ suite =
                 \_ ->
                     let
                         walking =
-                            Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                            Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
@@ -1698,7 +1699,7 @@ suite =
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
                     Actor.character 1000 "Taylor"
-                        |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                        |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 10 0) Nothing
                         |> Actor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")

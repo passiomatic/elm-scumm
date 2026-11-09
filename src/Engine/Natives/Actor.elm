@@ -238,7 +238,7 @@ it's an error (`native`, for it).
 -}
 usePlaceOf : String -> World Game -> Actor -> Result Problem Place
 usePlaceOf native world actor =
-    Actor.resolveUsePlace (Actor.size actor) actor
+    Actor.resolveUsePlace actor
         |> Result.fromMaybe (Problem (native ++ ": " ++ actor.name ++ " has no use position"))
 
 
@@ -901,7 +901,7 @@ walkTo args world =
                             Shared.gameActor world targetValue
                                 |> Result.andThen
                                     (\target ->
-                                        Actor.approach (feet world walker) (Actor.size target) target
+                                        Actor.approach (Actor.absAnchor walker) target
                                             |> Result.fromMaybe (Problem ("Actor.walk_to: " ++ target.name ++ " has no use position"))
                                     )
                                 |> Result.map (\destination -> walk walker destination.position destination.facing world)
@@ -945,7 +945,7 @@ up, then turning to `ending`, if any.
 -}
 walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
 walk walker destination ending world =
-    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Actor.size walker) (Game.walkRegionsFor (Zak.game world) walker) destination ending) world
+    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Game.walkRegionsFor (Zak.game world) walker) destination ending) world
 
 
 {-| `Actor.walk_forward(actor, distance)`, DeloresDev's
@@ -962,7 +962,7 @@ walkForward args world =
                 (\walker ->
                     let
                         target =
-                            Vector2.add (feet world walker) (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection walker)))
+                            Vector2.add (Actor.absAnchor walker) (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection walker)))
                     in
                     Ok (walk walker target Nothing world)
                 )
@@ -1024,7 +1024,7 @@ place args world =
                                             update subject
                                                 (\placed ->
                                                     Actor.stopWalking placed
-                                                        |> Actor.placeIntoScene (Actor.size placed) spot turn sceneId
+                                                        |> Actor.placeIntoScene spot turn sceneId
                                                 )
                                                 world
                                                 |> enterIfArriving subject sceneId
@@ -1121,14 +1121,14 @@ current args world =
 
 
 {-| `Actor.position(actor)`: where the actor is in its scene, as a
-`{ x, y }` table (`feet`). A new table on every call, so a script can keep
+`{ x, y }` table (`Actor.absAnchor`). A new table on every call, so a script can keep
 one while the actor moves on.
 -}
 position : Actor -> World Game -> ( Value, World Game )
 position actor world =
     let
         point =
-            feet world actor
+            Actor.absAnchor actor
     in
     Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
 
@@ -1280,7 +1280,7 @@ inTrigger args world =
                         sameScene =
                             actor.sceneId /= Nothing && actor.sceneId == trigger.sceneId
                     in
-                    ( Bool (sameScene && Rect.isPointInside (feet world actor) zone), world )
+                    ( Bool (sameScene && Rect.isPointInside (Actor.absAnchor actor) zone), world )
                 )
                 (Shared.gameActor world actorValue)
                 (Shared.gameActor world triggerValue
@@ -1298,10 +1298,3 @@ inTrigger args world =
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
 
-
-{-| Where an actor stands: a character's feet (`Actor.absAnchor`, with its
-costume's size), an object's own position, since it has no costume.
--}
-feet : World Game -> Actor -> Vec2
-feet world actor =
-    Actor.absAnchor (Actor.size actor) actor

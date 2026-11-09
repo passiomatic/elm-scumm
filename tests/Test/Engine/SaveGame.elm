@@ -1,6 +1,7 @@
 module Test.Engine.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Array
 import Color
 import Dict
@@ -28,12 +29,12 @@ import Zak
 -}
 deloresCostume : Costume
 deloresCostume =
-    { sheet = "Delores", animations = [], size = vec2 0 0 }
+    { sheet = "Delores", animations = [], size = Vector2.zero }
 
 
 wetCostume : Costume
 wetCostume =
-    { sheet = "DeloresWet", animations = [], size = vec2 0 0 }
+    { sheet = "DeloresWet", animations = [], size = Vector2.zero }
 
 
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light

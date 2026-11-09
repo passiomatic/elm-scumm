@@ -205,7 +205,7 @@ type alias Costume =
 -}
 noCostume : Costume
 noCostume =
-    { sheet = "", animations = [], size = vec2 0 0 }
+    { sheet = "", animations = [], size = Vector2.zero }
 
 
 {-| `layer` is a scene object animation's own `layer` key, kept only so
@@ -251,7 +251,7 @@ type alias Layer =
 -}
 costumeCodec : Codec Costume
 costumeCodec =
-    Codec.object (\sheet animations -> { sheet = sheet, animations = animations, size = vec2 0 0 })
+    Codec.object (\sheet animations -> { sheet = sheet, animations = animations, size = Vector2.zero })
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "animations" .animations (Codec.list codec)
         |> Codec.buildObject

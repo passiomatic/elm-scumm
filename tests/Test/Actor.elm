@@ -916,7 +916,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) (Just Back)
+                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
                         Actor.update 1.0 walking
@@ -930,7 +930,7 @@ walkFacingSuite =
             \_ ->
                 let
                     walking =
-                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 0 0) (Just Left)
+                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 0 0) (Just Left)
 
                     ( arrived, after ) =
                         Actor.update 0.016 walking
@@ -955,35 +955,35 @@ approachSuite =
     describe "Actor.approach"
         [ test "an door: its use position, facing its use direction" <|
             \_ ->
-                Actor.approach (vec2 0 0) (vec2 0 0) (useOffset (vec2 5 2) Front door)
+                Actor.approach (vec2 0 0) (useOffset (vec2 5 2) Front door)
                     |> Expect.equal (Just { position = vec2 105 52, facing = Just Front })
         , test "a character approached from the left: 30 px short of its feet, facing right" <|
             \_ ->
-                Actor.approach (vec2 20 50) (vec2 0 0) character
+                Actor.approach (vec2 20 50) character
                     |> Expect.equal (Just { position = vec2 70 50, facing = Just Right })
         , test "a character approached from the right: 30 px short, facing left" <|
             \_ ->
-                Actor.approach (vec2 180 52) (vec2 0 0) character
+                Actor.approach (vec2 180 52) character
                     |> Expect.equal (Just { position = vec2 130 50, facing = Just Left })
         , test "a character approached from below: 15 px short, facing back" <|
             \_ ->
-                Actor.approach (vec2 100 120) (vec2 0 0) character
+                Actor.approach (vec2 100 120) character
                     |> Expect.equal (Just { position = vec2 100 65, facing = Just Back })
         , test "a character approached from above: 15 px short, facing front" <|
             \_ ->
-                Actor.approach (vec2 100 0) (vec2 0 0) character
+                Actor.approach (vec2 100 0) character
                     |> Expect.equal (Just { position = vec2 100 35, facing = Just Front })
         , test "already on top of a character: its feet, the walker's own facing kept" <|
             \_ ->
-                Actor.approach (vec2 100.5 50) (vec2 0 0) character
+                Actor.approach (vec2 100.5 50) character
                     |> Expect.equal (Just { position = vec2 100 50, facing = Nothing })
         , test "resolveUsePlace (where place puts an actor): an door's position plus its use offset, facing its use direction" <|
             \_ ->
-                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Left door)
+                Actor.resolveUsePlace (useOffset (vec2 5 2) Left door)
                     |> Expect.equal (Just { position = vec2 105 52, facing = Left })
         , test "resolveUsePlace on a character with none set: its feet, facing right" <|
             \_ ->
-                Actor.resolveUsePlace (vec2 0 0) character
+                Actor.resolveUsePlace character
                     |> Expect.equal (Just { position = vec2 100 50, facing = Right })
         , test "resolveUsePlace on a Fixed use place: the place as it is, wherever the actor is and whatever its offset" <|
             \_ ->
@@ -991,18 +991,18 @@ approachSuite =
                     |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back })
                     |> Actor.setPosition (vec2 300 90)
                     |> Actor.setOffset (vec2 7 7)
-                    |> Actor.resolveUsePlace (vec2 20 60)
+                    |> Actor.resolveUsePlace
                     |> Expect.equal (Just { position = vec2 252 120, facing = Back })
         , test "resolveUsePlace on a spot: its position, facing its facing" <|
             \_ ->
                 Actor.spot 3006 "spot" Left
                     |> Actor.setPosition (vec2 40 80)
-                    |> Actor.resolveUsePlace (vec2 0 0)
+                    |> Actor.resolveUsePlace
                     |> Expect.equal (Just { position = vec2 40 80, facing = Left })
         , test "a prop and a trigger have no use place, so nothing walks to them" <|
             \_ ->
                 [ Actor.prop 3007 "flies", Actor.trigger 3008 "gasOffTrigger" Rect.zero ]
-                    |> List.map (\actor -> ( Actor.resolveUsePlace (vec2 0 0) actor, Actor.approach (vec2 0 0) (vec2 0 0) actor ))
+                    |> List.map (\actor -> ( Actor.resolveUsePlace actor, Actor.approach (vec2 0 0) actor ))
                     |> Expect.equal [ ( Nothing, Nothing ), ( Nothing, Nothing ) ]
         ]
 
@@ -1028,12 +1028,12 @@ offsetSuite =
                     |> Expect.equal (Just { x = 115, y = 37, width = 10, height = 10 })
         , test "moves the use position (resolveUsePlace)" <|
             \_ ->
-                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Right fireball)
+                Actor.resolveUsePlace (useOffset (vec2 5 2) Right fireball)
                     |> Maybe.map .position
                     |> Expect.equal (Just (vec2 125 49))
         , test "doesn't move the position, nor its anchor" <|
             \_ ->
-                ( fireball.position, Actor.absAnchor (vec2 0 0) fireball )
+                ( fireball.position, Actor.absAnchor fireball )
                     |> Expect.equal ( vec2 100 50, vec2 100 50 )
         , test "a second offset replaces the first" <|
             \_ ->
@@ -1046,15 +1046,15 @@ offsetSuite =
                     inScene3 =
                         Actor.setScene 3 fireball
                 in
-                ( offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 4 inScene3)
-                , offsetOf (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 3 inScene3)
+                ( offsetOf (Actor.placeIntoScene (vec2 10 10) (Just Front) 4 inScene3)
+                , offsetOf (Actor.placeIntoScene (vec2 10 10) (Just Front) 3 inScene3)
                 )
                     |> Expect.equal ( Just (vec2 0 0), Just (vec2 20 -3) )
         , test "placing into another scene also stops a slide under way" <|
             \_ ->
                 Actor.setScene 3 fireball
                     |> Actor.slideOffset (vec2 -58 0) 1 Ease.linear
-                    |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) (Just Front) 4
+                    |> Actor.placeIntoScene (vec2 10 10) (Just Front) 4
                     |> Actor.update 0.5
                     |> Tuple.second
                     |> offsetOf
@@ -1110,7 +1110,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Actor.walkRoute actor0
                     |> List.length
@@ -1121,7 +1121,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
 
                     finalActor =
                         walkUntilStopped 2000 actor0
@@ -1137,7 +1137,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
                 Actor.walkRoute actor0
                     |> List.length
@@ -1149,7 +1149,7 @@ walkboxPathfindingSuite =
                         Actor.character 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.ignoreWalkboxes
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Actor.walkRoute actor0
                     |> Expect.equal [ vec2 90 90 ]
@@ -1169,26 +1169,31 @@ project's behavior before the anchor was ever given a real value.
 -}
 anchorSuite : Test
 anchorSuite =
+    let
+        hero =
+            Actor.character 1000 "Hero"
+                |> Actor.setCostume { sheet = "Hero", animations = [], size = vec2 64 100 }
+    in
     describe "Actor.defaultAnchor (the feet, resolved against a real costume size)"
         [ test "a fresh actor's absAnchor sits on the art's ground line, 45px below its position" <|
             \_ ->
-                Actor.character 1000 "Hero"
-                    |> Actor.absAnchor (vec2 64 100)
+                hero
+                    |> Actor.absAnchor
                     |> Expect.equal (vec2 0 45)
         , test "walkTo aims the Walking motor's target so absAnchor will land exactly on the click target, not raw position -- feet at the target, not sprite-center" <|
             \_ ->
                 let
                     actor =
-                        Actor.character 1000 "Hero" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 64 100) [] (vec2 100 200) Nothing
+                        hero |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 200) Nothing
                 in
                 Actor.walkRoute actor
                     |> List.head
                     |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
-                Actor.character 1000 "Hero"
-                    |> Actor.placeIntoScene (vec2 64 100) (vec2 100 200) (Just Front) 3
-                    |> Actor.absAnchor (vec2 64 100)
+                hero
+                    |> Actor.placeIntoScene (vec2 100 200) (Just Front) 3
+                    |> Actor.absAnchor
                     |> Expect.equal (vec2 100 200)
         , test "isCloseTo checks the resolved anchor point, not raw position" <|
             \_ ->
@@ -1197,17 +1202,17 @@ anchorSuite =
                         vec2 100 200
 
                     arrived =
-                        Actor.character 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target (Just Front) 3
+                        hero |> Actor.placeIntoScene target (Just Front) 3
                 in
                 Expect.all
-                    [ \_ -> Actor.isCloseTo (vec2 64 100) target arrived |> Expect.equal True
-                    , \_ -> Actor.isCloseTo (vec2 64 100) target (Actor.character 1000 "Hero") |> Expect.equal False
+                    [ \_ -> Actor.isCloseTo target arrived |> Expect.equal True
+                    , \_ -> Actor.isCloseTo target hero |> Expect.equal False
                     ]
                     ()
         , test "an actor with no costume (size (0,0)) sees no anchor adjustment at all" <|
             \_ ->
                 Actor.character 1000 "Hero"
-                    |> Actor.absAnchor (vec2 0 0)
+                    |> Actor.absAnchor
                     |> Expect.equal (vec2 0 0)
         ]
 
@@ -1231,7 +1236,7 @@ queryStateSuite =
                             |> Actor.setZakBehavior value
                             |> Actor.setPosition (vec2 100 0)
                             |> Actor.setFacingLock (Just Front)
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 100 0) [] (vec2 0 0) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 0 0) Nothing
                 in
                 Expect.all
                     [ \_ -> (Actor.save Dict.empty locked).direction |> Expect.equal (Just Left)
@@ -1249,7 +1254,7 @@ queryStateSuite =
                     actor =
                         Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 100) Nothing
                             |> Actor.say Color.white 1 "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
@@ -1381,7 +1386,7 @@ queryStateSuite =
                     actor =
                         Actor.character 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 100) Nothing
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setDirection Back
 
@@ -1423,7 +1428,7 @@ queryStateSuite =
                     coronerActor =
                         Actor.character 1000 "Coroner"
                             |> Actor.setZakBehavior coronerValue
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 100) Nothing
 
                     actors =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
@@ -1689,7 +1694,7 @@ actorWaitsSuite =
                     walkingHero =
                         Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
@@ -1741,7 +1746,7 @@ actorWaitsSuite =
                     walkingHero =
                         Actor.character 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
-                            |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 100 100) Nothing
+                            |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))

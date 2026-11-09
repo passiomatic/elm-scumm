@@ -36,14 +36,12 @@ import Svg.Attributes as SvgA
 
 
 {-| Every aid, over `scene` and its `actors`. `scaling` and `translation`
-place a scene point on screen, as the rendered scene does; `actorSize` is
-an actor's costume size, which its anchor point needs. `select` is what a
+place a scene point on screen, as the rendered scene does. `select` is what a
 click on a name tag sends, and `selected` the actor shown as selected.
 -}
 view :
     { scaling : Float
     , translation : Vec2
-    , actorSize : Actor -> Vec2
     , select : ActorId -> msg
     , selected : Maybe ActorId
     }
@@ -106,8 +104,8 @@ hotspot scaling translation select isSelected name rect =
 {-| The walkboxes, walk paths and anchor points, in one SVG layer over the
 whole scene.
 -}
-walkboxes : { a | scaling : Float, translation : Vec2, actorSize : Actor -> Vec2 } -> Scene -> List Actor -> List (Html msg)
-walkboxes { scaling, translation, actorSize } scene actors =
+walkboxes : { a | scaling : Float, translation : Vec2 } -> Scene -> List Actor -> List (Html msg)
+walkboxes { scaling, translation } scene actors =
     let
         toScreen p =
             Vector2.sub p translation |> Vector2.scale scaling
@@ -164,7 +162,7 @@ walkboxes { scaling, translation, actorSize } scene actors =
                     (\actor ->
                         let
                             p =
-                                toScreen (Actor.absAnchor (actorSize actor) actor)
+                                toScreen (Actor.absAnchor actor)
                         in
                         Svg.g []
                             [ Svg.line

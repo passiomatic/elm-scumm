@@ -73,7 +73,6 @@ module Engine.Actor exposing
     , settleIfFinished
     , sheet
     , shownDirection
-    , size
     , shutUp
     , skipLine
     , slideOffset
@@ -747,7 +746,7 @@ a spot or a trigger, never drawn.
 -}
 size : Actor -> Vec2
 size actor =
-    costumeOf actor |> Maybe.map .size |> Maybe.withDefault (vec2 0 0)
+    costumeOf actor |> Maybe.map .size |> Maybe.withDefault Vector2.zero
 
 
 {-| The actor's draw-order key, if it's drawn.
@@ -1300,17 +1299,16 @@ setFastWalking on =
 
 
 {-| Puts the actor in the scene `sceneId`, its feet at `position`, and
-turns a character to `turn`, if given. `sourceSize` is the actor's own
-rendered costume size (pixels), where its feet are (`anchorOffset`):
-`vec2 0 0` for anything but a character, whose position is where it is.
+turns a character to `turn`, if given (`anchorOffset`: an object's
+position is where it is).
 
 Going into a different scene clears `offset` and stops any slide of it,
 as TWP's `Object::setRoom` does (`stopObjectMotors`); placing it again in
 the same scene keeps both.
 
 -}
-placeIntoScene : Vec2 -> Vec2 -> Maybe Direction -> SceneId -> Actor -> Actor
-placeIntoScene sourceSize position turn sceneId actor =
+placeIntoScene : Vec2 -> Maybe Direction -> SceneId -> Actor -> Actor
+placeIntoScene position turn sceneId actor =
     let
         offsetReset =
             if actor.sceneId == Just sceneId then
@@ -1321,7 +1319,7 @@ placeIntoScene sourceSize position turn sceneId actor =
     in
     { offsetReset | sceneId = Just sceneId }
         |> (turn |> Maybe.map setDirection |> Maybe.withDefault identity)
-        |> setPosition (Vector2.sub position (anchorOffset sourceSize))
+        |> setPosition (Vector2.sub position (anchorOffset actor))
 
 
 {-| A scene object's own draw-order key -- moved here from `Engine.Scene`
@@ -1405,7 +1403,7 @@ sceneObject id scene entry =
     let
         dress art =
             { art
-                | costume = { sheet = scene.sheet, animations = entry.animations, size = vec2 0 0 }
+                | costume = { sheet = scene.sheet, animations = entry.animations, size = Vector2.zero }
                 , animation = Animation.resting "default" entry.animations
             }
 
@@ -1462,7 +1460,7 @@ temporaryObject id name sceneId sheet_ frame =
 
         dress art =
             { art
-                | costume = { sheet = sheet_, animations = [ default ], size = vec2 0 0 }
+                | costume = { sheet = sheet_, animations = [ default ], size = Vector2.zero }
                 , animation = Animation.resting "default" [ default ]
             }
     in
@@ -1492,29 +1490,32 @@ absHotspot actor =
 
 {-| How far a character's feet (`defaultAnchor`, a 0..1 ratio of its
 frame) are from its position, the center of its frame. Resolved against
-`sourceSize` (the costume's own pixel dimensions, uniform across every
-frame of a given costume -- confirmed against real
-`SpriteSheets/Delores.json`), _not_ against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered frame
-on `actor.position`, so the offset from that center to the ratio point is
-`sourceSize * defaultAnchor - sourceSize / 2` -- e.g. on a 64x100
+its `size` (its costume's pixel dimensions, uniform across every frame of
+a given costume -- confirmed against real `SpriteSheets/Delores.json`),
+_not_ against `size / 2`: `Engine.Sprite.toEntity` already centers a
+rendered frame on `actor.position`, so the offset from that center to the
+ratio point is `size * defaultAnchor - size / 2` -- e.g. on a 64x100
 costume works out to `(0, 45)`, the feet 45px _below_ `position` in this
 engine's Y-down scene space. Written that way round rather than as
-`sourceSize * (defaultAnchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
-and would put the feet at `44.99999999999999`. `vec2 0 0`
-for `sourceSize` (anything but a character, `size`)
-resolves to `(0,0)`: its position is where it stands.
+`size * (defaultAnchor - 0.5)`: `0.95 - 0.5` isn't exact in floating
+point, and would put the feet at `44.99999999999999`. Anything but a
+character has a zero size, so its offset is zero: its position is where
+it stands.
 -}
-anchorOffset : Vec2 -> Vec2
-anchorOffset sourceSize =
-    vec2 (sourceSize.x * defaultAnchor.x - sourceSize.x / 2) (sourceSize.y * defaultAnchor.y - sourceSize.y / 2)
+anchorOffset : Actor -> Vec2
+anchorOffset actor =
+    let
+        costumeSize =
+            size actor
+    in
+    vec2 (costumeSize.x * defaultAnchor.x - costumeSize.x / 2) (costumeSize.y * defaultAnchor.y - costumeSize.y / 2)
 
 
-{-| Where the actor's feet are in the scene -- see `anchorOffset`'s own
-doc for what `sourceSize` needs to be and why.
+{-| Where the actor's feet are in the scene (`anchorOffset`).
 -}
-absAnchor : Vec2 -> Actor -> Vec2
-absAnchor sourceSize actor =
-    Vector2.add actor.position (anchorOffset sourceSize)
+absAnchor : Actor -> Vec2
+absAnchor actor =
+    Vector2.add actor.position (anchorOffset actor)
 
 
 {-| Replaces a character's animation remap (`Actor.remap_animations`); an
@@ -1911,26 +1912,26 @@ to it the character can reach from its feet, in their region of
 one that ignores walkboxes. `Nothing` for any other kind, which doesn't
 walk.
 -}
-closestReachablePoint : Vec2 -> List Pathfinding.Region -> Vec2 -> Actor -> Maybe Vec2
-closestReachablePoint sourceSize regions destination actor =
+closestReachablePoint : List Pathfinding.Region -> Vec2 -> Actor -> Maybe Vec2
+closestReachablePoint regions destination actor =
     case actor.kind of
         Character data ->
             if data.ignoresWalkboxes then
                 Just destination
 
             else
-                Just (Pathfinding.closestReachable regions (absAnchor sourceSize actor) destination)
+                Just (Pathfinding.closestReachable regions (absAnchor actor) destination)
 
         _ ->
             Nothing
 
 
-{-| Check if actor is close enough to target -- `sourceSize` is the
-actor's own rendered costume size (pixels), see `anchorOffset`'s own doc.
+{-| Whether the actor's feet (`absAnchor`) are within 2 px of
+`destination`.
 -}
-isCloseTo : Vec2 -> Vec2 -> Actor -> Bool
-isCloseTo sourceSize destination actor =
-    Vector2.distance (absAnchor sourceSize actor) destination < 2.0
+isCloseTo : Vec2 -> Actor -> Bool
+isCloseTo destination actor =
+    Vector2.distance (absAnchor actor) destination < 2.0
 
 
 {-| Start moving actor toward `destination` (a scene-space anchor/floor point --
@@ -1948,19 +1949,17 @@ risk this rule avoids.
 
 The route then goes to `Engine.Motor.walk`, at `speed` scene pixels per
 second (`walkSpeed`), which plays `"walk"` and, at the end, `"stand"`.
-`sourceSize` is the actor's own rendered costume
-size (pixels), see `anchorOffset`'s own doc -- needed both for the anchor
-point pathfinding itself is queried with, and to convert each returned
-anchor-space waypoint back into `actor.position`-space, which is what a
-walk moves.
+Pathfinding goes from the actor's feet (`absAnchor`), and each waypoint
+it returns, a place for the feet, is turned back into a `position`
+(`anchorOffset`), which is what a walk moves.
 
 Already at the (possibly walkbox-clamped) target, there's no walk to
 make: any walk under way stops, and the actor turns to `facing`, if any,
 right away. Otherwise it turns to `facing` once the walk ends.
 
 -}
-walkTo : Float -> Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
-walkTo speed sourceSize regions destination facing actor =
+walkTo : Float -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
+walkTo speed regions destination facing actor =
     case actor.kind of
         Character data ->
             let
@@ -1972,10 +1971,10 @@ walkTo speed sourceSize regions destination facing actor =
                         regions
 
                 anchorPath =
-                    Pathfinding.findPath usableRegions (absAnchor sourceSize actor) destination
+                    Pathfinding.findPath usableRegions (absAnchor actor) destination
 
                 toPosition anchorPoint =
-                    Vector2.sub anchorPoint (anchorOffset sourceSize)
+                    Vector2.sub anchorPoint (anchorOffset actor)
 
                 ( moves, walking ) =
                     Motor.walk speed actor.position (List.map toPosition anchorPath) facing data
@@ -2077,8 +2076,8 @@ walkRoute actor =
     characterData actor |> Maybe.map Motor.walkRoute |> Maybe.withDefault []
 
 
-{-| Where an actor whose feet are at `walkerFeet` walks to reach `target`
-(whose costume is `targetSize`), and which way it then faces -- TWP's
+{-| Where an actor whose feet are at `walkerFeet` walks to reach `target`,
+and which way it then faces -- TWP's
 `Object::walk(actor, obj)` (`engines/twp/object.cpp`):
 
   - an object or a spot: its use place (`resolveUsePlace`, what
@@ -2096,11 +2095,11 @@ above or below. Here it stops short on both axes.
 `Nothing` for a prop or a trigger, which have no use place.
 
 -}
-approach : Vec2 -> Vec2 -> Actor -> Maybe { position : Vec2, facing : Maybe Direction }
-approach walkerFeet targetSize target_ =
+approach : Vec2 -> Actor -> Maybe { position : Vec2, facing : Maybe Direction }
+approach walkerFeet target_ =
     let
         feet =
-            absAnchor targetSize target_
+            absAnchor target_
     in
     if isCharacter target_ then
         let
@@ -2145,7 +2144,7 @@ approach walkerFeet targetSize target_ =
             Just { position = feet, facing = Nothing }
 
     else
-        resolveUsePlace targetSize target_
+        resolveUsePlace target_
             |> Maybe.map (\use -> { position = use.position, facing = Just use.facing })
 
 
@@ -2166,13 +2165,13 @@ coming through it, and what `Actor.use_position` reads
 (`Engine.Natives.Actor`).
 
 -}
-resolveUsePlace : Vec2 -> Actor -> Maybe Place
-resolveUsePlace targetSize target_ =
+resolveUsePlace : Actor -> Maybe Place
+resolveUsePlace target_ =
     let
         resolve usePlace =
             case usePlace of
                 Relative { offset, facing } ->
-                    { position = Vector2.add (absAnchor targetSize target_) (Vector2.add (offsetOf target_) offset)
+                    { position = Vector2.add (absAnchor target_) (Vector2.add (offsetOf target_) offset)
                     , facing = facing
                     }
 

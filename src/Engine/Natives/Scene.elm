@@ -334,7 +334,7 @@ doorArg world value =
             Shared.gameActor world value
                 |> Result.andThen
                     (\door ->
-                        if Actor.resolveUsePlace (Actor.size door) door == Nothing then
+                        if Actor.resolveUsePlace door == Nothing then
                             Err (Problem ("Scene.enter_from: " ++ door.name ++ " has no use position"))
 
                         else
@@ -631,7 +631,7 @@ textAt world value =
     case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
-                |> Result.map (\actor -> Actor.absAnchor (Actor.size actor) actor)
+                |> Result.map (\actor -> Actor.absAnchor actor)
 
         Nothing ->
             Shared.pointArg world value

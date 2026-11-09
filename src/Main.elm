@@ -1510,11 +1510,8 @@ playingUpdate msg model =
                         newActor =
                             if Actor.isCharacter updatedActor then
                                 let
-                                    size =
-                                        Actor.size updatedActor
-
                                     y =
-                                        (Actor.absAnchor size updatedActor).y
+                                        (Actor.absAnchor updatedActor).y
                                 in
                                 Actor.setZOrder (Actor.actorZOrder scene.size.y y) updatedActor
 
@@ -1546,7 +1543,7 @@ playingUpdate msg model =
                         |> (\moved -> { moved | world = Game.runTriggers moved.world })
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> updateGame (Camera.update dt Actor.size)
+                        |> updateGame (Camera.update dt)
                         -- Before the threads run, so `Cutscene.run`'s
                         -- caller carries on the frame the cutscene ends.
                         |> (\settling -> { settling | world = Cutscene.settle Game.cutsceneHost settling.world })
@@ -1842,15 +1839,11 @@ walkHero : Vec2 -> PlayingModel -> PlayingModel
 walkHero point model =
     case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
         Just hero ->
-            let
-                size =
-                    Actor.size hero
-            in
-            if Actor.isCloseTo size point hero then
+            if Actor.isCloseTo point hero then
                 model
 
             else
-                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.walkRegionsFor (game model) hero) point Nothing)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) (Game.walkRegionsFor (game model) hero) point Nothing)) model
 
         Nothing ->
             model
@@ -2112,7 +2105,7 @@ here anymore) and this actor's own anchor Y (`anchor.y`, below) -- not raw
 `actor.position`, which differs from the anchor by a real, non-trivial
 amount for the default anchor, at the feet.
 
-`anchor` (`Actor.absAnchor size actor`, the "where this actor is actually
+`anchor` (`Actor.absAnchor actor`, the "where this actor is actually
 standing" point `walkTo`/`isCloseTo`/`Scene.enter_from` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to grow around
@@ -2135,11 +2128,8 @@ actorEntities projectionMatrix camera model sceneAssets actor =
     case Actor.sheet actor |> Maybe.andThen (\sheet -> sheetAssetsFor sheet model) of
         Just sheetAssets ->
             let
-                size =
-                    Actor.size actor
-
                 anchor =
-                    Actor.absAnchor size actor
+                    Actor.absAnchor actor
 
                 scale =
                     Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) anchor.y
@@ -2288,7 +2278,6 @@ sceneView model =
                 DebugOverlay.view
                     { scaling = scaling
                     , translation = Camera.translation (game model).camera
-                    , actorSize = Actor.size
                     , select = DebugActorSelected
                     , selected = model.selectedActor
                     }

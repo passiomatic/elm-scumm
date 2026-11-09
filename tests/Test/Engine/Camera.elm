@@ -2,7 +2,7 @@ module Test.Engine.Camera exposing (suite)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor
 import Engine.Camera as Camera exposing (Camera)
 import Expect
 import Settings
@@ -17,15 +17,8 @@ wideScene =
     Camera.init { pixelScale = 4, size = vec2 3000 180 }
 
 
-{-| With no costume, an actor's feet are its position.
--}
-noSize : Actor -> Vec2
-noSize _ =
-    vec2 0 0
-
-
 {-| One camera `update` of `dt` seconds, with a single actor (id 1000)
-standing at `position`.
+standing at `position`: with no costume, its feet are its position.
 -}
 updateFor : Float -> Vec2 -> Camera -> Camera
 updateFor dt position camera =
@@ -33,7 +26,7 @@ updateFor dt position camera =
         actor =
             Actor.character 1000 "Delores" |> Actor.setPosition position
     in
-    Camera.update dt noSize { actors = Dict.singleton 1000 actor, camera = camera }
+    Camera.update dt { actors = Dict.singleton 1000 actor, camera = camera }
         |> .camera
 
 

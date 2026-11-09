@@ -252,7 +252,7 @@ isn't a character.
 -}
 closestReachablePoint : Actor -> Vec2 -> Game -> Maybe Vec2
 closestReachablePoint walker point game =
-    Actor.closestReachablePoint (Actor.size walker) (walkRegionsFor game walker) point walker
+    Actor.closestReachablePoint (walkRegionsFor game walker) point walker
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The
@@ -427,11 +427,11 @@ enterSceneFrom actorId door sceneId world =
         -- `enter_from` checked the door has one, and an actor's kind
         -- never changes.
         arrival =
-            Actor.resolveUsePlace (Actor.size through) through
+            Actor.resolveUsePlace through
                 |> Maybe.withDefault { position = through.position, facing = Direction.Front }
 
         place walker =
-            Actor.placeIntoScene (Actor.size walker) arrival.position (Just (Direction.opposite arrival.facing)) sceneId walker
+            Actor.placeIntoScene arrival.position (Just (Direction.opposite arrival.facing)) sceneId walker
     in
     exited
         |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
@@ -574,7 +574,7 @@ runTriggers world =
             if actor.sceneId == Just sceneId then
                 let
                     ( crossings, actors ) =
-                        Trigger.cross world (Actor.absAnchor (Actor.size actor) actor) sceneId game.actors
+                        Trigger.cross world (Actor.absAnchor actor) sceneId game.actors
 
                     crossed =
                         Zak.updateGame (\g -> { g | actors = actors }) world

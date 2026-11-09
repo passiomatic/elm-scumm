@@ -51,7 +51,7 @@ view config =
         [ class "tool-panel"
 
         -- `tool-panel`'s background, at 80%: the scene shows through.
-        , style "background" "rgb(238 238 238 / 0.8)"
+        , style "background" "rgb(238 238 238 / 0.9)"
         , style "position" "fixed"
         , style "top" "0"
         , style "right" "0"

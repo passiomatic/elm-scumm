@@ -273,7 +273,7 @@ It all happens before the script's next line, as in TWP's `enterRoom`
 
   - every sound not started as global stops, as DeloresDev's `_exitRoom`
     does before the old scene's `exit` (`stopLocalSounds()`);
-  - the old scene's `exit` runs, then the game's `_on_exit_scene`, and
+  - the old scene's `exit` runs, then the game's `Game.on_exited_scene`, and
     the scene's threads stop, those the two started included
     (`Scene.runExit`);
   - the door's scene becomes the current one, the actor stands at the
@@ -281,7 +281,7 @@ It all happens before the script's next line, as in TWP's `enterRoom`
     does on a scene change, and the scene's triggers are armed, before its
     `enter`, as DeloresDev arms them: an `enter` that disables one wins.
     The old scene's go without a leave, as in TWP;
-  - the new scene's `enter` starts, then the game's `_on_enter_scene`,
+  - the new scene's `enter` starts, then the game's `Game.on_entered_scene`,
     as threads the scene owns (`Scene.runEnter`), then each of its characters enters, in id order,
     and starts blinking (`Actor.runEnter`), as DeloresDev's
     `_enterActor` runs after the room's `enter`.

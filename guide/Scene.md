@@ -29,9 +29,9 @@ A game usually wraps this in a helper of its own, as Delores's `define_scene` do
 
 ## Scene.enter_from(door)
 
-Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, then the game's `Game.on_exited_scene(scene)` runs, if the game set one, and every thread the scene owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts, then the game's `Game.on_entered_scene(scene)`, if the game set one (see [Game](Game.md)). `exit` and `Game.on_exited_scene` can't wait: it stops at its first wait, without an error (a known issue). An error in any of them is logged, and the scene change goes on.
+Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, then the game's `Game.on_exited_scene(scene)` runs, if the game set one, and every thread the scene owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts, then the game's `Game.on_entered_scene(scene)`, if the game set one, then `Game.on_actor_entered(actor)` for each character in the scene (see [Game](Game.md)). `exit` and `Game.on_exited_scene` can't wait: it stops at its first wait, without an error (a known issue). An error in any of them is logged, and the scene change goes on.
 
-An error if no actor has been selected yet, or if `door` is in no scene. The game has to enter its first scene this way, or with `Scene.show`, before the boot script first waits or returns.
+An error if no actor has been selected yet, or if `door` is in no scene or has no use position (a prop or a trigger). The game has to enter its first scene this way, or with `Scene.show`, before the boot script first waits or returns.
 
 The thread that calls `enter_from` keeps running; if it's one of the scene's own threads, it stops at its next wait. On the line after the call, `Scene.current()` is the new scene, and `Scene.start_thread` starts threads the new scene owns.
 
@@ -65,7 +65,7 @@ Scene.show(Street)   # the camera starts on her
 
 ## Scene.current()
 
-The scene the player is in, as the table given to `Scene.define`. In a scene's `enter` hook, it's that scene already. Only meaningful once the game has entered its first scene.
+The scene the player is in, as the table given to `Scene.define`, or `nil` for a scene no script defined. In a scene's `enter` hook, it's that scene already. An error before the game has entered its first scene.
 
 ```
 if Scene.current() == Kitchen:
@@ -84,7 +84,7 @@ let spot = { x = Random.number(0, size.x), y = size.y - 20 }
 
 ## Scene.create_object(table, sheet, frame)
 
-Makes `table` a new object in the current scene, drawn with the frame `frame` of the sprite sheet `sheet`, and gives `table` back. The table gets an id (`_id`), a name (`_key`: its own if it has one, else the frame's) and its scene's id (`_scene_id`), as a scene's objects have. The object can be clicked, and is drawn in front of the scene's objects, but it stands at `{ x = 0, y = 0 }` with no hotspot until the script places it and gives it one.
+Makes `table` a new object in the current scene, drawn with the frame `frame` of the sprite sheet `sheet`, and gives `table` back. The table gets an id (`_id`), a name (`_key`: its own if it has one, else the frame's) and its scene's id (`_scene_id`), as a scene's objects have. The object can be clicked, and is drawn in front of the scene's objects, but it stands at `{ x = 0, y = 0 }` with no hotspot and no use position until the script places it and gives it those.
 
 It's gone when the scene is left, and a saved game doesn't keep it: to have it there every time, make it again when the scene is entered.
 
@@ -121,7 +121,7 @@ Starts `closure` as a thread that belongs to the current scene, and gives back i
 
 A thread started with `Thread.start` belongs to whatever started it instead. Inside a scene's `enter` hook, that's the scene already; inside a verb, it's the player's action, which a later click can cut short. Use `Scene.start_thread` for something a verb starts that should keep going for as long as the player stays in the scene.
 
-Right after `Scene.enter_from`, the current scene is still the one being left, so a thread started then stops with it.
+Right after `Scene.enter_from`, the current scene is already the new one, so a thread started then belongs to the scene just entered.
 
 ```
 verb_use = function(self):

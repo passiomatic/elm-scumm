@@ -24,6 +24,7 @@ module Engine.Actor exposing
     , idOf
     , ignoreWalkboxes
     , inspect
+    , inspectHandlers
     , isAnimating
     , isCharacter
     , isClickable
@@ -86,7 +87,6 @@ module Engine.Actor exposing
     , triggersReached
     , update
     , usesLighting
-    , verbHandlers
     , visibleLayers
     , walkRoute
     , walkSpeed
@@ -128,6 +128,16 @@ import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
+
+
+{-| The hooks the debug inspector lists when an actor's table has them
+(`inspectHandlers`): a character's `init`, which `define_actor` runs
+(`Shared/ActorHelpers.zak`), and a trigger's `trigger_enter` and
+`trigger_leave` (`Engine.Trigger`).
+-}
+inspectedHooks : List String
+inspectedHooks =
+    [ "init", "trigger_enter", "trigger_leave" ]
 
 
 
@@ -1213,28 +1223,44 @@ talkColor world actor =
             Color.white
 
 
-{-| The verbs the actor's Zak table answers, for the debug inspector: its
-`verb_*` fields that are functions, sorted. A base's handlers count too,
-since a door or an actor starts as a copy of its base table
-(`Shared/SystemHelpers.zak`). None for an actor with no Zak table.
+{-| What the debug inspector shows of the actor's Zak table
+(`Engine.Ui.Inspector`): the verbs it answers, its `verb_*` functions;
+the verb a plain click does, its `default_verb`; and which of the hooks
+in `inspectedHooks` it has. Names come sorted. A base's handlers count
+too, since a door or an actor starts as a copy of its base table
+(`Shared/SystemHelpers.zak`). Empty for an actor with no Zak table.
 -}
-verbHandlers : World game -> Actor -> List String
-verbHandlers world actor =
-    actor.zakBehavior
-        |> Maybe.andThen (\table -> Zak.fields table world)
-        |> Maybe.map
-            (Dict.filter
-                (\field value ->
+inspectHandlers : World game -> Actor -> { verbs : List String, defaultVerb : Maybe String, hooks : List String }
+inspectHandlers world actor =
+    let
+        fields =
+            actor.zakBehavior
+                |> Maybe.andThen (\table -> Zak.fields table world)
+                |> Maybe.withDefault Dict.empty
+
+        functions =
+            Dict.filter
+                (\_ value ->
                     case value of
                         Function _ ->
-                            String.startsWith "verb_" field
+                            True
 
                         _ ->
                             False
                 )
-                >> Dict.keys
-            )
-        |> Maybe.withDefault []
+                fields
+                |> Dict.keys
+    in
+    { verbs = List.filter (String.startsWith "verb_") functions
+    , defaultVerb =
+        case Dict.get "default_verb" fields of
+            Just (String verb) ->
+                Just verb
+
+            _ ->
+                Nothing
+    , hooks = List.filter (\field -> List.member field inspectedHooks) functions
+    }
 
 
 {-| How fast an actor walks, in scene pixels per second: its table's

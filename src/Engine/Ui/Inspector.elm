@@ -34,15 +34,23 @@ type Tab
     | SceneTab
 
 
+{-| The selected actor, with what its Zak table defines.
+-}
+type alias Selected =
+    { actor : Actor
+    , handlers : { verbs : List String, defaultVerb : Maybe String, hooks : List String }
+    }
+
+
 {-| The panel, on its `tab`. `pickTab` is what picking another one sends,
-with the task that focuses it. `selected` comes with the verbs its Zak
-table answers (`Actor.verbHandlers`). `scene` is `Nothing` until the game
+with the task that focuses it. `selected` comes with what its Zak table
+defines (`Actor.inspectHandlers`). `scene` is `Nothing` until the game
 leaves `Scene.void`.
 -}
 view :
     { tab : Tab
     , pickTab : Tab -> Task Dom.Error () -> msg
-    , selected : Maybe { actor : Actor, verbs : List String }
+    , selected : Maybe Selected
     , scene : Maybe Scene
     , camera : Camera
     }
@@ -117,27 +125,69 @@ view config =
         ]
 
 
-objectPanel : Maybe { actor : Actor, verbs : List String } -> Html msg
+objectPanel : Maybe Selected -> Html msg
 objectPanel selected =
     case selected of
-        Just { actor, verbs } ->
+        Just { actor, handlers } ->
             Html.div []
-                [ table (Actor.inspect actor)
-                , Html.h3 [ class "tool-title", style "margin" "1rem 0 0.5rem" ] [ Html.text "Verbs" ]
-                , if List.isEmpty verbs then
-                    note "None."
-
-                  else
-                    Html.ul
-                        [ style "margin" "0"
-                        , style "padding" "0"
-                        , style "list-style" "none"
-                        ]
-                        (List.map (\verb -> Html.li [ style "padding" "0.25rem 0.5rem" ] [ Html.text verb ]) verbs)
-                ]
+                (table (Actor.inspect actor)
+                    :: section "Verbs" (verbItems handlers)
+                    ++ section "Hooks" (List.map Html.text handlers.hooks)
+                )
 
         Nothing ->
             note "Click an actor's name tag to inspect it."
+
+
+{-| The verbs, the default one marked. A `default_verb` naming a verb the
+table doesn't have is listed too, as missing: a click on the actor does
+nothing.
+-}
+verbItems : { a | verbs : List String, defaultVerb : Maybe String } -> List (Html msg)
+verbItems { verbs, defaultVerb } =
+    let
+        marked label verb =
+            Html.span []
+                [ Html.text verb
+                , Html.text " "
+                , Html.span [ class "tool-badge tool-badge--default" ] [ Html.text label ]
+                ]
+
+        item verb =
+            if defaultVerb == Just verb then
+                marked "default" verb
+
+            else
+                Html.text verb
+    in
+    case defaultVerb of
+        Just verb ->
+            if List.member verb verbs then
+                List.map item verbs
+
+            else
+                List.map item verbs ++ [ marked "default · missing" verb ]
+
+        Nothing ->
+            List.map item verbs
+
+
+{-| A titled list, or "None." under the title.
+-}
+section : String -> List (Html msg) -> List (Html msg)
+section title items =
+    [ Html.h3 [ class "tool-title", style "margin" "1rem 0 0.5rem" ] [ Html.text title ]
+    , if List.isEmpty items then
+        note "None."
+
+      else
+        Html.ul
+            [ style "margin" "0"
+            , style "padding" "0"
+            , style "list-style" "none"
+            ]
+            (List.map (\content -> Html.li [ style "padding" "0.25rem 0.5rem" ] [ content ]) items)
+    ]
 
 
 scenePanel : Maybe Scene -> Camera -> Html msg

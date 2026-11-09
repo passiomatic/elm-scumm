@@ -136,6 +136,12 @@
     color: #15803d;
 }
 
+/* The inspector's mark on an actor's default verb. */
+.tool-badge--default {
+    background: #fef3c7;
+    color: #b45309;
+}
+
 /* A color sample; its color is set inline. */
 .tool-swatch {
     width: 1rem;

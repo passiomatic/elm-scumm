@@ -2061,7 +2061,7 @@ viewInspector model =
                     |> Maybe.andThen
                         (\actor ->
                             if actor.sceneId == Just scene.id then
-                                Just { actor = actor, verbs = Actor.verbHandlers model.world actor }
+                                Just { actor = actor, handlers = Actor.inspectHandlers model.world actor }
 
                             else
                                 Nothing

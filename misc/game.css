@@ -488,3 +488,38 @@ main {
     height: 1rem;
     border: 1px solid var(--color-gray-dark);
 } */
+/* The debug overlay's hotspot boxes (`Engine.Ui.DebugOverlay`): one per
+   actor, placed and sized inline, which ignore the mouse, so the game
+   plays on under them. Above each, its name tag, a button styled as
+   text, which selects the actor for the inspector. The selected one is
+   yellow. */
+.debug-hotspot {
+    --debug-hotspot-color: red;
+    position: absolute;
+    box-sizing: border-box;
+    border: 1px solid var(--debug-hotspot-color);
+    pointer-events: none;
+    z-index: 5;
+}
+
+.debug-hotspot--selected {
+    --debug-hotspot-color: yellow;
+}
+
+.debug-hotspot__tag {
+    appearance: none;
+    position: absolute;
+    left: 0;
+    top: -14px;
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    background: rgba(0, 0, 0, 0.6);
+    color: var(--debug-hotspot-color);
+    font: inherit;
+    font-size: 11px;
+    line-height: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+}

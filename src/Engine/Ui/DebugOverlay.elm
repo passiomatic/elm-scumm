@@ -75,8 +75,9 @@ hotspots { scaling, translation, select, selected } actors =
             )
 
 
-{-| One actor's box and name tag. The tag takes the press that selects
-the actor, and stops it, so the scene doesn't also get it as a click.
+{-| One actor's box and name tag (`game.css`'s `debug-hotspot`), placed
+and sized here. The tag takes the press that selects the actor, and stops
+it, so the scene doesn't also get it as a click.
 -}
 hotspot : Float -> Vec2 -> msg -> Bool -> String -> Rect -> Html msg
 hotspot scaling translation select isSelected name rect =
@@ -84,39 +85,19 @@ hotspot scaling translation select isSelected name rect =
         p =
             Vector2.sub (Vector2.vec2 rect.x rect.y) translation
                 |> Vector2.scale scaling
-
-        color =
-            if isSelected then
-                "yellow"
-
-            else
-                "red"
     in
     H.div
-        [ A.style "position" "absolute"
+        [ A.classList [ ( "debug-hotspot", True ), ( "debug-hotspot--selected", isSelected ) ]
         , A.style "left" (String.fromFloat p.x ++ "px")
         , A.style "top" (String.fromFloat p.y ++ "px")
         , A.style "width" (String.fromFloat (rect.width * scaling) ++ "px")
         , A.style "height" (String.fromFloat (rect.height * scaling) ++ "px")
-        , A.style "border" ("1px solid " ++ color)
-        , A.style "box-sizing" "border-box"
-        , A.style "pointer-events" "none"
-        , A.style "z-index" "5"
         ]
-        [ H.div
-            [ Events.stopPropagationOn "mousedown" (Decode.succeed ( select, True ))
+        [ H.button
+            [ A.type_ "button"
+            , A.class "debug-hotspot__tag"
+            , Events.stopPropagationOn "mousedown" (Decode.succeed ( select, True ))
             , Events.custom "contextmenu" (Decode.succeed { message = select, stopPropagation = True, preventDefault = True })
-            , A.style "pointer-events" "auto"
-            , A.style "cursor" "pointer"
-            , A.style "position" "absolute"
-            , A.style "left" "0"
-            , A.style "top" "-14px"
-            , A.style "color" color
-            , A.style "background" "rgba(0,0,0,0.6)"
-            , A.style "font-size" "11px"
-            , A.style "line-height" "13px"
-            , A.style "white-space" "nowrap"
-            , A.style "padding" "0 2px"
             ]
             [ H.text name ]
         ]

@@ -41,54 +41,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --base-font: -apple-system, sans-serif;
 }
 
-.text-yellow { color: var(--color-yellow); }
-.text-orange { color: var(--color-orange); }
-.text-brown { color: var(--color-brown); }
-.text-green { color: var(--color-green); }
-.text-blue { color: var(--color-blue); }
-.text-violet { color: var(--color-violet); }
-.text-red { color: var(--color-red); }
-.text-sliver { color: var(--color-silver); }
-.text-gray { color: var(--color-gray); }
-
-.text-yellow-light { color: var(--color-yellow-light); }
-.text-orange-light { color: var(--color-orange-light); }
-.text-brown-light { color: var(--color-brown-light); }
-.text-green-light { color: var(--color-green-light); }
-.text-blue-light { color: var(--color-blue-light); }
-.text-violet-light { color: var(--color-violet-light); }
-.text-red-light { color: var(--color-red-light); }
-.text-sliver-light { color: var(--color-silver-light); }
-.text-gray-light { color: var(--color-gray-light); }
-
-.text-yellow-dark { color: var(--color-yellow-dark); }
-.text-orange-dark { color: var(--color-orange-dark); }
-.text-brown-dark { color: var(--color-brown-dark); }
-.text-green-dark { color: var(--color-green-dark); }
-.text-blue-dark { color: var(--color-blue-dark); }
-.text-violet-dark { color: var(--color-violet-dark); }
-.text-red-dark { color: var(--color-red-dark); }
-.text-sliver-dark { color: var(--color-silver-dark); }
-.text-gray-dark { color: var(--color-gray-dark); }
-
-/* Helpers */
-
-.text-bold {
-    font-weight: bold !important;
-}
-
-.text-italic {
-    font-style: italic !important;
-}
-
-.text-info {
-    color: var(--color-blue);
-}
-
-.text-accent {
-    color: var(--color-red-light);
-}
-
 /* https://www.dafont.com/savior.font */
 @font-face {
     font-family: "Savior1";
@@ -425,10 +377,6 @@ main {
     padding: .5rem 1rem;
 }
 
-/* .options .btn:active {
-    box-shadow: 0 0 0 var(--color-blue);
-} */
-
 /* A text a scene draws over itself (`Engine.Ui.SceneText`,
    `Scene.draw_text`): its font, size, color, width, alignment and
    rotation come inline from the script. Spaces, tabs and line breaks
@@ -483,11 +431,6 @@ main {
     text-align: center;
 }
 
-/* .swatch {
-    width: 1rem;
-    height: 1rem;
-    border: 1px solid var(--color-gray-dark);
-} */
 /* The debug overlay's hotspot boxes (`Engine.Ui.DebugOverlay`): one per
    actor, placed and sized inline, which ignore the mouse, so the game
    plays on under them. Above each, its name tag, a button styled as

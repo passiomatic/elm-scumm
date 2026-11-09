@@ -1,11 +1,11 @@
 """Walks a game's asset folder (e.g. ./Delores, or a sibling folder of the
-same shape, e.g. ./ManiacMansion) and generates src/Manifest.elm: a flat,
+same shape, e.g. ./maniac) and generates src/Manifest.elm: a flat,
 literal list of every real game asset, bucketed by kind, so the running
 game can load everything upfront (see design/ discussion on
 manifest-driven loading) instead of discovering files while Zak scripts
 run. Not married to one game -- another game just needs its own folder
 of the same shape and a re-run of this script pointed at it (`make
-manifest GAME=ManiacMansion`). No default folder on purpose -- which game is
+manifest GAME=maniac`). No default folder on purpose -- which game is
 being built should always be explicit at the call site, never assumed.
 
 Bucketing is by exact subfolder + extension, not extension alone --

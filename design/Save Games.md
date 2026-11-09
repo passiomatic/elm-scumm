@@ -126,7 +126,7 @@ Code that runs again on a load must be safe to run again. `boot()` only defines,
 - **`Game.restart()`** for scripts, when a game's ending needs it.
 - **The options' settings** (volumes, text speed) aren't kept: they're preferences, not progress, and need a `localStorage` key of their own (`design/Unimplemented.md`).
 - **The module layout:** `Engine.SaveGame` sits beside an `Engine/SaveGame/` folder, to be reorganized now that saves work.
-- **ManiacMansion's `Boot.zak`** (on the `maniac` branch) needs the `boot()`/`new_game()` split when it's merged.
+- **`maniac/Boot.zak`** (on the `maniac` branch) needs the `boot()`/`new_game()` split when it's merged.
 - **The engine owning the music,** a separate piece of work. Today each scene's `enter` and `music_pool` start it again after a load.
 
 ## Code and tests

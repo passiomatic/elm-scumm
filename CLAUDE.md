@@ -3,7 +3,7 @@
 An adventure game engine in Elm, inspired by SCUMM, with its own scripting language, Zak. Games are folders of Zak scripts and assets:
 
 - `delores/`: a port of Ron Gilbert's [DeloresDev](https://github.com/grumpygamer/DeloresDev), the main game.
-- `ManiacMansion/`: a second game of the same shape, on hold.
+- `maniac/`: a second game of the same shape, on hold.
 - `Shared/`: Zak helpers every game includes, as `include("Shared/<file>")`.
 
 Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in through `source-directories`. So does `elm-audio`: `../elm-audio` is our fork, on its `stereo-pan` branch (stereo pan, not upstream yet; `design/Sounds.md`), and `misc/elm-audio.js` is that branch's JS.
@@ -11,7 +11,7 @@ Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in
 ## Commands
 
 - `npx elm-test`: the test suite. Run Elm through `npx`, which uses the version in `package.json` (0.19.3): a globally installed `elm` may be older.
-- `make dev`: copies the game into `build/`, regenerates `src/Manifest.elm` and starts elm-watch. `make dev GAME=ManiacMansion` serves the other game.
+- `make dev`: copies the game into `build/`, regenerates `src/Manifest.elm` and starts elm-watch. `make dev GAME=maniac` serves the other game.
 - `make manifest`: regenerates `src/Manifest.elm`. Run it after adding a `.zak` file or an asset: the game only loads what the manifest lists.
 - `make build-opt`: an optimized build.
 - To see a change in the running game, use the `run-elm-adventure` skill (`.claude/skills/run-elm-adventure/driver.mjs`), a Playwright Chromium driver. Chromium only: the user runs Safari, so avoid Chromium-only web APIs.

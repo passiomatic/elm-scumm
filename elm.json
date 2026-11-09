@@ -2,12 +2,12 @@
     "type": "application",
     "source-directories": [
         "src",
-        "../elm-zak/src"
+        "../elm-zak/src",
+        "../elm-audio/src"
     ],
     "elm-version": "0.19.3",
     "dependencies": {
         "direct": {
-            "MartinSStewart/elm-audio": "4.0.4",
             "avh4/elm-color": "1.0.0",
             "elm/browser": "1.0.2",
             "elm/core": "1.0.5",
@@ -19,6 +19,7 @@
             "elm/random": "1.0.0",
             "elm/svg": "1.0.1",
             "elm/time": "1.0.0",
+            "elm/url": "1.0.0",
             "elm-community/easing-functions": "2.0.0",
             "elm-community/graph": "6.0.0",
             "elm-community/intdict": "3.1.0",
@@ -30,6 +31,7 @@
             "joshforisha/elm-html-entities": "1.0.0",
             "justgook/alt-linear-algebra": "2.0.0",
             "kirchner/elm-wai-aria-tabs": "1.0.2",
+            "mgold/elm-nonempty-list": "4.2.0",
             "miniBill/elm-codec": "2.2.0",
             "mpizenberg/elm-pointer-events": "5.0.0",
             "myrho/elm-round": "1.0.5",
@@ -41,9 +43,7 @@
         "indirect": {
             "avh4/elm-fifo": "1.0.4",
             "elm/bytes": "1.0.8",
-            "elm/url": "1.0.0",
-            "elm/virtual-dom": "1.0.3",
-            "mgold/elm-nonempty-list": "4.2.0"
+            "elm/virtual-dom": "1.0.3"
         }
     },
     "test-dependencies": {

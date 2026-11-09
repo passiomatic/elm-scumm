@@ -62,7 +62,7 @@ define args world =
   - `Sound.play(id)` and `Sound.loop(id[, fade_in])`, an effect
     (`playSound`, `loopSound`);
   - `Sound.play_at(id, actor)` and `Sound.loop_at(id, actor[, fade_in])`,
-    an effect whose volume follows the actor's distance from the camera
+    an effect whose volume and pan follow the actor's distance from the camera
     (`playObjectSound`, `loopObjectSound`). The actor must be one the
     game has;
   - `Sound.play_music(id)` and `Sound.loop_music(id[, fade_in])`, music

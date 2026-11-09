@@ -323,7 +323,7 @@ How it works (`src/Audio.elm` and the README):
 | Group pause | Ours, with a cost: Web Audio buffer sources can't pause, so a paused sound leaves the list and comes back with a new start time and `startAt` set to where it stopped |
 | Local sounds stopped on scene exit | Ours: filter the list |
 | Positional volume | Yes: `scaleVolume`, recomputed by the audio function every frame |
-| **Positional pan** | **No.** There's no pan or stereo panner anywhere in the package |
+| **Positional pan** | **No.** There's no pan or stereo panner anywhere in the package (now added in our fork, see [Stereo pan](#stereo-pan-stereo-pan-branch-done)) |
 
 Two more things to keep in mind:
 - **It wraps the whole program.** `Main.elm` (a `Browser.element`, `Main.elm:2341`) would switch to `Audio.elementWithAudio`, and `update` would return a triple. Mechanical, but it touches every branch of `update`.
@@ -349,6 +349,8 @@ The fallback if a fork is unwanted: use `elm-audio` as it is and make positional
 `StereoPannerNode` is supported since Safari 14.1, Firefox 37 and Chrome 41 (MDN's browser-compat-data, `api/StereoPannerNode.json`).
 
 **Decided (2026-10-14): use `elm-audio` unmodified and skip pan for now.** Positional sounds are volume-only. Pan can come back later through the fork described above.
+
+**Then (2026-11-07): pan came back through the fork**, as an `Audio.pan` effect rather than a `PlayAudioConfig` field (see [Stereo pan](#stereo-pan-stereo-pan-branch-done)).
 
 ## Roadmap
 
@@ -629,11 +631,20 @@ Checks:
 
 `fade_in` is in seconds, as TWP's `fadeInTime`. `Sound.define`, `Sound.stop` and `Sound.is_playing` are as before; `Sound.play_global` is gone.
 
+### Stereo pan (stereo-pan branch, done)
+
+Sounds played at an actor (`Sound.play_at`, `Sound.loop_at`) pan with the actor's place on screen, as TWP's do (`audio.cpp:185`): `clamp((x − cameraX) / (width / 2), −1, 1)`, fully to one side half a screen's width from the camera center. Footsteps, coin flips and the rest lean toward whoever makes them, with no change to the scripts (done 2026-11-07).
+
+- **The `elm-audio` fork:** `Audio.pan`, on the `stereo-pan` branch of our fork, `passiomatic/elm-audio`, checked out next to this repo at `../elm-audio`. `elm.json` takes its `src/` as a source directory in place of the 4.0.4 package, the way it takes `../elm-zak/src`, so a build needs that checkout on that branch. The branch isn't pushed or offered upstream yet: the game uses it first. `design/elm-audio Pan Proposal.md` is the write-up for the package's author.
+- **An effect, not a config field:** `Audio.pan` sits next to `scaleVolume`, so it's a minor version upstream and applies to a `group` too. Nested pans add up, and the sum is clamped once, when it's sent to JS.
+- **`misc/elm-audio.js`** is the branch's `audio.js`, with our two `elm-adventure:` changes kept: each sound gets a `StereoPannerNode` after its gain node, and a `setPan` action moves it while the sound plays.
+- **`Engine.Sound`:** `distancePan` next to `distanceVolume`, with `fullPanAt` at half a screen width. `toAudio` pans a sound attached to an actor in the current scene; every other sound stays centered.
+- **Checked in Chromium**, in the Nickel: walking Delores left, her footsteps start at pans down to −0.23, and walking right up to +0.13, since the camera follows her and keeps her near the center. Each footstep's pan follows her while it plays (`setPan` every frame). Sounds not played at an actor start at 0, there's one panner per sound, and no console errors.
+
 ### Later
 
 - **Pause menu:** pausing sounds (gone in the simplification's phase 1; TWP has none), `pause_music`, and saving the volume settings, and the `hover_beep` toggle (the interface beeps are always on until then). This waits until the engine has a pause screen.
-- **Pan:** the `elm-audio` fork.
-- **Unloading sounds:** an `elm-audio` fork that frees a decoded file, if memory measured in Safari calls for it (see [Loading](#loading)). Could share the fork with pan.
+- **Unloading sounds:** an `elm-audio` change that frees a decoded file, if memory measured in Safari calls for it (see [Loading](#loading)). It would go in the pan fork, `../elm-audio`.
 
 ## Open questions
 

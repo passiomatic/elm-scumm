@@ -271,7 +271,7 @@ soundsSource =
         pickup = "objects/misc/pickup.mp3"
     }
 
-    const MUSIC_POOLS = {
+    const music_pools = {
         town = [Sounds.town_music],
         quickiepal = [Sounds.quickiepal_music],
         bathroom = [Sounds.bathroom_music],
@@ -295,7 +295,7 @@ soundHelpersSource =
         end
         _music_sid = Sound.stop(_music_sid)
         _playing_pool = pool
-        let tracks = Table.get_default(MUSIC_POOLS, pool)
+        let tracks = Table.get_default(music_pools, pool)
         if tracks == nil:
             Debug.log_warning("Unknown music pool: %s", pool)
             return

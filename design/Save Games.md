@@ -4,13 +4,13 @@ How a game is saved to the browser's `localStorage` and restored from it, what s
 
 ## How it works
 
-**One save per game,** under `scumm:save:` plus the game's folder (`scumm:save:Delores`).
+**One save per game,** under `scumm:save:` plus the game's folder (`scumm:save:delores`).
 - `game.html` reads the saves before the app starts and passes them to Elm as flags. `Main.loadOrStart` loads the game's save. With none, or one that doesn't read (corrupt, another `format`), or one whose scene the game no longer has, it starts a new game; the last two with a warning.
 - `game.html?new` skips the stored save, for development: the new game runs the debug scenario, if one is set. The save stays stored until the next checkpoint replaces it.
 - The options dialog's "Restart game" deletes the save and reloads the page.
 - Storage errors (a private window, blocked site data) are console warnings.
 
-**Checkpoints.** A script calls `Game.save()` where progress is worth keeping. It sets `Game.saveRequested` and returns at once. `Main.takeCheckpoint` takes the save at the first quiet frame, when `Engine.Game.canSave` holds: no `Thread.with_input_off` block, no cutscene, no running yack, and not in `Scene.void`. Several requests before then make one save. Delores asks on every scene entered (`Game.on_entered_scene`, `Delores/Boot.zak`) and after each good shot (`Items.zak`'s `verb_take_photo`). Its save is about 390 KB, and a scene change with the save takes no longer than one without, in the dev build.
+**Checkpoints.** A script calls `Game.save()` where progress is worth keeping. It sets `Game.saveRequested` and returns at once. `Main.takeCheckpoint` takes the save at the first quiet frame, when `Engine.Game.canSave` holds: no `Thread.with_input_off` block, no cutscene, no running yack, and not in `Scene.void`. Several requests before then make one save. Delores asks on every scene entered (`Game.on_entered_scene`, `delores/Boot.zak`) and after each good shot (`Items.zak`'s `verb_take_photo`). Its save is about 390 KB, and a scene change with the save takes no longer than one without, in the dev build.
 
 **The boot is split in two** (`Engine.Boot`), so that a load can boot without starting a new game:
 - `boot()` runs on every start, a load included. It only defines things.

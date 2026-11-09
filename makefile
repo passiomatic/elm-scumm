@@ -2,18 +2,18 @@
 
 all: dev
 
-# The game folder to build and serve: Delores, or another of the same
+# The game folder to build and serve: delores, or another of the same
 # shape (`make dev GAME=ManiacMansion`). Shared/, the Zak helpers every
 # game includes as `Shared/<file>`, goes along with it.
-GAME ?= Delores
+GAME ?= delores
 
 # The DeloresDev checkout the sounds are baked from. Not part of `build`:
-# Delores/Sounds is committed, so only re-run this to change the conversion.
+# delores/Sounds is committed, so only re-run this to change the conversion.
 # Delores only: it converts DeloresDev's own FMOD banks.
 DELORESDEV ?= ../DeloresDev
 
 sounds:
-	python3 scripts/convert_sounds.py $(DELORESDEV)/Source/FMODSound Delores/Sounds
+	python3 scripts/convert_sounds.py $(DELORESDEV)/Source/FMODSound delores/Sounds
 
 clean:
 	rm -rf build/

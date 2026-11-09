@@ -17,7 +17,7 @@ often too large to see the whole scene at once, so the picker lets you
 zoom back out.
 
 Edits are saved by downloading the scene ("Download scene",
-`viewDownloadSceneButton`) and putting the file back in `Delores/Scenes/`.
+`viewDownloadSceneButton`) and putting the file back in `delores/Scenes/`.
 
 Run via
 
@@ -75,7 +75,7 @@ and reveals the rest.
 
 **A `background`/layer `name` can be _several_ frame names, tiled
 left-to-right into one wider image — a real need, confirmed against
-`Delores/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
+`delores/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
 `background` is `["background_left", "background_right"]`, and its
 `foreground` layer is `["foreground_left", "foreground_right"]` too
 (`Bank.json` never needed more than one frame per layer, but
@@ -208,7 +208,7 @@ main =
 see `scene-studio.html`. This tool's first port: nothing else here
 needed to reach outside the Elm runtime before. Only the _name_ is
 persisted, not its content, because on the next startup that name is
-looked up fresh under `Delores/` (see `init`'s own flags handling) --
+looked up fresh under `delores/` (see `init`'s own flags handling) --
 this only ever remembers one of the checked-in scenes, not an
 arbitrary dropped file from elsewhere on disk (a browser can't re-open
 a path it was never given a persistent handle to).
@@ -307,7 +307,7 @@ zoomLevels =
 out of `localStorage` before starting the Elm app -- the last scene
 file name saved by `saveLastSceneFileName`, or `Nothing` if there
 isn't one yet (first run, or `localStorage` cleared). When present, it
-names one of the checked-in files under `Delores/`, so it's fetched
+names one of the checked-in files under `delores/`, so it's fetched
 over `Http` exactly the way this tool used to always fetch
 `AStreet.json`; any failure there (missing/renamed/moved file, bad
 JSON) just falls back to the ordinary blank slate rather than showing

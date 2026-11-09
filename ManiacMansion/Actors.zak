@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------------
 #
-#  Every character ported so far, as `Delores/Actors.zak`:
+#  Every character ported so far, as `delores/Actors.zak`:
 #  `define_all_actors()`, called from `Boot.zak`'s `boot()`. Defining a
 #  character doesn't place it in a scene; the scenes do that.
 #

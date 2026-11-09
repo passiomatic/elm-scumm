@@ -34,7 +34,7 @@ jobs:
       - name: Assemble Pages site
         # game.html fetches the game's assets via page-relative URLs
         # (the manifest's paths, no leading slash), so the HTML entry point
-        # must sit next to build/Delores/ (the makefile's GAME) and
+        # must sit next to build/delores/ (the makefile's GAME) and
         # build/Shared/, not next to build/ itself. `build/` becomes the site root: strip the "./build/" prefix from the CSS
         # and JS links game.html normally uses when served from repo root.
         run: |

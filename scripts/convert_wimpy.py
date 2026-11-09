@@ -4,7 +4,7 @@ the same field conversions Bank.json/AStreet.json already went
 through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
 JSON array, lights normalized into Engine.Scene's `Light` shape
-(`convert_light`). Reproduces every committed Delores/Scenes/*.json from
+(`convert_light`). Reproduces every committed delores/Scenes/*.json from
 its .wimpy byte-for-byte, but for the close-ups' hand-added `"closeUp":
 true` (Book, Newspaper).
 

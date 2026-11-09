@@ -177,7 +177,7 @@ firstObjectId =
 {-| Where a character's feet are on its costume, as a ratio of the frame
 size: centered horizontally, on the art's ground line. Every character's
 frames are 64x100 and drawn standing on row 95, with 5 empty rows below
-the shoes (`Delores/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
+the shoes (`delores/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
 `Coroner.json`: the lowest drawn row of every stand/walk frame is 94, 95
 for a right-facing stand). That's 45px below the frame's center, where
 DeloresDev draws the feet (measured against an in-game screenshot, to
@@ -1365,7 +1365,7 @@ at the very back (`y = 0`) keys under every object whose own authored
 this -- `Diner`'s own real range is `44-168`, well under its `180`
 height); an actor at the very front (`y = sceneHeight`) keys at `5000`,
 at or above every real (positive-`zOrder`) object, with no such bound.
-Verified against `Delores/Diner.json`'s own real numbers (`sceneHeight =
+Verified against `delores/Diner.json`'s own real numbers (`sceneHeight =
 180`): `kitchen`'s `zOrder = 74` (key `4926`) -- an actor at `y = 104`
 (Dave's own authored spot) keys `4924`, under it (occluded, correct
 against the real game's own reference rendering); an actor at `y = 150`

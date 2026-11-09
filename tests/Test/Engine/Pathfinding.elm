@@ -61,7 +61,7 @@ adjoiningBoxes =
     ]
 
 
-{-| The Diner's four real walkboxes, as in `Delores/Scenes/Diner.json`: the
+{-| The Diner's four real walkboxes, as in `delores/Scenes/Diner.json`: the
 main floor (`dinerFloor` and `dinerFront`, which share their whole-width
 `y = 127` edge), and two walkboxes that touch neither: behind the counter
 (`dinerCounter`, Sandy's) and the kitchen (`dinerKitchen`, Dave's).

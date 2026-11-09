@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------------
 #
-#  Maniac Mansion Deluxe's inventory items, as `Delores/Items.zak`: an
+#  Maniac Mansion Deluxe's inventory items, as `delores/Items.zak`: an
 #  `Items` table of `define_inventory(...)` entries, each `icon` a frame of
 #  `SpriteSheets/Inventory.json` (built by the Assets repo's
 #  `build_inventory_sheet.py` from the game's own item list). Only the

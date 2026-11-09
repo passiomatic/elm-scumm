@@ -21,7 +21,7 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
 
-{-| Willie's yack, as in `Delores/Yacks/Willie.yack`, with Sandy for
+{-| Willie's yack, as in `delores/Yacks/Willie.yack`, with Sandy for
 Willie and one more choice in slot 1, which never shows.
 -}
 willie : String

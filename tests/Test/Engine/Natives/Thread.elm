@@ -13,7 +13,7 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Value(..), World)
 
 
-{-| A world with the engine's natives and the helpers `Delores/` defines,
+{-| A world with the engine's natives and the helpers `delores/` defines,
 from `DefineHelpersFixture`.
 -}
 worldWithDefineHelpers : World Game

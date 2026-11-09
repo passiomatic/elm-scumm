@@ -1,5 +1,5 @@
 # Delores's settings, compiled into src/Settings.elm by `make manifest
-# GAME=Delores` (scripts/manifest.py, which documents each one).
+# GAME=delores` (scripts/manifest.py, which documents each one).
 
 [build]
 debug = true

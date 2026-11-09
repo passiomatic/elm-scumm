@@ -10,7 +10,7 @@ Triggers are invisible zones in a room that run script code when the selected ac
 
   DeloresDev's engine source isn't public, so its side comes from the scripts, docs and data. Most of the HTML docs are one line of markup, so they're cited by file and entry, not line.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-07), fetched with `gh`: `roomlib.cpp`, `twp.cpp`, `actorlib.cpp`, `object.{h,cpp}`, `room.{h,cpp}`.
-- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Shared/SystemHelpers.zak`, `Delores/Scenes/*.json`.
+- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Shared/SystemHelpers.zak`, `delores/Scenes/*.json`.
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
@@ -111,7 +111,7 @@ Counted over `Scripts/` in DeloresDev:
 
 **Phases 1 and 2 are implemented** (2026-10-07):
 - **Phase 1:** arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`.
-- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Delores/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
+- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`delores/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
   - leaving the gas zone westward from the Diner door fires `trigger_leave` once;
   - walking into the hydrant zone says the smell line once; re-entering fires `trigger_enter` again but says nothing, since `smell_count` is 1.
 

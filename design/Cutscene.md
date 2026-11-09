@@ -9,7 +9,7 @@ How script threads, cutscenes and blocking input should work in this engine. The
 
   DeloresDev's engine source isn't public. Most of the HTML docs are one line of markup, so they're cited by file and entry, not line.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-06), fetched with `gh`: `thread.{h,cpp}`, `syslib.cpp`, `twp.{h,cpp}`, `squtil.cpp`, `resmanager.{h,cpp}`, `task.h`, `savegame.cpp`, `genlib.cpp`.
-- This engine: `../elm-zak/src/Zak/Internal/{Interpreter,Runtime}.elm`, `../elm-zak/src/Zak/Internal/Library/Thread.elm`, `src/Engine/Scene.elm`, `src/Main.elm`, `Delores/*.zak`.
+- This engine: `../elm-zak/src/Zak/Internal/{Interpreter,Runtime}.elm`, `../elm-zak/src/Zak/Internal/Library/Thread.elm`, `src/Engine/Scene.elm`, `src/Main.elm`, `delores/*.zak`.
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
@@ -105,7 +105,7 @@ One phase at a time, with a review after each.
    - `main` under the game, `enter` under its scene, verbs under the acting actor's action (`Engine.gameThreadsOwner`, `sceneThreadsOwner`, `actionThreadsOwner`);
    - a new sentence, or a walk the player clicks, replaces the action;
    - leaving a scene stops it (`Scene.enter_from` right away, `Scene.runExit` after `exit`);
-   - the `Thread.start` wrappers in `Delores/` that only existed because entry points couldn't wait are gone (`Boot.zak`'s `main`, `_on_trigger`, the Alleyway valve).
+   - the `Thread.start` wrappers in `delores/` that only existed because entry points couldn't wait are gone (`Boot.zak`'s `main`, `_on_trigger`, the Alleyway valve).
 
    The one-frame delay on `_is_talking`/`_is_walking` was already fixed (`expectLiveState`).
 3. ~~**The input lock (`inputOff`):**~~ **Done** (2026-10-09):
@@ -267,7 +267,7 @@ One phase at a time, with a review after each.
 - **Survivors:** the door's verb belongs to the actor's action, not the scene, so it carries on (DeloresDev's `exitRoomFromDoor`). The door autoclose it starts right after belongs to the new scene (`Scene.start_thread`).
 - **A new sentence or a clicked walk** stops the selected actor's action (`Main.cancelAction`); a script's own walk doesn't.
 
-**`Thread.start` uses in `Delores/`,** all real parallel work now:
+**`Thread.start` uses in `delores/`,** all real parallel work now:
 - `actor_quick_reach` in `ActorHelpers.zak` (the action's);
 - Dave's cooking and the fireball in Diner's `enter`, the neon flicker in Alleyway's (the scene's).
 

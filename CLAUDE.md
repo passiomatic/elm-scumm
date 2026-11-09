@@ -2,7 +2,7 @@
 
 An adventure game engine in Elm, inspired by SCUMM, with its own scripting language, Zak. Games are folders of Zak scripts and assets:
 
-- `Delores/`: a port of Ron Gilbert's [DeloresDev](https://github.com/grumpygamer/DeloresDev), the main game.
+- `delores/`: a port of Ron Gilbert's [DeloresDev](https://github.com/grumpygamer/DeloresDev), the main game.
 - `ManiacMansion/`: a second game of the same shape, on hold.
 - `Shared/`: Zak helpers every game includes, as `include("Shared/<file>")`.
 

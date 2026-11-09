@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------------
 #
-#  Sound ids, as `Delores/Sounds.zak`: one field per Maniac Mansion
+#  Sound ids, as `delores/Sounds.zak`: one field per Maniac Mansion
 #  Deluxe sound effect and music track. AGS has no names for them, only
 #  numbers (`PlaySound (72)` plays `sound72`, `PlayMusic (6)` plays
 #  `music6`), so an id keeps its number in its file's path under Sounds/

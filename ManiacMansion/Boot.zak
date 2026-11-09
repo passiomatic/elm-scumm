@@ -1,10 +1,10 @@
 # ----------------------------------------------------------------------------
 #
-#  Maniac Mansion Deluxe's own boot file -- mirrors Delores/Boot.zak's
+#  Maniac Mansion Deluxe's own boot file -- mirrors delores/Boot.zak's
 #  shape (same generic helpers included in the same order, a `define_x`
 #  function per actor/scene called from `boot()`, and the first scene
 #  entered by `new_game()`) so the two games stay structurally
-#  interchangeable: `make dev GAME=Delores` or `GAME=ManiacMansion`,
+#  interchangeable: `make dev GAME=delores` or `GAME=ManiacMansion`,
 #  nothing else changes. `Engine.Boot` itself has no game baked in -- it
 #  always fetches whatever `Boot.zak` the manifest it was built from
 #  points at.
@@ -38,7 +38,7 @@ include("Items.zak")
 #  slot numbers (matching this project's own preference for descriptive
 #  names over magic numbers elsewhere, e.g. direction/reach constants).
 #
-#  Settled (`design/Maniac.md`): the same answer as `Delores/Globals.zak`'s
+#  Settled (`design/Maniac.md`): the same answer as `delores/Globals.zak`'s
 #  plain globals, here in one table, included before any scene, so every
 #  scene sees `Flags.<name>` -- no engine mechanism, fields added as rooms
 #  need them.
@@ -106,7 +106,7 @@ include("Scenes/Room26.zak")
 include("Scenes/Room27.zak")
 include("Scenes/Room24.zak")
 
-# Debug scenarios, as `Delores/Boot.zak`'s: set `DEBUG_SCENARIO` to one of
+# Debug scenarios, as `delores/Boot.zak`'s: set `DEBUG_SCENARIO` to one of
 # the names `start_debug_scenario` knows to start the game in that state,
 # to try a puzzle without playing up to it; `nil` plays the game normally.
 #
@@ -152,7 +152,7 @@ let start_debug_scenario = function(name):
 end
 
 # ENGINE-CALLED -- when a scene is entered, right after the scene's own
-# `enter(self, from_door)`, as `Delores/Boot.zak`'s: the scene's
+# `enter(self, from_door)`, as `delores/Boot.zak`'s: the scene's
 # `music_pool` and `ambient_sound` start (Shared/SoundHelpers.zak), and a
 # scene with no ambience stops the current one; then `AdjustLights`
 # (Lighting.zak), which the global script runs on every room entry. No

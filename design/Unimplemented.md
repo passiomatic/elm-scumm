@@ -182,7 +182,7 @@ Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (De
 
 Both are Peter's leather chair, by the burning trash can: lit, it takes the fire's glow, as Peter sitting in it does.
 
-**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.character`, `Actor.object`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
+**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.character`, `Actor.object`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
 
 **What it takes.**
 
@@ -261,7 +261,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev's `openOptions` (`Options.dinky:240-254`) freezes the game (`freezeGame(YES)`), pauses the music, the effects and the voices (`pauseAllSounds`), and plays `pause_music` in a group of its own, `paused`, at the music's volume. `closeOptions` (`:223-238`) stops the pause music and resumes the rest. DeloresDev's pause key, space, pauses the same way (`_pauseGame`, `SystemHelpers.dinky:1211-1232`), and also shows "Game Paused" across the screen.
 
-**What we do.** Opening the dialog only shows it: the frame update (`Main`'s `AnimationFrame`) goes on, and so do the threads, the actors, the conversation and the sounds. The track is already there, `music/pause_music.mp3` (`Sounds.pause_music`, `Delores/Sounds.zak`). There's no pause key.
+**What we do.** Opening the dialog only shows it: the frame update (`Main`'s `AnimationFrame`) goes on, and so do the threads, the actors, the conversation and the sounds. The track is already there, `music/pause_music.mp3` (`Sounds.pause_music`, `delores/Sounds.zak`). There's no pause key.
 
 **What it takes.**
 
@@ -276,7 +276,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev draws the speck at half alpha (`objectAlpha(dust, 0.5)`, `DustHelpers.dinky:16`) and gives it a use position 4 px behind it, facing front (`objectUsePos(dust, point(0,4), DIR_FRONT)`, `:15`).
 
-**What we do.** The speck (`Delores/Dust.zak`) is drawn opaque, and Delores picks it up standing on it, facing right: the default use position of an object made at runtime.
+**What we do.** The speck (`delores/Dust.zak`) is drawn opaque, and Delores picks it up standing on it, facing right: the default use position of an object made at runtime.
 
 **What it takes.** An alpha on actors, in the drawing too, which the ending's `actorAlpha` needs as well (above). For the use position, a native that sets one from an offset and a facing, relative to the object, as `objectUsePos` does: `Actor.set_use_position` only copies one from a spot, an object or an actor. BookStore's book (`BookStore.dinky:91`) uses `objectUsePos` that way too.
 
@@ -296,7 +296,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.
 
-**Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `Delores/`.
+**Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `delores/`.
 
 ### The credits (`rollCredits`)
 

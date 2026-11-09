@@ -1161,7 +1161,7 @@ walkboxPathfindingSuite =
 
 
 {-| Exercises `Actor.defaultAnchor` (the feet, 45px below the center)
-against a real costume size (`Delores/SpriteSheets/Delores.json`'s own, uniform
+against a real costume size (`delores/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's _feet_, not its
 sprite-center, and `(0,0)` (no costume) stays a no-op, matching this

@@ -38,7 +38,7 @@ module Engine.Scene exposing
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
-Implementation.md`'s "Geometry vs. behavior" split, and `Delores/Bank.json`
+Implementation.md`'s "Geometry vs. behavior" split, and `delores/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 "Scene" rather than "Room": a more general term, not tied to
 indoor/room-shaped spaces specifically.
@@ -284,7 +284,7 @@ type alias Scene =
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be _several_ frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `Delores/AStreet.wimpy`'s own `background` is
+speculative: `delores/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is

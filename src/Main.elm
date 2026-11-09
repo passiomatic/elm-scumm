@@ -3,6 +3,7 @@ port module Main exposing (main)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Audio exposing (Audio)
+import Browser.Dom as Dom
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -131,8 +132,12 @@ type alias PlayingModel =
     , showDebugOverlay : Bool
 
     -- The actor the inspector shows, picked by its name tag in the debug
-    -- overlay. Shown only while it's in the current scene.
+    -- overlay, and dropped on leaving the scene (`dropOnSceneChange`).
     , selectedActor : Maybe ActorId
+
+    -- The inspector's tab: the scene's to start with, the actor's once
+    -- one is picked.
+    , inspectorTab : Inspector.Tab
 
     -- Whether the options dialog (`Engine.Ui.Options`) is open: the `o`
     -- key opens it (`shortcutKey`), and it tells when it closes.
@@ -457,6 +462,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , consoleLogs = []
     , showDebugOverlay = False
     , selectedActor = Nothing
+    , inspectorTab = Inspector.SceneTab
     , optionsOpen = False
     , world = world
     , soundAssets = Dict.empty
@@ -500,6 +506,8 @@ type Msg
     | ReadyToPlay Posix
     | DebugOverlayToggled
     | DebugActorSelected ActorId
+    | InspectorTabPicked Inspector.Tab (Task.Task Dom.Error ())
+    | InspectorTabFocused (Result Dom.Error ())
     | OptionsOpened
       -- A press on the options button, by its mouse button
       -- (`viewOptionsButton`).
@@ -577,7 +585,7 @@ update msg model =
             let
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
-                        |> Tuple.mapFirst (dropHoverOnSceneChange model_ >> drainZakLogs)
+                        |> Tuple.mapFirst (dropOnSceneChange model_ >> drainZakLogs)
 
                 ( saved, saveCmd ) =
                     takeCheckpoint newModel
@@ -638,14 +646,15 @@ drainZakLogs model =
     { model | world = drained, consoleLogs = model.consoleLogs ++ logs }
 
 
-{-| `model` without its hover text if the player is in another scene than
-in `previous`: whatever was under the mouse is in the old scene. A script
-changes scene (`Scene.enter_from`), on a click or a frame alike.
+{-| `model` without what belonged to the old scene if the player is in
+another scene than in `previous`: the hover text, whatever was under the
+mouse, and the inspector's selected actor. A script changes scene
+(`Scene.enter_from`), on a click or a frame alike.
 -}
-dropHoverOnSceneChange : PlayingModel -> PlayingModel -> PlayingModel
-dropHoverOnSceneChange previous model =
+dropOnSceneChange : PlayingModel -> PlayingModel -> PlayingModel
+dropOnSceneChange previous model =
     if (Zipper.current (game model).scenes).id /= (Zipper.current (game previous).scenes).id then
-        { model | hoverText = Nothing }
+        { model | hoverText = Nothing, selectedActor = Nothing }
 
     else
         model
@@ -1600,7 +1609,13 @@ playingUpdate msg model =
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
         DebugActorSelected id ->
-            ( { model | selectedActor = Just id }, Cmd.none )
+            ( { model | selectedActor = Just id, inspectorTab = Inspector.ObjectTab }, Cmd.none )
+
+        InspectorTabPicked tab focusTab ->
+            ( { model | inspectorTab = tab }, Task.attempt InspectorTabFocused focusTab )
+
+        InspectorTabFocused _ ->
+            ( model, Cmd.none )
 
         OptionsOpened ->
             ( { model | optionsOpen = True }, showModal Options.dialogId )
@@ -2028,7 +2043,7 @@ playingView model =
 
 
 {-| The debug inspector, with the debug overlay: the selected actor, if
-it's in the current scene, and the scene.
+it's in the current scene, and the scene, once it's not `Scene.void`.
 -}
 viewInspector : PlayingModel -> Html Msg
 viewInspector model =
@@ -2038,7 +2053,9 @@ viewInspector model =
                 Zipper.current (game model).scenes
         in
         Inspector.view
-            { selected =
+            { tab = model.inspectorTab
+            , pickTab = InspectorTabPicked
+            , selected =
                 model.selectedActor
                     |> Maybe.andThen (\id -> Game.findActor id (game model))
                     |> Maybe.andThen
@@ -2049,7 +2066,12 @@ viewInspector model =
                             else
                                 Nothing
                         )
-            , scene = scene
+            , scene =
+                if Scene.isVoid scene then
+                    Nothing
+
+                else
+                    Just scene
             , camera = (game model).camera
             }
 

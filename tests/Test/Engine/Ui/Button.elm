@@ -48,7 +48,7 @@ close-ups' back button's tints and wiggle.
 -}
 button : String -> Query.Single Msg
 button frame =
-    Button.art "Delores/SpriteSheets/GameSheet.png" sheet frame
+    Button.art "delores/SpriteSheets/GameSheet.png" sheet frame
         |> Maybe.map
             (\art ->
                 Button.view
@@ -73,10 +73,10 @@ style left top size position =
     [ "left: " ++ left ++ ";"
     , "top: " ++ top ++ ";"
     , size
-    , "background-image: url(\"Delores/SpriteSheets/GameSheet.png\");"
+    , "background-image: url(\"delores/SpriteSheets/GameSheet.png\");"
     , "background-position: " ++ position ++ ";"
     , "background-size: 1293px 378px;"
-    , "mask-image: url(\"Delores/SpriteSheets/GameSheet.png\");"
+    , "mask-image: url(\"delores/SpriteSheets/GameSheet.png\");"
     , "mask-position: " ++ position ++ ";"
     , "mask-size: 1293px 378px;"
     , "--color: #e492ff;"

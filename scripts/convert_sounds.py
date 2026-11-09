@@ -48,7 +48,7 @@ Random choices are seeded from the event's path, so a re-run writes
 identical files.
 
 Usage: python3 scripts/convert_sounds.py path/to/FMODSound OutputFolder
-       e.g. python3 scripts/convert_sounds.py ../DeloresDev/Source/FMODSound Delores/Sounds
+       e.g. python3 scripts/convert_sounds.py ../DeloresDev/Source/FMODSound delores/Sounds
 """
 
 import json

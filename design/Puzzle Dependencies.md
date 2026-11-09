@@ -235,7 +235,7 @@ These need the subject's scene and the story to be active, nothing else.
 - taking the strange device from the Bank and, powered, activating it at Vista: the mansion blows up, for the mansion story (anywhere else, or without power, it only clicks);
 - in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem, taking the Fortran book from the top shelf;
 - reading the assignment, the Fortran book and the Nickel's headlines: their close-ups, left with ESC or the back button;
-- picking up specks of dust, one in every scene but the Bathroom, and photographing 10 of them for cleaning_up (`Delores/Dust.zak`);
+- picking up specks of dust, one in every scene but the Bathroom, and photographing 10 of them for cleaning_up (`delores/Dust.zak`);
 - in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**

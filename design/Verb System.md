@@ -33,7 +33,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - `exec_sentence` walks to whichever noun is in the room, and `Game.on_actor_arrived` checks the distance to it. `_call_verb` re-checks the pair, since things can change during the walk, and runs `noun1.verb(noun1, noun2)`.
   - Unlike DeloresDev, the sentence is found in one place only, with one rule, and nothing is remembered between two mouse moves, so there's no stale drop target.
   - **Authoring convention:** a label template fills `$NOUN1$` with the verb's owner, so it reads right only when the verb sits on its usual side: "Give to $NOUN2$" on the item, "Show $NOUN1$ the $NOUN2$" on the person.
-  - First use: the camera's `verb_take_photo` (`Delores/Items.zak`), a minimal port of `takePhoto`.
+  - First use: the camera's `verb_take_photo` (`delores/Items.zak`), a minimal port of `takePhoto`.
 - **`verb_no_walk_to`** (look at far, take photo, instant, dance) doesn't walk: `exec_sentence` turns the actor toward the noun in the room (`face_toward`, TWP's `getFacingToFaceTo`, which doesn't see an object's `Actor.set_offset`) and runs the verb.
 - **Gaps in the current pipeline:**
   - `_call_verb` doesn't check `can_*` yet; left-click and hover do, through `default_verb`. The name `can_<base>` was decided in `design/Engine Implementation.md`.

@@ -5,13 +5,13 @@
 #  copy anymore. This is now the *one* file `run` runs
 #  directly -- every other real `.zak` file (Helpers/Diner/AStreet/
 #  MainStreet) is pulled in by this file's own `include(...)` calls below,
-#  each one keyed by its real path relative to Delores/ (not by an external
+#  each one keyed by its real path relative to delores/ (not by an external
 #  Elm list -- `Engine.Boot`'s own doc has the full reasoning for the
 #  switch), so a subfolder file's include always names its own folder,
 #  e.g. `include("Scenes/Diner.zak")`.
 #
 #  The helpers every game uses as they are live in the repo's Shared/
-#  folder, next to Delores/, and are included as `Shared/<file>`
+#  folder, next to delores/, and are included as `Shared/<file>`
 #  (`include("Shared/VerbHelpers.zak")`). What's Delores's own -- her
 #  verbs, sounds, items, story, actors and scenes -- stays here.
 #

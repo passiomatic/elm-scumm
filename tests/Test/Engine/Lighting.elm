@@ -30,7 +30,7 @@ light id position color inner outer clipping =
 
 
 {-| The Diner's ambient, and its door light (#0) and kitchen-window light
-(#2), as in `Delores/Scenes/Diner.json`.
+(#2), as in `delores/Scenes/Diner.json`.
 -}
 diner : Lighting
 diner =
@@ -48,7 +48,7 @@ mainStreet =
 
 
 {-| The Alleyway's ambient and its two neon lights, as in
-`Delores/Scenes/Alleyway.json`: same position and radii, a dim purple (#0)
+`delores/Scenes/Alleyway.json`: same position and radii, a dim purple (#0)
 and the brighter one that flickers with the sign (#1).
 -}
 alleyway : Lighting
@@ -59,7 +59,7 @@ alleyway =
         ]
 
 
-{-| AStreet's trash-can fire (#0), as in `Delores/Scenes/AStreet.json`: it
+{-| AStreet's trash-can fire (#0), as in `delores/Scenes/AStreet.json`: it
 flickers between pale yellow and orange.
 -}
 fire : Light

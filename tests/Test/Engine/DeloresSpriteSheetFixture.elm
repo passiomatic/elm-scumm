@@ -1,6 +1,6 @@
 module Test.Engine.DeloresSpriteSheetFixture exposing (json)
 
-{-| A trimmed-down slice of the real `Delores/SpriteSheets/Delores.json` — just a
+{-| A trimmed-down slice of the real `delores/SpriteSheets/Delores.json` — just a
 few real entries (`bstand_head1`/`rstand_head1`/`fstand_body1`, each
 copied verbatim, `trimmed: true` and all), not the full 414-frame file —
 so this fixture is quick to adjust by hand if the real TexturePacker

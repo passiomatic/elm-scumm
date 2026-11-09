@@ -731,7 +731,7 @@ suite =
                     decode (withLights """, "lights": [ { "id": 0 } ]""")
                         |> Expect.err
             ]
-        , describe "codec: decodes a real, trimmed slice of Delores/Bank.json (BankFixture -- see its own doc), lights and all" <|
+        , describe "codec: decodes a real, trimmed slice of delores/Bank.json (BankFixture -- see its own doc), lights and all" <|
             [ test "decodes successfully" <|
                 \_ ->
                     decode BankFixture.json

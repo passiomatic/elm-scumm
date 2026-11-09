@@ -10,7 +10,7 @@ fetch/read the real `.zak` files at test time the way `Main.elm`'s own
 `Engine.Assets.fetchText` does).
 
 `loadHelpers` runs them in `Boot.zak`'s order, with the game data they
-read: `soundsSource`, a stand-in for `Delores/Sounds.zak` (see its own
+read: `soundsSource`, a stand-in for `delores/Sounds.zak` (see its own
 doc), ahead of `SoundHelpers.zak`, and `verbsSource`, Delores's verb
 lists, ahead of `VerbHelpers.zak`. Entering a scene stops the ambience and opening a
 door and picking up an item play a sound, so a test that does any of
@@ -253,7 +253,7 @@ actorHelpersSource =
     """
 
 
-{-| Stands in for `Delores/Sounds.zak`: only the ids the other sources read,
+{-| Stands in for `delores/Sounds.zak`: only the ids the other sources read,
 as the plain paths `Sound.define` returns, so loading the helpers needs
 no `Sound` natives.
 -}
@@ -661,7 +661,7 @@ systemHelpersSource =
     """
 
 
-{-| `Delores/Verbs.zak`'s lists, which `VerbHelpers.zak` reads: the game's
+{-| `delores/Verbs.zak`'s lists, which `VerbHelpers.zak` reads: the game's
 own data, mirrored the same way.
 -}
 verbsSource : String

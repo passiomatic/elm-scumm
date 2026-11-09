@@ -19,7 +19,7 @@ Anything else in Shared/ prints a warning: no other asset kind is shared
 yet.
 
 Each entry is a (key, path) pair: `path` is relative to the site root
-(`Delores/Scenes/Diner.json`, `Shared/VerbHelpers.zak`), the real fetch
+(`delores/Scenes/Diner.json`, `Shared/VerbHelpers.zak`), the real fetch
 URL; `key` is what Main.elm/Engine.Boot
 already look this asset up by elsewhere in the running game (a Zak
 `include("Scenes/Diner.zak")` call, a scene's own `sheet` field, an
@@ -52,7 +52,7 @@ An MP3 the list leaves out, or a listed one that's missing, prints a
 warning.
 
 Usage: python3 scripts/manifest.py GameFolder
-       (GameFolder is relative to the repo root, e.g. "Delores")
+       (GameFolder is relative to the repo root, e.g. "delores")
 """
 
 import json

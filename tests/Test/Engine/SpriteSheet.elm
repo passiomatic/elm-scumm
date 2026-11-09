@@ -136,10 +136,10 @@ missingFrames sheet names =
     List.filter (\name -> SpriteSheet.frame name sheet == Nothing) names
 
 
-{-| The 28 real, unique frame names `Delores/Bank.json`'s own
+{-| The 28 real, unique frame names `delores/Bank.json`'s own
 `objects[].animations[].frames[]` reference (extracted via a script, not
 hand-typed) -- confirmed to cross-reference cleanly against
-`Delores/SpriteSheets/Bank.json`.
+`delores/SpriteSheets/Bank.json`.
 -}
 bankAnimationFrameNames : List String
 bankAnimationFrameNames =
@@ -147,11 +147,11 @@ bankAnimationFrameNames =
 
 
 {-| The 6 real frame names confirmed missing from the _real, complete_
-`Delores/SpriteSheets/Delores.json` when this was first checked (via a script,
+`delores/SpriteSheets/Delores.json` when this was first checked (via a script,
 not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
 Fixture` is now a trimmed slice of that file (see its own doc), so this
 list is a fixed regression fixture at this point, not a live check
-against the full 419 real names `Delores/Costumes/Delores.json`
+against the full 419 real names `delores/Costumes/Delores.json`
 references.
 -}
 deloresAnimationFrameNames : List String

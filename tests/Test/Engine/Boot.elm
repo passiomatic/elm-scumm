@@ -53,13 +53,13 @@ booting shouldn't depend on the real
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
 
-Keyed by relative-to-`Delores/` path, matching `Manifest.sources`' own
+Keyed by relative-to-`delores/` path, matching `Manifest.sources`' own
 convention -- `"Boot.zak"` is the one `Boot.run` actually runs;
 it `include`s `"Scenes/Diner.zak"` itself (proving both the same
 cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, _and_
 that a subfolder file's own include call names its real path, matching
-`Delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
+`delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
 the now-required `boot`.
 
 `define_actor`/`define_scene` bind their own result into the global frame

@@ -2257,7 +2257,7 @@ suite =
 {-| A promoted scene object as `Engine.Actor.sceneObject` builds it:
 `index` is its place in the scene JSON's `objects` (its id is
 `Actor.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
-the `findAt` tests are copied from `Delores/Scenes/*.json`.
+the `findAt` tests are copied from `delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =

@@ -331,7 +331,7 @@ callerOwner =
     Actor.actionThreadsOwner 1000
 
 
-{-| A world with the engine's natives and the helpers `Delores/` defines,
+{-| A world with the engine's natives and the helpers `delores/` defines,
 a `log` table and a global `caller` whose body is `callerBody` (any
 indentation: it's re-indented to fit).
 -}

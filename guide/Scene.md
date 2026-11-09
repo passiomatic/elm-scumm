@@ -196,7 +196,7 @@ Scene.flash("#ffffff", 0.25)   # a camera flash
 
 Draws `text` over the scene on screen, until the player leaves it. `at` is an actor or an object, where it is when called, or a `{ x, y }` point. The text hangs from it by its top left corner, its top center or its top right corner, as `align` says.
 
-`text` keeps its line breaks (`\n`), tabs (`\t`) and spaces, and can color part of itself with `#{rrggbb}`, up to `#{}`.
+`text` keeps its line breaks (`\n`), tabs (`\t`) and spaces, and can color part of itself with `#{rrggbb}`, up to `#{}`. A `#{` left unclosed, or a color that isn't six hex digits, is a runtime error.
 
 `options` sets the look, in scene pixels:
 

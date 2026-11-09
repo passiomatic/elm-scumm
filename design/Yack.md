@@ -495,7 +495,7 @@ view : { choose : Int -> msg, color : Color } -> List Conversation.Choice -> Htm
 
 * Named after the widget, as `VerbMenu` and `SayLine` are. It owns no state; `Main` draws it while `Conversation.menu` gives one.
 * Clicks are DOM `onClick` events, not hit tests: the browser places the menu and finds the row.
-* The hovered row turns yellow in CSS (`:hover`), as in DeloresDev. The CSS is `.choice-menu` in `misc/app.css`.
+* The hovered row turns yellow in CSS (`:hover`), as in DeloresDev. The CSS is `.choice-menu` in `misc/game.css`.
 * The rows use the player's talk color, or white without one: verified, `_showYackChoices` (`YackHelpers.dinky:239-274`). The font is the say lines' (`YACK_FONT`, NokiaSmallBold, `Boot.dinky:107-108`).
 
 ## Known limitations

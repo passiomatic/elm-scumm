@@ -9,7 +9,7 @@ button goes, when it shows and what a press does.
 
 It's an HTML `<button>`, not a sprite in the WebGL scene, so the browser
 hit-tests it and handles its hover. CSS draws it (`.ui-button` in
-`misc/app.css`): the sheet as its background, multiplied by the tint, and
+`misc/game.css`): the sheet as its background, multiplied by the tint, and
 as its mask, which cuts that to the frame's own alpha, as DeloresDev's
 `imageColor` tints an image. The browser loads the sheet itself, from its
 URL.

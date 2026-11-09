@@ -2308,7 +2308,7 @@ clip-space window) is what makes the GPU upscale to fill it, no CSS
 `transform: scale(...)` needed. `display: block` avoids the couple of
 stray pixels of whitespace a `<canvas>`'s default `display: inline`
 leaves below it (`.scene__canvas canvas`'s own CSS rule already sets this
-via `app.css`, since this canvas is a descendant of the
+via `game.css`, since this canvas is a descendant of the
 `scene__canvas`-classed wrapper).
 -}
 webglLayer : Int -> Int -> List WebGL.Entity -> Html Msg

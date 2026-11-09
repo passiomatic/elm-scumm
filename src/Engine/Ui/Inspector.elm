@@ -35,13 +35,14 @@ type Tab
 
 
 {-| The panel, on its `tab`. `pickTab` is what picking another one sends,
-with the task that focuses it. `scene` is `Nothing` until the game leaves
-`Scene.void`.
+with the task that focuses it. `selected` comes with the verbs its Zak
+table answers (`Actor.verbHandlers`). `scene` is `Nothing` until the game
+leaves `Scene.void`.
 -}
 view :
     { tab : Tab
     , pickTab : Tab -> Task Dom.Error () -> msg
-    , selected : Maybe Actor
+    , selected : Maybe { actor : Actor, verbs : List String }
     , scene : Maybe Scene
     , camera : Camera
     }
@@ -116,11 +117,24 @@ view config =
         ]
 
 
-objectPanel : Maybe Actor -> Html msg
+objectPanel : Maybe { actor : Actor, verbs : List String } -> Html msg
 objectPanel selected =
     case selected of
-        Just actor ->
-            table (Actor.inspect actor)
+        Just { actor, verbs } ->
+            Html.div []
+                [ table (Actor.inspect actor)
+                , Html.h3 [ class "tool-title", style "margin" "1rem 0 0.5rem" ] [ Html.text "Verbs" ]
+                , if List.isEmpty verbs then
+                    note "None."
+
+                  else
+                    Html.ul
+                        [ style "margin" "0"
+                        , style "padding" "0"
+                        , style "list-style" "none"
+                        ]
+                        (List.map (\verb -> Html.li [ style "padding" "0.25rem 0.5rem" ] [ Html.text verb ]) verbs)
+                ]
 
         Nothing ->
             note "Click an actor's name tag to inspect it."

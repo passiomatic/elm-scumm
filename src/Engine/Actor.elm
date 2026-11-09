@@ -86,6 +86,7 @@ module Engine.Actor exposing
     , triggersReached
     , update
     , usesLighting
+    , verbHandlers
     , visibleLayers
     , walkRoute
     , walkSpeed
@@ -1210,6 +1211,30 @@ talkColor world actor =
 
         _ ->
             Color.white
+
+
+{-| The verbs the actor's Zak table answers, for the debug inspector: its
+`verb_*` fields that are functions, sorted. A base's handlers count too,
+since a door or an actor starts as a copy of its base table
+(`Shared/SystemHelpers.zak`). None for an actor with no Zak table.
+-}
+verbHandlers : World game -> Actor -> List String
+verbHandlers world actor =
+    actor.zakBehavior
+        |> Maybe.andThen (\table -> Zak.fields table world)
+        |> Maybe.map
+            (Dict.filter
+                (\field value ->
+                    case value of
+                        Function _ ->
+                            String.startsWith "verb_" field
+
+                        _ ->
+                            False
+                )
+                >> Dict.keys
+            )
+        |> Maybe.withDefault []
 
 
 {-| How fast an actor walks, in scene pixels per second: its table's

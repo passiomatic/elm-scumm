@@ -53,7 +53,7 @@ testGame =
             { made | id = data.id }
 
         game =
-            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
         objects =
             sceneData

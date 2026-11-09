@@ -224,7 +224,7 @@ decode input =
 -}
 gameIn : List Scene -> Game
 gameIn scenes =
-    Game.init (Zipper.fromCons Scene.void scenes) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+    Game.init (Zipper.fromCons Scene.void scenes) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
 
 {-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/

@@ -1,7 +1,6 @@
 module Engine.Game exposing
     ( Game
     , Input(..)
-    , actorSize
     , canLeaveCloseUp
     , canSave
     , closestReachablePoint
@@ -71,9 +70,8 @@ seconds the game has been running, every frame's `dt`
 added up, what `Game.time()` gives back; `lastFrameTime` is when this frame
 started, the start time of an animation played now. `costumes` are the
 game's costume files, by name, what `Actor.define` and `Actor.set_costume`
-dress a character in; `costumeSizes` their size in pixels, by sheet
-(`actorSize`). Both are known once every costume has loaded, before the
-game starts. `conversations` are the
+dress a character in, each with its size (`Costume.size`), known once
+every costume and its sheet have loaded, before the game starts. `conversations` are the
 game's yacks, compiled at boot, the conversation running, if any, and the
 flags they've set (`Engine.Conversation`). `cutscene` is the cutscene
 running, if any (`Engine.Cutscene`). `textSpeed` multiplies the time a
@@ -93,7 +91,6 @@ type alias Game =
     , gameTime : Float
     , lastFrameTime : Posix
     , costumes : Dict String Costume
-    , costumeSizes : Dict String Vec2
     , conversations : Conversations
     , cutscene : Maybe Cutscene
     , textSpeed : Float
@@ -102,14 +99,13 @@ type alias Game =
 
 
 {-| A game in these scenes, with their objects (`sceneObjects`) and no
-characters yet, seen through this camera, with these costumes and their
-sizes: nothing selected, the objects scripts make numbered after the
+characters yet, seen through this camera, with these costumes: nothing selected, the objects scripts make numbered after the
 scenes' own, no trigger armed,
 no effect, no sound playing and none to play, the time at 0, no
 conversation, no cutscene, the text at normal speed, no save asked for.
 -}
-init : Zipper Scene -> Camera -> Dict String Costume -> Dict String Vec2 -> Game
-init scenes camera costumes costumeSizes =
+init : Zipper Scene -> Camera -> Dict String Costume -> Game
+init scenes camera costumes =
     let
         ( objects, nextObjectId ) =
             sceneObjects scenes
@@ -125,7 +121,6 @@ init scenes camera costumes costumeSizes =
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
     , costumes = costumes
-    , costumeSizes = costumeSizes
     , conversations = Conversation.init Dict.empty
     , cutscene = Nothing
     , textSpeed = 1
@@ -257,30 +252,7 @@ isn't a character.
 -}
 closestReachablePoint : Actor -> Vec2 -> Game -> Maybe Vec2
 closestReachablePoint walker point game =
-    Actor.closestReachablePoint (sizeOf game walker) (walkRegionsFor game walker) point walker
-
-
-{-| A character's size in pixels: its costume's (`costumeSizes`), or
-`vec2 0 0` for one with no costume. An object's is always `vec2 0 0`,
-since its frames are drawn centered on its position: that makes the
-anchor math (`Actor.absAnchor`) a no-op.
--}
-actorSize : World Game -> Actor -> Vec2
-actorSize world =
-    sizeOf (Zak.game world)
-
-
-{-| `actorSize`, from the game.
--}
-sizeOf : Game -> Actor -> Vec2
-sizeOf game subject =
-    case ( Actor.isCharacter subject, Actor.sheet subject ) of
-        ( True, Just sheet ) ->
-            Dict.get sheet game.costumeSizes
-                |> Maybe.withDefault (vec2 0 0)
-
-        _ ->
-            vec2 0 0
+    Actor.closestReachablePoint (Actor.size walker) (walkRegionsFor game walker) point walker
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The
@@ -455,11 +427,11 @@ enterSceneFrom actorId door sceneId world =
         -- `enter_from` checked the door has one, and an actor's kind
         -- never changes.
         arrival =
-            Actor.resolveUsePlace (actorSize exited through) through
+            Actor.resolveUsePlace (Actor.size through) through
                 |> Maybe.withDefault { position = through.position, facing = Direction.Front }
 
         place walker =
-            Actor.placeIntoScene (actorSize exited walker) arrival.position (Just (Direction.opposite arrival.facing)) sceneId walker
+            Actor.placeIntoScene (Actor.size walker) arrival.position (Just (Direction.opposite arrival.facing)) sceneId walker
     in
     exited
         |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
@@ -602,7 +574,7 @@ runTriggers world =
             if actor.sceneId == Just sceneId then
                 let
                     ( crossings, actors ) =
-                        Trigger.cross world (Actor.absAnchor (actorSize world actor) actor) sceneId game.actors
+                        Trigger.cross world (Actor.absAnchor (Actor.size actor) actor) sceneId game.actors
 
                     crossed =
                         Zak.updateGame (\g -> { g | actors = actors }) world

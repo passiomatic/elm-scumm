@@ -238,7 +238,7 @@ it's an error (`native`, for it).
 -}
 usePlaceOf : String -> World Game -> Actor -> Result Problem Place
 usePlaceOf native world actor =
-    Actor.resolveUsePlace (Game.actorSize world actor) actor
+    Actor.resolveUsePlace (Actor.size actor) actor
         |> Result.fromMaybe (Problem (native ++ ": " ++ actor.name ++ " has no use position"))
 
 
@@ -432,12 +432,14 @@ setStateOf world objectValue name instant =
 
 
 {-| `Actor.set_costume(actor, costume)`, DeloresDev's `actorCostume`: the
-actor wears the costume named `costume` (`Game.costumes`) from now on, its
-size included (`Game.actorSize`), and stands (`Engine.Actor.setCostume`).
-A name the game has no costume for is an error. Every real use swaps to a
-special costume for a scripted sequence and back.
+character wears the costume named `costume` (`Game.costumes`) from now
+on, its size included (`Costume.size`), and stands
+(`Engine.Actor.setCostume`). A name the game has no costume for is an
+error. Every real use swaps to a special costume for a scripted sequence
+and back.
 
-A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
+Anything but a character is an error (`actOnCharacter`): an object's art
+is its scene's, and its size stays zero.
 
 -}
 setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -445,7 +447,7 @@ setCostume args world =
     case args of
         [ actorValue, costumeValue ] ->
             costumeArg world costumeValue
-                |> Result.andThen (\costume -> actOnDrawn "Actor.set_costume" world actorValue (\actor -> Ok (update actor (Actor.setCostume costume) world)))
+                |> Result.andThen (\costume -> actOnCharacter "Actor.set_costume" world actorValue (\actor -> Ok (update actor (Actor.setCostume costume) world)))
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -899,7 +901,7 @@ walkTo args world =
                             Shared.gameActor world targetValue
                                 |> Result.andThen
                                     (\target ->
-                                        Actor.approach (feet world walker) (Game.actorSize world target) target
+                                        Actor.approach (feet world walker) (Actor.size target) target
                                             |> Result.fromMaybe (Problem ("Actor.walk_to: " ++ target.name ++ " has no use position"))
                                     )
                                 |> Result.map (\destination -> walk walker destination.position destination.facing world)
@@ -943,7 +945,7 @@ up, then turning to `ending`, if any.
 -}
 walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
 walk walker destination ending world =
-    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Game.actorSize world walker) (Game.walkRegionsFor (Zak.game world) walker) destination ending) world
+    update walker (Actor.walkTo (Actor.walkSpeed world walker) (Actor.size walker) (Game.walkRegionsFor (Zak.game world) walker) destination ending) world
 
 
 {-| `Actor.walk_forward(actor, distance)`, DeloresDev's
@@ -1022,7 +1024,7 @@ place args world =
                                             update subject
                                                 (\placed ->
                                                     Actor.stopWalking placed
-                                                        |> Actor.placeIntoScene (Game.actorSize world placed) spot turn sceneId
+                                                        |> Actor.placeIntoScene (Actor.size placed) spot turn sceneId
                                                 )
                                                 world
                                                 |> enterIfArriving subject sceneId
@@ -1302,4 +1304,4 @@ costume's size), an object's own position, since it has no costume.
 -}
 feet : World Game -> Actor -> Vec2
 feet world actor =
-    Actor.absAnchor (Game.actorSize world actor) actor
+    Actor.absAnchor (Actor.size actor) actor

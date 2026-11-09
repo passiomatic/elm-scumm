@@ -73,6 +73,7 @@ module Engine.Actor exposing
     , settleIfFinished
     , sheet
     , shownDirection
+    , size
     , shutUp
     , skipLine
     , slideOffset
@@ -738,6 +739,17 @@ costumeOf =
     readDrawn .costume .costume .costume
 
 
+{-| The actor's size in pixels, its costume's (`Costume.size`): a
+character's costume file's frame size, zero for one with no costume yet.
+An object's is always zero, since its frames are drawn centered on its
+position: that makes the anchor math (`absAnchor`) a no-op. Zero too for
+a spot or a trigger, never drawn.
+-}
+size : Actor -> Vec2
+size actor =
+    costumeOf actor |> Maybe.map .size |> Maybe.withDefault (vec2 0 0)
+
+
 {-| The actor's draw-order key, if it's drawn.
 -}
 zOrderOf : Actor -> Maybe Int
@@ -1393,7 +1405,7 @@ sceneObject id scene entry =
     let
         dress art =
             { art
-                | costume = { sheet = scene.sheet, animations = entry.animations }
+                | costume = { sheet = scene.sheet, animations = entry.animations, size = vec2 0 0 }
                 , animation = Animation.resting "default" entry.animations
             }
 
@@ -1450,7 +1462,7 @@ temporaryObject id name sceneId sheet_ frame =
 
         dress art =
             { art
-                | costume = { sheet = sheet_, animations = [ default ] }
+                | costume = { sheet = sheet_, animations = [ default ], size = vec2 0 0 }
                 , animation = Animation.resting "default" [ default ]
             }
     in
@@ -1489,7 +1501,7 @@ costume works out to `(0, 45)`, the feet 45px _below_ `position` in this
 engine's Y-down scene space. Written that way round rather than as
 `sourceSize * (defaultAnchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
 and would put the feet at `44.99999999999999`. `vec2 0 0`
-for `sourceSize` (anything but a character, `Engine.Game.actorSize`)
+for `sourceSize` (anything but a character, `size`)
 resolves to `(0,0)`: its position is where it stands.
 -}
 anchorOffset : Vec2 -> Vec2

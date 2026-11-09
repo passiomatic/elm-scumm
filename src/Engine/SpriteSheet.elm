@@ -103,7 +103,7 @@ shares the exact same one (confirmed against `SpriteSheets/Delores.json`:
 414 frames, a single distinct `sourceSize`), so there's no "which frame"
 to choose between; `Nothing` only for a literally-empty sheet. Exists so
 callers that just need "this costume's own pixel canvas size" (e.g.
-`Main.elm`'s `actorSize`, for `Engine.Actor`'s anchor math) don't have to
+`Main.elm`'s `withSizes`, a costume file's `Costume.size`) don't have to
 resolve a specific animation/layer/frame first just to read a value
 that's the same for all of them.
 -}

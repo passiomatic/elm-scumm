@@ -1269,10 +1269,9 @@ queryStateSuite =
                         Actor.character 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-                            |> Actor.setCostume { sheet = "taylor", animations = [] }
+                            |> Actor.setCostume { sheet = "taylor", animations = [], size = vec2 0 100 }
                 in
                 state
-                    |> Zak.updateGame (\g -> { g | costumeSizes = Dict.singleton "taylor" (vec2 0 100) })
                     |> askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", [p.x, p.y])"
                     |> Expect.equal (Ok (String "10 65"))
         , test "Actor.state reads the object's state label, nil when it has none" <|

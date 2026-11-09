@@ -137,9 +137,7 @@ follow actorId camera =
     from a DeloresDev screenshot, 2026-10-16).
 
 `actorSize` resolves an actor's own rendered costume size (pixels), needed
-for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
-`actorSize`) rather than looked up here, so this module doesn't need to
-know about costume assets/`PlayingModel` at all.
+for `Actor.absAnchor` -- supplied by the caller (`Actor.size`).
 
 -}
 update : Float -> (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }

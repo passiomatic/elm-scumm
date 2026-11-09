@@ -191,13 +191,13 @@ suite =
             , test "encoding and decoding again keeps the content" <|
                 \_ ->
                     decodeEntry """{ "name": "open", "frames": [ "a" ] }, { "name": "stand", "layers": [ { "name": "body", "frames": [ "b" ] } ] }"""
-                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations }))
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations, size = vec2 0 0 }))
                         |> Result.map (List.map (.content >> layersOrFrames))
                         |> Expect.equal (Ok [ "frames: a", "layers: body" ])
             , test "a flat animation's own triggers decode, null included, and encode back" <|
                 \_ ->
                     decodeEntry """{ "name": "vomit", "frames": [ "a", "b" ], "triggers": [ null, "liquid_spill" ] }"""
-                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations }))
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations, size = vec2 0 0 }))
                         |> Result.map (List.map .triggers)
                         |> Expect.equal (Ok [ [ Nothing, Just "liquid_spill" ] ])
             ]

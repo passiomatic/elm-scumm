@@ -423,22 +423,20 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-{-| Every costume's size in pixels, by its sheet's name: the sheet's
-frame size (`Game.actorSize`).
+{-| The costumes, each with its size in pixels (`Costume.size`): its
+sheet's frame size. One whose sheet didn't load keeps its zero.
 -}
-costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
-costumeSizes spriteSheets costumes =
-    Dict.foldl
-        (\_ costume sizes ->
+withSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Costume
+withSizes spriteSheets =
+    Dict.map
+        (\_ costume ->
             case Dict.get costume.sheet spriteSheets |> Maybe.andThen SpriteSheet.sourceSize of
-                Just size ->
-                    Dict.insert costume.sheet size sizes
+                Just sheetSize ->
+                    { costume | size = sheetSize }
 
                 Nothing ->
-                    sizes
+                    costume
         )
-        Dict.empty
-        costumes
 
 
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> Dict String String -> List String -> PlayingModel
@@ -449,7 +447,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
         -- starts in: the first `Scene.enter_from` (from the boot scripts,
         -- run in `startPlaying`) builds the real one.
         initialGame =
-            Game.init (buildScenes scenes) (Camera.init Scene.void) costumes (costumeSizes spriteSheetData costumes)
+            Game.init (buildScenes scenes) (Camera.init Scene.void) (withSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
@@ -1513,7 +1511,7 @@ playingUpdate msg model =
                             if Actor.isCharacter updatedActor then
                                 let
                                     size =
-                                        Game.actorSize accum.world updatedActor
+                                        Actor.size updatedActor
 
                                     y =
                                         (Actor.absAnchor size updatedActor).y
@@ -1548,7 +1546,7 @@ playingUpdate msg model =
                         |> (\moved -> { moved | world = Game.runTriggers moved.world })
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> updateGame (Camera.update dt (Game.actorSize model.world))
+                        |> updateGame (Camera.update dt Actor.size)
                         -- Before the threads run, so `Cutscene.run`'s
                         -- caller carries on the frame the cutscene ends.
                         |> (\settling -> { settling | world = Cutscene.settle Game.cutsceneHost settling.world })
@@ -1846,7 +1844,7 @@ walkHero point model =
         Just hero ->
             let
                 size =
-                    Game.actorSize model.world hero
+                    Actor.size hero
             in
             if Actor.isCloseTo size point hero then
                 model
@@ -2138,7 +2136,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
         Just sheetAssets ->
             let
                 size =
-                    Game.actorSize model.world actor
+                    Actor.size actor
 
                 anchor =
                     Actor.absAnchor size actor
@@ -2290,7 +2288,7 @@ sceneView model =
                 DebugOverlay.view
                     { scaling = scaling
                     , translation = Camera.translation (game model).camera
-                    , actorSize = Game.actorSize model.world
+                    , actorSize = Actor.size
                     , select = DebugActorSelected
                     , selected = model.selectedActor
                     }

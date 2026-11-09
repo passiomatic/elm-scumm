@@ -2,11 +2,19 @@
 -- Run `make manifest GAME=Delores` after changing it.
 
 
-module Settings exposing (closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, optionsButtonFrame, optionsButtonSheet, screenHeight, screenWidth)
+module Settings exposing (buildDebug, closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, optionsButtonFrame, optionsButtonSheet, screenHeight, screenWidth)
 
 {-| The settings of the game in `Delores/`: the values the engine
 reads that each game sets for itself, in its `Settings.toml`.
 -}
+
+
+{-| Whether this is a debug build, with the tools for developing the
+game.
+-}
+buildDebug : Bool
+buildDebug =
+    True
 
 
 {-| The screen's width in real pixels: the WebGL canvas is always this

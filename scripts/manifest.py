@@ -75,6 +75,12 @@ SKIPPED_SUFFIXES = {".dinky", ".wimpy"}
 # type and its doc comment in src/Settings.elm.
 SETTINGS = [
     (
+        "build",
+        "debug",
+        "Bool",
+        "Whether this is a debug build, with the tools for developing the\ngame.",
+    ),
+    (
         "screen",
         "width",
         "Float",
@@ -130,7 +136,7 @@ BUTTONS = [("close_up", "back_button"), ("options", "button")]
 
 # The Elm type each kind of setting becomes: a color is a `#rrggbb`
 # string, checked here.
-ELM_TYPES = {"Float": "Float", "String": "String", "Color": "String"}
+ELM_TYPES = {"Bool": "Bool", "Float": "Float", "String": "String", "Color": "String"}
 
 SOUNDS_FOLDER = "Sounds"
 SOUND_LENGTHS_FILE = "Sounds.json"
@@ -266,6 +272,9 @@ def read_settings(game_dir):
         # A bool is a Python int too.
         if elm_type == "Float" and (isinstance(value, bool) or not isinstance(value, (int, float))):
             problems.append(f"{table}.{key} must be a number, not {value!r}")
+            continue
+        if elm_type == "Bool" and not isinstance(value, bool):
+            problems.append(f"{table}.{key} must be true or false, not {value!r}")
             continue
         if elm_type in ("String", "Color") and not isinstance(value, str):
             problems.append(f"{table}.{key} must be a string, not {value!r}")

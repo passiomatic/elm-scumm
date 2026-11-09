@@ -57,6 +57,7 @@ Usage: python3 scripts/manifest.py GameFolder
 
 import json
 import pathlib
+import re
 import sys
 import tomllib
 
@@ -85,7 +86,51 @@ SETTINGS = [
         "Float",
         "The screen's height in real pixels (`screenWidth`). Every scene is\nauthored so that its full height fits: `size.y * pixelScale` is this.",
     ),
+    (
+        "close_up",
+        "back_button_sheet",
+        "String",
+        "The sprite sheet the close-ups' back button is drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
+    ),
+    (
+        "close_up",
+        "back_button_frame",
+        "String",
+        "The back button's frame in `closeUpBackButtonSheet`.",
+    ),
+    (
+        "close_up",
+        "back_button_color",
+        "Color",
+        "The back button's tint, a `#rrggbb` color its art is multiplied by.",
+    ),
+    (
+        "close_up",
+        "back_button_hover_color",
+        "Color",
+        "The back button's tint while the mouse is over it.",
+    ),
+    (
+        "options",
+        "button_sheet",
+        "String",
+        "The sprite sheet the options button is drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
+    ),
+    (
+        "options",
+        "button_frame",
+        "String",
+        "The options button's frame in `optionsButtonSheet`.",
+    ),
 ]
+
+# The buttons whose art is a frame of a sprite sheet: their table, and the
+# prefix of their `_sheet` and `_frame` keys.
+BUTTONS = [("close_up", "back_button"), ("options", "button")]
+
+# The Elm type each kind of setting becomes: a color is a `#rrggbb`
+# string, checked here.
+ELM_TYPES = {"Float": "Float", "String": "String", "Color": "String"}
 
 SOUNDS_FOLDER = "Sounds"
 SOUND_LENGTHS_FILE = "Sounds.json"
@@ -222,7 +267,14 @@ def read_settings(game_dir):
         if elm_type == "Float" and (isinstance(value, bool) or not isinstance(value, (int, float))):
             problems.append(f"{table}.{key} must be a number, not {value!r}")
             continue
-        settings.append((camel_case(table, key), elm_type, repr(value), doc))
+        if elm_type in ("String", "Color") and not isinstance(value, str):
+            problems.append(f"{table}.{key} must be a string, not {value!r}")
+            continue
+        if elm_type == "Color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            problems.append(f"{table}.{key} must be a #rrggbb color, not {value!r}")
+            continue
+        elm_value = elm_string(value) if isinstance(value, str) else repr(value)
+        settings.append((camel_case(table, key), ELM_TYPES[elm_type], elm_value, doc))
 
     for table, entries in values.items():
         if not isinstance(entries, dict):
@@ -232,6 +284,10 @@ def read_settings(game_dir):
             if (table, key) not in known:
                 problems.append(f"{table}.{key} is not a known setting")
 
+    if not problems:
+        for table, prefix in BUTTONS:
+            problems += check_button(game_dir, table, prefix, values[table])
+
     if problems:
         for problem in problems:
             print(f"error: {shown}: {problem}", file=sys.stderr)
@@ -240,10 +296,24 @@ def read_settings(game_dir):
     return settings
 
 
+def check_button(game_dir, table, prefix, entries):
+    """The problems with a button's art, `<prefix>_sheet` and
+    `<prefix>_frame` in `[table]`: its sheet must be one of the game's
+    sprite sheets, with the frame in it."""
+    sheet = entries[f"{prefix}_sheet"]
+    frame = entries[f"{prefix}_frame"]
+    data = game_dir / "SpriteSheets" / f"{sheet}.json"
+    if not data.is_file() or not data.with_suffix(".png").is_file():
+        return [f"{table}.{prefix}_sheet: no sprite sheet {sheet!r} in {game_dir.name}/SpriteSheets/"]
+    if frame not in json.loads(data.read_text()).get("frames", {}):
+        return [f"{table}.{prefix}_frame: no frame {frame!r} in {game_dir.name}/SpriteSheets/{sheet}.json"]
+    return []
+
+
 def camel_case(table, key):
-    """`screen`, `width` -> `screenWidth`; `actor`, `walk_speed` ->
-    `actorWalkSpeed`."""
-    words = [table] + key.split("_")
+    """`screen`, `width` -> `screenWidth`; `close_up`, `back_button_sheet`
+    -> `closeUpBackButtonSheet`."""
+    words = table.split("_") + key.split("_")
     return words[0] + "".join(word.capitalize() for word in words[1:])
 
 
@@ -305,7 +375,7 @@ module Manifest exposing (baseFolder, costumes, scenes, sounds, sources, spriteS
 under `Shared/`, as `( key, path )` pairs -- `path` relative to the site
 root, the real fetch URL; `key` is what the rest of the game already
 looks this asset up by (a Zak `include(...)` call, a scene's own `sheet`
-field, an actor's `default_costume`, ...). Loaded upfront, in full,
+field, a costume `Actor.set_costume` names, ...). Loaded upfront, in full,
 before any Zak script runs -- see `Main.elm`'s `LoadingModel`.
 
 `baseFolder` is the game's own folder, for the tools that load a game

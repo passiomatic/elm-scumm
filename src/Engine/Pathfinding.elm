@@ -1,4 +1,4 @@
-module Engine.Pathfinding exposing (Region, findPath, regions)
+module Engine.Pathfinding exposing (Region, closestReachable, findPath, regions)
 
 {-| Walkbox-constrained pathfinding -- a visibility graph over a scene's
 walkboxes (`Engine.Walkbox`), searched via a small, self-contained
@@ -108,7 +108,8 @@ skips pathfinding entirely and returns `[ end ]`, a straight line, rather
 than treating "no data" as "nothing is walkable."
 
 Otherwise only the start's own region counts (`regionOf`, see this
-module's doc): `start` and `end` are clamped into it, so a target in
+module's doc): `start` and `end` are clamped into it (`end` by
+`closestReachable`), so a target in
 another region lands on the closest point of this one, and the path never
 leaves it. If no path exists even so, the result is `[]`, don't move, as
 TWP returns an empty path: never a straight line through a wall.
@@ -130,7 +131,7 @@ findPath sceneRegions start end =
                     Walkbox.clampToWalkable start region_.walkboxes
 
                 clampedEnd =
-                    Walkbox.clampToWalkable end region_.walkboxes
+                    closestReachable sceneRegions start end
 
                 ( startId, withStart ) =
                     addPoint region_.walkboxes clampedStart region_.graph
@@ -156,6 +157,21 @@ findPath sceneRegions start end =
 
                 Nothing ->
                     []
+
+
+{-| Where a walk from `from` to `to` ends: `to` itself if it's in the
+region `from` is in (`regionOf`), else the closest point of that region's
+walkboxes, as `findPath` clamps its destination. `to` when there are no
+regions.
+-}
+closestReachable : List Region -> Vec2 -> Vec2 -> Vec2
+closestReachable sceneRegions from to =
+    case regionOf from sceneRegions of
+        Just region_ ->
+            Walkbox.clampToWalkable to region_.walkboxes
+
+        Nothing ->
+            to
 
 
 {-| Adds `point` to `graph`, with an edge both ways to every node it sees:

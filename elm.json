@@ -4,7 +4,7 @@
         "src",
         "../elm-zak/src"
     ],
-    "elm-version": "0.19.2",
+    "elm-version": "0.19.3",
     "dependencies": {
         "direct": {
             "MartinSStewart/elm-audio": "4.0.4",

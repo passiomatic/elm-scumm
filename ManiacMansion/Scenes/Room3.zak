@@ -34,7 +34,7 @@
 let define_room3 = function():
     let Room3 = define_scene("Room3", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "ground_floor",
 
         # Flag 126 being 1: the basement door is open.
@@ -58,11 +58,8 @@ let define_room3 = function():
                 self.basement_open = false
             end
             self.update_objects(self)
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # room_a's `init_object` calls: each door's open art.
         update_objects = function(self):
@@ -70,7 +67,6 @@ let define_room3 = function():
             Actor.set_visible(self.object2, Actor.state(self.door_3) == OPEN)
             Actor.set_visible(self.object4, Actor.state(self.door_2) == OPEN)
             Actor.set_visible(self.door_1, self.basement_open)
-            return nil
         end,
 
         # Real region1_a, "Player walks off region": the kid holding the
@@ -82,7 +78,6 @@ let define_room3 = function():
                 self.basement_open = false
                 self.update_objects(self)
             end
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -101,9 +96,9 @@ let define_room3 = function():
             autoclose = false,
             verb_open = function(self, noun2 = nil):
                 if Flags.front_door_locked:
-                    return nil
+                    return
                 end
-                return _base_door.verb_open(self, noun2)
+                base_door.verb_open(self, noun2)
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
@@ -111,13 +106,11 @@ let define_room3 = function():
             verb_use_with = function(self, noun2):
                 if noun2 == Items.key and Flags.front_door_locked:
                     Flags.front_door_locked = false
-                    _base_door.verb_open(self)
+                    base_door.verb_open(self)
                 end
-                return nil
             end,
             state_change = function(self):
                 Room3.update_objects(Room3)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -131,7 +124,6 @@ let define_room3 = function():
             autoclose = false,
             state_change = function(self):
                 Room3.update_objects(Room3)
-                return nil
             end
         }),
         object2 = define_object("object2", {}),
@@ -145,7 +137,6 @@ let define_room3 = function():
             autoclose = false,
             state_change = function(self):
                 Room3.update_objects(Room3)
-                return nil
             end
         }),
         object4 = define_object("object4", {
@@ -162,11 +153,9 @@ let define_room3 = function():
             default_verb = "verb_open",
             verb_open = function(self):
                 Actor.say_line(Actor.current(), "There's no handle here!")
-                return nil
             end,
             verb_close = function(self):
                 self.verb_open(self)
-                return nil
             end
         }),
         door_1 = define_object("door_1", {
@@ -180,7 +169,6 @@ let define_room3 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Hmm. It seems loose.")
-                return nil
             end,
             verb_push = function(self):
                 if not Room3.basement_open:
@@ -189,7 +177,6 @@ let define_room3 = function():
                     Room3.update_objects(Room3)
                 end
                 Room3.gargoyle_pusher = Actor.current()
-                return nil
             end
         }),
 
@@ -198,7 +185,6 @@ let define_room3 = function():
         region_1 = define_object("region_1", {
             trigger_leave = function(self, actor):
                 Room3.let_go_of_gargoyle(Room3, actor)
-                return nil
             end
         }),
 
@@ -208,7 +194,6 @@ let define_room3 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It is spooky-looking.")
-                return nil
             end
         }),
 
@@ -219,7 +204,6 @@ let define_room3 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's the correct time.")
-                return nil
             end
         }),
 
@@ -229,7 +213,6 @@ let define_room3 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "The plants look unhealthy.")
-                return nil
             end
         }),
         vase_2 = define_object("vase_2", {
@@ -237,7 +220,6 @@ let define_room3 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "The plants look unhealthy.")
-                return nil
             end
         }),
 
@@ -251,9 +233,7 @@ let define_room3 = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Room6.stairs)
-                return nil
             end
         })
     })
-    return nil
 end

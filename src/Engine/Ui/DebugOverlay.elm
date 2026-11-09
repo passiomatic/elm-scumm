@@ -22,8 +22,7 @@ or hides all of it at once (the `d` key, in `Main`).
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
-import Engine.Rect as Rect
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene exposing (Scene)
 import Html as H exposing (Html)
 import Html.Attributes as A
@@ -41,22 +40,30 @@ view placement scene actors =
     hotspots placement actors ++ walkboxes placement scene actors
 
 
-{-| Actors with no hotspot (`Rect.zero`, `Actor.make`'s default) get no
-box, so non-interactive actors don't each draw a stray 0x0 one.
+{-| The hotspots of the characters and objects, and the zones of the
+triggers (`Actor.absHotspot`). One with no size (a new character's, a
+created object's) gets no box, so they don't each draw a stray 0x0 one.
 -}
 hotspots : { a | scaling : Float, translation : Vec2 } -> List Actor -> List (Html msg)
 hotspots { scaling, translation } actors =
     actors
-        |> List.filter (\actor -> actor.hotspot /= Rect.zero)
-        |> List.map (hotspot scaling translation)
+        |> List.filterMap
+            (\actor ->
+                Actor.absHotspot actor
+                    |> Maybe.andThen
+                        (\rect ->
+                            if rect.width == 0 && rect.height == 0 then
+                                Nothing
+
+                            else
+                                Just (hotspot scaling translation actor.name rect)
+                        )
+            )
 
 
-hotspot : Float -> Vec2 -> Actor -> Html msg
-hotspot scaling translation actor =
+hotspot : Float -> Vec2 -> String -> Rect -> Html msg
+hotspot scaling translation name rect =
     let
-        rect =
-            Actor.absHotspot actor
-
         p =
             Vector2.sub (Vector2.vec2 rect.x rect.y) translation
                 |> Vector2.scale scaling
@@ -83,7 +90,7 @@ hotspot scaling translation actor =
             , A.style "white-space" "nowrap"
             , A.style "padding" "0 2px"
             ]
-            [ H.text actor.name ]
+            [ H.text name ]
         ]
 
 
@@ -122,7 +129,7 @@ walkboxes { scaling, translation, actorSize } scene actors =
             actors
                 |> List.filterMap
                     (\actor ->
-                        case Motor.walkRoute actor of
+                        case Actor.walkRoute actor of
                             [] ->
                                 Nothing
 

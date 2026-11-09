@@ -38,12 +38,10 @@ let _ladder_trigger = function(name, ladder):
         trigger_enter = function(self, actor):
             BookStore.actor_on_ladder(actor, true)
             Actor.set_interactive(Table.get(BookStore, self.ladder), false)
-            return nil
         end,
         trigger_leave = function(self, actor):
             BookStore.actor_on_ladder(actor, false)
             Actor.set_interactive(Table.get(BookStore, self.ladder), true)
-            return nil
         end
     })
 end
@@ -63,28 +61,24 @@ let _ladder = function(name, look, offset, walkbox, trigger):
         default_verb = "verb_climb",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), look)
-            return nil
         end,
         verb_climb = function(self):
             Actor.walk_forward(Actor.current(), 5)
-            return nil
         end,
         can_push_right = function(self, noun2 = nil): return self.position != 2 end,
         verb_push_right = function(self):
             let ladder = self
             Scene.start_thread(function(): BookStore.move_ladder(ladder, 1) end)
-            return nil
         end,
         can_push_left = function(self, noun2 = nil): return self.position != 0 end,
         verb_push_left = function(self):
             let ladder = self
             Scene.start_thread(function(): BookStore.move_ladder(ladder, -1) end)
-            return nil
         end
     })
 end
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `BookStore` as
 # a global itself.
 let defineBookStore = function():
@@ -106,11 +100,8 @@ let defineBookStore = function():
             Scene.start_thread(function(): BookStore.watch_skull() end)
             Sound.loop_at(Sounds.creepy_ambient, self.downstairsAmbient)
             Sound.loop_at(Sounds.creepy_wind_loop, self.upstairsAmbient)
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Only `ladder`'s walkbox and trigger at `position` are on, as
         # real `enter` and `moveLadder` leave them; `position` nil turns
@@ -120,7 +111,6 @@ let defineBookStore = function():
                 Scene.set_walkbox_enabled(self, String.format("%s%d", [ladder.walkbox, i]), i == position)
                 Scene.set_trigger_enabled(Table.get(self, String.format("%s%d", [ladder.trigger, i])), i == position)
             end
-            return nil
         end,
 
         # Real `moveLadder` (`BookStore.dinky:14-33`): the ladder slides one
@@ -138,7 +128,6 @@ let defineBookStore = function():
                 Thread.wait_for(1)
             end
             BookStore.ladder_at(BookStore, ladder, ladder.position)
-            return nil
         end,
 
         # Real `actorOnLadder` (`BookStore.dinky:35-47`): on a ladder, the
@@ -165,7 +154,6 @@ let defineBookStore = function():
                 Actor.remap_animations(actor, {})
                 Actor.unlock_facing(actor)
             end
-            return nil
         end,
 
         # Real `randomRatMovement` (`BookStore.dinky:142-155`): the rat's
@@ -180,16 +168,13 @@ let defineBookStore = function():
                     Actor.set_state(rat, Random.pick([open, CLOSED]))
                     Thread.wait_for(Random.number(1.0, 4.0))
                 end
-                return nil
             end)
             Scene.start_thread(function():
                 while true:
                     Actor.set_offset(rat, { x = Random.pick([-1, 0, 1]), y = Random.pick([-1, 0, 1]) }, 0.2, LINEAR)
                     Thread.wait_for(Random.number(2.0, 5.0))
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `watchSkull` (`BookStore.dinky:157-174`): the skull's eyes
@@ -211,7 +196,6 @@ let defineBookStore = function():
                 end
                 Thread.wait_for(1)
             end
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -243,7 +227,6 @@ let defineBookStore = function():
             photo_reach = REACH_LOW,
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Kind of looks like Dead Cousin Ted from that new game I love.")
-                return nil
             end
         }),
 
@@ -251,11 +234,9 @@ let defineBookStore = function():
         dollTrigger = define_object("dollTrigger", {
             trigger_enter = function(self, actor):
                 Actor.set_state(BookStore.dollEyes, OPEN)
-                return nil
             end,
             trigger_leave = function(self, actor):
                 Actor.set_state(BookStore.dollEyes, CLOSED)
-                return nil
             end
         }),
 
@@ -264,7 +245,6 @@ let defineBookStore = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Creepy.", once("BookStore.doll.look_at", "Not sure why anyone wants to play with dolls."))
-                return nil
             end
         }),
 
@@ -284,17 +264,14 @@ let defineBookStore = function():
                 else:
                     Actor.say_line(Actor.current(), "It's a book on Fortran, a 30-year-old computer language.")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 pickup_object(Items.fortranBook)
                 self.seen = true
                 Actor.set_state(self, GONE)
-                return nil
             end,
             done_taking_photo = function(self, photo):
                 self.seen = true
-                return nil
             end
         }),
 
@@ -304,7 +281,6 @@ let defineBookStore = function():
             photo_name = "the town",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Nice view from up here. I can see the S&D Diner.")
-                return nil
             end
         }),
 
@@ -334,14 +310,12 @@ let defineBookStore = function():
                 end, function():
                     Actor.say_line(Actor.current(), "bla bla bla bla...")
                 end)
-                return nil
             end
         })
     })
 
     # Morena's `init()` (`DefineActors.dinky:226-229`): behind the counter,
     # and Delores talks to her from in front of it.
-    Actor.place_at(Morena, BookStore, BookStore.morenaSpot)
+    Actor.place(Morena, BookStore, BookStore.morenaSpot)
     Actor.set_use_position(Morena, BookStore.morenaTalkSpot)
-    return nil
 end

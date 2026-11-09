@@ -139,7 +139,7 @@ Walk-to points: MMD leaves most unset, so a ported room sets each from its scrip
 
 MMD's 18 music tracks are MIDI, `ManiacFiles/musicN.mid` (no `music12`). The same `tools/convert_sounds.py` renders each through FluidSynth with the Roland SC-55 soundfont ScummVM ships, into `music/musicN.mp3`. Every room that plays music sets `SetMusicRepeat (1)`, so every track loops (`start_music_pool` plays it with `Sound.loop_music`), over the whole file: the converter cuts it at the MIDI song's end, leaving out the render's tail (reverb, released notes). The tracks are longer than the 4 s preload limit, so they load on first play.
 
-**Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `MUSIC_POOLS` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. A record or tape playing is a pool too (`old_record`, `piano`, `demo_tape`): AGS has one music channel, so a tape's music plays on until the next room's `PlayMusic`, as a pool does until the next scene's; Room4 picks its `music_pool` from what its cassette player plays. Cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
+**Decision: a room's own music is a music pool.** AGS's `PlayMusic` leaves a track that's already playing alone (ScummVM's `play_new_music`), as `start_music_pool` does, so `Sounds.zak`'s `music_pools` has one pool per area (`ground_floor`, `living_room`, `second_floor`, `third_floor`, `dungeon`, `lab`), and a ported room names its `music_pool`. A record or tape playing is a pool too (`old_record`, `piano`, `demo_tape`): AGS has one music channel, so a tape's music plays on until the next room's `PlayMusic`, as a pool does until the next scene's; Room4 picks its `music_pool` from what its cassette player plays. Cutscenes play their tracks directly. The fields follow the sound effects' rule: named after where the scripts play them, `music_N` for the four never played (5, 10, 15, 18).
 
 ### Darkness (AGS's `AdjustLights`)
 
@@ -168,11 +168,13 @@ The ways to close it:
 
 ### Unhandled verbs (AGS's `Unhandled`)
 
-A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled_event`), which answers by verb and by kid: Look at is "Fascinating." for some kids, "Neat." or "Bitchin'." for others; Push "I can't move it."/"It won't budge."/"Take that."; Pick up "I can't."/"I don't think I can pick that up."; and so on (global script, source lines 3450-3500). The port has none of these: as in Delores, the verb pop-up offers only the verbs an object defines (`_verbs_for`), so the kid is never asked to push a window. Offering all ten verbs with these answers would be Maniac game data (default verb responses, by kid), not an engine change, and needs the kid roster to pick the line.
+A verb an object doesn't handle runs the global script's `Unhandled` (`unhandled_event`), which answers by verb and by kid: Look at is "Fascinating." for some kids, "Neat." or "Bitchin'." for others; Push "I can't move it."/"It won't budge."/"Take that."; Pick up "I can't."/"I don't think I can pick that up."; and so on (global script, source lines 3450-3500). The port has none of these: as in Delores, the verb pop-up offers only the verbs an object defines (`Input.verb_menu`), so the kid is never asked to push a window. Offering all ten verbs with these answers would be Maniac game data (default verb responses, by kid), not an engine change, and needs the kid roster to pick the line.
 
-### Delores's interface sounds
+### Delores's interface sounds and buttons
 
-The engine plays two interface sounds itself, by Delores's file names (`ui/hover_object.mp3`, `ui/open_verb_menu.mp3`, `Main.elm`). Maniac has neither, so each hover and pop-up logs "Unknown sound". MMD has no such sounds; a fix is an engine one (the game naming them, or none).
+The engine plays two interface sounds itself, by Delores's file names (`ui/hover_object.mp3`, `ui/open_verb_menu.mp3`, `Main.elm`). MMD has no such sounds, so Maniac carries copies of Delores's two files under the same names (`Sounds/ui/`), which keeps each hover and pop-up from logging "Unknown sound". A real fix is an engine one: the game naming its interface sounds, or having none.
+
+Likewise the close-up back button and the options gear, which each game's `Settings.toml` names: MMD has no art for them, so `SpriteSheets/Ui` holds copies of Delores's `exit_cu` and `icon_gear` frames, in Delores's colors, until Maniac has its own.
 
 ### Music and the rest of AGS's audio
 

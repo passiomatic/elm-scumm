@@ -1,7 +1,7 @@
 # ----------------------------------------------------------------------------
 #
 #  Every character ported so far, as `Delores/Actors.zak`:
-#  `define_all_actors()`, called from `Boot.zak`'s `main()`. Defining a
+#  `define_all_actors()`, called from `Boot.zak`'s `boot()`. Defining a
 #  character doesn't place it in a scene; the scenes do that.
 #
 #  From each AGS character (the Assets repo's `parse_ac2game.py`): the
@@ -74,7 +74,6 @@ let define_all_actors = function():
         verb_walk_to = function(self):
             let kid = Actor.current()
             Actor.walk_to(kid, point(Actor.position(self).x, Actor.position(kid).y))
-            return nil
         end,
 
         # Real `character12_b`, from beside him (Room12's
@@ -86,7 +85,6 @@ let define_all_actors = function():
             else if self.appetite == "thirsty":
                 Actor.say_line(self, "I'm thirsty!")
             end
-            return nil
         end,
 
         # Real `character12_a`'s food and drink: the items he answers to
@@ -101,10 +99,8 @@ let define_all_actors = function():
             else:
                 give_green_tentacle_drink(self, noun2)
             end
-            return nil
         end
     })
-    return nil
 end
 
 # The foods the Green Tentacle eats, seven of which make him thirsty (real
@@ -152,7 +148,6 @@ let feed_green_tentacle = function(tentacle, item):
     else:
         Actor.say_line(tentacle, "No thanks.")
     end
-    return nil
 end
 
 # Real `character12_a` while he's thirsty (flag 89 being 1): the fruit
@@ -176,5 +171,4 @@ let give_green_tentacle_drink = function(tentacle, item):
     else:
         Actor.say_line(tentacle, "I'm thirsty!")
     end
-    return nil
 end

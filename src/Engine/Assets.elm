@@ -5,7 +5,6 @@ module Engine.Assets exposing
     , fetchJson
     , fetchText
     , fetchTexture
-    , map2
     , startAll
     )
 
@@ -100,28 +99,6 @@ startAll entries fetch =
     ( entries |> List.map (\( key, _ ) -> ( key, Loading )) |> Dict.fromList
     , entries |> List.map (\( key, path ) -> fetch key path) |> Cmd.batch
     )
-
-
-{-| Combines two independent `LoadStatus`es into one, the shape every
-"wait for N fetches" join in this codebase actually needs
-(`SceneAssets`'s own `Scene`+`SpriteSheet` join). A `Failed` on either side wins over a still-`Loading` other side,
-since there's no reason to keep waiting on a fetch that can no longer
-matter.
--}
-map2 : (a -> b -> c) -> LoadStatus a -> LoadStatus b -> LoadStatus c
-map2 f statusA statusB =
-    case ( statusA, statusB ) of
-        ( Loaded a, Loaded b ) ->
-            Loaded (f a b)
-
-        ( Failed message, _ ) ->
-            Failed message
-
-        ( _, Failed message ) ->
-            Failed message
-
-        _ ->
-            Loading
 
 
 {-| `Just` every loaded value, in order, only if every status in the

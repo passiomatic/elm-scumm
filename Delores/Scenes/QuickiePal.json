@@ -228,7 +228,6 @@
             "name": "quickiePalDoor",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 103,
             "animations": [
                 {
@@ -263,11 +262,16 @@
             "usePosition": {
                 "x": -14,
                 "y": 46
-            },
-            "usepos2": [
-                -112,
-                -55
-            ]
+            }
+        },
+        {
+            "name": "quickiePalDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 290,
+                "y": 162
+            }
         },
         {
             "name": "quickiePalVCR",
@@ -310,7 +314,6 @@
             "name": "mailBox",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 103,
             "hotspot": {
                 "x": -20,
@@ -325,17 +328,21 @@
             "usePosition": {
                 "x": -12,
                 "y": 15
-            },
-            "usepos2": [
-                -10,
-                -29
-            ]
+            }
+        },
+        {
+            "name": "mailBoxPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 194,
+                "y": 164
+            }
         },
         {
             "name": "quickiePalLotto",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 103,
             "hotspot": {
                 "x": -20,
@@ -350,11 +357,16 @@
             "usePosition": {
                 "x": -7,
                 "y": 49
-            },
-            "usepos2": [
-                -9,
-                -58
-            ]
+            }
+        },
+        {
+            "name": "quickiePalLottoPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 207,
+                "y": 159
+            }
         },
         {
             "name": "quickiePalCounterMask",
@@ -898,7 +910,6 @@
             "name": "pillowBearBoxes",
             "kind": "Default",
             "useDirection": "Left",
-            "usedir2": "Left",
             "zOrder": 120,
             "hotspot": {
                 "x": -187,
@@ -913,17 +924,21 @@
             "usePosition": {
                 "x": -114,
                 "y": 27
-            },
-            "usepos2": [
-                -40,
-                -33
-            ]
+            }
+        },
+        {
+            "name": "pillowBearBoxesPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 174,
+                "y": 153
+            }
         },
         {
             "name": "ransomeCandyDisplay",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 120,
             "hotspot": {
                 "x": 95,
@@ -938,11 +953,16 @@
             "usePosition": {
                 "x": 115,
                 "y": 31
-            },
-            "usepos2": [
-                119,
-                -48
-            ]
+            }
+        },
+        {
+            "name": "ransomeCandyDisplayPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 333,
+                "y": 168
+            }
         },
         {
             "name": "ransomeCandy",

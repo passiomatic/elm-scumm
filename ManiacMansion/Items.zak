@@ -21,7 +21,6 @@ const Items = {
         # Real `inventory1_a`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It looks like an ordinary house key.")
-            return nil
         end
     }),
 
@@ -33,7 +32,6 @@ const Items = {
         # Real `inventory5_a`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It looks like a key to a dungeon.")
-            return nil
         end
     }),
 
@@ -59,7 +57,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "It's a blank cassette tape.")
             end
-            return nil
         end
     }),
 
@@ -71,7 +68,6 @@ const Items = {
         # Real `inventory18_a`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album'.")
-            return nil
         end
     }),
 
@@ -84,7 +80,6 @@ const Items = {
         # Real `inventory19_a`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "'Tentacle mating calls.'")
-            return nil
         end
     }),
 
@@ -97,7 +92,6 @@ const Items = {
         # Real `inventory26_b`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's Green Tentacle's demo tape.", "This is great stuff!")
-            return nil
         end
     }),
 
@@ -109,7 +103,6 @@ const Items = {
         # Real `inventory17_a`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a bowl of wax fruit.")
-            return nil
         end
     }),
 
@@ -129,28 +122,25 @@ const Items = {
         # Real `inventory15_c`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a large can of paint remover.")
-            return nil
         end,
 
         # Real `inventory15_a`, `A_OPEN` and `A_CLOSE`.
         verb_open = function(self):
             if self.open:
                 Actor.say_line(Actor.current(), "It's already opened.")
-                return nil
+                return
             end
             Sound.play(Sounds.sound_67)
             self.open = true
-            return nil
         end,
         verb_close = function(self):
             if not self.open:
                 Actor.say_line(Actor.current(), "It's already closed.")
-                return nil
+                return
             end
             # The radio tube's sound, the same click.
             Sound.play(Sounds.tube_insert)
             self.open = false
-            return nil
         end,
 
         # Real `inventory15_b`: the brush used on it dips in.
@@ -159,7 +149,6 @@ const Items = {
         end,
         verb_use_with = function(self, noun2):
             Items.paint_brush.dip_in(Items.paint_brush, self)
-            return nil
         end
     }),
 
@@ -181,7 +170,6 @@ const Items = {
         # Real `inventory16_b`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's an old paint brush.")
-            return nil
         end,
 
         # Real `inventory16_a`: the paint remover used on it.
@@ -190,18 +178,16 @@ const Items = {
         end,
         verb_use_with = function(self, noun2):
             self.dip_in(self, noun2)
-            return nil
         end,
 
         # Into the paint remover, while it's open.
         dip_in = function(self, remover):
             if not remover.open:
                 Actor.say_line(Actor.current(), "It's closed.")
-                return nil
+                return
             end
             Sound.play(Sounds.sound_68)
             self.dipped = true
-            return nil
         end
     }),
 
@@ -233,7 +219,6 @@ const Items = {
             else:
                 Actor.say_line(Actor.current(), "I think they're new.")
             end
-            return nil
         end,
 
         # Real `inventory8_a` (`A_USE`): switches it on or off.
@@ -246,7 +231,6 @@ const Items = {
                 self.on = not self.on
                 Sound.play(Sounds.light_switch)
             end
-            return nil
         end,
 
         # Real `inventory8_c` (`A_OPEN`): takes the batteries out. Like the
@@ -258,7 +242,6 @@ const Items = {
             pickup_object(self.batteries_in, Actor.current(), true)
             Sound.play(Sounds.insert)
             self.batteries_in = nil
-            return nil
         end,
 
         # Real `inventory8_b` (an item used on the flashlight), for both
@@ -275,7 +258,6 @@ const Items = {
                 self.on = false
             end
             self.batteries_in = noun2
-            return nil
         end
     }),
 
@@ -285,7 +267,6 @@ const Items = {
         icon = "batteries",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I think they're new.")
-            return nil
         end
     }),
 
@@ -297,7 +278,6 @@ const Items = {
         dead = false,
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I doubt these would last long.")
-            return nil
         end
     }),
 
@@ -307,7 +287,6 @@ const Items = {
         icon = "tools",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a box of tools.")
-            return nil
         end
     }),
 
@@ -318,12 +297,10 @@ const Items = {
         # Real `inventory28_b`.
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Heh, heh, heh.")
-            return nil
         end,
         # Real `inventory28_a`.
         verb_use = function(self):
             Actor.say_line(Actor.current(), "I think it's out of gas.")
-            return nil
         end
     }),
 
@@ -338,7 +315,6 @@ const Items = {
         icon = "cheese",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's quite moldy.")
-            return nil
         end
     }),
     lettuce = define_inventory("lettuce", {
@@ -346,7 +322,6 @@ const Items = {
         icon = "lettuce",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's very dirty.")
-            return nil
         end
     }),
     can_of_pepsi = define_inventory("can_of_pepsi", {
@@ -354,7 +329,6 @@ const Items = {
         icon = "can_of_pepsi",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "'12 fluid ounces (354 ml)'")
-            return nil
         end
     }),
     broken_bottle_of_ketchup = define_inventory("broken_bottle_of_ketchup", {
@@ -362,7 +336,6 @@ const Items = {
         icon = "broken_bottle_of_ketchup",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "What a mess!")
-            return nil
         end
     }),
 
@@ -373,7 +346,6 @@ const Items = {
         icon = "old_rotten_turkey",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I wouldn't be surprised...", "...if this was leftover from Thanksgiving dinner.")
-            return nil
         end
     }),
     week_old_roast = define_inventory("week_old_roast", {
@@ -381,7 +353,6 @@ const Items = {
         icon = "week_old_roast",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Ewww.")
-            return nil
         end
     }),
 
@@ -397,7 +368,6 @@ const Items = {
         icon = "fruit_drinks",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It comes in grape, orange, and lime flavors.")
-            return nil
         end
     }),
     canned_goods = define_inventory("canned_goods", {
@@ -405,7 +375,6 @@ const Items = {
         icon = "canned_goods",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "God knows how old these are.")
-            return nil
         end
     }),
     tentacle_chow = define_inventory("tentacle_chow", {
@@ -413,7 +382,6 @@ const Items = {
         icon = "tentacle_chow",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "I love the cute commercials for this.")
-            return nil
         end
     }),
     glass_jar = define_inventory("glass_jar", {
@@ -421,7 +389,6 @@ const Items = {
         icon = "glass_jar",
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "A jar is always useful.")
-            return nil
         end
     })
 }

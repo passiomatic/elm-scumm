@@ -20,12 +20,12 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers
 # `QuickiePalOutside` as a global itself.
 let defineQuickiePalOutside = function():
     let QuickiePalOutside = define_scene("QuickiePalOutside", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_county,
 
@@ -41,11 +41,8 @@ let defineQuickiePalOutside = function():
             for i in Array.range(1, 6):
                 Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 159, y = 0 })
             end
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `flashQuickiePal`: the big sign lights up letter by letter,
         # blinks twice, goes dark, and starts over. Its thread belongs to
@@ -71,9 +68,7 @@ let defineQuickiePalOutside = function():
                     Actor.set_state(sign, "sign0")
                     Thread.wait_for(2.0)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `flashOpenSign`: the "open" sign blinks on and off.
@@ -91,9 +86,7 @@ let defineQuickiePalOutside = function():
                     Actor.set_state(sign, OFF)
                     Scene.disable_light(Scene.current(), 3)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -121,7 +114,6 @@ let defineQuickiePalOutside = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, MainStreet.quickiePalDoor)
-                return nil
             end
         }),
 
@@ -140,7 +132,6 @@ let defineQuickiePalOutside = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Vista.quickiePalDoor1)
-                return nil
             end
         }),
 
@@ -149,9 +140,7 @@ let defineQuickiePalOutside = function():
             photo_name = "the MovieTron 3000™",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "These things were creepy. I'm glad they were deactivated.", once("QuickiePalOutside.quickiePalMovietron.look_at", "I heard they actually tracked your movie rentals and shared the information with unknown companies. **SHIVER**"))
-                return nil
             end
         })
     })
-    return nil
 end

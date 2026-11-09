@@ -1,7 +1,6 @@
 module Test.Engine.Natives.Game exposing (suite)
 
 import Dict
-import Engine
 import Engine.Actor as Actor
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
@@ -120,10 +119,10 @@ suite =
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
                         Ok ( a, state ) ->
-                            ( Game.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
+                            ( Game.findActor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, (Actor.save Dict.empty actor).hotspot ))
                             , hostEffects state
                             )
-                                |> Expect.equal ( Just ( "Taylor", True, { x = -18, y = -25, width = 36, height = 70 } ), [] )
+                                |> Expect.equal ( Just ( "Taylor", True, Just { x = -18, y = -25, width = 36, height = 70 } ), [] )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -151,14 +150,15 @@ suite =
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
                     runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
-                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers))
                         |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "blink", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
             , test "start_blinking shows blink once in 3 to 4 seconds, for a quarter of a second; starting it again leaves one loop" <|
                 \_ ->
                     let
                         blinking world =
-                            Game.actor 1000 (Zak.game world)
-                                |> Maybe.map (\actor -> not (Set.member "blink" actor.hiddenLayers))
+                            Game.findActor 1000 (Zak.game world)
+                                |> Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers)
+                                |> Maybe.map (\layers -> not (Set.member "blink" layers))
                                 |> Maybe.withDefault False
 
                         -- The times, in steps of 0.05 s, the blink is shown.
@@ -213,7 +213,7 @@ suite =
                         })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers))
                         |> Expect.equal (Ok (Just (Set.singleton "only_this_one")))
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
@@ -358,7 +358,7 @@ suite =
             , test "a non-table second argument is an error -- nothing bespoke" <|
                 \_ ->
                     -- The first thing define_object does is look for
-                    -- `"is_door" in table` (doors start from `_base_door`),
+                    -- `"is_door" in table` (doors start from `base_door`),
                     -- before it stamps `_id`; `in` takes an array or a table.
                     run "return define_object(\"hotDog1\", 1)"
                         |> Expect.equal (Err (TypeError { expected = "Array or Table", got = Number 1 }))
@@ -386,7 +386,7 @@ suite =
                     let
                         saidAfter looks =
                             runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
-                                |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map spoken)
+                                |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.map spoken)
                     in
                     ( saidAfter 1, saidAfter 2 )
                         |> Expect.equal ( Ok (Just [ "A", "B" ]), Ok (Just [ "A" ]) )
@@ -398,7 +398,7 @@ suite =
 
                 defined =
                     worldWithDefineHelpers
-                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make 3001 "radio" |> Actor.setScene 3) g.actors })
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.object 3001 "radio" |> Actor.setScene 3) g.actors })
                         |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
                         |> Result.mapError Zak.errorProblem
             in
@@ -412,8 +412,8 @@ suite =
                     defined
                         |> Result.map
                             (\( table, world ) ->
-                                Game.actor 3001 (Zak.game world)
-                                    |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, radio.state ))
+                                Game.findActor 3001 (Zak.game world)
+                                    |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, Actor.state radio ))
                             )
                         |> Expect.equal (Ok (Just ( True, Just "on" )))
             ]
@@ -442,5 +442,32 @@ suite =
                 \_ ->
                     run "return Game.is_input_off(1)"
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            ]
+        , describe "Game.save(), and when a save may be taken (Engine.Game.canSave)" <|
+            [ test "asks for a save, and returns nil at once" <|
+                \_ ->
+                    runWithState "return Game.save()"
+                        |> Result.map (\( value, world ) -> ( value, (Zak.game world).saveRequested ))
+                        |> Expect.equal (Ok ( Nil, True ))
+            , test "takes no arguments" <|
+                \_ ->
+                    run "return Game.save(1)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            , test "a save may be taken in a scene, with nothing holding the input" <|
+                \_ ->
+                    Game.canSave worldWithDefineHelpers
+                        |> Expect.equal True
+            , test "none is taken before the game is in a scene" <|
+                \_ ->
+                    worldWithDefineHelpers
+                        |> Zak.updateGame (\game -> { game | scenes = Zipper.singleton Scene.void })
+                        |> Game.canSave
+                        |> Expect.equal False
+            , test "none is taken while a Thread.with_input_off block runs" <|
+                \_ ->
+                    Zak.run "return function(): Thread.wait_for(1) end" worldWithDefineHelpers
+                        |> Result.andThen (\( block, world ) -> Zak.startThread Game.inputOffThreadsOwner block [] world)
+                        |> Result.map (\( _, world ) -> Game.canSave world)
+                        |> Expect.equal (Ok False)
             ]
         ]

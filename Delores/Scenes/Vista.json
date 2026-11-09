@@ -201,7 +201,6 @@
             "name": "trafficCone",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Right",
             "zOrder": 89,
             "animations": [
                 {
@@ -224,11 +223,16 @@
             "usePosition": {
                 "x": -4,
                 "y": 21
-            },
-            "usepos2": [
-                -87,
-                -31
-            ]
+            }
+        },
+        {
+            "name": "trafficConePhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 592,
+                "y": 170
+            }
         },
         {
             "layer": 2,

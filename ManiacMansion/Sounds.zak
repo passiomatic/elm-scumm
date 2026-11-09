@@ -166,7 +166,7 @@ const Sounds = {
 # Delores's, of which `start_music_pool` picks one: here always the one.
 # Not ported: the volume each room sets (`SetMusicVolume`), and Room16's
 # stereo playing a tape on entering.
-const MUSIC_POOLS = {
+const music_pools = {
     ground_floor = [Sounds.ground_floor_music],
     living_room = [Sounds.living_room_music],
     old_record = [Sounds.old_record_music],

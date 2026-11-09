@@ -3,20 +3,28 @@ module Engine.Scene exposing
     , LayerMesh
     , ObjectEntry
     , ObjectKind(..)
+    , Saved
     , Scene
+    , SceneId
+    , addText
+    , clearTexts
     , codec
     , enableLight
     , enableWalkbox
     , entitiesWithZOrder
     , find
+    , firstId
+    , idOf
     , isVoid
     , layerMeshes
     , layerWarning
     , make
     , parseScaling
     , rebuildWalkRegions
+    , restore
     , runEnter
     , runExit
+    , save
     , scaleAt
     , sceneThreadsOwner
     , setAmbientLight
@@ -42,13 +50,13 @@ introducing a second, parallel `Json.Decode`-based style.
 The scene's `ambientLight` and `lights` keys are decoded into one
 `lighting` field (`Engine.Lighting`, which documents what each light
 field means). **Every key in the scene files is decoded**, including a
-few nothing reads yet (objects' `layer`/`usepos2`/`usedir2`, animations'
+few nothing reads yet (objects' and animations'
 `layer`, `ScalingTrigger`s), so Scene Studio can save a scene without
 losing any of it. Encoding writes the keys in the files' own order, so an
 unedited scene encodes back to the same bytes (with `JSON.stringify`'s
 4-space indent).
 
-**`objects[].animations` reuses `Engine.Animation.Animation`/`animationCodec`
+**`objects[].animations` reuses `Engine.Animation.Animation`/`Engine.Animation.codec`
 directly, rather than a smaller, bespoke type just for this.** Bank.json's
 own per-object animations are always flat (`{"name": "closed", "frames":
 [...]}`, no `"layers"` key in any of the 28 real entries checked), which
@@ -137,7 +145,7 @@ to decode from directly.
 
 **`objects[]` no longer merges with a `define_scene` table's own fields
 here.** That design (`BoundObject`/`bind`) was replaced by
-`Engine.Actor.objectActors`, which builds a real `Actor` per object
+`Engine.Game.init`, which builds a real `Actor` per object
 instead of a separate bridge type — `define_scene` then attaches each
 `define_object` it holds to its object by id (`Scene.define`,
 `Engine.Natives.Scene`).
@@ -149,13 +157,15 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
-import Engine exposing (SceneId)
+import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
+import Engine.Callback as Callback
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SceneText exposing (SceneText)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
@@ -167,6 +177,41 @@ import Set exposing (Set)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Value(..), World)
+
+
+
+-- IDS
+
+
+{-| A scene's engine id: a number, allocated when the scenes load (from
+`firstId`, in name order). Its own namespace, apart from
+`Engine.Actor.ActorId`. The scene's name (`Scene.name`) is its asset key
+and its global name in Zak.
+-}
+type alias SceneId =
+    Int
+
+
+{-| The loaded scenes are numbered from 1. 0 is `void`'s, the scene the
+game is in before a script enters a real one.
+-}
+firstId : SceneId
+firstId =
+    1
+
+
+{-| A scene table's engine id, stamped as `_id` by `define_scene`: the
+same field as an actor's (`Engine.Actor.idOf`), in the scenes' own
+namespace. `Nothing` if `value` isn't a table, or has no numeric `_id`.
+-}
+idOf : World game -> Value -> Maybe SceneId
+idOf world value =
+    case Zak.getField "_id" value world of
+        Just (Number id) ->
+            Just (round id)
+
+        _ ->
+            Nothing
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -209,6 +254,12 @@ type alias Scene =
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
 
+    {- Whether it's a close-up (`"closeUp": true` in its file, absent when
+       false): a scene the player only looks at, which ESC leaves for the
+       selected actor's own, as DeloresDev's rooms with `closeup = YES`.
+    -}
+    , isCloseUp : Bool
+
     {- The layers a script has hidden (`Scene.set_layer_visible`), by their
        number (`LayerEntry.zOrder`). Runtime state, not in the scene's
        file: every layer starts shown.
@@ -220,6 +271,12 @@ type alias Scene =
        every walkbox starts enabled.
     -}
     , disabledWalkboxes : Set String
+
+    {- The texts drawn over it (`Scene.draw_text`), in the order they were
+       drawn. Runtime state, not in the scene's file: leaving the scene
+       clears them (`clearTexts`), and its `enter` draws them again.
+    -}
+    , texts : List SceneText
     }
 
 
@@ -248,17 +305,16 @@ type alias LayerEntry =
 `spot` or `trigger` key, or none of them (`Default`). TWP has the same
 four (`ObjectType` in `engines/twp/object.h`).
 
-  - `Default`: something the player can click (`Engine.Actor.objectActor`
-    makes it interactive).
+  - `Default`: something the player can click (an `Engine.Actor` of the
+    `Object` kind, `Engine.Actor.isClickable`).
   - `Prop`: art drawn in the scene, never clickable.
   - `Trigger`: an invisible zone, its hotspot, that scripts react to when
-    the player walks in or out (`Engine.Trigger.arm` arms it, as
-    DeloresDev's `_enterObject` arms only `OBJECT_TRIGGER` objects).
+    the player walks in or out (an `Engine.Actor` of the `Trigger` kind,
+    as DeloresDev's `_enterObject` arms only `OBJECT_TRIGGER` objects).
   - `Spot`: a place scripts send actors to, facing a given way.
 
-The game reads it only for those two, clicking and arming; the rest is
-for `Tools.SceneStudio`. The fields each kind has, across every Delores
-scene:
+Each object's actor keeps it as its kind (`Engine.Actor.Kind`). The fields
+each kind has, across every Delores scene:
 
     Kind      hotspot  usePosition  useDirection  zOrder  animations
     Default      x          x            x           x       some
@@ -296,14 +352,10 @@ type alias ObjectEntry =
     , zOrder : Maybe Int
     , animations : List Animation
 
-    {- Kept only so saving a scene doesn't lose them; nothing reads them
-       yet. `layer` is the parallax layer the object is drawn on (the sky's
-       stars); `usepos2`/`usedir2` are a second use position and direction,
-       named as in the data.
+    {- Kept only so saving a scene doesn't lose it; nothing reads it yet:
+       the parallax layer the object is drawn on (the sky's stars).
     -}
     , layer : Maybe Int
-    , usepos2 : Maybe Vec2
-    , usedir2 : Maybe Direction
     }
 
 
@@ -353,7 +405,7 @@ scalingCodec =
 
 {-| A scene file. `enter`/`exit`/`zakBehavior` aren't in it at all --
 they default here exactly as `make` does (no-op closures, no attached
-Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
+Zak table), the same two-step shape an actor's constructor and `Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
 (`Scene.define`, `Engine.Natives.Scene`).
@@ -361,7 +413,7 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 codec : Codec Scene
 codec =
     Codec.object
-        (\ambient background name pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
+        (\ambient background name closeUp pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
             { id = 0
             , name = name
             , background = background
@@ -376,13 +428,26 @@ codec =
             , walkboxes = walkboxes
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
+            , isCloseUp = Maybe.withDefault False closeUp
             , hiddenLayers = Set.empty
             , disabledWalkboxes = Set.empty
+            , texts = []
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
         |> Codec.field "background" .background (Codec.list Codec.string)
         |> Codec.field "name" .name Codec.string
+        -- Optional: only a close-up has the key, so every other scene's
+        -- file stays as it is.
+        |> Codec.optionalField "closeUp"
+            (\scene ->
+                if scene.isCloseUp then
+                    Just True
+
+                else
+                    Nothing
+            )
+            Codec.bool
         |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
@@ -446,39 +511,19 @@ A lambda constructor instead of `ObjectEntry` directly, because
 objectEntryCodec : Codec ObjectEntry
 objectEntryCodec =
     Codec.object
-        (\layer name kind useDirection usedir2 zOrder animations hotspot position usePosition usepos2 ->
-            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer usepos2 usedir2
+        (\layer name kind useDirection zOrder animations hotspot position usePosition ->
+            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer
         )
         |> Codec.optionalField "layer" .layer Codec.int
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
-        |> Codec.optionalField "usedir2" .usedir2 Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
-        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
+        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.codec)
         |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "usepos2" .usepos2 pairCodec
         |> Codec.buildObject
-
-
-{-| A point written as a `[x, y]` array (`usepos2`), unlike the `{x, y}`
-objects everything else uses.
--}
-pairCodec : Codec Vec2
-pairCodec =
-    Codec.list Codec.float
-        |> Codec.andThen
-            (\list ->
-                case list of
-                    [ x, y ] ->
-                        Codec.succeed (Vector2.vec2 x y)
-
-                    _ ->
-                        Codec.fail "expected an [x, y] pair"
-            )
-            (\v -> [ v.x, v.y ])
 
 
 {-| Each kind written as its constructor's name (`"Prop"`).
@@ -499,12 +544,13 @@ objectKindCodec =
 
 {-| The scene the game is in before any other: current from the start
 until a script enters a real one (`Scene.enter_from`, from `Boot.zak`'s
-`main()`), so the scripts alone decide where the game starts. TWP's null
+`new_game()`) or a save is loaded, so the scripts alone decide where the
+game starts. TWP's null
 `_room` before its first `enterRoom`.
 
 It's empty: no layers, objects, walkboxes, lights or Zak table. So
 drawing, clicking or ticking it does nothing, and leaving it runs no
-`exit` (`runExit` finds no table). Its id, 0, is below `Engine.firstSceneId`,
+`exit` (`runExit` finds no table). Its id, 0, is below `firstId`,
 so no loaded scene and no actor is ever in it.
 
 -}
@@ -546,8 +592,10 @@ make name =
     , walkboxes = []
     , walkRegions = []
     , zakBehavior = Nothing
+    , isCloseUp = False
     , hiddenLayers = Set.empty
     , disabledWalkboxes = Set.empty
+    , texts = []
     }
 
 
@@ -597,8 +645,8 @@ runEnter scene world =
     case scene.zakBehavior of
         Just selfValue ->
             world
-                |> runHook "enter" [ selfValue, Nil ] scene
-                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_entered_scene" [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Hook selfValue "enter") [ selfValue, Nil ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Game "on_entered_scene") [ selfValue ]
 
         Nothing ->
             world
@@ -612,8 +660,8 @@ scene owns -- those the two started too.
 
 Both run as the scene's threads, so they end at their first wait: the
 scene they belong to is going away. Silently, though, where a wait in a
-plain call is an error: an open issue (`design/TWP-like Model.md`, "Open
-questions").
+plain call is an error: an open issue (`design/Unimplemented.md`, "An
+`exit` that waits ends silently").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.
@@ -624,25 +672,12 @@ runExit scene world =
     case scene.zakBehavior of
         Just selfValue ->
             world
-                |> runHook "exit" [ selfValue ] scene
-                |> Engine.startHandler (sceneThreadsOwner scene.id) "Game" "on_exited_scene" [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Hook selfValue "exit") [ selfValue ]
+                |> Callback.run (sceneThreadsOwner scene.id) (Callback.Game "on_exited_scene") [ selfValue ]
                 |> Zak.stopThreads (sceneThreadsOwner scene.id)
 
         Nothing ->
             Zak.stopThreads (sceneThreadsOwner scene.id) world
-
-
-{-| Starts the scene's own hook named `fieldName`, if its table has one,
-as a thread the scene owns.
--}
-runHook : String -> List Value -> Scene -> World game -> World game
-runHook fieldName args scene world =
-    case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
-        Just fnValue ->
-            Engine.startThread (sceneThreadsOwner scene.id) fnValue args world
-
-        Nothing ->
-            world
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
@@ -777,6 +812,21 @@ walkboxWarning name scene =
         Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
 
 
+{-| The scene `id` draws `text` over itself, on top of the texts it
+already has (`Scene.draw_text`).
+-}
+addText : SceneId -> SceneText -> Zipper Scene -> Zipper Scene
+addText id text =
+    updateScene id (\scene -> { scene | texts = scene.texts ++ [ text ] })
+
+
+{-| The scene `id` drops its texts, as it's left.
+-}
+clearTexts : SceneId -> Zipper Scene -> Zipper Scene
+clearTexts id =
+    updateScene id (\scene -> { scene | texts = [] })
+
+
 updateScene : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene
 updateScene id update scenes =
     Zipper.map
@@ -907,7 +957,7 @@ sort key (`layerZOrder`), **unsorted**.
 function's other half (`objectEntity`/`renderableFrame`, both deleted),
 a static, first-frame-only render taken straight off `ObjectEntry.
 animations`, entirely disconnected from Zak. Every scene object is
-already promoted into a real `Actor` (`Engine.Actor.objectActors`), so
+already promoted into a real `Actor` (`Engine.Game.init`), so
 `Main.elm`'s own per-actor loop (`Engine.Actor.toEntity`, fed by its own
 costume-resolution step) already draws every one of them, live and
 Zak-driven, exactly the same way it draws Delores/Coroner -- see
@@ -1190,3 +1240,88 @@ type stays as-is, convert only at the WebGL boundary" decision.
 toGL : Vec2 -> V2.Vec2
 toGL v =
     V2.vec2 v.x v.y
+
+
+
+-- SAVES
+
+
+{-| What a save keeps of a scene (`Engine.SaveGame`): the fields scripts
+change, laid over the booted scene by `restore`. Its layers hidden, by
+`zOrder`; its walkboxes turned off, by name; its ambient color; and its
+lights, by id, on or off.
+-}
+type alias Saved =
+    { hiddenLayers : Set Int
+    , disabledWalkboxes : Set String
+    , ambient : Color
+    , lights : Dict Int Bool
+    }
+
+
+{-| What a save keeps of `scene` (`Saved`).
+-}
+save : Scene -> Saved
+save scene =
+    { hiddenLayers = scene.hiddenLayers
+    , disabledWalkboxes = scene.disabledWalkboxes
+    , ambient = scene.lighting.ambient
+    , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
+    }
+
+
+{-| Lays `saved` over `scene`, as the boot made it, and gives back a
+warning for each layer, walkbox or light the scene no longer has, which
+is skipped.
+-}
+restore : Saved -> Scene -> ( Scene, List String )
+restore saved scene =
+    let
+        ( layers, layerWarnings ) =
+            keepKnown (\layer -> layerWarning layer scene) (Set.toList saved.hiddenLayers)
+
+        ( walkboxes, walkboxWarnings ) =
+            keepKnown (\name -> walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
+
+        lightIds =
+            Set.fromList (List.map .id scene.lighting.lights)
+
+        ( lights, lightWarnings ) =
+            keepKnown
+                (\( id, _ ) ->
+                    if Set.member id lightIds then
+                        Nothing
+
+                    else
+                        Just (scene.name ++ " has no light " ++ String.fromInt id)
+                )
+                (Dict.toList saved.lights)
+
+        lighting =
+            List.foldl (\( id, on ) -> Lighting.enableLight id on) scene.lighting lights
+    in
+    ( { scene
+        | hiddenLayers = Set.fromList layers
+        , lighting = { lighting | ambient = saved.ambient }
+      }
+        |> rebuildWalkRegions (Set.fromList walkboxes)
+    , layerWarnings ++ walkboxWarnings ++ lightWarnings
+    )
+
+
+{-| The items `warning` has nothing to say about, and its warnings for the
+others.
+-}
+keepKnown : (a -> Maybe String) -> List a -> ( List a, List String )
+keepKnown warning items =
+    List.foldr
+        (\item ( kept, warnings ) ->
+            case warning item of
+                Just message ->
+                    ( kept, message :: warnings )
+
+                Nothing ->
+                    ( item :: kept, warnings )
+        )
+        ( [], [] )
+        items

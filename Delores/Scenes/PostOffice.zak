@@ -23,22 +23,19 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `PostOffice` as a
 # global itself.
 let definePostOffice = function():
     let PostOffice = define_scene("PostOffice", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_inside,
 
         enter = function(self, from_door):
             self.postal_worker_working(self)
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `postalWorkerWorking`: George goes from one sorting slot to
         # another, putting mail in at the slot's height. Its thread
@@ -56,9 +53,7 @@ let definePostOffice = function():
                     Thread.wait_while_animating(PostalWorker)
                     Thread.wait_for(0.1)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -80,7 +75,6 @@ let definePostOffice = function():
             article = "",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Probably the solution to a puzzle in another game.")
-                return nil
             end
         }),
 
@@ -89,7 +83,6 @@ let definePostOffice = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's for weighing mail.")
-                return nil
             end
         }),
 
@@ -104,7 +97,6 @@ let definePostOffice = function():
                 else:
                     Actor.say_line(Delores, "If I had any mail, this is where I'd put it.")
                 end
-                return nil
             end
         }),
 
@@ -115,7 +107,6 @@ let definePostOffice = function():
             bad_story = ["jefferson", "An actual image of Jefferson would be much better."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's showing the month of July... That was a long time ago.")
-                return nil
             end
         }),
 
@@ -127,7 +118,6 @@ let definePostOffice = function():
             default_verb = "verb_read",
             verb_read = function(self):
                 Actor.say_line(Delores, "“Please stop trying to break into the mailboxes.”")
-                return nil
             end
         }),
 
@@ -139,18 +129,15 @@ let definePostOffice = function():
             verb_open = function(self):
                 Actor.say_line(Delores, "They are locked.")
                 self.tried_to_open = true
-                return nil
             end,
             can_unlock = function(self, noun2 = nil):
                 return self.tried_to_open
             end,
             verb_unlock = function(self):
                 Actor.say_line(Delores, "I don't have the combination.")
-                return nil
             end,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "That's a lot of private mailboxes.")
-                return nil
             end
         }),
 
@@ -180,7 +167,6 @@ let definePostOffice = function():
             end,
             verb_look_in = function(self):
                 Actor.say_line(Delores, "It's dark in there!")
-                return nil
             end,
 
             verb_look_at = function(self):
@@ -189,7 +175,6 @@ let definePostOffice = function():
                 else:
                     Actor.say_line(Delores, "This mailbox looks a little scuffed up.")
                 end
-                return nil
             end,
 
             can_vandalize_with = function(self, noun2 = nil):
@@ -211,9 +196,7 @@ let definePostOffice = function():
                     Thread.wait_for(0.25)
                     Actor.walk_forward(actor, 8)
                     Actor.say_line(actor, "I'm not so sure this was a smart idea.")
-                    return nil
                 end)
-                return nil
             end
         }),
 
@@ -223,14 +206,12 @@ let definePostOffice = function():
             bad_story = ["pillow_bears", "No one cares about a bunch of boxes."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a bunch of PillowBears™, waiting to be mailed out.", once("PostOffice.boxes.look_at", "That was Dad's idea!"))
-                return nil
             end
         })
     })
 
     # George's `init()` (`DefineActors.dinky`): at the last sorting slot,
     # and Delores talks to him from the tape, across the counter.
-    Actor.place_at(PostalWorker, PostOffice, PostOffice.slotSpot5)
+    Actor.place(PostalWorker, PostOffice, PostOffice.slotSpot5)
     Actor.set_use_position(PostalWorker, PostOffice.tape)
-    return nil
 end

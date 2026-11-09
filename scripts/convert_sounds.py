@@ -8,7 +8,7 @@ An FMOD event is a small multitrack timeline: clips at start times, with
 trims, fades and volumes, random containers ("multis"), a scatterer,
 loop regions and markers that jump the playhead, some of them at random.
 All of that is rendered here, at build time, into one or more finished
-MP3s per event: its variants, `foot_steps/normal-1.mp3`, `-2`…, which a
+MP3s per event: its variants, `footsteps/normal-1.mp3`, `-2`…, which a
 script picks from at random, as TWP's `randomfrom`. An event with one
 variant is one file, `objects/doors/door_open.mp3`. Whether a sound
 loops, its group and whether it follows distance are up to the script
@@ -68,6 +68,8 @@ MP3_QUALITY = "4"  # LAME VBR quality, 0 (best) .. 9
 # -1 dBFS: encoding overshoots sharp transients (coins, the camera
 # shutter) by up to ~10%.
 PEAK = 0.89
+# FMOD folders written under another name: a single word has no `_`.
+FOLDER_NAMES = {"foot_steps": "footsteps"}
 
 
 # --- FMOD metadata ---------------------------------------------------------
@@ -502,7 +504,8 @@ def encode_mp3(audio, path):
 
 
 def file_name(path, index, count):
-    stem = path.removeprefix("event:/")
+    folder, _, rest = path.removeprefix("event:/").partition("/")
+    stem = f"{FOLDER_NAMES.get(folder, folder)}/{rest}" if rest else folder
     return f"{stem}.mp3" if count == 1 else f"{stem}-{index + 1}.mp3"
 
 

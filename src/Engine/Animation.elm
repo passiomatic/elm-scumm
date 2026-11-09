@@ -5,14 +5,15 @@ module Engine.Animation exposing
     , Current
     , Layer
     , Playback(..)
-    , animationCodec
     , codec
+    , costumeCodec
     , find
     , frameAt
     , frameDurationMs
     , isFinished
     , layers
     , looping
+    , noCostume
     , offsetAt
     , resolve
     , resting
@@ -46,8 +47,9 @@ its child layers alike.
 TWP's `ObjectAnimation` (`engines/twp/objectanimation.h`) carries a
 `sheet` on every node, since each could name its own; none does in
 DeloresDev's 18 costumes (one `sheet` each, at the root), so here the
-sheet is the costume's. A scene object's animations are drawn from the
-scene's sheet (`Engine.Scene.Scene.sheet`).
+sheet is the costume's. Every actor wears one (`Engine.Actor`'s
+`costume`): a scene object's is its own animations with the scene's sheet
+(`Engine.Scene.Scene.sheet`).
 
 **Not fully recursive, unlike `engines/twp`'s real struct.** That struct
 is genuinely recursive — `layers : Array<ObjectAnimation>`, i.e. a
@@ -84,7 +86,7 @@ decoding an entry with both fails rather than picking one.
 **Reused by `Engine.Scene` for `Bank.json`'s own `objects[].animations`**
 — those are always flat (`{"name": "closed", "frames": [...]}`, no
 `"layers"` key at all in any of the 28 real entries checked), fitting
-`Animation`'s `frames`-without-`layers` shape exactly (`animationCodec`).
+`Animation`'s `frames`-without-`layers` shape exactly (`codec`).
 `Bank.json`'s own
 per-object animation entries also have `loop`/`layer` keys (`loop: 1`
 once, on `trashcanFire`'s `"fire"` animation; `layer: 2` three times, all
@@ -180,12 +182,22 @@ defaultFps =
     10
 
 
-{-| A costume: a `Costumes/<Name>.json` file (`codec`).
+{-| A costume: an actor's animations and the sprite sheet their frames are
+cut from. A character's is a `Costumes/<Name>.json` file (`costumeCodec`); a
+scene object's is its own animations in its scene's file, with the scene's
+sheet (`Engine.Actor.sceneObject`).
 -}
 type alias Costume =
     { sheet : String
     , animations : List Animation
     }
+
+
+{-| A costume with nothing to show: a character's until it's given one.
+-}
+noCostume : Costume
+noCostume =
+    { sheet = "", animations = [] }
 
 
 {-| `layer` is a scene object animation's own `layer` key, kept only so
@@ -229,11 +241,11 @@ type alias Layer =
 
 {-| A costume file (`Costume`).
 -}
-codec : Codec Costume
-codec =
+costumeCodec : Codec Costume
+costumeCodec =
     Codec.object Costume
         |> Codec.field "sheet" .sheet Codec.string
-        |> Codec.field "animations" .animations (Codec.list animationCodec)
+        |> Codec.field "animations" .animations (Codec.list codec)
         |> Codec.buildObject
 
 
@@ -242,8 +254,8 @@ read as it's authored (`RawAnimation`, both lists optional), then turned
 into its `Content`: non-empty `layers` is `Layers`, anything else is
 `Frames` (possibly `[]`), and both non-empty fails.
 -}
-animationCodec : Codec Animation
-animationCodec =
+codec : Codec Animation
+codec =
     rawAnimationCodec
         |> Codec.andThen fromRaw toRaw
 
@@ -333,7 +345,7 @@ found, `Delores/Diner.json`'s `hotDog1`-`4`/`fireball`/`fireball1`-`6`,
 is `"loop": 1`, never present-and-false). This maps that convention onto
 a plain `Bool`, symmetric for encoding too. Real rig animations
 (`DeloresAnimation.json`) never carry this key at all -- `Maybe.withDefault
-False` in `animationCodec` above is what an absent field decodes to.
+False` in `codec` above is what an absent field decodes to.
 -}
 loopCodec : Codec Bool
 loopCodec =
@@ -419,7 +431,7 @@ plays on it: `Settled` on its last frame (as `objectState(obj, state,
 INSTANT)` does on scene entry), or `looping` when it's authored to loop
 (hot dogs, fireballs). `Nothing` when there's no animation called `name`.
 
-An object starts on its `"default"` animation (`Engine.Actor.objectActor`)
+An object starts on its `"default"` animation (`Engine.Actor.sceneObject`)
 or on the `initial_state` its definition gives (`Engine.Boot`). One with
 neither shows nothing: there's no falling back to its first animation, so
 art a game never asks for (Thimbleweed Park's leftovers in DeloresDev's

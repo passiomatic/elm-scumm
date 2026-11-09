@@ -70,7 +70,6 @@
             "name": "thimbleconPoster",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 85,
             "animations": [
                 {
@@ -97,11 +96,16 @@
             "usePosition": {
                 "x": 1,
                 "y": 68
-            },
-            "usepos2": [
-                5,
-                -80
-            ]
+            }
+        },
+        {
+            "name": "thimbleconPosterPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 297,
+                "y": 125
+            }
         },
         {
             "name": "MainStreetDoor",
@@ -147,7 +151,6 @@
             "name": "trashCan",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 90,
             "hotspot": {
                 "x": -21,
@@ -162,17 +165,21 @@
             "usePosition": {
                 "x": -11,
                 "y": 23
-            },
-            "usepos2": [
-                -9,
-                -42
-            ]
+            }
+        },
+        {
+            "name": "trashCanPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 69,
+                "y": 123
+            }
         },
         {
             "name": "dinerBackDoor",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 75,
             "hotspot": {
                 "x": -20,
@@ -187,11 +194,16 @@
             "usePosition": {
                 "x": -22,
                 "y": 52
-            },
-            "usepos2": [
-                -70,
-                -59
-            ]
+            }
+        },
+        {
+            "name": "dinerBackDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 94,
+                "y": 99
+            }
         },
         {
             "name": "boxStack",
@@ -267,7 +279,6 @@
             "name": "RansomePoster",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 96,
             "hotspot": {
                 "x": 112,
@@ -282,11 +293,16 @@
             "usePosition": {
                 "x": 128,
                 "y": 27
-            },
-            "usepos2": [
-                129,
-                -41
-            ]
+            }
+        },
+        {
+            "name": "RansomePosterPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 282,
+                "y": 125
+            }
         },
         {
             "name": "valve",
@@ -320,7 +336,6 @@
             "name": "coveredRansomePoster",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 90,
             "hotspot": {
                 "x": 104,
@@ -335,11 +350,16 @@
             "usePosition": {
                 "x": 106,
                 "y": 21
-            },
-            "usepos2": [
-                113,
-                -27
-            ]
+            }
+        },
+        {
+            "name": "coveredRansomePosterPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 273,
+                "y": 117
+            }
         },
         {
             "name": "pinkNeonLight",

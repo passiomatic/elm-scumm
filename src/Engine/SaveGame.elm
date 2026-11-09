@@ -1,39 +1,42 @@
-module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode)
+module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode, load)
 
-{-| A saved game's engine side: what scripts change in `Engine.Game.Game`
-that the boot doesn't build again (`design/Save Games.md`). The Zak side,
-and entering the saved scene, come later.
+{-| A saved game: what scripts change in `Engine.Game.Game` that the boot
+doesn't build again, and the data the scripts themselves keep
+(`Engine.SaveGame.Zak`), as `design/Save Games.md` describes. `load` lays
+it over a freshly booted game and enters the saved scene.
 
 Everything is keyed by name, never by engine id, since ids shift when a
 scene is added: a character by its name, an object by its scene's name and
 its own, a scene by its name. A save is laid over a freshly booted game
 (`apply`), so whatever it doesn't mention keeps what the boot gave it.
 
+What an actor or a scene keeps is theirs to say: `Actor.save` and
+`Actor.restore`, `Scene.save` and `Scene.restore`. This module keeps the
+file around them, its names and its JSON (the codecs, `format`).
+
 Not saved, because the boot or entering the scene builds it again: walks
 and slides (`motors`), animation progress, `zOrder`, `zakBehavior`, the
-camera, the triggers, the effects, the sounds.
+objects scripts made (`Scene.create_object`), the camera, whether the selected
+actor is inside a trigger, the effects, the sounds.
 
 -}
 
-import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
-import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor, Place, UsePlace(..))
-import Engine.Animation exposing (Playback(..))
-import Engine.Direction as Direction exposing (Direction)
-import Engine.Game exposing (Game)
-import Engine.Lighting as Lighting
-import Engine.Motor as Motor
-import Engine.Rect as Rect exposing (Rect)
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Actor as Actor exposing (Actor, ActorId, Place)
+import Engine.Conversation as Conversation exposing (OnceKey)
+import Engine.Direction as Direction
+import Engine.Game as Game exposing (Game)
+import Engine.Rect as Rect
+import Engine.SaveGame.Zak as SavedZak
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Json.Decode as Decode
 import List.Zipper as Zipper
 import Set exposing (Set)
 import Time exposing (Posix)
+import Zak exposing (World)
 
 
 {-| The version of the file this module writes. A save in another one is
@@ -55,8 +58,10 @@ type alias Data =
     , scene : String
     , actor : Maybe String
     , characters : Dict String Character
-    , objects : Dict String (Dict String ActorState)
-    , scenes : Dict String SceneState
+    , objects : Dict String (Dict String Actor.Saved)
+    , scenes : Dict String Scene.Saved
+    , onceFlags : Set OnceKey
+    , zak : SavedZak.Data
     }
 
 
@@ -65,39 +70,7 @@ between scenes, objects don't.
 -}
 type alias Character =
     { scene : Maybe String
-    , actor : ActorState
-    }
-
-
-{-| An actor's fields that scripts change. `usePlace` only when it's
-`Fixed`: a `Relative` one comes from the scene's file, so an edit to the
-file still shows after a load. `animationRemap` only when it isn't empty.
--}
-type alias ActorState =
-    { position : Vec2
-    , direction : Direction
-    , facingLock : Maybe Direction
-    , animationRemap : Maybe (Dict String String)
-    , visible : Bool
-    , interactive : Bool
-    , hotspot : Rect
-    , state : Maybe String
-    , costume : Maybe String
-    , hiddenLayers : Set String
-    , usePlace : Maybe Place
-    , offset : Vec2
-    , ignoresWalkboxes : Bool
-    , useLighting : Bool
-    }
-
-
-{-| A scene's fields that scripts change: the lights by id, on or off.
--}
-type alias SceneState =
-    { hiddenLayers : Set Int
-    , disabledWalkboxes : Set String
-    , ambient : Color
-    , lights : Dict Int Bool
+    , actor : Actor.Saved
     }
 
 
@@ -105,11 +78,18 @@ type alias SceneState =
 -- CAPTURE
 
 
-{-| What `game` holds now, saved at `time`.
+{-| What `world` holds now, saved at `time`, and a warning for each value
+the scripts keep that a save can't (`Engine.SaveGame.Zak`).
 -}
-capture : Posix -> Game -> SaveGame
-capture time game =
+capture : Posix -> World Game -> ( SaveGame, List String )
+capture time world =
     let
+        game =
+            Zak.game world
+
+        ( zak, warnings ) =
+            SavedZak.capture world
+
         scenes =
             Zipper.toList game.scenes
                 |> List.filter (not << Scene.isVoid)
@@ -126,12 +106,12 @@ capture time game =
         addObject actor objects =
             case sceneName actor of
                 Just name ->
-                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (actorState actor) >> Just) objects
+                    Dict.update name (Maybe.withDefault Dict.empty >> Dict.insert actor.name (Actor.save game.costumes actor) >> Just) objects
 
                 Nothing ->
                     objects
     in
-    SaveGame
+    ( SaveGame
         { format = format
         , savedAt = Time.posixToMillis time
         , gameTime = game.gameTime
@@ -139,67 +119,66 @@ capture time game =
         , actor = game.currentActorId |> Maybe.andThen (\id -> Dict.get id game.actors) |> Maybe.map .name
         , characters =
             actors
-                |> List.filter (.id >> Engine.isCharacter)
-                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = actorState actor } ))
+                |> List.filter Actor.isCharacter
+                |> List.map (\actor -> ( actor.name, { scene = sceneName actor, actor = Actor.save game.costumes actor } ))
                 |> Dict.fromList
         , objects =
             actors
-                |> List.filter (.id >> Engine.isObject)
+                |> List.filter (\actor -> not (Actor.isCharacter actor || Actor.isTemporary actor))
                 |> List.foldl addObject Dict.empty
-        , scenes = Dict.fromList (List.map (\scene -> ( scene.name, sceneState scene )) scenes)
+        , scenes = Dict.fromList (List.map (\scene -> ( scene.name, Scene.save scene )) scenes)
+        , onceFlags = Conversation.onceFlags game.conversations
+        , zak = zak
         }
-
-
-actorState : Actor -> ActorState
-actorState actor =
-    { position = actor.position
-    , direction = actor.direction
-    , facingLock = actor.facingLock
-    , animationRemap =
-        if Dict.isEmpty actor.animationRemap then
-            Nothing
-
-        else
-            Just actor.animationRemap
-    , visible = actor.visible
-    , interactive = actor.interactive
-    , hotspot = actor.hotspot
-    , state = actor.state
-    , costume = actor.currentCostume
-    , hiddenLayers = actor.hiddenLayers
-    , usePlace =
-        case actor.usePlace of
-            Fixed place ->
-                Just place
-
-            Relative _ ->
-                Nothing
-    , offset = actor.offset
-    , ignoresWalkboxes = actor.ignoresWalkboxes
-    , useLighting = actor.useLighting
-    }
-
-
-sceneState : Scene -> SceneState
-sceneState scene =
-    { hiddenLayers = scene.hiddenLayers
-    , disabledWalkboxes = scene.disabledWalkboxes
-    , ambient = scene.lighting.ambient
-    , lights = Dict.fromList (List.map (\light -> ( light.id, light.on )) scene.lighting.lights)
-    }
+    , warnings
+    )
 
 
 
 -- APPLY
 
 
-{-| Lays `saveGame` over `game`, a freshly booted one, and gives back a
-warning for each name `game` doesn't have (a character, an object, a
+{-| Lays `saveGame` over `world`, a freshly booted one, and gives back a
+warning for each name the game doesn't have (a character, an object, a
 scene, a layer, a walkbox or a light), whose entry is skipped, as TWP
-skips them. The current scene becomes the saved one, but isn't entered.
+skips them, and for each value of the scripts' that can't be put back
+(`Engine.SaveGame.Zak`). The current scene becomes the saved one, but
+isn't entered.
 -}
-apply : SaveGame -> Game -> ( Game, List String )
-apply (SaveGame data) game =
+apply : SaveGame -> World Game -> ( World Game, List String )
+apply (SaveGame data) world =
+    let
+        ( game, gameWarnings ) =
+            applyGame data (Zak.game world)
+
+        ( loaded, zakWarnings ) =
+            SavedZak.apply data.zak (Zak.updateGame (\_ -> game) world)
+    in
+    ( loaded, gameWarnings ++ zakWarnings )
+
+
+{-| `saveGame` loaded into `world`, which `Engine.Boot.run` booted without
+starting a new game: its data laid over the boot (`apply`), then the saved
+scene entered (`Engine.Game.enterCurrentScene`), so its `enter` runs and
+starts its music and threads again, and the camera finds the selected
+actor. The warnings are `apply`'s. A save whose scene the game no longer
+has leaves the game in `Scene.void`, where a new game is the way out.
+-}
+load : SaveGame -> World Game -> ( World Game, List String )
+load saveGame world =
+    let
+        ( applied, warnings ) =
+            apply saveGame world
+    in
+    if Scene.isVoid (Zipper.current (Zak.game applied).scenes) then
+        ( applied, warnings )
+
+    else
+        ( Game.enterCurrentScene applied, warnings )
+
+
+applyGame : Data -> Game -> ( Game, List String )
+applyGame data game =
     let
         sceneIds =
             Zipper.toList game.scenes
@@ -208,7 +187,7 @@ apply (SaveGame data) game =
 
         characterIds =
             Dict.values game.actors
-                |> List.filter (.id >> Engine.isCharacter)
+                |> List.filter Actor.isCharacter
                 |> List.map (\actor -> ( actor.name, actor.id ))
                 |> Dict.fromList
 
@@ -223,13 +202,16 @@ apply (SaveGame data) game =
 
         ( withSelection, selectionWarnings ) =
             applySelection data characterIds withObjects
+
+        ( conversations, onceWarnings ) =
+            Conversation.restoreOnceFlags data.onceFlags withSelection.conversations
     in
-    ( { withSelection | gameTime = data.gameTime }
-    , sceneWarnings ++ List.reverse characterWarnings ++ List.reverse objectWarnings ++ selectionWarnings
+    ( { withSelection | gameTime = data.gameTime, conversations = conversations }
+    , sceneWarnings ++ List.reverse characterWarnings ++ List.reverse objectWarnings ++ selectionWarnings ++ onceWarnings
     )
 
 
-applyScenes : Dict String SceneState -> Game -> ( Game, List String )
+applyScenes : Dict String Scene.Saved -> Game -> ( Game, List String )
 applyScenes saved game =
     let
         known =
@@ -242,7 +224,7 @@ applyScenes saved game =
 
         results =
             Zipper.toList game.scenes
-                |> List.filterMap (\scene -> Dict.get scene.name saved |> Maybe.map (\state -> applySceneState state scene))
+                |> List.filterMap (\scene -> Dict.get scene.name saved |> Maybe.map (\state -> Scene.restore state scene))
 
         applied =
             Dict.fromList (List.map (\( scene, _ ) -> ( scene.name, scene )) results)
@@ -250,59 +232,6 @@ applyScenes saved game =
     ( { game | scenes = Zipper.map (\scene -> Dict.get scene.name applied |> Maybe.withDefault scene) game.scenes }
     , unknown ++ List.concatMap Tuple.second results
     )
-
-
-applySceneState : SceneState -> Scene -> ( Scene, List String )
-applySceneState saved scene =
-    let
-        ( layers, layerWarnings ) =
-            keepKnown (\layer -> Scene.layerWarning layer scene) (Set.toList saved.hiddenLayers)
-
-        ( walkboxes, walkboxWarnings ) =
-            keepKnown (\name -> Scene.walkboxWarning name scene) (Set.toList saved.disabledWalkboxes)
-
-        lightIds =
-            Set.fromList (List.map .id scene.lighting.lights)
-
-        ( lights, lightWarnings ) =
-            keepKnown
-                (\( id, _ ) ->
-                    if Set.member id lightIds then
-                        Nothing
-
-                    else
-                        Just (scene.name ++ " has no light " ++ String.fromInt id)
-                )
-                (Dict.toList saved.lights)
-
-        lighting =
-            List.foldl (\( id, on ) -> Lighting.enableLight id on) scene.lighting lights
-    in
-    ( { scene
-        | hiddenLayers = Set.fromList layers
-        , lighting = { lighting | ambient = saved.ambient }
-      }
-        |> Scene.rebuildWalkRegions (Set.fromList walkboxes)
-    , layerWarnings ++ walkboxWarnings ++ lightWarnings
-    )
-
-
-{-| The items `warning` has nothing to say about, and its warnings for the
-others.
--}
-keepKnown : (a -> Maybe String) -> List a -> ( List a, List String )
-keepKnown warning items =
-    List.foldr
-        (\item ( kept, warnings ) ->
-            case warning item of
-                Just message ->
-                    ( kept, message :: warnings )
-
-                Nothing ->
-                    ( item :: kept, warnings )
-        )
-        ( [], [] )
-        items
 
 
 applyCharacter : Dict String SceneId -> Dict String ActorId -> String -> Character -> ( Game, List String ) -> ( Game, List String )
@@ -323,30 +252,42 @@ applyCharacter sceneIds characterIds name saved ( game, warnings ) =
                         Nothing ->
                             ( \_ -> Nothing, [] )
 
+                costumeWarnings =
+                    case saved.actor.costume of
+                        Just costume ->
+                            if Dict.member costume game.costumes then
+                                []
+
+                            else
+                                [ name ++ " wears a costume the game has no more: " ++ costume ]
+
+                        Nothing ->
+                            []
+
                 update actor =
-                    applyActorState saved.actor { actor | sceneId = sceneId actor.sceneId }
+                    Actor.restore game.costumes saved.actor { actor | sceneId = sceneId actor.sceneId }
             in
-            ( updateActor id update game, sceneWarnings ++ warnings )
+            ( updateActor id update game, sceneWarnings ++ costumeWarnings ++ warnings )
 
         Nothing ->
             ( game, ("the game has no character " ++ name) :: warnings )
 
 
-applyObjects : Dict String SceneId -> String -> Dict String ActorState -> ( Game, List String ) -> ( Game, List String )
+applyObjects : Dict String SceneId -> String -> Dict String Actor.Saved -> ( Game, List String ) -> ( Game, List String )
 applyObjects sceneIds sceneName saved ( game, warnings ) =
     case Dict.get sceneName sceneIds of
         Just sceneId ->
             let
                 objectIds =
                     Dict.values game.actors
-                        |> List.filter (\actor -> Engine.isObject actor.id && actor.sceneId == Just sceneId)
+                        |> List.filter (\actor -> not (Actor.isCharacter actor) && actor.sceneId == Just sceneId)
                         |> List.map (\actor -> ( actor.name, actor.id ))
                         |> Dict.fromList
 
                 applyOne name state ( acc, accWarnings ) =
                     case Dict.get name objectIds of
                         Just id ->
-                            ( updateActor id (applyActorState state) acc, accWarnings )
+                            ( updateActor id (Actor.restore acc.costumes state) acc, accWarnings )
 
                         Nothing ->
                             ( acc, (sceneName ++ " has no object " ++ name) :: accWarnings )
@@ -356,37 +297,6 @@ applyObjects sceneIds sceneName saved ( game, warnings ) =
         Nothing ->
             -- `applyScenes` already warned about the scene.
             ( game, warnings )
-
-
-{-| The state first, as `Actor.set_state` would set it, then the rest, so
-a saved `interactive` wins over what a `"gone"` state turns off.
--}
-applyActorState : ActorState -> Actor -> Actor
-applyActorState saved actor =
-    let
-        withState =
-            case saved.state of
-                Just state ->
-                    Actor.setState state Settled actor
-
-                Nothing ->
-                    actor
-    in
-    { withState
-        | position = saved.position
-        , direction = saved.direction
-        , facingLock = saved.facingLock
-        , animationRemap = Maybe.withDefault Dict.empty saved.animationRemap
-        , visible = saved.visible
-        , interactive = saved.interactive
-        , hotspot = saved.hotspot
-        , currentCostume = saved.costume
-        , hiddenLayers = saved.hiddenLayers
-        , usePlace = Maybe.withDefault withState.usePlace (Maybe.map Fixed saved.usePlace)
-        , ignoresWalkboxes = saved.ignoresWalkboxes
-        , useLighting = saved.useLighting
-    }
-        |> Motor.setOffset saved.offset
 
 
 applySelection : Data -> Dict String ActorId -> Game -> ( Game, List String )
@@ -449,17 +359,48 @@ decode json =
             Err (Decode.errorToString error)
 
 
+{-| `onceFlags` is optional: a save written before yacks were saved has
+none.
+-}
 codec : Codec Data
 codec =
-    Codec.object Data
+    Codec.object
+        (\version savedAt gameTime currentScene currentActor characters objects scenes onceFlags zak ->
+            { format = version
+            , savedAt = savedAt
+            , gameTime = gameTime
+            , scene = currentScene
+            , actor = currentActor
+            , characters = characters
+            , objects = objects
+            , scenes = scenes
+            , onceFlags = Maybe.withDefault Set.empty onceFlags
+            , zak = zak
+            }
+        )
         |> Codec.field "format" .format Codec.int
         |> Codec.field "savedAt" .savedAt Codec.int
         |> Codec.field "gameTime" .gameTime Codec.float
         |> Codec.field "scene" .scene Codec.string
         |> Codec.optionalField "actor" .actor Codec.string
         |> Codec.field "characters" .characters (Codec.dict characterCodec)
-        |> Codec.field "objects" .objects (Codec.dict (Codec.dict actorStateCodec))
-        |> Codec.field "scenes" .scenes (Codec.dict sceneStateCodec)
+        |> Codec.field "objects" .objects (Codec.dict (Codec.dict savedActorCodec))
+        |> Codec.field "scenes" .scenes (Codec.dict savedSceneCodec)
+        |> Codec.optionalField "onceFlags" (.onceFlags >> Just) (Codec.set onceKeyCodec)
+        |> Codec.field "zak" .zak SavedZak.codec
+        |> Codec.buildObject
+
+
+{-| A yack's once flag (`Engine.Conversation.OnceKey`), as
+`{ "yack", "actor", "label", "position" }`.
+-}
+onceKeyCodec : Codec OnceKey
+onceKeyCodec =
+    Codec.object (\yack actor label position -> ( yack, actor, ( label, position ) ))
+        |> Codec.field "yack" (\( yack, _, _ ) -> yack) Codec.string
+        |> Codec.field "actor" (\( _, actor, _ ) -> actor) Codec.string
+        |> Codec.field "label" (\( _, _, ( label, _ ) ) -> label) Codec.string
+        |> Codec.field "position" (\( _, _, ( _, position ) ) -> position) Codec.int
         |> Codec.buildObject
 
 
@@ -467,27 +408,28 @@ characterCodec : Codec Character
 characterCodec =
     Codec.object Character
         |> Codec.optionalField "scene" .scene Codec.string
-        |> Codec.field "actor" .actor actorStateCodec
+        |> Codec.field "actor" .actor savedActorCodec
         |> Codec.buildObject
 
 
-actorStateCodec : Codec ActorState
-actorStateCodec =
-    Codec.object ActorState
+savedActorCodec : Codec Actor.Saved
+savedActorCodec =
+    Codec.object Actor.Saved
         |> Codec.field "position" .position Vector2.codec
-        |> Codec.field "direction" .direction Direction.codec
+        |> Codec.optionalField "direction" .direction Direction.codec
         |> Codec.optionalField "facingLock" .facingLock Direction.codec
         |> Codec.optionalField "animationRemap" .animationRemap (Codec.dict Codec.string)
-        |> Codec.field "visible" .visible Codec.bool
-        |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "hotspot" .hotspot Rect.codec
+        |> Codec.optionalField "visible" .visible Codec.bool
+        |> Codec.optionalField "interactive" .interactive Codec.bool
+        |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "state" .state Codec.string
         |> Codec.optionalField "costume" .costume Codec.string
-        |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.string)
+        |> Codec.optionalField "hiddenLayers" .hiddenLayers (Codec.set Codec.string)
         |> Codec.optionalField "usePlace" .usePlace placeCodec
-        |> Codec.field "offset" .offset Vector2.codec
-        |> Codec.field "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
-        |> Codec.field "useLighting" .useLighting Codec.bool
+        |> Codec.optionalField "offset" .offset Vector2.codec
+        |> Codec.optionalField "ignoresWalkboxes" .ignoresWalkboxes Codec.bool
+        |> Codec.optionalField "useLighting" .useLighting Codec.bool
+        |> Codec.optionalField "triggerEnabled" .triggerEnabled Codec.bool
         |> Codec.buildObject
 
 
@@ -499,9 +441,9 @@ placeCodec =
         |> Codec.buildObject
 
 
-sceneStateCodec : Codec SceneState
-sceneStateCodec =
-    Codec.object SceneState
+savedSceneCodec : Codec Scene.Saved
+savedSceneCodec =
+    Codec.object Scene.Saved
         |> Codec.field "hiddenLayers" .hiddenLayers (Codec.set Codec.int)
         |> Codec.field "disabledWalkboxes" .disabledWalkboxes (Codec.set Codec.string)
         |> Codec.field "ambient" .ambient Color.Extra.codec

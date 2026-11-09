@@ -1,0 +1,40 @@
+# ----------------------------------------------------------------------------
+#
+#  Newspaper: the close-up of a Nickel News front page, a headline's
+#  article under the masthead. Nobody walks into it: it's shown
+#  (`Scene.show`), by reading one of the Nickel's headlines. Ported from
+#  DeloresDev's `Scripts/Rooms/Newspaper.dinky`.
+#
+#  Ported: `genericNewspaper`, as `show_article`, and `closeup = YES`, as
+#  `"closeUp": true` in `Newspaper.json`: the inventory is hidden, and ESC
+#  or the back button leads back to Delores's scene, as the real `keyDown`
+#  and exit button do.
+#
+#  Its objects, the `masthead` and the `textSpot`, `marginLeft` and
+#  `marginRight` spots, have no script: the table each gets from
+#  `define_scene` is enough to read its position.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
+# reasoning as the other scenes: `define_scene` registers `Newspaper` as a
+# global itself.
+let defineNewspaper = function():
+    define_scene("Newspaper", {
+        # Real `genericNewspaper(text)`: shows the scene with `text`, an
+        # article, centered below the masthead. DeloresDev's 16px
+        # `NEWSPAPER_FONT` scaled 3 times is 24 scene pixels, and its wrap
+        # width, the margins' distance / 1.5 in font pixels, scaled the
+        # same, is the margins' distance.
+        show_article = function(text):
+            Scene.show(Newspaper)
+            let width = Actor.position(Newspaper.marginRight).x - Actor.position(Newspaper.marginLeft).x
+            Scene.draw_text(Newspaper.textSpot, text, {
+                font = "SpecialElite",
+                size = 24,
+                align = "center",
+                width = width
+            })
+        end
+    })
+end

@@ -52,7 +52,6 @@ let walk_to_object = function(object):
     Thread.wait_while_walking(kid)
     Actor.face(kid, use.direction)
     Thread.wait_for(WALK_TO_OBJECT_PAUSE)
-    return nil
 end
 
 # DeloresDev's `cancelSentence(actor)` (`SystemHelpers.dinky`): drops the
@@ -62,7 +61,6 @@ end
 # does (design/Maniac.md, "Cancelling a sentence").
 let cancel_sentence = function(actor):
     actor._exec = nil
-    return nil
 end
 
 # `DoHunting`'s catch distance, squared.
@@ -87,14 +85,12 @@ let start_hunting = function(hunter):
             let dy = at.y - target.y
             if dx * dx + dy * dy <= HUNT_REACH_SQUARED:
                 _hunter_succeeded(hunter, kid)
-                return nil
+                return
             end
             Actor.walk_to(hunter, target)
             Thread.wait_for(HUNT_INTERVAL)
         end
-        return nil
     end)
-    return nil
 end
 
 # Real `StopHunting`, plus sending the hunter back to her room, which
@@ -105,7 +101,6 @@ let stop_hunting = function():
         Hunting.hunter = nil
         Actor.remove(hunter)
     end
-    return nil
 end
 
 # Real `HunterSucceeded`, for a hunter whose catch ends in the dungeon.
@@ -125,7 +120,6 @@ let _hunter_succeeded = function(hunter, kid):
         Actor.remove(hunter)
         to_dungeon(kid)
     end)
-    return nil
 end
 
 # Real `ToDungeon (kid)`: the dungeon (Room32) isn't ported, so the kid
@@ -133,7 +127,6 @@ end
 let to_dungeon = function(kid):
     Debug.log_warning("to_dungeon: the dungeon (Room32) isn't ported, back to the main hall instead")
     Scene.enter_from(Room3.front_door)
-    return nil
 end
 
 # ENGINE-CALLED -- when a scene is left. Shared/SystemHelpers.zak sets no
@@ -141,5 +134,4 @@ end
 # Maniac's is this one: a hunt ends with its scene.
 Game.on_exited_scene = function(scene):
     stop_hunting()
-    return nil
 end

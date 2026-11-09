@@ -7,25 +7,25 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Shared/SystemHelpers.zak` through `Engine.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
-  - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `can_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
-  - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) labels a drag's sentence (below). The old click-to-arm "Use X with" path is gone.
+  - On every `MouseMoved`, `Main.createHoverText` calls `Input.on_hover(object)` (DeloresDev's `_create_hover_name`) in `Shared/SystemHelpers.zak` through `Engine.Callback.query`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
+  - `Input.on_hover` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `can_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
+  - `replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) labels a drag's sentence (below). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
   - The call is read-only: its returned state is dropped, except for `Debug.log*` output. An error is logged on every mouse move, on purpose.
   - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` isn't shown on screen anymore (the say line dropped its "Name: " prefix); SaveGame still reads it.
-- **The default verb is resolved in Zak**, by `_default_verb(object)` (`Shared/VerbHelpers.zak`). Hover and left-click both use it, so they always agree:
+- **The default verb is resolved in Zak**, by `default_verb(object)` (`Shared/VerbHelpers.zak`). Hover and left-click both use it, so they always agree:
   - It uses `default_verb`, or else the first verb the object has from `registerVerbs`' chain (VH:238-261): `verb_look_at`, `verb_examine`, `verb_read`, `verb_look_at_far`, `verb_instant`, `verb_walk_to`.
   - Then it applies `_clickedDownAt`'s checks (SH:997): the object must have that verb as a function, and its `can_*` must say yes. Otherwise it returns `nil`.
   - It's resolved on every call, not stamped at definition time as `registerVerbs` does.
   - Elm names no verbs: `src/Verb.elm`, `Engine.VerbId` and `Actor.defaultVerb`/`defaultVerbOf` are gone.
 - **Clicks:** `Main` hit-tests, for a room object or an inventory item alike.
   - **Timing, as in DeloresDev:** a left press on a room object, the floor or a pop-up row acts at once (`_clickedDownAt`). A left press on an inventory item waits for the release: let go where it was pressed, it's a click; moved more than 4 px first, it's a drag (`Engine.Ui.Drag`).
-  - **Left-click** calls `_on_object_clicked(target)`, which runs `_default_verb(target)`, or does nothing at all when that's `nil`: no walk and no line (SH:992-1001).
-  - **Right-click** opens the verb pop-up (`Engine.Ui.VerbMenu`). Its rows come from Zak's `_verbs_for(object)`, asked once when it opens: the object's verbs in `master_verb_list` order that pass `_can`, without `verb_use_with_list` verbs, labeled by `verb_X_text` or `master_verb_names` (real `openVerbsFor`, VH:300-376). No rows opens nothing. Clicking a row calls `_on_verb_chosen(target, verb)`. Any click while it's open closes it and goes nowhere else (SH:966-969).
+  - **Left-click** calls `Input.on_click(target)`, which runs `default_verb(target)`, or does nothing at all when that's `nil`: no walk and no line (SH:992-1001).
+  - **Right-click** opens the verb pop-up (`Engine.Ui.VerbMenu`). Its rows come from Zak's `Input.verb_menu(object)`, asked once when it opens: the object's verbs in `master_verb_list` order that pass `can`, without `verb_use_with_list` verbs, labeled by `verb_X_text` or `master_verb_names` (real `openVerbsFor`, VH:300-376). No rows opens nothing. Clicking a row calls `Input.on_verb_chosen(target, verb)`. Any click while it's open closes it and goes nowhere else (SH:966-969).
   - The pop-up is an HTML overlay with no pointer events, hit-tested in Elm across a fixed width, in DeloresDev's own UI numbers (spacing 33, 25 px below the click, 10 px from the edges). Real rows fire on button release (press, drag, let go); ours fire on a click.
-  - Both go through Zak's `exec_sentence` → `Game.on_actor_arrived` → `_call_verb`. That chain covers the walk to the use position, `MIN_USE_DIST = 5`, `verb_not_close = ["verb_look_at"]`, facing the use direction, and "Nothing happens." when the verb is missing.
-  - **Reach:** `_call_verb` plays a reach first (`_reach_for` → `actor_quick_reach`, SH:777-793 and ActorHelpers:83-120): `reach_low/med/high` from the object's `reach` field (default `REACH_MED`), for `REACH_TIME = 0.25` in its own thread, then `stand`. Skipped for `verb_no_reach` verbs, inventory items, a walking actor and `REACH_NONE` (`0` here, since Zak can't tell a `nil` field from a missing one). `reach_tid`/`actorStopReach` aren't ported. `_call_verb` now takes the acting actor, like the real `_callVerb(actor, …)`.
-  - JSON-only objects with no `define_object` reply "Nothing happens." to a left click without walking, and open no pop-up (`Main.clickedOutsideMenu`).
+  - Both go through Zak's `exec_sentence` → `Game.on_actor_arrived` → `_call_verb`. That chain covers the walk to the use position, `MIN_USE_DIST = 5`, `verb_not_close = ["verb_look_at"]`, facing the use direction, and nothing at all when the verb is missing, as in DeloresDev, but a warning in the console, since every caller checks the verb first.
+  - **Reach:** `_call_verb` plays a reach first (`_reach_for` → `actor_quick_reach`, SH:777-793 and ActorHelpers:83-120): `reach_low/med/high` from the object's `reach` field (default `REACH_MED`), for `REACH_TIME = 0.25` in its own thread, then `stand`. Skipped for `verb_no_reach` verbs, inventory items, a walking actor and `REACH_NONE` (`0` here, since Zak can't tell a `nil` field from a missing one). The reach under way is the actor's `_reach` (DeloresDev's `reach_tid`), which `actor_stop_reach` cuts short (`actorStopReach`, ActorHelpers:74-81), as the screwdriver's shock does. `_call_verb` now takes the acting actor, like the real `_callVerb(actor, …)`.
+  - JSON-only objects with no `define_object` do nothing on a click, left or right (`Main.clickedOutsideMenu`).
 - **Two-object verbs, by drag-and-drop** (DeloresDev's `dragInventory`, UI:204-270):
   - While an item is dragged, its icon follows the mouse, and the hover text is the label of the sentence a drop would run, asked on every move from `Inventory.on_drag(item, target)` (`Shared/InventoryHelpers.zak`), which gives the label of `_drop_sentence(item, target)` (same file). The target is another item, else the room object or actor under the mouse.
   - `_drop_sentence` tries each verb of `verb_use_with_list` in order, on the target first, then on the item. The owner needs a `can_*` that accepts the other noun (`_can_use_with`); a missing one means no. It returns `{ verb, noun1, noun2, label }`, with the owner as `noun1`, or `nil`.
@@ -34,12 +34,12 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - Unlike DeloresDev, the sentence is found in one place only, with one rule, and nothing is remembered between two mouse moves, so there's no stale drop target.
   - **Authoring convention:** a label template fills `$NOUN1$` with the verb's owner, so it reads right only when the verb sits on its usual side: "Give to $NOUN2$" on the item, "Show $NOUN1$ the $NOUN2$" on the person.
   - First use: the camera's `verb_take_photo` (`Delores/Items.zak`), a minimal port of `takePhoto`.
-- **`verb_no_walk_to`** (look at far, take photo, instant, dance) doesn't walk: `exec_sentence` turns the actor toward the noun in the room (`_face_toward`, TWP's `getFacingToFaceTo`, which doesn't see an object's `Actor.set_offset`) and runs the verb.
+- **`verb_no_walk_to`** (look at far, take photo, instant, dance) doesn't walk: `exec_sentence` turns the actor toward the noun in the room (`face_toward`, TWP's `getFacingToFaceTo`, which doesn't see an object's `Actor.set_offset`) and runs the verb.
 - **Gaps in the current pipeline:**
-  - `_call_verb` doesn't check `can_*` yet; left-click and hover do, through `_default_verb`. The name `can_<base>` was decided in `design/Engine Implementation.md`.
+  - `_call_verb` doesn't check `can_*` yet; left-click and hover do, through `default_verb`. The name `can_<base>` was decided in `design/Engine Implementation.md`.
   - No `preverb`.
   - No per-actor `min_use_dist`/`min_talk_dist`, and no `cantReach` hook; the string "I can't reach that." is hard-coded.
-  - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `design/Doors.md`. Street exits (`verb_walk_to`) aren't yet.
+  - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `Shared/DoorHelpers.zak`. Street exits (`verb_walk_to`) go through the same `exit_scene_from_door`.
   - The hover text isn't cleared on a room change: the last sentence stays until the mouse moves again (DeloresDev clears it through `_cancleAllHovers`).
   - No hold-to-move (holding the button on the floor keeps steering the actor) and no double-click fast walk (`_clickedDownAt`). A press on the floor already starts the walk, which is where they'd hook in.
 - **Hit-testing:** `Actor.findAt` picks the frontmost hit by draw order (`zOrder`, then the higher id), and never the selected actor. That's TWP's `objsAt`/`GetByZOrder`, where a character's z-sort is its y.
@@ -48,13 +48,13 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - **Yack** dialogues don't exist.
   - No **localization** (`TEXT`/`TR`).
   - No **audio**.
-- **Engine plumbing:** `Engine.queryGlobal` calls a Zak global and returns its value, read-only (no live-state stamping). `Engine.call`/`Engine.callGlobal` still throw the return value away.
+- **Engine plumbing:** `Engine.Callback.query` calls one of the game's handlers for its answer, read-only; `Engine.Callback.run` runs one as a thread, its return value ignored.
 
 ## How DeloresDev does it
 
 ### Hover text: "Look at door"
 
-`_create_hover_name(object)` (SH:831-858) is the only function that builds it:
+`Input.on_hover(object)` (real `_create_hover_name`, SH:831-858) is the only function that builds it:
 
 ```
 if (!object?.name) → warn, return null            // no name → no hover text
@@ -134,12 +134,12 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 | Item | DeloresDev source | Notes |
 |---|---|---|
-| ~~**`registerVerbs`**: `_known_verbs`, the default-verb priority order, warnings~~ | VH:219-267 | **Done.** The priority order is `_default_verb`, and `_known_verbs` is `_verbs_for`'s scan of `master_verb_list` (functions only), both resolved on every call. The warnings are `_check_verbs`, run by `define_scene` (for each object), `define_actor` and `define_inventory`: a verb or a `can_*` guard missing from `master_verb_list`, verbs but no default, a `default_verb` not defined. "Defined twice" can't happen in a Zak table |
-| **`can_*` checks** in `_call_verb` (left-click is done, through `_default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `can_<base>` is already the decided name; `preverb` still needs a name |
-| ~~**`verb_no_walkto`** (turn toward the object and act without walking)~~ | SH:680-712 | **Done** as `verb_no_walk_to` and `_face_toward` |
+| ~~**`registerVerbs`**: `_known_verbs`, the default-verb priority order, warnings~~ | VH:219-267 | **Done.** The priority order is `default_verb`, and `_known_verbs` is `Input.verb_menu`'s scan of `master_verb_list` (functions only), both resolved on every call. The warnings are `check_verbs`, run by `define_scene` (for each object), `define_actor` and `define_inventory`: a verb or a `can_*` guard missing from `master_verb_list`, verbs but no default, a `default_verb` not defined. "Defined twice" can't happen in a Zak table |
+| **`can_*` checks** in `_call_verb` (left-click is done, through `default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `can_<base>` is already the decided name; `preverb` still needs a name |
+| ~~**`verb_no_walkto`** (turn toward the object and act without walking)~~ | SH:680-712 | **Done** as `verb_no_walk_to` and `face_toward` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
-| ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
-| **`on_off_verbs`, `open_close_verbs`**, ~~`drawer_verbs`~~ | SH:225-335 | Same pattern. `drawer_verbs` is **done** as `is_drawer` / `_base_drawer` (the CoronersOffice's drawers); its own `sound` isn't ported, since no drawer sets one |
+| ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `base_door` on top of the engine's `Actor.set_state` (`Shared/DoorHelpers.zak`), sounds included |
+| **`on_off_verbs`, `open_close_verbs`**, ~~`drawer_verbs`~~ | SH:225-335 | Same pattern. `drawer_verbs` is **done** as `is_drawer` / `base_drawer` (the CoronersOffice's drawers); its own `sound` isn't ported, since no drawer sets one |
 | ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1**, and `verb_X_text` with the pop-up |
 
 ### 2. Needs a small engine change first
@@ -148,7 +148,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 |---|---|---|
 | ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Engine.queryGlobal` | |
 | ~~**Every verb runs in its own thread**, and a new click cancels the previous verb~~ | **Done**: a sentence runs as a thread of the actor's action, and a new one stops it (`design/Cutscene.md`) | |
-| ~~**`objectTouchable`** / **`objectHidden`**~~ done | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is done as `Actor.set_visible`, TWP's name for it | Small |
+| ~~**`objectTouchable`** / **`objectHidden`**~~ done | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive. `objectHidden` is done as `Actor.set_visible`, TWP's name for it | Small |
 | ~~**`findActorObjectAt` semantics**~~ (never the selected actor) | **Done** in `Actor.findAt`, following TWP: the frontmost hit by z-sort, not "actors first" | |
 | **A failing verb loses its logs and threads** | `Engine.call` rolls back to the pre-call state on error | Needs a decision |
 
@@ -174,8 +174,8 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 ## Suggested order
 
 1. ~~**Hover text from Zak**~~ **Done:** `Engine.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
-2. ~~**`registerVerbs` + `can_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `can_*` in `_call_verb`.
-3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `design/Doors.md`), and every verb now runs in its own thread.
+2. ~~**`registerVerbs` + `can_*`**~~ **Done** for the default verb: `default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `can_*` in `_call_verb`.
+3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `Shared/DoorHelpers.zak`), and every verb now runs in its own thread.
 4. The rest of §1 (per-actor distances, `cantReach`). `verb_no_walk_to`, the `findAt` fix and the reach animation are done.
 5. ~~**Two-object verbs by drag-and-drop**~~ **Done** (2026-10-09), with the camera's take photo as the first use. Next candidates: hold-to-move and fast walk.
 

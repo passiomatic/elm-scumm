@@ -158,7 +158,6 @@
             "name": "quickiePalDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 111,
             "animations": [
                 {
@@ -193,17 +192,21 @@
             "usePosition": {
                 "x": 0,
                 "y": 30
-            },
-            "usepos2": [
-                -1,
-                -55
-            ]
+            }
+        },
+        {
+            "name": "quickiePalDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 336,
+                "y": 154
+            }
         },
         {
             "name": "bathroomDoor",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 115,
             "animations": [
                 {
@@ -230,11 +233,16 @@
             "usePosition": {
                 "x": -2,
                 "y": 27
-            },
-            "usepos2": [
-                -35,
-                -31
-            ]
+            }
+        },
+        {
+            "name": "bathroomDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 163,
+                "y": 129
+            }
         },
         {
             "name": "vistaDoor",
@@ -260,7 +268,6 @@
             "name": "quickiePalMovietron",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 113,
             "hotspot": {
                 "x": -19,
@@ -275,11 +282,16 @@
             "usePosition": {
                 "x": -2,
                 "y": 29
-            },
-            "usepos2": [
-                0,
-                -64
-            ]
+            }
+        },
+        {
+            "name": "quickiePalMovietronPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 403,
+                "y": 166
+            }
         },
         {
             "name": "quickiePalOutsideBuilding",

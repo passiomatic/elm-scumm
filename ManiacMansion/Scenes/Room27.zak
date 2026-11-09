@@ -30,7 +30,7 @@
 let define_room27 = function():
     let Room27 = define_scene("Room27", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "ground_floor",
 
         # Flag 10: the bottle of developer has spilled through the grate,
@@ -41,7 +41,6 @@ let define_room27 = function():
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -53,7 +52,6 @@ let define_room27 = function():
             Array.each(self.shelf_items(self), function(entry):
                 Actor.set_visible(entry.object, not entry.object.taken)
             end)
-            return nil
         end,
 
         # What's on the shelves: each object, and the item it is.
@@ -73,7 +71,6 @@ let define_room27 = function():
             pickup_object(item)
             object.taken = true
             self.update_objects(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -89,7 +86,6 @@ let define_room27 = function():
             autoclose = false,
             state_change = function(self):
                 Room27.update_objects(Room27)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -106,20 +102,18 @@ let define_room27 = function():
             verb_open = function(self, noun2 = nil):
                 if Flags.back_door_locked:
                     Actor.say_line(Actor.current(), "The door is locked.")
-                    return nil
+                    return
                 end
-                return _base_door.verb_open(self, noun2)
+                base_door.verb_open(self, noun2)
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
             end,
             verb_use_with = function(self, noun2):
                 Actor.say_line(Actor.current(), "I can't unlock the door with this.")
-                return nil
             end,
             state_change = function(self):
                 Room27.update_objects(Room27)
-                return nil
             end
         }),
         object1 = define_object("object1", {
@@ -130,20 +124,16 @@ let define_room27 = function():
         # spills through the grate below (object7).
         bottle_of_developer = define_object("bottle_of_developer", {
             name = "bottle of developer",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a bottle of film developer.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Sound.play(Sounds.sound_69)
                 Room27.developer_spilled = true
                 Room27.update_objects(Room27)
                 Actor.say_line(Actor.current(), "Whoops!")
-                return nil
             end
         }),
         object7 = define_object("object7", {
@@ -157,11 +147,9 @@ let define_room27 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "I love the cute commercials for this.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room27.take_from_shelves(Room27, self, Items.tentacle_chow)
-                return nil
             end
         }),
         canned_goods = define_object("canned_goods", {
@@ -170,11 +158,9 @@ let define_room27 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "God knows how old these are.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room27.take_from_shelves(Room27, self, Items.canned_goods)
-                return nil
             end
         }),
         fruit_drinks = define_object("fruit_drinks", {
@@ -183,11 +169,9 @@ let define_room27 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It comes in grape, orange, and lime flavors.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room27.take_from_shelves(Room27, self, Items.fruit_drinks)
-                return nil
             end
         }),
         glass_jar = define_object("glass_jar", {
@@ -196,11 +180,9 @@ let define_room27 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "A jar is always useful.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room27.take_from_shelves(Room27, self, Items.glass_jar)
-                return nil
             end
         }),
 
@@ -208,9 +190,7 @@ let define_room27 = function():
         # Anything else does nothing.
         shelves = define_object("shelves", {
             name = "shelves",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
             end,
@@ -224,7 +204,6 @@ let define_room27 = function():
                         Room27.update_objects(Room27)
                     end
                 end
-                return nil
             end
         }),
 
@@ -232,12 +211,9 @@ let define_room27 = function():
         # spilled, broken glass. As in AGS, looking at it doesn't walk.
         grate = define_object("grate", {
             name = "grate",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "It's welded into the floor.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Thread.wait_for(0.125)
@@ -246,9 +222,7 @@ let define_room27 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's welded into the floor.")
                 end
-                return nil
             end
         })
     })
-    return nil
 end

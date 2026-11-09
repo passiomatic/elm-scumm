@@ -103,5 +103,7 @@
   "sound96.mp3": 1.787937,
   "sound97.mp3": 0.25542,
   "sound98.mp3": 2.581224,
-  "sound99.mp3": 1.248005
+  "sound99.mp3": 1.248005,
+  "ui/hover_object.mp3": 0.13,
+  "ui/open_verb_menu.mp3": 0.13
 }

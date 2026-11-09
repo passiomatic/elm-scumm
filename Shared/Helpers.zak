@@ -2,6 +2,51 @@
 # Game helpers
 # ----------------------------------------------------------------------------
 
+# `Table.merge`, tried here before it goes in the stdlib (elm-zak's
+# `design/StdLib Improv.md`): sets every field of `other` on `table`,
+# overwriting the ones it has, and returns `table`. A shallow copy, like
+# `Table.clone`. The assert fires once the stdlib has its own.
+Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove this one")
+Table.merge = function(table, other):
+    Table.each(other, function(key, value):
+        Table.set(table, key, value)
+    end)
+    return table
+end
+
+# `Array.any` and `Array.find`, tried here before they go in the stdlib
+# too: `any` is true if `predicate` is true for an element, `find`
+# returns the first such element, or `nil`. Both stop at the first
+# match. The asserts fire once the stdlib has its own.
+Debug.assert(not ("any" in Array), "Array.any is in the stdlib now: remove this one")
+Array.any = function(array, predicate):
+    for element in array:
+        if predicate(element):
+            return true
+        end
+    end
+    return false
+end
+
+Debug.assert(not ("find" in Array), "Array.find is in the stdlib now: remove this one")
+Array.find = function(array, predicate):
+    for element in array:
+        if predicate(element):
+            return element
+        end
+    end
+    return nil
+end
+
+# `Math.distance`, tried here before it goes in the stdlib too: the
+# straight-line distance between two points, `{x, y}` tables.
+Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
+Math.distance = function(p1, p2):
+    let dx = p1.x - p2.x
+    let dy = p1.y - p2.y
+    return Math.sqrt(dx * dx + dy * dy)
+end
+
 let error = function(message):
     Debug.assert(false, message)
 end
@@ -16,8 +61,9 @@ end
 
 # Real `getValue` (`SystemHelpers.dinky:43-49`): a field like `name` may be
 # a plain value or a function computing it (e.g. a glass whose name depends
-# on what it's filled with). Takes the owning table explicitly -- Zak
-# methods get `self` as a parameter, where Dinky closures had `this`.
+# on what it's filled with). Takes the owning table explicitly -- a
+# function in a Zak table gets `self` as a parameter, where Dinky closures
+# had `this`.
 let get_value = function(owner, value):
     if is_function(value):
         return value(owner)
@@ -44,13 +90,14 @@ end
 #
 # ----------------------------------------------------------------------------
 
-let _once_checks = {}
+# Every key `once` has seen. Public, not `_`, so a saved game keeps it.
+let once_checks = {}
 
 let once = function(key, thing, default = nil):
-    if key in _once_checks:
+    if key in once_checks:
         return default
     end
-    Table.set(_once_checks, key, true)
+    Table.set(once_checks, key, true)
     return thing
 end
 

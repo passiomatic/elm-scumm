@@ -1,12 +1,13 @@
 # ----------------------------------------------------------------------------
 #
 #  Maniac Mansion Deluxe's own boot file -- mirrors Delores/Boot.zak's
-#  shape (same generic helpers included in the same order, a `defineX`
-#  function per actor/scene called from `main()`, scenes entered last) so
-#  the two games stay structurally interchangeable: `make dev GAME=Delores`
-#  or `GAME=ManiacMansion`, nothing else changes. `Engine.Boot` itself has
-#  no game baked in -- it always fetches whatever `Boot.zak` the manifest
-#  it was built from points at.
+#  shape (same generic helpers included in the same order, a `define_x`
+#  function per actor/scene called from `boot()`, and the first scene
+#  entered by `new_game()`) so the two games stay structurally
+#  interchangeable: `make dev GAME=Delores` or `GAME=ManiacMansion`,
+#  nothing else changes. `Engine.Boot` itself has no game baked in -- it
+#  always fetches whatever `Boot.zak` the manifest it was built from
+#  points at.
 #
 #  The helpers are the ones Delores uses, from the repo's Shared/ folder
 #  (`include("Shared/VerbHelpers.zak")`): Maniac adapts to Delores's
@@ -148,13 +149,30 @@ let start_debug_scenario = function(name):
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end
-    return nil
 end
 
-let main = function():
-    print("ManiacMansion/Boot.zak: main() running...")
+# ENGINE-CALLED -- when a scene is entered, right after the scene's own
+# `enter(self, from_door)`, as `Delores/Boot.zak`'s: the scene's
+# `music_pool` and `ambient_sound` start (Shared/SoundHelpers.zak), and a
+# scene with no ambience stops the current one; then `AdjustLights`
+# (Lighting.zak), which the global script runs on every room entry. No
+# `Game.save()` yet: Maniac has no saved games.
+Game.on_entered_scene = function(scene):
+    if "music_pool" in scene:
+        start_music_pool(scene.music_pool)
+    end
+    if "ambient_sound" in scene and scene.ambient_sound != nil:
+        start_ambient(scene.ambient_sound)
+    else:
+        stop_ambient()
+    end
+    adjust_lights(scene)
+end
+
+# ENGINE-CALLED -- once everything above has loaded: defines every actor
+# and scene.
+let boot = function():
     define_all_actors()
-    Actor.select(Dave)
     define_room1()
     define_room2()
     define_room3()
@@ -169,14 +187,19 @@ let main = function():
     define_room26()
     define_room27()
     define_room24()
+end
+
+# ENGINE-CALLED -- starts a new game: Dave, in the first scene or a debug
+# scenario's.
+let new_game = function():
+    Actor.select(Dave)
     if DEBUG_SCENARIO != nil:
         start_debug_scenario(DEBUG_SCENARIO)
-        return nil
+        return
     end
     # The game starts in Room1, where its intro (not ported) places Dave:
     # (203,136), facing right.
+    Actor.place(Dave, Room1, { x = 203, y = 136 })
     Scene.show(Room1)
-    Actor.place_at(Dave, Room1, { x = 203, y = 136 })
     Actor.face(Dave, RIGHT)
-    return nil
 end

@@ -5,7 +5,7 @@ inventory item ("Talk to Sandy"), DeloresDev's hover text
 (`createHoverText`/`positionHoverText`/`_hoverObject`,
 `SystemHelpers.dinky:826-946`).
 
-The text itself is Zak's (`_create_hover_name`); this is only where it
+The text itself is the game's (`Input.on_hover`); this is only where it
 goes: centered on the mouse, a little above it, and shifted horizontally
 to stay on screen (`Engine.Ui.Placement.centeredOn`). In screen pixels,
 like `Engine.Ui.VerbMenu`.

@@ -14,13 +14,17 @@ Thread.wait_while_walking(Cook)
 Actor.say_line(Cook, "Order up!")
 ```
 
-## Thread.wait_while_talking(actor)
+## Thread.wait_while_talking(actor = nil)
 
-Waits until `actor` has said all its lines (see `Actor.is_talking`).
+Waits until `actor` has said all its lines (see `Actor.is_talking`). Without an actor, waits until nobody is talking: no character or object has a line left to say.
 
 ```
 Actor.say_line(Hero, "Hello?")
 Thread.wait_while_talking(Hero)
+
+# Don't talk over anyone.
+Thread.wait_while_talking()
+Actor.say_line(Cook, "Order up!")
 ```
 
 ## Thread.wait_while_animating(actor)

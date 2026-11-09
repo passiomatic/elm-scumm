@@ -6,9 +6,9 @@
     "scene": "elm-watch hot SceneStudio"
   },
   "devDependencies": {
-    "elm": "^0.19.2-0",
-    "elm-test": "^0.19.2-1",
-    "elm-watch": "^2.0.0-beta.14",
+    "elm": "^0.19.3-0",
+    "elm-test": "^0.19.3-0",
+    "elm-watch": "^2.0.0-beta.15",
     "playwright": "^1.63.0"
   },
   "dependencies": {

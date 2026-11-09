@@ -1,6 +1,14 @@
 # Actor
 
-Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
+Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`). Some only make sense for some kinds of actor, and are an error on the others:
+
+- Only characters walk, talk, turn, hide layers and are selected: `Actor.walk_to`, `Actor.walk_forward`, `Actor.stop_walking`, `Actor.say_line`, `Actor.face`, `Actor.lock_facing`, `Actor.unlock_facing`, `Actor.remap_animations`, the layer functions, `Actor.ignore_walkboxes` and `Actor.select`.
+- Spots and triggers aren't drawn: `Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation` and `Actor.set_costume` don't take them.
+- Only characters and objects are clicked: `Actor.set_interactive` and `Actor.set_use_position` take nothing else, and `Actor.set_hotspot` takes a trigger too, for its area.
+- Props and triggers have no use position: nothing walks to them, is placed at them or asks for theirs.
+- Only objects and props have a state: `Actor.set_state` takes nothing else.
+
+Asked of an actor that can't, `Actor.is_walking`, `Actor.is_talking` and `Actor.is_interactive` are false, and `Actor.facing` and `Actor.state` are `nil`. Any actor can be put somewhere with `Actor.place`, or taken out with `Actor.remove`.
 
 Characters and objects work alike, but they don't come from the same place, and they don't look or move the same way. The sections below say how; the [function reference](#function-reference) after them lists every function.
 
@@ -8,10 +16,10 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`.
-- What tells them apart: where their art comes from (a costume, or the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
+- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`, or which a script makes while the scene is on (`Scene.create_object`).
+- What tells them apart: where their costume comes from (a costume file, or their own animations in the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
 - Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
-- What the engine reads from an actor's table: `talk_color`, `walk_speed`, `default_costume`, the verbs.
+- What the engine reads from an actor's table: `talk_color`, `walk_speed`, the verbs.
 - The kinds of scene object: clickable objects, props, trigger zones and spots (see [Scene](Scene.md#triggers) for triggers).
 
 ## Costumes
@@ -19,7 +27,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 *To write.*
 
 - A costume file, `Costumes/<Name>.json`: its sprite sheet, and its animations, each made of layers (body, heads, eyes, hats) with their frames, offsets and triggers.
-- `default_costume`, and changing it with `Actor.set_costume`.
+- The costume `Actor.define` dresses a character in, and changing it with `Actor.set_costume`.
 - Layers: every layer is drawn unless hidden; hiding a costume's extras (a hat, the spare heads) is the game's job, as Delores's `define_actor` does.
 - Where a character stands in its frame: its feet at 95% of the frame's height, which is what its position names; its hotspot is relative to the frame's center.
 
@@ -45,16 +53,16 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place_at`.
+- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place`.
 - Locking: the direction shown against the real one (`Actor.lock_facing`, `Actor.unlock_facing`), for an actor behind a counter or seated.
 - Facing picks the animation (see [Animation](#animation)).
-- Turning toward something: a game helper (Delores's `_face_toward`, by TWP's rule).
+- Turning toward something: a game helper (Delores's `face_toward`, by TWP's rule).
 
 ## Placing actors in scenes
 
 *To write.*
 
-- A character starts in no scene: `Actor.place_at` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
+- A character starts in no scene: `Actor.place` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
 - The player's actor: `Actor.select`, and `Scene.enter_from`, which takes it into a scene at a door.
 - Entering the current scene: `Game.on_actor_entered`, where a game starts what each character does while it's there (blinking, idles).
 - Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character.
@@ -64,7 +72,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 *To write.*
 
-- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.use_walkbox_set` turns them off.
+- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.ignore_walkboxes` turns them off.
 - Where a walk ends: a position, an object's use position, or a little short of another actor.
 - Arriving: `Game.on_actor_arrived`, and waiting with `Thread.wait_while_walking`.
 - The player's double click walks faster.
@@ -102,17 +110,18 @@ A few conventions hold for the whole page:
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
 
-### Actor.define(name, table)
+### Actor.define(name, table, costume)
 
-Adds a new character to the game, with `table` as its own, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+Adds a new character to the game, with `table` as its own, dressed in `costume`, a costume by name, and gives `table` back. The character gets an id (`_id`) and its name (`_key`) on the table, and `name` becomes a global, so the character can be reached by name everywhere. It's in the game at once, in no scene, so the `Actor` functions can act on it on the next line.
+
+`costume` can be left out, or `nil`: the character then shows nothing until `Actor.set_costume` dresses it. A costume the game doesn't have is a runtime error.
 
 ```
 Actor.define("Cook", {
     talk_color = "#c69c6dff",
-    walk_speed = 60,
-    default_costume = "CookAnimation"
-})
-Actor.place_at(Cook, Kitchen, Kitchen.stove)
+    walk_speed = 60
+}, "Cook")
+Actor.place(Cook, Kitchen, Kitchen.stove)
 ```
 
 A game usually wraps this in a helper of its own that adds what all its characters share (layers to hide, a hotspot), as Delores's `define_actor` does.
@@ -134,7 +143,7 @@ The actor the player controls, as set by `Actor.select`. An error if no actor ha
 Actor.say_line(Actor.current(), "I don't think so.")
 ```
 
-### Actor.place_at(actor, scene, target)
+### Actor.place(actor, scene, target)
 
 Puts `actor` in `scene`, standing still, wherever it was before. `target` is where:
 
@@ -144,13 +153,13 @@ Puts `actor` in `scene`, standing still, wherever it was before. `target` is whe
 The actor's direction is left as it was when `target` is a position.
 
 ```
-Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
-Actor.place_at(Guard, Lobby, { x = 210, y = 140 })
+Actor.place(Cook, Kitchen, Kitchen.cookSpot)
+Actor.place(Guard, Lobby, { x = 210, y = 140 })
 ```
 
 ### Actor.remove(actor)
 
-Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place_at` puts it somewhere again.
+Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place` puts it somewhere again.
 
 ```
 Actor.remove(Guard)   # gone on his break
@@ -220,12 +229,23 @@ let spot = Actor.position(Kitchen.stove)
 let start = Actor.position(Hero)
 ```
 
-### Actor.use_walkbox_set(actor, use_walkboxes)
+### Actor.closest_reachable_point(actor, point)
 
-With `false`, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent. `true` brings the walkboxes back.
+Where `actor` would end up if sent to `point`, as a `{ x, y }` table: `point` itself if the character can walk there, else the closest point it can reach. Only the walkboxes connected to the ones it stands on count, so a point beyond a wall it can't get around lands on its own side. A character that ignores the walkboxes reaches any point. `nil` for an object.
 
 ```
-Actor.use_walkbox_set(Ghost, false)
+let size = Scene.size(Scene.current())
+let spot = Actor.closest_reachable_point(Hero, { x = Random.number(0, size.x), y = size.y - 20 })
+```
+
+A value that isn't a position is a runtime error.
+
+### Actor.ignore_walkboxes(actor)
+
+From now on, `actor` ignores the scene's walkboxes and walks in a straight line to wherever it's sent.
+
+```
+Actor.ignore_walkboxes(Ghost)
 ```
 
 ### Actor.face(actor, direction)
@@ -328,12 +348,12 @@ Actor.unlock_facing(Hero)
 
 ### Actor.set_costume(actor, costume)
 
-Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The actor's `default_costume` is the one it starts with; set it back to that to undo the change.
+Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
 
 ```
-Actor.set_costume(Hero, "HeroWetAnimation")
+Actor.set_costume(Hero, "HeroWet")
 Thread.wait_for(3)
-Actor.set_costume(Hero, "HeroAnimation")
+Actor.set_costume(Hero, "Hero")
 ```
 
 ### Actor.hide_layer(actor, layer)
@@ -373,7 +393,7 @@ Actor.set_state(Lobby.frontDoor, "open", true)
 
 ### Actor.state(object)
 
-The state `object` is in, as a string, or `nil` if it has none.
+The state `object` is in, as a string, or `nil` if it has none. Always `nil` for a character, a spot or a trigger.
 
 ```
 if Actor.state(Kitchen.radio) == "on":
@@ -391,7 +411,7 @@ Actor.set_interactive(Kitchen.knife, false)
 
 ### Actor.is_interactive(object)
 
-True if the player can point at and click `object`.
+True if the player can point at and click `object`. Always false for a prop, a spot or a trigger.
 
 ```
 if not Actor.is_interactive(Kitchen.knife):
@@ -437,7 +457,7 @@ Thread.wait_for(1.5)
 
 ### Actor.set_hotspot(actor, top_left, bottom_right)
 
-Sets the area of `actor` the player can point at and click, as the rectangle between two corners, each a `{ x, y }` table. The corners are relative to the actor's position: for a character, the center of its costume's frame; for an object, its own position. `y` grows downward.
+Sets the area of `actor` the player can point at and click, as the rectangle between two corners, each a `{ x, y }` table. The corners are relative to the actor's position: for a character, the center of its costume's frame; for an object, its own position. `y` grows downward. For a trigger, it's the area the selected actor walks into and out of.
 
 ```
 Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
@@ -448,13 +468,13 @@ Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
 Where another actor stands to use `actor` (to talk to it, for instance), and which way it faces there, taken from `target`'s own use position: a spot, an object, or another actor. It stays put while `actor` walks around. Set it again when `actor` moves to another scene.
 
 ```
-Actor.place_at(Cook, Kitchen, Kitchen.cookSpot)
+Actor.place(Cook, Kitchen, Kitchen.cookSpot)
 Actor.set_use_position(Cook, Kitchen.counterSpot)
 ```
 
 ### Actor.use_position(actor)
 
-Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object or spot has the use position the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
+Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
 
 ```
 let use = Actor.use_position(Kitchen.stove)
@@ -463,7 +483,7 @@ Actor.walk_to(Cook, { x = use.x, y = use.y }, use.direction)
 
 ### Actor.in_trigger(actor, trigger)
 
-True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it.
+True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it. `trigger` must be a trigger.
 
 ```
 if Actor.in_trigger(Hero, Lobby.doormat):

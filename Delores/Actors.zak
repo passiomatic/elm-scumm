@@ -2,8 +2,8 @@
 #
 #  Every character in the game: DeloresDev's `DefineActors.dinky`, whose
 #  `defineAllActors()` becomes `define_all_actors()` here, called from
-#  `Boot.zak`'s `main()`. Defining an actor doesn't place it in a scene;
-#  the scenes do that (`Actor.place_at`), as each one is ported.
+#  `Boot.zak`'s `boot()`. Defining an actor doesn't place it in a scene;
+#  the scenes do that (`Actor.place`), as each one is ported.
 #
 #  What ports from each `DEFINE_ACTOR`:
 #  - `name`, `talk_color` (`0xbd8cbf` becomes `"#bd8cbfff"`),
@@ -21,9 +21,7 @@
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`);
-#  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
-#    turns true yet.
+#  - `beginYack`, which only Dave has (his eyes, `actorEyesLook`).
 #
 #  Dropped: `jibber_sid`, the talk-blips. There's no audio for them, and
 #  the shipped game has them off (design/Sounds.md).
@@ -39,7 +37,7 @@ let define_all_actors = function():
     define_actor("Delores", {
         name = "Delores",
         talk_color = "#bd8cbfff",
-        default_costume = "DeloresAnimation",
+        default_costume = "Delores",
         idle_time = 5.0,
         idle_animations = ["stand", "brushhair", "shift_bag", "shift_weight"],
         footstep_sound = Sounds.footstep_normal,
@@ -49,32 +47,29 @@ let define_all_actors = function():
         # pick from (the dances).
         trigger_sound = function(self, name):
             if Array.contains(["low_boom", "liquid_spill", "kick_can", "dance_swish", "dance_cabbage_step1", "dance_cabbage_step2", "dance_cabbage_arms", "dance_egyptian"], name):
-                let sound = Table.get_default(Sounds, name, nil)
+                let sound = Table.get_default(Sounds, name)
                 if is_array(sound):
                     sound = Random.pick(sound)
                 end
                 Sound.play(sound)
             end
-            return nil
         end
     })
 
     define_actor("Willie", {
         name = "Willie",
         talk_color = "#c69c6dff",
-        default_costume = "WillieAnimation",
+        default_costume = "Willie",
         article = "",
 
         # DeloresDev's `VERB(lookat) {}`: looking at him says nothing.
-        verb_look_at = function(self):
-            return nil
-        end
+        verb_look_at = function(self): end
     })
 
     define_actor("Natalie", {
         name = "Natalie",
         talk_color = "#aaaaaaff",
-        default_costume = "NatalieAnimation",
+        default_costume = "Natalie",
         default_verb = "verb_talk_to",
         article = "",
         for_story = "editor",
@@ -89,7 +84,6 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Natalie, "returning")
-            return nil
         end,
 
         # Real `VERB(takefrom)`: giving her the assignment or a photo. Her
@@ -106,18 +100,17 @@ let define_all_actors = function():
                 Actor.say_line(Actor.current(), "Want to take a look at my work so far?")
                 Yack.start(Actor.current(), self, Yacks.Natalie, "see_work")
             end
-            return nil
         end
     })
 
     define_actor("Ransome", {
         name = "Ransome",
         talk_color = "#ff5f75ff",
-        default_costume = "RansomeAnimation",
+        default_costume = "Ransome",
         footstep_sound = Sounds.footstep_ransome,
 
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.hide_layer(self, "head_nm")
             Actor.hide_layer(self, "head_nm1")
             Actor.hide_layer(self, "head_nm2")
@@ -125,14 +118,13 @@ let define_all_actors = function():
             Actor.hide_layer(self, "head_nm4")
             Actor.hide_layer(self, "head_nm5")
             Actor.hide_layer(self, "head_nm6")
-            return nil
         end
     })
 
     define_actor("Leonard", {
         name = "Leonard",
         talk_color = "#f8941dff",
-        default_costume = "LeonardAnimation",
+        default_costume = "Leonard",
         idle_time = 5.0,
         idle_animations = ["stand", "stand", "stand_scratch_face", "stand_scratch_face", "stand_scratch_face2", "stand_nametag"],
         default_verb = "verb_talk_to",
@@ -143,20 +135,18 @@ let define_all_actors = function():
         # DeloresDev: `actorHotspot(leonard, point(-14,28), point(14,68))`.
         init = function(self):
             Actor.set_hotspot(self, { x = -14, y = -23 }, { x = 14, y = 17 })
-            return nil
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Leonard)
-            return nil
         end
     })
 
     define_actor("Sheriff", {
         name = "Sheriff",
         talk_color = "#fff845ff",
-        default_costume = "SheriffAnimation",
+        default_costume = "Sheriff",
         idle_time = 6.0,
         idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
@@ -180,27 +170,24 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Sheriff)
-            return nil
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
         end_yack = function(self):
             Actor.face(self, FRONT)
-            return nil
         end,
 
         trigger_sound = function(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
-            return nil
         end
     })
 
     define_actor("Coroner", {
         name = "Coroner",
         talk_color = "#dbd64aff",
-        default_costume = "CoronerAnimation",
+        default_costume = "Coroner",
         idle_time = 6.0,
         idle_animations = ["stand", "flip_coin", "flip_coin2", "flip_coin3", "flip_coin", "flip_coin2"],
         default_verb = "verb_talk_to",
@@ -212,27 +199,24 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Coroner)
-            return nil
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
         end_yack = function(self):
             Actor.face(self, FRONT)
-            return nil
         end,
 
         trigger_sound = function(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
-            return nil
         end
     })
 
     define_actor("Dave", {
         name = "Dave",
         talk_color = "#d17b00ff",
-        default_costume = "DaveAnimation",
+        default_costume = "Dave",
         default_verb = "verb_talk_to",
         article = "",
         for_story = "",
@@ -244,28 +228,26 @@ let define_all_actors = function():
         # (`Diner.dave_cooking`).
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Dave)
-            return nil
         end
     })
 
     define_actor("Sandy", {
         name = "Sandy",
         talk_color = "#fcfc54ff",
-        default_costume = "SandyAnimation",
+        default_costume = "Sandy",
         default_verb = "verb_talk_to",
         article = "",
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Sandy, "returning")
-            return nil
         end
     })
 
     define_actor("Morena", {
         name = "Madame Morena",
         talk_color = "#80bdb8ff",
-        default_costume = "MorenaAnimation",
+        default_costume = "Morena",
         idle_time = 6.0,
         idle_animations = ["stand", "stand", "stand", "stand", "pull_up_skirt", "hands_on_hips8", "hands_on_hips4", "rubbing_hands", "rubbing_hands", "rubbing_hands"],
         default_verb = "verb_talk_to",
@@ -274,14 +256,13 @@ let define_all_actors = function():
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Morena)
-            return nil
         end
     })
 
     define_actor("PostalWorker", {
         name = "George",
         talk_color = "#9bcee4ff",
-        default_costume = "PostalWorkerAnimation",
+        default_costume = "PostalWorker",
         default_verb = "verb_talk_to",
         article = "",
         footstep_sound = Sounds.footstep_normal,
@@ -291,7 +272,6 @@ let define_all_actors = function():
         # `PostOffice.zak`, once the scene exists.
         init = function(self):
             Actor.set_hotspot(self, { x = -15, y = -10 }, { x = 15, y = 20 })
-            return nil
         end,
 
         # Real `VERB(takefrom)`: handing him the letter or the stamps.
@@ -308,7 +288,6 @@ let define_all_actors = function():
             else:
                 Actor.say_line(self, "Too busy now, and no returns on stamps.")
             end
-            return nil
         end,
 
         verb_talk_to = function(self):
@@ -319,7 +298,6 @@ let define_all_actors = function():
                 "Have to keep sorting these PillowBear™ orders, can't stop.",
                 "Can't help you now."
             ]))
-            return nil
         end,
 
         # Putting mail in a sorting slot (`PostOffice.zak`).
@@ -327,14 +305,13 @@ let define_all_actors = function():
             if name == "package":
                 Sound.play_at(Random.pick(Sounds.mail_package), self)
             end
-            return nil
         end
     })
 
     define_actor("Lenore", {
         name = "Lenore",
         talk_color = "#f8941dff",
-        default_costume = "LenoreAnimation",
+        default_costume = "Lenore",
         idle_time = 6.0,
         idle_animations = ["stand"],
         default_verb = "verb_talk_to",
@@ -356,14 +333,12 @@ let define_all_actors = function():
         end,
 
         init = function(self):
-            Actor.use_walkbox_set(self, false)
-            return nil
+            Actor.ignore_walkboxes(self)
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Lenore)
-            return nil
         end,
 
         # Real `VERB(show)`: showing her the bank sign's photo
@@ -375,23 +350,21 @@ let define_all_actors = function():
         end,
         verb_show = function(self, noun2):
             Yack.start(Actor.current(), self, Yacks.Lenore, "show_photo")
-            return nil
         end
     })
 
     define_actor("Peter", {
         name = "Peter",
         talk_color = "#b7905cff",
-        default_costume = "PeterAnimation",
+        default_costume = "Peter",
         default_verb = "verb_talk_to",
         article = "",
         tried_to_talk = false,
 
         # DeloresDev: `actorHotspot(peter, point(-20,0), point(13,70))`.
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
-            return nil
         end,
 
         # Lenore answers for him. DeloresDev first turns Delores towards
@@ -404,14 +377,13 @@ let define_all_actors = function():
                 Actor.say_line(Lenore, "You want to talk to him, you talk to me!")
             end
             self.tried_to_talk = true
-            return nil
         end
     })
 
     define_actor("Chuckie", {
         name = "Chuckie",
         talk_color = "#00aeefff",
-        default_costume = "ChuckieAnimation",
+        default_costume = "Chuckie",
         idle_time = 6.0,
         idle_animations = ["sit"],
         default_verb = "verb_talk_to",
@@ -424,15 +396,32 @@ let define_all_actors = function():
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):
-            Actor.use_walkbox_set(self, false)
+            Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
-            return nil
         end,
 
         # Real `VERB(talkto)`.
         verb_talk_to = function(self):
             Yack.start(Actor.current(), self, Yacks.Chuckie)
-            return nil
+        end,
+
+        # Real `VERB(takefrom)`: he takes anything until he has his
+        # present, and only the Ransome candy is one.
+        can_take_from = function(self, noun2 = nil):
+            return not self.gave_toy
+        end,
+        verb_take_from = function(self, noun2):
+            if noun2 == Items.nickel:
+                Actor.say_line(self, "A nickel won't buy a good toy. I want a toy!")
+            else if noun2 != Items.ransomeCandy:
+                Actor.say_line(self, Random.pick(["I don't want that!", "I want a toy!", "Kids don't want that!"]))
+            else:
+                self.gave_toy = true
+                remove_inventory(noun2)
+                Actor.say_line(self, "Thanks!")
+                Thread.wait_while_talking(self)
+                Actor.say_line(Actor.current(), "Don't let them rot your teeth like they did mine.")
+            end
         end,
 
         # Real `VERB(takephoto)`: no photo before he gets a present
@@ -441,12 +430,10 @@ let define_all_actors = function():
         verb_take_photo = function(self, noun2):
             if not self.gave_toy:
                 Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")
-                return nil
+                return
             end
             Actor.say_line(Actor.current(), "Smile!")
             noun2.verb_take_photo(noun2, self)
-            return nil
         end
     })
-    return nil
 end

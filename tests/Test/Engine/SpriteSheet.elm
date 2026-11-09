@@ -61,6 +61,11 @@ suite =
                     decode sample
                         |> Result.map .image
                         |> Expect.equal (Ok "Bathroom.png")
+            , test "size comes from meta.size, the .png's own w/h" <|
+                \_ ->
+                    decode sample
+                        |> Result.map .size
+                        |> Expect.equal (Ok (Vec2 100 2000))
             , test "each frame's nested \"frame\" rect decodes into Rect, w/h renamed to width/height, for an untrimmed frame" <|
                 \_ ->
                     decode sample
@@ -146,7 +151,7 @@ bankAnimationFrameNames =
 not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
 Fixture` is now a trimmed slice of that file (see its own doc), so this
 list is a fixed regression fixture at this point, not a live check
-against the full 419 real names `Delores/Costumes/DeloresAnimation.json`
+against the full 419 real names `Delores/Costumes/Delores.json`
 references.
 -}
 deloresAnimationFrameNames : List String

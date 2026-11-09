@@ -6,18 +6,17 @@ import Audio exposing (Audio)
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
+import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
-import Engine.Motor as Motor
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
@@ -25,11 +24,12 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
+import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.Trigger as Trigger exposing (Triggers)
+import Engine.Ui.Button as Button
 import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
@@ -37,6 +37,7 @@ import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
+import Engine.Ui.SceneText as SceneText
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Engine.Yack.Compiler as Compiler
 import Html as H exposing (Html)
@@ -55,7 +56,7 @@ import Task
 import Time exposing (Posix)
 import WebGL
 import WebGL.Texture as Texture
-import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
+import Zak exposing (LogLevel(..), Value(..), World)
 
 
 {-| Fallback pixel scaling factor, used only while a scene's `SceneAssets`
@@ -140,21 +141,20 @@ type alias PlayingModel =
     -- boot, the big ones as they're first played (`withSoundLoads`).
     , soundAssets : SoundAssets
 
-    -- Rendering assets for every scene/costume in `Manifest`, all loaded
+    -- Rendering assets for every sprite sheet in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are the game's (`Engine.Game`). `costumes` is keyed by
-    -- costume name (e.g. `"DeloresAnimation"`), but
+    -- scenes and the costumes themselves are the game's (`Engine.Game`).
     -- `spriteSheets`/`textures` are keyed by *sheet name*
-    -- (`Scene.sheet` / `Costume.sheet`)
-    -- and shared between the two: a `SpriteSheet`/`Texture` is
+    -- (`Scene.sheet` / `Costume.sheet`): a `SpriteSheet`/`Texture` is
     -- identified by its own sheet, not by whichever scene or costume
     -- happens to reference it, and real sheet names never collide across
     -- the two uses (no scene named `"Delores"`, no costume sheet named
-    -- `"Diner"`). `sceneAssetsFor`/`costumeAssetsFor` join them on
-    -- lookup (`Assets.map2`) instead of storing them pre-joined.
-    , costumes : Dict String (LoadStatus Costume)
-    , spriteSheets : Dict String (LoadStatus SpriteSheet)
-    , textures : Dict String (LoadStatus Texture.Texture)
+    -- `"Diner"`). `sceneAssetsFor`/`sheetAssetsFor` join them on
+    -- lookup instead of storing them pre-joined. Plain values: `Playing`
+    -- starts only once every one of them has loaded, so a lookup fails
+    -- only on a name the game doesn't have.
+    , spriteSheets : Dict String SpriteSheet
+    , textures : Dict String Texture.Texture
 
     -- Every scene's layer meshes, built once in `initPlaying` (see
     -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
@@ -191,88 +191,48 @@ type alias SceneAssets =
     }
 
 
-{-| `scene`'s `SceneAssets`: `Loaded` once the `SpriteSheet` and
-`Texture` its `sheet` names have, `Failed` if either has. Every scene is
+{-| `scene`'s `SceneAssets`: the `SpriteSheet` and `Texture` its `sheet`
+names. `Nothing` only for a sheet the game doesn't have. Every scene is
 itself already decoded by the time the game is `Playing` (it's one of
 `(game model).scenes`); only its sheet's assets are looked up.
 -}
-sceneAssetsFor : Scene -> PlayingModel -> LoadStatus SceneAssets
+sceneAssetsFor : Scene -> PlayingModel -> Maybe SceneAssets
 sceneAssetsFor scene model =
-    Assets.map2
+    Maybe.map2
         (\spriteSheet texture ->
             SceneAssets scene spriteSheet texture (Dict.get scene.name model.sceneLayerMeshes |> Maybe.withDefault [])
         )
-        (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-        (Dict.get scene.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
+        (Dict.get scene.sheet model.spriteSheets)
+        (Dict.get scene.sheet model.textures)
 
 
-{-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
-(a sheet still loading or failed becomes `Nothing`). What `sceneView`'s
-WebGL branch actually wants: "is there a scene to render/size against
-right now, yes or no."
+{-| The sprite sheet and texture named `sheet`, an actor's costume's
+(`costume.sheet`), looked up in the same sheet-keyed
+`spriteSheets`/`textures` a scene looks its own sheet up in. `Nothing`
+for a sheet the game doesn't have, such as an empty costume's.
 -}
-loadedSceneAssets : Scene -> PlayingModel -> Maybe SceneAssets
-loadedSceneAssets scene model =
-    case sceneAssetsFor scene model of
-        Assets.Loaded assets ->
-            Just assets
-
-        _ ->
-            Nothing
+sheetAssetsFor : String -> PlayingModel -> Maybe Actor.SheetAssets
+sheetAssetsFor sheet model =
+    Maybe.map2 Actor.SheetAssets
+        (Dict.get sheet model.spriteSheets)
+        (Dict.get sheet model.textures)
 
 
-{-| Same shape as `sceneAssetsFor`, one level out: a costume names its
-`sheet`, looked up in the same sheet-keyed `spriteSheets`/`textures`
-dicts a `Scene` looks its own sheet up in, per this module's own "share
-the SpriteSheet/Texture dicts" design.
+{-| Whether `actor` is to be shown: anything a script didn't hide
+(`Actor.hide`), spots and triggers included, which aren't drawn but the
+debug overlay shows.
 -}
-costumeAssetsFor : String -> PlayingModel -> LoadStatus Actor.CostumeAssets
-costumeAssetsFor name model =
-    case Dict.get name model.costumes |> Maybe.withDefault Assets.NotAsked of
-        Assets.Loaded costume ->
-            Assets.map2 (Actor.CostumeAssets costume.animations)
-                (Dict.get costume.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-                (Dict.get costume.sheet model.textures |> Maybe.withDefault Assets.NotAsked)
-
-        Assets.NotAsked ->
-            Assets.NotAsked
-
-        Assets.Loading ->
-            Assets.Loading
-
-        Assets.Failed message ->
-            Assets.Failed message
+notHidden : Actor -> Bool
+notHidden actor =
+    not (Actor.isDrawn actor) || Actor.isVisible actor
 
 
-{-| `costumeAssetsFor`, collapsed to a `Maybe` -- same reasoning as
-`loadedSceneAssets`.
+{-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
+thread `owner` owns, if the game set it (`Callback.run`).
 -}
-loadedCostumeAssets : String -> PlayingModel -> Maybe Actor.CostumeAssets
-loadedCostumeAssets name model =
-    case costumeAssetsFor name model of
-        Assets.Loaded assets ->
-            Just assets
-
-        _ ->
-            Nothing
-
-
-{-| Runs the Zak global `name` as a thread `owner` owns
-(`Engine.startGlobalThread`), so it can wait: the player's input, the
-`_on_*` globals of `Shared/SystemHelpers.zak`.
--}
-callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> PlayingModel
-callZak owner name args model =
-    { model | world = Engine.startGlobalThread owner name args model.world }
-
-
-{-| Runs the game's handler `tableName.fieldName`, such as
-`Game.on_actor_arrived`, as a thread `owner` owns, if the game set one
-(`Engine.startHandler`).
--}
-callHandler : Zak.ThreadOwner -> String -> String -> List Value -> PlayingModel -> PlayingModel
-callHandler owner tableName fieldName args model =
-    { model | world = Engine.startHandler owner tableName fieldName args model.world }
+runCallback : Zak.ThreadOwner -> Callback -> List Value -> PlayingModel -> PlayingModel
+runCallback owner callback args model =
+    { model | world = Callback.run owner callback args model.world }
 
 
 {-| The selected actor's action (`Actor.actionThreadsOwner`): what a click
@@ -335,8 +295,8 @@ updateActor id fn actors =
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
 -- here ever triggers a fetch mid-game any more.
--- `sceneAssetsFor`/`costumeAssetsFor` (above) are plain lookups against
--- already-`Loaded` dicts.
+-- `sceneAssetsFor`/`sheetAssetsFor` (above) are plain lookups against
+-- dicts of loaded assets.
 
 
 {-| The game's MP3s, by their path under `Sounds/`, as far as they've
@@ -363,12 +323,13 @@ simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
 only actually starts the game once every one of the six dicts below is
 fully `Loaded`.
 
-No save data is fetched at boot -- `Actor.objectActors` (scene
-geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
-scripted actors like Delores/Coroner -- see `Actor.define`,
-`Engine.Natives.Actor`) together build every actor
+The scenes' objects (`Game.init`) plus whatever `Engine.Boot.run` creates
+by running Zak (real, scripted actors like Delores/Coroner -- see
+`Actor.define`, `Engine.Natives.Actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
-at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
+at all anymore. `storedSave` is this game's saved game, if the browser has
+one (`game.html` reads it before the app starts): `startPlaying` loads it
+over the booted world instead of starting a new game
 (`design/Save Games.md`).
 
 -}
@@ -381,11 +342,15 @@ type alias LoadingModel =
     , costumes : Dict String (LoadStatus Costume)
     , yacks : Dict String (LoadStatus String)
     , soundAssets : SoundAssets
+    , storedSave : Maybe String
     }
 
 
-init : () -> ( Model, Cmd Msg )
-init () =
+{-| `flags` holds the saves `game.html` found in `localStorage`, by game
+folder; this game's is `Manifest.baseFolder`'s. Anything else is no save.
+-}
+init : Decode.Value -> ( Model, Cmd Msg )
+init flags =
     let
         ( sources, sourcesCmd ) =
             Assets.startAll Manifest.sources
@@ -405,7 +370,7 @@ init () =
 
         ( costumes, costumesCmd ) =
             Assets.startAll Manifest.costumes
-                (\key path -> Assets.fetchJson path Animation.codec (CostumeReceived key))
+                (\key path -> Assets.fetchJson path Animation.costumeCodec (CostumeReceived key))
 
         ( yacks, yacksCmd ) =
             Assets.startAll Manifest.yacks
@@ -420,6 +385,10 @@ init () =
         , costumes = costumes
         , yacks = yacks
         , soundAssets = Dict.empty
+        , storedSave =
+            Decode.decodeValue (Decode.dict Decode.string) flags
+                |> Result.toMaybe
+                |> Maybe.andThen (Dict.get Manifest.baseFolder)
         }
     , Cmd.batch
         [ sourcesCmd
@@ -443,16 +412,16 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-{-| Every costume's size in pixels, by name: its sprite sheet's
-(`Game.actorSize`).
+{-| Every costume's size in pixels, by its sheet's name: the sheet's
+frame size (`Game.actorSize`).
 -}
 costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
 costumeSizes spriteSheets costumes =
     Dict.foldl
-        (\name costume sizes ->
+        (\_ costume sizes ->
             case Dict.get costume.sheet spriteSheets |> Maybe.andThen SpriteSheet.sourceSize of
                 Just size ->
-                    Dict.insert name size sizes
+                    Dict.insert costume.sheet size sizes
 
                 Nothing ->
                     sizes
@@ -469,7 +438,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
         -- starts in: the first `Scene.enter_from` (from the boot scripts,
         -- run in `startPlaying`) builds the real one.
         initialGame =
-            Game.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
+            Game.init (buildScenes scenes) (Camera.init Scene.void) costumes (costumeSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
@@ -485,15 +454,11 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , world = world
     , soundAssets = Dict.empty
 
-    -- Every scene/costume, not just the starting one, is already `Loaded`
+    -- Every scene/costume, not just the starting one, is already loaded
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
-    -- so there's nothing left to fetch lazily once `Playing` starts. Kept
-    -- as `LoadStatus`-wrapped dicts (rather than bare `Scene`/etc dicts)
-    -- purely so `sceneAssetsFor`/`costumeAssetsFor`'s existing `Dict.get`
-    -- + `Assets.map2` lookups don't need their own shape.
-    , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
-    , costumes = Dict.map (\_ costume -> Assets.Loaded costume) costumes
-    , textures = Dict.map (\_ texture -> Assets.Loaded texture) textures
+    -- so there's nothing left to fetch lazily once `Playing` starts.
+    , spriteSheets = spriteSheetData
+    , textures = textures
     , sceneLayerMeshes =
         Dict.foldl
             (\sceneId scene meshes ->
@@ -528,13 +493,28 @@ type Msg
     | ReadyToPlay Posix
     | DebugOverlayToggled
     | OptionsOpened
+      -- A press on the options button, by its mouse button
+      -- (`viewOptionsButton`).
+    | OptionsButtonPressed Int
     | OptionsClosed
     | OptionsChanged Options.Msg
+      -- The options' "Restart game": this game's save goes, and the page
+      -- reloads into a new game.
+    | RestartChosen
       -- A conversation's choice, by slot: a click on the menu or its
       -- number key.
     | ChoicePicked Int
-      -- ESC: skips the cutscene that's running, if the player may.
-    | CutsceneSkipped
+      -- A verb pop-up row clicked, by its verb (`Engine.Ui.VerbMenu`).
+    | VerbChosen String
+      -- A press on a verb pop-up row, kept from the scene, which would
+      -- close the pop-up before the row's click.
+    | VerbRowPressed
+      -- ESC: skips the cutscene that's running, if the player may, or
+      -- leaves the close-up on screen.
+    | EscapePressed
+      -- A press on the close-up's back button, by its mouse button
+      -- (`viewBackButton`).
+    | BackButtonPressed Int
       -- `.`: skips the lines on screen, one each.
     | LinesSkipped
 
@@ -549,7 +529,7 @@ port logToConsole : List { level : String, message : String } -> Cmd msg
 
 
 {-| `elm-audio`'s two ports (the names are fixed by the package), served
-by `Misc/elm-audio.js`'s `startAudio(app)` in `game.html`.
+by `misc/elm-audio.js`'s `startAudio(app)` in `game.html`.
 -}
 port audioPortToJS : Encode.Value -> Cmd msg
 
@@ -563,12 +543,25 @@ can't call itself: `game.html` subscribes.
 port showModal : String -> Cmd msg
 
 
+{-| Stores `json`, a saved game (`Engine.SaveGame.encode`), as `game`'s
+one save, over the one before: `game.html` writes it to `localStorage`.
+-}
+port writeSave : { game : String, json : String } -> Cmd msg
+
+
+{-| Deletes `game`'s save and reloads the page, which then starts a new
+game: `game.html` does both.
+-}
+port restartGame : String -> Cmd msg
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
         Loading loading ->
             -- Also drained here: the boot transition (`Boot.zak`'s own
-            -- `main()`) runs Zak and lands in `Playing` from this branch.
+            -- `boot()` and `new_game()`) runs Zak and lands in `Playing`
+            -- from this branch.
             loadingUpdate msg loading
                 |> withConsoleLogs
 
@@ -577,16 +570,43 @@ update msg model =
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
                         |> Tuple.mapFirst (dropHoverOnSceneChange model_ >> drainZakLogs)
+
+                ( saved, saveCmd ) =
+                    takeCheckpoint newModel
             in
-            ( Playing newModel, newMsg )
+            ( Playing saved, Cmd.batch [ newMsg, saveCmd ] )
                 |> withConsoleLogs
 
         BootFailed _ ->
             ( model, Cmd.none )
 
 
+{-| The save a script asked for (`Game.save()`), taken once the game may
+be saved (`Engine.Game.canSave`) and written to the browser's storage
+under this game's folder (`writeSave`), with a console warning for each
+value it can't keep. Checked after every message, so a save asked for in
+the middle of a sequence is taken as soon as it ends.
+-}
+takeCheckpoint : PlayingModel -> ( PlayingModel, Cmd Msg )
+takeCheckpoint model =
+    if (game model).saveRequested && Game.canSave model.world then
+        let
+            asked =
+                Zak.updateGame (\g -> { g | saveRequested = False }) model.world
+
+            ( saveGame, warnings ) =
+                SaveGame.capture (game model).lastFrameTime asked
+        in
+        ( List.foldl (\warning -> logMessage LogWarning ("Saving the game: " ++ warning)) { model | world = asked } warnings
+        , writeSave { game = Manifest.baseFolder, json = SaveGame.encode saveGame }
+        )
+
+    else
+        ( model, Cmd.none )
+
+
 {-| Moves what the scripts logged, a script's error included
-(`Engine.call`), from the world into `consoleLogs`, in order. Run after
+(`Engine.Callback`), from the world into `consoleLogs`, in order. Run after
 every message, so `withConsoleLogs` shows it.
 -}
 drainZakLogs : PlayingModel -> PlayingModel
@@ -627,7 +647,7 @@ dropHoverOnSceneChange previous model =
 `consoleLogs` (a script's own `Debug.log*`, plus the engine's own
 `logError`s) goes to the browser console, and the buffer is emptied.
 Draining here, once, rather than next to each of the many places a line
-can be added (clicks, ticks, `callGlobal`, ...), means a
+can be added (clicks, ticks, callbacks, ...), means a
 new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -746,20 +766,19 @@ logError =
 
 
 {-| Sets `hoverText` -- the text under the mouse ("Look at hot dog",
-"Enter Diner"), drawn at `position` (screen pixels) -- by asking Zak:
-`Shared/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
-DeloresDev's own function of that name, for the hovered object's Zak
-table (a scene object's or an inventory item's alike). A string answer is
-shown; `nil` (no `name`, or no such default verb) shows nothing, as does
-nothing hovered at all.
+"Enter Diner"), drawn at `position` (screen pixels) -- by asking the
+game's `Input.on_hover(object)`, for the hovered object's Zak table (a
+scene object's, an actor's or an inventory item's alike). A string answer
+is shown; anything else (`nil`) shows nothing, as does nothing hovered at
+all, or a game with no `Input.on_hover`.
 
 Asked again on every mouse move, where DeloresDev builds the text once on
 entering an object and only moves it after: same text, simpler state.
 
-Read-only by construction: the `World` the call returns is dropped, apart
-from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
-code still reaches the console. An error is logged on _every_ mouse move, deliberately not
-deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
+Read-only by construction, as every query is (`Callback.query`): a
+`Debug.log` inside hover code still reaches the console, and nothing else
+it does is kept. An error is logged on _every_ mouse move, deliberately not
+deduplicated -- a broken `Input.on_hover` is a bug to fix, not a
 state to live with quietly.
 
 -}
@@ -770,21 +789,12 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Engine.queryGlobal "_create_hover_name" [ table ] model.world of
-                Ok ( value, state ) ->
-                    { model
-                        | hoverText =
-                            case value of
-                                String text ->
-                                    Just { text = text, position = position, target = hoverTarget model.world table text }
+            case Callback.query stringAnswer (Callback.Input "on_hover") [ table ] model.world of
+                ( Just text, world ) ->
+                    { model | world = world, hoverText = Just { text = text, position = position, target = hoverTarget world table text } }
 
-                                _ ->
-                                    Nothing
-                    }
-                        |> keepLogs state
-
-                Err message ->
-                    logError message { model | hoverText = Nothing }
+                ( Nothing, world ) ->
+                    { model | world = world, hoverText = Nothing }
 
 
 {-| DeloresDev's hover beep (`SystemHelpers.dinky:930-933`,
@@ -839,34 +849,17 @@ hoverTarget state table text =
             text
 
 
-{-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
-text, the inventory view, the verb menu): `state` began as
-`model.world`, so its queue is the model's own followed by whatever
-the query added. Only those new `Log`s reach `consoleLogs`; the query's
-other effects are dropped along with its `World`.
+{-| A query's answer as a string (`Callback.query`): the hover text, a
+drag's label. Anything else, `nil` included, is no answer.
 -}
-keepLogs : World Game -> PlayingModel -> PlayingModel
-keepLogs state model =
-    let
-        ( before, _ ) =
-            Zak.takeEffects model.world
+stringAnswer : Value -> World Game -> Maybe String
+stringAnswer value _ =
+    case value of
+        String string ->
+            Just string
 
-        ( after, _ ) =
-            Zak.takeEffects state
-
-        logs =
-            List.filterMap
-                (\effect ->
-                    case effect of
-                        Log level message ->
-                            Just ( level, message )
-
-                        Effect _ _ ->
-                            Nothing
-                )
-                (List.drop (List.length before) after)
-    in
-    { model | consoleLogs = model.consoleLogs ++ logs }
+        _ ->
+            Nothing
 
 
 {-| A mouse event's position in screen pixels -- the scene wrapper's own
@@ -907,9 +900,9 @@ sceneTableAt event model =
             Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
+            toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
     in
-    Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors)
+    Game.findActorAt scenePoint (game model)
         |> Maybe.andThen .zakBehavior
 
 
@@ -940,18 +933,8 @@ inventory to drag from, so nothing to say.
 -}
 dragLabel : Value -> Value -> PlayingModel -> ( Maybe String, PlayingModel )
 dragLabel item target model =
-    case Engine.queryField "Inventory" "on_drag" [ item, target ] model.world of
-        Just (Ok ( String label, state )) ->
-            ( Just label, keepLogs state model )
-
-        Just (Ok ( _, state )) ->
-            ( Nothing, keepLogs state model )
-
-        Just (Err message) ->
-            ( Nothing, logError message model )
-
-        Nothing ->
-            ( Nothing, model )
+    Callback.query stringAnswer (Callback.Inventory "on_drag") [ item, target ] model.world
+        |> Tuple.mapSecond (\world -> { model | world = world })
 
 
 {-| The hover text while `item` is dragged over `target`: what a drop would
@@ -991,7 +974,7 @@ dropItem item target model =
                     dropped =
                         cancelAction queried
                 in
-                callHandler (selectedAction dropped) "Inventory" "on_drop" [ item, table ] dropped
+                runCallback (selectedAction dropped) (Callback.Inventory "on_drop") [ item, table ] dropped
 
             else
                 queried
@@ -1000,8 +983,9 @@ dropItem item target model =
             model
 
 
-{-| A left click on `table`, a scene object or an inventory item: a new
-sentence, its default verb (`_on_object_clicked`).
+{-| A left click on `table`, a scene object, an actor or an inventory
+item: the game's `Input.on_click(table)` runs as the selected actor's new
+action.
 -}
 leftClick : Value -> PlayingModel -> PlayingModel
 leftClick table model =
@@ -1009,20 +993,15 @@ leftClick table model =
         clicked =
             cancelAction model
     in
-    callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
+    runCallback (selectedAction clicked) (Callback.Input "on_click") [ table ] clicked
 
 
-{-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
-`Delores/SpriteSheets/Inventory.*`), once both have loaded.
+{-| The `"Inventory"` sprite sheet and texture (DeloresDev's own,
+`Delores/SpriteSheets/Inventory.*`), if the game has them.
 -}
 inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, Texture.Texture )
 inventoryAssets model =
-    case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.textures ) of
-        ( Just (Assets.Loaded sheet), Just (Assets.Loaded texture) ) ->
-            Just ( sheet, texture )
-
-        _ ->
-            Nothing
+    Maybe.map2 Tuple.pair (Dict.get "Inventory" model.spriteSheets) (Dict.get "Inventory" model.textures)
 
 
 {-| The selected actor's Zak table, once `Actor.select` has run.
@@ -1035,7 +1014,7 @@ currentActorValue model =
 
 
 {-| Re-reads what the current actor carries -- the game's
-`Inventory.view(actor)` (`Shared/InventoryHelpers.zak`), asked once per
+`Inventory.items(actor)` (`Shared/InventoryHelpers.zak`), asked once per
 frame (read-only, like hover text) -- and lays it out on screen
 (`Engine.Ui.Inventory.layout`). Asking every frame, instead of
 DeloresDev's own hand-called `refreshInventory()`, means a pickup, a
@@ -1045,60 +1024,65 @@ failure is logged every frame, deliberately (see `createHoverText`).
 -}
 refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
-    case ( inventoryAssets model, currentActorValue model, inventoryShown (Game.input model.world) ) of
+    case ( inventoryAssets model, currentActorValue model, inventoryShown model ) of
         ( Just ( sheet, _ ), Just actorValue, True ) ->
-            case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
-                Just (Ok ( value, state )) ->
-                    let
-                        entry itemView =
-                            case ( Zak.getField "item" itemView state, Zak.getField "icon" itemView state ) of
-                                ( Just item, Just (String icon) ) ->
-                                    Just { item = item, icon = icon }
+            case Callback.query inventoryEntries (Callback.Inventory "items") [ actorValue ] model.world of
+                ( Just entries, world ) ->
+                    { model | world = world, inventory = Inventory.layout Settings.screenWidth Settings.screenHeight sheet entries }
 
-                                _ ->
-                                    Nothing
-
-                        entries =
-                            Zak.items value state
-                                |> Maybe.withDefault []
-                                |> List.filterMap entry
-                    in
-                    { model | inventory = Inventory.layout Settings.screenWidth Settings.screenHeight sheet entries }
-                        |> keepLogs state
-
-                Just (Err message) ->
-                    logError message { model | inventory = [] }
-
-                Nothing ->
-                    { model | inventory = [] }
+                ( Nothing, world ) ->
+                    { model | world = world, inventory = [] }
 
         -- Nothing to show: the sheet hasn't loaded, nobody is selected
         -- (`Actor.select`), so there's no actor to ask about, or the
-        -- input hides it (`inventoryShown`).
+        -- input or a close-up hides it (`inventoryShown`).
         _ ->
             { model | inventory = [] }
 
 
-{-| Whether the inventory row shows with this input (`Engine.Game.Input`):
-a conversation hides it, as DeloresDev's `_startYack` does
-(`hideInventory`), and so does a cutscene, as TWP hides its HUD; a
+{-| The items `Inventory.items` answers, each an `{ item, icon }` table;
+an answer that isn't an array has none.
+-}
+inventoryEntries : Value -> World Game -> Maybe (List { item : Value, icon : String })
+inventoryEntries value world =
+    let
+        entry table =
+            case ( Zak.getField "item" table world, Zak.getField "icon" table world ) of
+                ( Just item, Just (String icon) ) ->
+                    Just { item = item, icon = icon }
+
+                _ ->
+                    Nothing
+    in
+    Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap entry)
+
+
+{-| Whether the inventory row shows. A close-up on screen
+(`Scene.isCloseUp`) hides it, as DeloresDev's `startCloseup` does
+(`hideInventory`). Otherwise it depends on the input
+(`Engine.Game.Input`): a conversation hides it, as DeloresDev's
+`_startYack` does, and so does a cutscene, as TWP hides its HUD; a
 `Thread.with_input_off` block leaves it on screen, though clicks on it do
 nothing.
 -}
-inventoryShown : Input -> Bool
-inventoryShown input =
-    case input of
-        InputOn ->
-            True
+inventoryShown : PlayingModel -> Bool
+inventoryShown model =
+    if (Zipper.current (game model).scenes).isCloseUp then
+        False
 
-        Yacking ->
-            False
+    else
+        case Game.input model.world of
+            InputOn ->
+                True
 
-        Cutscene _ ->
-            False
+            Yacking ->
+                False
 
-        InputOff ->
-            True
+            Cutscene _ ->
+                False
+
+            InputOff ->
+                True
 
 
 {-| A thread's own error (from `Zak.tick`). No source line snippet: a
@@ -1272,8 +1256,8 @@ the time (`ReadyToPlay`) and starts with it: the game's clock
 real start time, not the epoch, and it seeds Zak's and the sounds'
 random generators. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
-`Actor.place_at` could ever need is already real by the time boot's Zak
-`main()` runs, so `startPlaying` applies its `changes` immediately.
+`Actor.place` could ever need is already real by the time boot's Zak
+`boot()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : Maybe Posix -> LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying startTime loading =
@@ -1306,42 +1290,20 @@ tryStartPlaying startTime loading =
 {-| Runs Zak's boot chain and applies its resulting `changes` -- the
 whole reason this can happen in one step, unlike the old
 `tryStartPlaying`/`finishBooting` split, is that every costume/texture
-`Actor.place_at`'s anchor math could need is already `Loaded` in `scenes`/
+`Actor.place`'s anchor math could need is already `Loaded` in `scenes`/
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
 startPlaying : Posix -> LoadingModel -> { sourceTexts : Dict String String, yackTexts : Dict String String } -> Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
 startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetData textures costumes =
     let
-        -- Scenes get their engine ids here: from `Engine.firstSceneId`, in
+        -- Scenes get their engine ids here: from `Scene.firstId`, in
         -- name order (their own namespace, apart from actors).
         scenes =
             loadedScenes
                 |> Dict.toList
-                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Engine.firstSceneId + index } ))
+                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Scene.firstId + index } ))
                 |> Dict.fromList
-
-        -- Every loaded scene's own geometry becomes real,
-        -- clickable object-actors. `Scene.enter_from` only ever
-        -- updates the *arriving* actor's record, it never
-        -- creates a destination scene's object-actors, so this is
-        -- the one place that has to happen for any of them. Each
-        -- object gets its own id, from `Engine.firstObjectId` on,
-        -- so names repeated across scenes (`star1`, `streetLight1`)
-        -- stay distinct actors.
-        allObjectActors =
-            scenes
-                |> Dict.values
-                |> List.foldl
-                    (\scene ( acc, nextId ) ->
-                        let
-                            ( objects, next ) =
-                                Actor.objectActors nextId scene
-                        in
-                        ( Dict.union acc objects, next )
-                    )
-                    ( Dict.empty, Engine.firstObjectId )
-                |> Tuple.first
 
         modelWithActors =
             initPlaying scenes spriteSheetData textures costumes sourceTexts (Dict.keys yackTexts)
@@ -1353,8 +1315,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                     |> Zak.updateGame
                                         (\g ->
                                             { g
-                                                | actors = allObjectActors
-                                                , sounds = Sound.init
+                                                | sounds = Sound.init
                                                 , soundLengths = soundLengths
                                                 , lastFrameTime = time
                                             }
@@ -1362,14 +1323,17 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                         }
                    )
 
-        -- The yacks first, so `main()` could already start one.
+        -- The yacks first, so `new_game()` could already start one.
+        -- `boot()` defines everything, then the stored save is loaded, or
+        -- `new_game()` starts the game.
         afterBoot =
             case
                 Boot.compileYacks yackTexts modelWithActors.world
                     |> Result.andThen (\( yacks, compiled ) -> Boot.run sourceTexts (Zak.updateGame (\g -> { g | conversations = Conversation.init yacks }) compiled))
+                    |> Result.andThen (loadOrStart loading.storedSave)
             of
-                Ok bootedWorld ->
-                    drainZakLogs { modelWithActors | world = bootedWorld }
+                Ok ( startedWorld, warnings ) ->
+                    List.foldl (logMessage LogWarning) (drainZakLogs { modelWithActors | world = startedWorld }) warnings
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1405,12 +1369,11 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                     in
                     logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
 
-        -- Placing the starting actor into the starting scene is now
-        -- real content too -- `Boot.zak`'s own `main()` ends with a
-        -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-        -- enters it like any other door transition, before `Boot.run`
-        -- returns. Nothing left to synthesize here --
-        -- `afterBoot` already reflects it. Only the "did boot even
+        -- Placing the starting actor into the starting scene is
+        -- real content too -- `Boot.zak`'s own `new_game()` enters the
+        -- first scene (the opening's, or a debug scenario's) like any
+        -- other scene change, before `Boot.newGame` returns. Nothing left
+        -- to synthesize here -- `afterBoot` already reflects it. Only the "did boot even
         -- select someone" warning survives, unrelated to placement
         -- itself: a broken boot script can still skip `Actor.select`
         -- (in which case `Scene.enter_from` would have failed loudly
@@ -1422,18 +1385,52 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                     afterBoot
 
                 Nothing ->
-                    logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting scene" afterBoot
+                    logMessage LogWarning "Zak boot warning: new_game() never called Actor.select -- no actor is placed in the starting scene" afterBoot
     in
     -- Boot has to enter a scene: the scripts alone decide where the game
     -- starts. What it logged (a script error, say) still reaches the
     -- console.
     if Scene.isVoid (Zipper.current (game newModel).scenes) then
-        ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from or Scene.show). See the console."
+        ( BootFailed "Oops! Boot.zak's new_game() never entered a scene (Scene.enter_from or Scene.show). See the console."
         , logToConsole (List.map consoleEntry newModel.consoleLogs)
         )
 
     else
         ( Playing newModel, Cmd.none )
+
+
+{-| `storedSave` loaded over `booted`, which `Boot.run` just booted, or a
+new game (`Boot.newGame`) when there's none, or it can't be: it doesn't
+read (another format, say), or its scene is one the game no longer has.
+Also gives back a warning for each thing the load skipped, and for a save
+it gave up on.
+-}
+loadOrStart : Maybe String -> World Game -> Result Boot.BootError ( World Game, List String )
+loadOrStart storedSave booted =
+    let
+        newGame warnings =
+            Boot.newGame booted |> Result.map (\started -> ( started, warnings ))
+    in
+    case Maybe.map SaveGame.decode storedSave of
+        Nothing ->
+            newGame []
+
+        Just (Err why) ->
+            newGame [ "The saved game can't be read, so a new game starts: " ++ why ]
+
+        Just (Ok saveGame) ->
+            let
+                ( loaded, skipped ) =
+                    SaveGame.load saveGame booted
+
+                warnings =
+                    List.map (\warning -> "Loading the saved game: " ++ warning) skipped
+            in
+            if Scene.isVoid (Zipper.current (Zak.game loaded).scenes) then
+                newGame (warnings ++ [ "The saved game's scene can't be entered, so a new game starts" ])
+
+            else
+                Ok ( loaded, warnings )
 
 
 {-| `Zak.init` (called once, inside `initPlaying`) is pure, so a new
@@ -1475,44 +1472,39 @@ playingUpdate msg model =
                     Actor.actorsInScene (Just scene.id) (game model).actors
                         |> List.map .id
 
-                updateMotors id accum =
+                advance id accum =
                     case Actor.get id (game accum).actors of
                         Just a ->
-                            updateMotor a accum
+                            advanceActor a accum
 
                         Nothing ->
                             accum
 
-                updateMotor a accum =
+                advanceActor a accum =
                     let
                         ( arrived, updatedActor ) =
-                            Motor.update dt a
+                            Actor.update dt a
 
-                        -- Keeps `actor.zOrder` genuinely
-                        -- position-driven for a real costumed
-                        -- actor (Delores/Dave/...), refreshed
-                        -- every frame right alongside its own
-                        -- position -- an object-actor's is
-                        -- static, set once at promotion, and
-                        -- never touched here (`Actor.costumeName`
-                        -- only resolves for a real, separately
-                        -- fetched costume, never a promoted scene
-                        -- object). See `Engine.Actor.actorZOrder`'s
-                        -- own doc for the numeric scheme.
+                        -- Keeps a character's `zOrder` genuinely
+                        -- position-driven, refreshed every frame
+                        -- right alongside its own position -- an
+                        -- object's is static, set once at promotion,
+                        -- and never touched here. See
+                        -- `Engine.Actor.actorZOrder`'s own doc for
+                        -- the numeric scheme.
                         newActor =
-                            case Actor.costumeName accum.world updatedActor of
-                                Just _ ->
-                                    let
-                                        size =
-                                            Game.actorSize accum.world updatedActor
+                            if Actor.isCharacter updatedActor then
+                                let
+                                    size =
+                                        Game.actorSize accum.world updatedActor
 
-                                        y =
-                                            (Actor.absAnchor size updatedActor).y
-                                    in
-                                    { updatedActor | zOrder = Actor.actorZOrder scene.size.y y }
+                                    y =
+                                        (Actor.absAnchor size updatedActor).y
+                                in
+                                Actor.setZOrder (Actor.actorZOrder scene.size.y y) updatedActor
 
-                                Nothing ->
-                                    updatedActor
+                            else
+                                updatedActor
 
                         accumWithActor =
                             updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
@@ -1524,19 +1516,19 @@ playingUpdate msg model =
                             -- as real `_actorArrived`. Delores's decides
                             -- whether a verb deferred by `exec_sentence`
                             -- (`self._exec`) is waiting.
-                            callHandler (Actor.actionThreadsOwner a.id) "Game" "on_actor_arrived" [ targetValue ] accumWithActor
+                            runCallback (Actor.actionThreadsOwner a.id) (Callback.Game "on_actor_arrived") [ targetValue ] accumWithActor
 
                         _ ->
                             accumWithActor
 
                 newModel =
-                    List.foldl updateMotors
+                    List.foldl advance
                         -- The frame's time first, so what a native starts
                         -- during the frame starts now.
                         (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)
                         actorIds
                         |> updateGame (SceneFx.update dt)
-                        |> updateTriggers
+                        |> (\moved -> { moved | world = Game.runTriggers moved.world })
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
                         |> updateGame (Camera.update dt (Game.actorSize model.world))
@@ -1577,12 +1569,10 @@ playingUpdate msg model =
                         , Cmd.none
                         )
 
-                    ( Nothing, Just menu ) ->
-                        -- An open pop-up highlights the row under the mouse;
-                        -- the hover text stays hidden until it closes.
-                        ( { moved | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
-                        , Cmd.none
-                        )
+                    ( Nothing, Just _ ) ->
+                        -- The hover text stays hidden until the pop-up
+                        -- closes; the pop-up highlights its own rows.
+                        ( moved, Cmd.none )
 
                     ( Nothing, Nothing ) ->
                         -- The hover text previews what a left-click would do -- built
@@ -1604,17 +1594,66 @@ playingUpdate msg model =
         OptionsOpened ->
             ( { model | optionsOpen = True }, showModal Options.dialogId )
 
+        OptionsButtonPressed button ->
+            -- The main button only, as the back button; any other press
+            -- stops at the button.
+            if button == 0 then
+                ( { model | optionsOpen = True }, showModal Options.dialogId )
+
+            else
+                ( model, Cmd.none )
+
         OptionsClosed ->
             ( { model | optionsOpen = False }, Cmd.none )
 
         OptionsChanged optionsMsg ->
-            ( updateGame (\g -> { g | sounds = Options.update optionsMsg g.sounds }) model, Cmd.none )
+            ( updateGame (Options.update optionsMsg) model, Cmd.none )
+
+        RestartChosen ->
+            ( model, restartGame Manifest.baseFolder )
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
 
-        CutsceneSkipped ->
-            ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
+        VerbChosen verb ->
+            case model.verbMenu of
+                Just menu ->
+                    if isInputOff model then
+                        ( model, Cmd.none )
+
+                    else
+                        let
+                            chosen =
+                                cancelAction { model | verbMenu = Nothing }
+                        in
+                        ( runCallback (selectedAction chosen) (Callback.Input "on_verb_chosen") [ menu.target, String verb ] chosen
+                        , Cmd.none
+                        )
+
+                Nothing ->
+                    -- A Mac's Ctrl-click can send a row's click after its
+                    -- `contextmenu` has chosen it.
+                    ( model, Cmd.none )
+
+        VerbRowPressed ->
+            ( model, Cmd.none )
+
+        EscapePressed ->
+            case Game.input model.world of
+                Cutscene _ ->
+                    ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
+
+                _ ->
+                    ( { model | world = Game.leaveCloseUp model.world }, Cmd.none )
+
+        BackButtonPressed button ->
+            -- The main button only, as ESC does; any other press stops
+            -- at the button.
+            if button == 0 then
+                ( { model | world = Game.leaveCloseUp model.world }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         LinesSkipped ->
             ( { model | world = Zak.updateGame Game.skipLines model.world }, Cmd.none )
@@ -1651,7 +1690,7 @@ playingUpdate msg model =
                             -- `_clickedDownAt` (`SystemHelpers.dinky:982`).
                             ( case (game model).currentActorId of
                                 Just actorId ->
-                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalk True) g.actors }) model
+                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalking True) g.actors }) model
 
                                 Nothing ->
                                     model
@@ -1699,10 +1738,11 @@ playingUpdate msg model =
 
 
 {-| A press that acts at once: a right click (`secondary`, the browser's
-`contextmenu`) anywhere, or a left one anywhere but on an inventory item. Any press while the verb pop-up is open
-is the pop-up's, as real `_clickedDownAt` returns `HANDLED` once it has
-closed it: a row runs its verb, anywhere else only closes it. Otherwise
-it's an item, a scene object or the floor (`clickedOutsideMenu`).
+`contextmenu`) anywhere, or a left one anywhere but on an inventory item.
+While the verb pop-up is open, a press only closes it, as real
+`_clickedDownAt` returns `HANDLED` once it has closed it; a press on one of
+its rows never gets here (`VerbChosen`). Otherwise it's an item, a scene
+object or the floor (`clickedOutsideMenu`).
 -}
 pressed : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
 pressed secondary event model =
@@ -1713,23 +1753,8 @@ pressed secondary event model =
 
     else
         case model.verbMenu of
-            Just menu ->
-                let
-                    closed =
-                        { model | verbMenu = Nothing }
-                in
-                case VerbMenu.hitTest (screenPoint event) menu of
-                    Just row ->
-                        let
-                            chosen =
-                                cancelAction closed
-                        in
-                        ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
-                        , Cmd.none
-                        )
-
-                    Nothing ->
-                        ( closed, Cmd.none )
+            Just _ ->
+                ( { model | verbMenu = Nothing }, Cmd.none )
 
             Nothing ->
                 clickedOutsideMenu secondary event model
@@ -1738,7 +1763,7 @@ pressed secondary event model =
 {-| A press with no verb pop-up open: a right click on an item, or either
 button on a scene object or the floor. A right click on an item or an
 object opens the pop-up (`openVerbMenu`), a left one hands it to
-`_on_object_clicked`. A left press on an item waits for the release
+`Input.on_click`. A left press on an item waits for the release
 instead (`MousePressed`).
 -}
 clickedOutsideMenu : Bool -> Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -1748,7 +1773,7 @@ clickedOutsideMenu rightClick event model =
             Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
+            toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
 
         clickTable table =
             if rightClick then
@@ -1764,7 +1789,7 @@ clickedOutsideMenu rightClick event model =
             clickTable slot.item
 
         Nothing ->
-            case Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors) of
+            case Game.findActorAt scenePoint (game model) of
                 Just target ->
                     case target.zakBehavior of
                         Just table ->
@@ -1774,15 +1799,10 @@ clickedOutsideMenu rightClick event model =
                             -- An actor with no Zak table. Every scene
                             -- object gets one (`define_scene`), so
                             -- only a scene no script defined leaves
-                            -- one here: no verbs, so no pop-up, and a
-                            -- left click gets the old fixed reply.
-                            ( if rightClick then
-                                model
-
-                              else
-                                nothingHappens model
-                            , Cmd.none
-                            )
+                            -- one here: no verbs, so a click does
+                            -- nothing, as on an object with no
+                            -- default verb in DeloresDev.
+                            ( model, Cmd.none )
 
                 Nothing ->
                     -- Clicked on the floor: a walk, which cancels
@@ -1791,7 +1811,7 @@ clickedOutsideMenu rightClick event model =
 
 
 {-| The selected actor walks to `point` on the floor, through the
-walkboxes of its scene (`Game.sceneOf`), unless it's already there.
+walkboxes of its scene (`Game.walkRegionsFor`), unless it's already there.
 Nobody selected yet, nobody walks.
 -}
 walkHero : Vec2 -> PlayingModel -> PlayingModel
@@ -1806,20 +1826,7 @@ walkHero point model =
                 model
 
             else
-                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.sceneOf (game model) hero).walkRegions point Nothing)) model
-
-        Nothing ->
-            model
-
-
-{-| The reply to a left click on a JSON-only object (no `define_object`,
-so no Zak table to hand `_on_object_clicked`).
--}
-nothingHappens : PlayingModel -> PlayingModel
-nothingHappens model =
-    case (game model).currentActorId of
-        Just actorId ->
-            updateGame (Game.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) "Nothing happens." [] actor)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.walkRegionsFor (game model) hero) point Nothing)) model
 
         Nothing ->
             model
@@ -1827,79 +1834,42 @@ nothingHappens model =
 
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
-Zak's `_verbs_for` for the rows (read-only, like the hover text) and lays
-them out (`VerbMenu.open`), with its beep (`verbMenuSound`). No verbs
-opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
+the game's `Input.verb_menu` for the rows (read-only, like the hover
+text), with its beep (`verbMenuSound`). No rows, or no
+`Input.verb_menu`, opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
 it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
-    case Engine.queryGlobal "_verbs_for" [ table ] model.world of
-        Ok ( value, state ) ->
-            let
-                entry row =
-                    case ( Zak.getField "verb" row state, Zak.getField "label" row state ) of
-                        ( Just (String verb), Just (String label) ) ->
-                            Just { verb = verb, label = label }
-
-                        _ ->
-                            Nothing
-
-                entries =
-                    Zak.items value state
-                        |> Maybe.withDefault []
-                        |> List.filterMap entry
-            in
-            case VerbMenu.open Settings.screenWidth Settings.screenHeight table entries clickPoint of
+    case Callback.query verbMenuRows (Callback.Input "verb_menu") [ table ] model.world of
+        ( Just rows, world ) ->
+            case VerbMenu.open table rows clickPoint of
                 Just menu ->
-                    { model | verbMenu = Just menu, hoverText = Nothing }
-                        |> keepLogs state
+                    { model | world = world, verbMenu = Just menu, hoverText = Nothing }
                         |> playInterfaceSound verbMenuSound
 
                 Nothing ->
-                    { model | verbMenu = Nothing, hoverText = Nothing }
-                        |> keepLogs state
+                    { model | world = world, verbMenu = Nothing, hoverText = Nothing }
 
-        Err message ->
-            logError message model
+        ( Nothing, world ) ->
+            { model | world = world }
 
 
-{-| Runs the current scene's triggers (`Engine.Trigger`) against the
-selected actor's feet, and runs the `trigger_enter` or `trigger_leave` of
-each one they just walked into or out of (`Trigger.runCrossing`). Runs after the actors' motors, so it
-sees where the actor is now.
-
-Only the selected actor counts, as in TWP, and only while it's in the
-current scene.
-
+{-| The rows `Input.verb_menu` answers, each a `{ verb, label }` table; an
+answer that isn't an array has none.
 -}
-updateTriggers : PlayingModel -> PlayingModel
-updateTriggers model =
+verbMenuRows : Value -> World Game -> Maybe (List { verb : String, label : String })
+verbMenuRows value world =
     let
-        scene =
-            Zipper.current (game model).scenes
+        row table =
+            case ( Zak.getField "verb" table world, Zak.getField "label" table world ) of
+                ( Just (String verb), Just (String label) ) ->
+                    Just { verb = verb, label = label }
+
+                _ ->
+                    Nothing
     in
-    case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
-        Just actor ->
-            if actor.sceneId == Just scene.id then
-                let
-                    ( crossings, triggers ) =
-                        Trigger.update (Actor.absAnchor (Game.actorSize model.world actor) actor) (game model).actors (game model).triggers
-                in
-                List.foldl (callTrigger actor) (updateGame (\g -> { g | triggers = triggers }) model) crossings
-
-            else
-                model
-
-        Nothing ->
-            model
-
-
-{-| Runs what one `Trigger.Crossing` does (`Trigger.runCrossing`).
--}
-callTrigger : Actor -> Trigger.Crossing -> PlayingModel -> PlayingModel
-callTrigger actor crossing model =
-    { model | world = Trigger.runCrossing (Zipper.current (game model).scenes).id (game model).actors actor crossing model.world }
+    Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap row)
 
 
 {-| Calls the game's `Game.on_animation_triggered(actor, name)` for every
@@ -1921,42 +1891,34 @@ fireAnimationTriggers before now previousActors model =
             Zipper.current (game model).scenes
 
         fire actor accum =
-            case ( loadedSceneAssets scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
-                ( Just assets, Just actorValue ) ->
-                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
+            case actor.zakBehavior of
+                Just actorValue ->
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.animation) actor
                         |> List.foldl
-                            (\name -> callHandler (Scene.sceneThreadsOwner scene.id) "Game" "on_animation_triggered" [ actorValue, String name ])
+                            (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
                             accum
 
-                _ ->
+                Nothing ->
                     accum
     in
     List.foldl fire model (Actor.actorsInScene (Just scene.id) (game model).actors)
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
-in any scene, with its own assets: its costume's, or its scene's for an
-object. Runs after the motors and the triggers, so an animation a script just started
-is already there, and before `tickZak`, so the scripts see it end
-(`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
-does. An actor in no scene, or whose assets aren't loaded, is left as it
-is.
+in any scene. Runs after the motors and the triggers, so an animation a
+script just started is already there, and before `tickZak`, so the
+scripts see it end (`Actor.is_animating`, `Thread.wait_while_animating`)
+on the frame it does. An actor in no scene is left as it is.
 -}
 settleAnimations : Posix -> PlayingModel -> PlayingModel
 settleAnimations time model =
     let
-        scenesById =
-            Zipper.toList (game model).scenes
-                |> List.map (\scene -> ( scene.id, scene ))
-                |> Dict.fromList
-
         settle _ actor =
-            actor.sceneId
-                |> Maybe.andThen (\sceneId -> Dict.get sceneId scenesById)
-                |> Maybe.andThen (\scene -> loadedSceneAssets scene model)
-                |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets model sceneAssets actor)
-                |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
-                |> Maybe.withDefault actor
+            if actor.sceneId == Nothing then
+                actor
+
+            else
+                Actor.settleIfFinished time actor
     in
     updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
@@ -2049,7 +2011,7 @@ playingView model =
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
-        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed } (game model).sounds
+        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (game model)
         ]
 
 
@@ -2071,58 +2033,14 @@ onMousePressed =
         |> Events.custom "mousedown"
 
 
-{-| Resolves an actor's own costume assets for this frame, from whichever
-source its kind uses (`Engine.isObject`, the id range):
-
-  - a scene object's animations come from its scene's JSON
-    (`ObjectEntry.animations`, found by name in the current scene's
-    `sceneAssets.scene.objects`), drawn with that scene's already-loaded
-    sprite sheet and texture;
-  - a character wears a separately loaded, Zak-named costume
-    (`Actor.costumeName`: `default_costume`, or `Actor.set_costume`'s
-    runtime override).
-
-`Nothing` for an object with no animations (a hotspot or spot marker) or a
-character whose costume isn't loaded. See `design/Engine
-Implementation.md`'s "Costume" section.
-
--}
-resolveCostumeAssets : PlayingModel -> SceneAssets -> Actor -> Maybe Actor.CostumeAssets
-resolveCostumeAssets model sceneAssets actor =
-    if Engine.isObject actor.id then
-        sceneAssets.scene.objects
-            |> List.filter (\object -> object.name == actor.name)
-            |> List.head
-            |> Maybe.andThen
-                (\object ->
-                    case object.animations of
-                        [] ->
-                            Nothing
-
-                        animations ->
-                            Just
-                                { animations = animations
-                                , spriteSheet = sceneAssets.spriteSheet
-                                , texture = sceneAssets.texture
-                                }
-                )
-
-    else
-        Actor.costumeName model.world actor |> Maybe.andThen (\name -> loadedCostumeAssets name model)
-
-
-{-| An actor's own entities for this frame -- resolves its `CostumeAssets`
-(`resolveCostumeAssets`, covering both a fetched costume and a scene's own
-object animations) then delegates the actual entity-building to
-`Engine.Actor.toEntity`, the same "resolve which assets apply here,
-build entities in `Engine.*`" split `Engine.Scene`'s own old `frameEntity`/
-`objectEntity` already established. `[]` whenever nothing resolves at
-all -- no costume field on this actor's `zakBehavior`, no matching scene
-object with animations either, or the resolved costume's assets haven't
-finished loading yet. Called once per actor in the current scene
-(`sceneView`), so any actor with a real costume -- fetched or
-scene-embedded -- gets full rendering "for free," costumed actor and
-object alike.
+{-| An actor's own entities for this frame -- finds the sheet its costume
+cuts its frames from (`sheetAssetsFor`), then delegates the actual
+entity-building to `Engine.Actor.toEntity`, the same "resolve which
+assets apply here, build entities in `Engine.*`" split `Engine.Scene`'s
+own old `frameEntity`/`objectEntity` already established. `[]` for a
+costume whose sheet the game doesn't have, such as an empty one. Called
+once per actor in the current scene (`sceneView`), character and object
+alike.
 
 Also resolves the real, scene-driven render scale here -- `Engine.Scene.
 scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
@@ -2152,8 +2070,8 @@ value is used (only a real costumed actor's rig, never a static object).
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
-    case resolveCostumeAssets model sceneAssets actor of
-        Just costumeAssets ->
+    case Actor.sheet actor |> Maybe.andThen (\sheet -> sheetAssetsFor sheet model) of
+        Just sheetAssets ->
             let
                 size =
                     Game.actorSize model.world actor
@@ -2168,13 +2086,13 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- DeloresDev does (`Engine.Lighting`); white, which leaves
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
-                    if actor.useLighting then
+                    if Actor.usesLighting actor then
                         Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting anchor
 
                     else
                         Color.white
             in
-            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime costumeAssets scale anchor actor
+            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime sheetAssets scale anchor actor
 
         Nothing ->
             []
@@ -2186,16 +2104,12 @@ sceneView model =
         scene =
             Zipper.current (game model).scenes
 
-        -- A scene whose real `Scene`/`SpriteSheet`/`Texture` have all
-        -- loaded renders via one fully z-sorted WebGL canvas (`Engine
+        -- A scene renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
-        -- and `Fx`'s own entities). Every other scene (no matching
-        -- `Scene` at all) draws nothing here -- can't happen once
-        -- `Playing` (every scene in `Manifest.scenes` is `Loaded` before
-        -- boot even runs), kept as a total case only because `LoadStatus`
-        -- itself still has to be pattern-matched.
+        -- and `Fx`'s own entities). One whose sheet the game doesn't have
+        -- draws nothing here.
         maybeSceneAssets =
-            loadedSceneAssets scene model
+            sceneAssetsFor scene model
 
         -- The fixed screen (`Settings.screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
@@ -2291,7 +2205,7 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture (Scene.shownLayerMeshes scene assets.layerMeshes)
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height (game model).fx)
@@ -2300,15 +2214,18 @@ sceneView model =
 
                 Nothing ->
                     []
+            , viewSceneTexts model
+            , viewBackButton model
+            , viewOptionsButton model
             , model.hoverText |> Maybe.map (HoverText.view { width = Settings.screenWidth, height = Settings.screenHeight }) |> Maybe.map List.singleton |> Maybe.withDefault []
-            , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
+            , model.verbMenu |> Maybe.map (VerbMenu.view { choose = VerbChosen, ignore = VerbRowPressed }) |> Maybe.map List.singleton |> Maybe.withDefault []
             , viewSayLines model
             , viewChoiceMenu model
             , if model.showDebugOverlay then
                 DebugOverlay.view
                     { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Game.actorSize model.world }
                     scene
-                    (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
+                    (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
 
               else
                 []
@@ -2362,11 +2279,120 @@ webglLayer physicalWidth physicalHeight entities =
         entities
 
 
+{-| The texts the scene on screen draws over itself (`Scene.draw_text`),
+under the hover text and the say lines.
+-}
+viewSceneTexts : PlayingModel -> List (Html Msg)
+viewSceneTexts model =
+    let
+        scene =
+            Zipper.current (game model).scenes
+    in
+    SceneText.view
+        (sceneScalingFor (sceneAssetsFor scene model))
+        (Camera.translation (game model).camera)
+        (SceneFx.coverAmount (game model).fx)
+        scene.texts
+
+
+{-| The close-ups' back button, DeloresDev's `createExitButton`
+(`Helpers.dinky:19-45`), while the player can leave the close-up on screen
+(`Game.canLeaveCloseUp`), with the game's art and tints
+(`Settings.closeUpBackButton*`). At DeloresDev's
+`point(SCREEN_LEFT+60, SCREEN_TOP-60)`, its y up, scaled by 3, with its
+`imageWiggle(image, 0.25, 2, 1)`.
+-}
+viewBackButton : PlayingModel -> List (Html Msg)
+viewBackButton model =
+    case buttonArt Settings.closeUpBackButtonSheet Settings.closeUpBackButtonFrame model of
+        Just art ->
+            if Game.canLeaveCloseUp model.world then
+                [ Button.view
+                    { art = art
+                    , center = vec2 60 60
+                    , scale = 3
+                    , color = Settings.closeUpBackButtonColor
+                    , hoverColor = Settings.closeUpBackButtonHoverColor
+                    , wiggle = 2
+                    , press = BackButtonPressed
+                    }
+                ]
+
+            else
+                []
+
+        Nothing ->
+            []
+
+
+{-| The options button, DeloresDev's gear (`showGearIcon`,
+`Options.dinky:63-79`), with the game's art (`Settings.optionsButton*`):
+at DeloresDev's `point(SCREEN_RIGHT-60, SCREEN_TOP-60)`, its y up,
+scaled by 3, untinted, with its `imageWiggle(image, 0.25, 1, 2)`. A press
+opens the options dialog, as the "o" key does. It shows while
+`optionsButtonShown`.
+-}
+viewOptionsButton : PlayingModel -> List (Html Msg)
+viewOptionsButton model =
+    case buttonArt Settings.optionsButtonSheet Settings.optionsButtonFrame model of
+        Just art ->
+            if optionsButtonShown model then
+                [ Button.view
+                    { art = art
+                    , center = vec2 (Settings.screenWidth - 60) 60
+                    , scale = 3
+                    , color = "#ffffff"
+                    , hoverColor = "#ffffff"
+                    , wiggle = 1
+                    , press = OptionsButtonPressed
+                    }
+                ]
+
+            else
+                []
+
+        Nothing ->
+            []
+
+
+{-| Whether the options button shows: not during a cutscene, as
+DeloresDev's `_startCutscene` hides its gear, nor during a
+`Thread.with_input_off` block. It does show in a conversation and on a
+close-up.
+-}
+optionsButtonShown : PlayingModel -> Bool
+optionsButtonShown model =
+    case Game.input model.world of
+        InputOn ->
+            True
+
+        Yacking ->
+            True
+
+        Cutscene _ ->
+            False
+
+        InputOff ->
+            not (Game.hasInputOffThreads model.world)
+
+
+{-| The art for a button (`Engine.Ui.Button`): the frame named `frame` of
+the sprite sheet named `sheet`, with the URL the browser loads it from, if
+the game has both.
+-}
+buttonArt : String -> String -> PlayingModel -> Maybe Button.Art
+buttonArt sheet frame model =
+    Maybe.map2 (\url spriteSheet -> Button.art url spriteSheet frame)
+        (List.find (Tuple.first >> (==) sheet) Manifest.textures |> Maybe.map Tuple.second)
+        (Dict.get sheet model.spriteSheets)
+        |> Maybe.andThen identity
+
+
 viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
         { width = Settings.screenWidth, height = Settings.screenHeight }
-        (sceneScalingFor (loadedSceneAssets (Zipper.current (game model).scenes) model))
+        (sceneScalingFor (sceneAssetsFor (Zipper.current (game model).scenes) model))
         (Camera.translation (game model).camera)
         (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)
 
@@ -2376,7 +2402,7 @@ in the talk color of the player's side of the conversation.
 -}
 viewChoiceMenu : PlayingModel -> List (Html Msg)
 viewChoiceMenu model =
-    case Conversation.menu (game model).conversations |> Maybe.andThen (\shown -> Game.actor shown.actor (game model) |> Maybe.map (Tuple.pair shown.choices)) of
+    case Conversation.menu (game model).conversations |> Maybe.andThen (\shown -> Game.findActor shown.actor (game model) |> Maybe.map (Tuple.pair shown.choices)) of
         Just ( choices, actor ) ->
             [ ChoiceMenu.view { choose = ChoicePicked, color = Actor.talkColor model.world actor } choices ]
 
@@ -2389,7 +2415,8 @@ it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
 toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
-DeloresDev's `_keyDown` does, and `.` skips the line on screen, as in
+DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's
+close-ups' `keyDown` does (`Game.leaveCloseUp`), and `.` skips the line on screen, as in
 DeloresDev and TWP (`Game.skipLines`), whatever the input, cutscenes and
 conversations included.
 -}
@@ -2409,7 +2436,7 @@ shortcutKey =
                         Just OptionsOpened
 
                     "Escape" ->
-                        Just CutsceneSkipped
+                        Just EscapePressed
 
                     "." ->
                         Just LinesSkipped
@@ -2508,7 +2535,7 @@ subscriptions model =
 plays, and `withSoundLoads` fetches what it needs. Nothing else here
 reads `AudioData`: durations come from the sound table.
 -}
-main : Program () (Audio.Model Msg Model) (Audio.Msg Msg)
+main : Program Decode.Value (Audio.Model Msg Model) (Audio.Msg Msg)
 main =
     Audio.elementWithAudio
         { init = init >> withSoundLoads

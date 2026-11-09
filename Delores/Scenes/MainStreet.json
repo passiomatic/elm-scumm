@@ -169,7 +169,6 @@
             "name": "electronicsDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 116,
             "hotspot": {
                 "x": 22,
@@ -184,11 +183,16 @@
             "usePosition": {
                 "x": 57,
                 "y": 55
-            },
-            "usepos2": [
-                58,
-                -71
-            ]
+            }
+        },
+        {
+            "name": "electronicsDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 1654,
+                "y": 171
+            }
         },
         {
             "name": "dinerDoor",
@@ -370,7 +374,6 @@
             "name": "thimbleweedSign",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "hotspot": {
                 "x": -296,
@@ -385,11 +388,16 @@
             "usePosition": {
                 "x": -239,
                 "y": 44
-            },
-            "usepos2": [
-                -223,
-                -75
-            ]
+            }
+        },
+        {
+            "name": "thimbleweedSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 99,
+                "y": 190
+            }
         },
         {
             "name": "mainStreetDime",
@@ -853,7 +861,6 @@
             "name": "bankDoorSign",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 118,
             "animations": [
                 {
@@ -880,17 +887,21 @@
             "usePosition": {
                 "x": 1,
                 "y": 35
-            },
-            "usepos2": [
-                -18,
-                -67
-            ]
+            }
+        },
+        {
+            "name": "bankDoorSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 1957,
+                "y": 157
+            }
         },
         {
             "name": "trafficCone1",
             "kind": "Default",
             "useDirection": "Left",
-            "usedir2": "Left",
             "zOrder": 76,
             "animations": [
                 {
@@ -917,17 +928,21 @@
             "usePosition": {
                 "x": 26,
                 "y": 15
-            },
-            "usepos2": [
-                69,
-                -14
-            ]
+            }
+        },
+        {
+            "name": "trafficCone1PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 98,
+                "y": 158
+            }
         },
         {
             "name": "trafficCone2",
             "kind": "Default",
             "useDirection": "Front",
-            "usedir2": "Front",
             "zOrder": 58,
             "animations": [
                 {
@@ -954,17 +969,21 @@
             "usePosition": {
                 "x": 2,
                 "y": 0
-            },
-            "usepos2": [
-                11,
-                12
-            ]
+            }
+        },
+        {
+            "name": "trafficCone2PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 59,
+                "y": 158
+            }
         },
         {
             "name": "trafficCone3",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 92,
             "animations": [
                 {
@@ -987,11 +1006,16 @@
             "usePosition": {
                 "x": -2,
                 "y": 20
-            },
-            "usepos2": [
-                -3,
-                -31
-            ]
+            }
+        },
+        {
+            "name": "trafficCone3PhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 2675,
+                "y": 168
+            }
         },
         {
             "name": "fireHydrant",
@@ -1400,7 +1424,6 @@
             "name": "willieWatchSign",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 144,
             "hotspot": {
                 "x": -83,
@@ -1415,11 +1438,16 @@
             "usePosition": {
                 "x": -74,
                 "y": 61
-            },
-            "usepos2": [
-                -72,
-                -97
-            ]
+            }
+        },
+        {
+            "name": "willieWatchSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 454,
+                "y": 193
+            }
         },
         {
             "name": "pillowStore",
@@ -2931,7 +2959,6 @@
             "name": "pillowBearsSign",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 120,
             "hotspot": {
                 "x": -14,
@@ -2946,11 +2973,16 @@
             "usePosition": {
                 "x": 14,
                 "y": 36
-            },
-            "usepos2": [
-                24,
-                -51
-            ]
+            }
+        },
+        {
+            "name": "pillowBearsSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 1549,
+                "y": 171
+            }
         },
         {
             "name": "ransomePoster",

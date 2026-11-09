@@ -56,7 +56,6 @@
             "name": "door",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 88,
             "animations": [
                 {
@@ -89,11 +88,16 @@
             "usePosition": {
                 "x": -3,
                 "y": 35
-            },
-            "usepos2": [
-                1,
-                -47
-            ]
+            }
+        },
+        {
+            "name": "doorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 270,
+                "y": 115
+            }
         },
         {
             "name": "desk",
@@ -429,38 +433,104 @@
                 },
                 {
                     "name": "paper2",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper2",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -0.33,
+                                    "y": -1
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper3",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper3",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -0.66,
+                                    "y": -2
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper4",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper4",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1,
+                                    "y": -3
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper5",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper5",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1.33,
+                                    "y": -4
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper6",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper6",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -1.66,
+                                    "y": -5
+                                }
+                            ]
+                        }
                     ]
                 },
                 {
                     "name": "paper7",
-                    "frames": [
-                        "typewriter_paper"
+                    "layers": [
+                        {
+                            "name": "paper7",
+                            "frames": [
+                                "typewriter_paper"
+                            ],
+                            "offsets": [
+                                {
+                                    "x": -2,
+                                    "y": -6
+                                }
+                            ]
+                        }
                     ]
                 }
             ],
@@ -473,7 +543,6 @@
             "name": "fileCabinet",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 68,
             "animations": [
                 {
@@ -496,11 +565,16 @@
             "usePosition": {
                 "x": -31,
                 "y": 31
-            },
-            "usepos2": [
-                -76,
-                -29
-            ]
+            }
+        },
+        {
+            "name": "fileCabinetPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 268,
+                "y": 116
+            }
         },
         {
             "name": "beam",
@@ -560,7 +634,6 @@
             "name": "printingPress",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 75,
             "hotspot": {
                 "x": 41,
@@ -575,17 +648,21 @@
             "usePosition": {
                 "x": 37,
                 "y": 1
-            },
-            "usepos2": [
-                29,
-                -9
-            ]
+            }
+        },
+        {
+            "name": "printingPressPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 131,
+                "y": 114
+            }
         },
         {
             "name": "nickelSign",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 75,
             "hotspot": {
                 "x": -20,
@@ -600,11 +677,16 @@
             "usePosition": {
                 "x": 13,
                 "y": 45
-            },
-            "usepos2": [
-                4,
-                -52
-            ]
+            }
+        },
+        {
+            "name": "nickelSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 117,
+                "y": 114
+            }
         },
         {
             "name": "nickelFarPaperStack",
@@ -1385,7 +1467,6 @@
             "name": "historicPhotos",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 151,
             "hotspot": {
                 "x": 32,
@@ -1400,17 +1481,21 @@
             "usePosition": {
                 "x": 11,
                 "y": 73
-            },
-            "usepos2": [
-                -55,
-                -75
-            ]
+            }
+        },
+        {
+            "name": "historicPhotosPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 272,
+                "y": 126
+            }
         },
         {
             "name": "fileDrawer",
             "kind": "Default",
             "useDirection": "Right",
-            "usedir2": "Right",
             "zOrder": 62,
             "animations": [
                 {
@@ -1444,11 +1529,16 @@
             "usePosition": {
                 "x": -19,
                 "y": 51
-            },
-            "usepos2": [
-                -64,
-                -49
-            ]
+            }
+        },
+        {
+            "name": "fileDrawerPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 268,
+                "y": 116
+            }
         },
         {
             "name": "natalieTalkSpot",

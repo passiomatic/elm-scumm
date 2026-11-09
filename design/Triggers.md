@@ -119,16 +119,20 @@ Counted over `Scripts/` in DeloresDev:
 
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
-  - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
+  - `Actor.sceneObject` (`src/Engine/Actor.elm`) turns them into actors of the `Trigger` kind, which keep their zone in their own `hotspot` and are never clicked;
   - `Scene.define` (`Engine.Natives.Scene`) gives each one a Zak table, when the script doesn't define it.
-- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable`, `update`, and `runCrossing`, which runs the trigger's own `trigger_enter`/`trigger_leave`.
-- **`Main`:**
-  - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
-  - the `updateTriggers` frame step runs after `applyChanges` and runs each crossing (`Trigger.runCrossing`).
-- **`Scene.disable_trigger(trigger)`**, **`Scene.enable_trigger(trigger)`** and **`Scene.set_trigger_enabled(trigger, enabled)`** (`src/Engine/Natives/Scene.elm`) switch it in the game at once (`Trigger.disable`, `Trigger.enable`).
-- **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` will.
+- **The trigger keeps its own state** (2026-11-05): it's an actor of the `Trigger` kind (`src/Engine/Actor.elm`), which knows whether it's enabled and whether the selected actor is inside it, TWP's `_triggerActive`. `Engine.Actor` has what's about one trigger: `setTriggerEnabled` switches it, `crossTrigger` tells whether the actor has just walked into or out of it, and `resetTrigger` puts her outside it, running no `trigger_leave`.
+- **`Engine.Trigger`** (2026-11-06) has the rules of a scene's triggers:
+  - `cross` tests the actor's feet against the scene's triggers that have a `trigger_enter` or `trigger_leave`, and reports the crossings (`Trigger.Crossing`: `Enter` or `Leave`, after the hooks they run);
+  - `reset` puts the actor outside a scene's triggers;
+  - `run` runs the trigger's own `trigger_enter`/`trigger_leave`.
+- **`Engine.Game`** ties them to the scenes and the frame:
+  - entering a scene puts the actor outside its triggers (`Engine.Trigger.reset`) before its `enter` runs;
+  - `Game.runTriggers`, the frame step `Main` runs after the motors, crosses the selected actor's triggers and runs each crossing.
+- **`Scene.disable_trigger(trigger)`**, **`Scene.enable_trigger(trigger)`** and **`Scene.set_trigger_enabled(trigger, enabled)`** (`src/Engine/Natives/Scene.elm`) switch the trigger itself, in any scene, so a disable outlasts the visit (see "Decisions"). Anything that isn't a trigger is a console warning.
+- **No global in between (2026-10-23).** The engine calls the trigger's `trigger_enter(self, actor)` or `trigger_leave(self, actor)` itself, as a thread of the current scene, as TWP's `callTrigger` calls the trigger's closure (`twp.cpp:1969-2018`). The global `_on_trigger`, which Phase 1 added to port `_triggerCallback`, only passed the call on, and is gone (`design/Event API cleanup.md`, step 4). Its `once` went with it, as no ported trigger has one: a trigger that fires once calls `Scene.disable_trigger(self)` in its `trigger_enter`, as MainStreet's `WillieMeetTrigger` does, and stays off (see "Decisions").
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
-- **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
+- **Scaling zones are kept but unused:** `scalingCodec` (`src/Engine/Scene.elm`) reads them into `Scene.scalingTriggers`, so Scene Studio saves them back, and the game still scales with the base curve only (`design/Unimplemented.md`, "Scaling triggers").
 
 ## Proposal
 
@@ -139,7 +143,6 @@ Keep DeloresDev's content shape, in Zak's naming, with one difference: the table
 gasOffTrigger = define_object("gasOffTrigger", {
     trigger_leave = function(self, actor):
         Alleyway.valve.position = "normal"
-        return nil
     end
 }),
 ```
@@ -165,14 +168,14 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - re-armed in `SceneEnterFrom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.
 - **New frame step `updateTriggers`:**
-  - it goes right after `applyChanges`, so teleports from `place_at` count;
+  - it goes right after `applyChanges`, so teleports from `place` count;
   - for each crossing it calls `callZak "_on_trigger"` (`Engine.callGlobal` after stamping live state);
   - the resulting changes are applied next frame, as with arrival.
 - **Only the selected actor counts,** as in TWP and in DeloresDev's default.
 
 ### Scaling triggers (deferred)
 
-Not part of the first implementation. When it comes, it's built on the same containment test, with no Zak involved:
+Not part of the first implementation; tracked in `design/Unimplemented.md`. When it comes, it's built on the same containment test, with no Zak involved:
 - `Scene.scaling` becomes a base curve plus named zones, `{ base : Scale, zones : List ( String, Scale ) }`, and `scalingCodec` stops dropping the zones.
 - Each frame, the selected actor's feet pick the room's active curve:
   - the curve of the zone they're in;
@@ -206,4 +209,5 @@ Not part of the first implementation. When it comes, it's built on the same cont
 - **Arming is automatic** (2026-10-07), because DeloresDev's content relies on `_enterObject` arming its triggers. There's no `add_trigger` native.
 - **Scaling triggers are deferred** (2026-10-07). They aren't part of the first implementation; the "Scaling triggers" section above stays as the plan for later.
 
-- **Re-enabling resets to "not inside"** (2026-10-27, deferred since 2026-10-07): `Scene.enable_trigger(trigger)` arms it as entering a scene does, so an actor standing in it enters it on the next frame. TWP's `enableTrigger` keeps `_triggerActive` instead, but ours is forgotten by `disable`. The BookStore's ladders, the only ones to re-enable, never do it with Delores inside, so both behave the same there. Enabling an armed trigger leaves its state alone.
+- **A disabled trigger stays disabled** (2026-11-05) until a script enables it, across visits and saves, as a disabled walkbox does: the trigger keeps it itself (`Actor.Trigger`), and `Engine.SaveGame` saves it with the trigger. Both reference engines forget a disable on the next entry: TWP's `exitRoom` clears the room's triggers and its rooms add them again in `enter`, and DeloresDev's `_enterObject` arms every trigger on room entry. DeloresDev's `once` survived that only through a field of the trigger's, `trigger_on <- NO`, which `_enterObject` reads (`SystemHelpers.dinky:435-438`, `:1109-1111`). Here a trigger that fires once disables itself, as `WillieMeetTrigger` does, and stays off. The BookStore's ladders, the only other triggers scripts switch, set all of theirs in every `enter`, so they behave the same either way.
+- **Re-enabling resets to "not inside"** (2026-10-27, deferred since 2026-10-07): `Scene.enable_trigger(trigger)` starts it with the actor outside, as entering a scene does, so an actor standing in it enters it on the next frame. TWP's `enableTrigger` keeps `_triggerActive` instead, but ours is forgotten by `disable`. The BookStore's ladders, the only ones to re-enable, never do it with Delores inside, so both behave the same there. Enabling an enabled trigger leaves its state alone.

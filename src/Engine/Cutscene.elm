@@ -46,7 +46,7 @@ type Cutscene
 {-| What a cutscene needs from the game it runs in: where its `Maybe
 Cutscene` is (`get`, `set`), whether a conversation is running
 (`isYacking`), and, for skipping, how to end one (`stopYack`) and to make
-everyone stop talking (`silence`).
+everyone stop talking (`shutUpEveryone`).
 `Game.cutsceneHost` is the one for `Engine.Game`.
 -}
 type alias Host game =
@@ -54,7 +54,7 @@ type alias Host game =
     , set : Maybe Cutscene -> game -> game
     , isYacking : game -> Bool
     , stopYack : World game -> World game
-    , silence : game -> game
+    , shutUpEveryone : game -> game
     }
 
 
@@ -134,7 +134,7 @@ skip host world =
                                         identity
                                    )
                                 |> Zak.stopThreads cutsceneThreadsOwner
-                                |> Zak.updateGame host.silence
+                                |> Zak.updateGame host.shutUpEveryone
                     in
                     case startUnder host fn Nothing stopped of
                         Ok started ->

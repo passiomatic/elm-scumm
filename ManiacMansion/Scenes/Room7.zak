@@ -24,14 +24,13 @@
 let define_room7 = function():
     let Room7 = define_scene("Room7", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's.
+        # (`Game.on_entered_scene`, Boot.zak): the main hall's.
         music_pool = "ground_floor",
 
         enter = function(self, from_door):
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -42,7 +41,6 @@ let define_room7 = function():
             Actor.set_visible(self.paint_remover, not self.paint_remover.taken)
             Actor.set_visible(self.object4, self.unfinished_painting.stripped)
             Actor.set_visible(self.object5, self.sketch.stripped)
-            return nil
         end,
 
         # Picking something up, from in front of it (`Wait (5)`, then the
@@ -52,7 +50,6 @@ let define_room7 = function():
             pickup_object(item)
             object.taken = true
             self.update_objects(self)
-            return nil
         end,
 
         # The dipped brush on the painting or the sketch (`A_USE_INV` with
@@ -60,7 +57,7 @@ let define_room7 = function():
         # A dry brush does nothing.
         strip = function(self, object):
             if not Items.paint_brush.dipped:
-                return nil
+                return
             end
             Thread.wait_for(0.125)
             Sound.play(Sounds.paint_remover)
@@ -68,7 +65,6 @@ let define_room7 = function():
             Items.paint_brush.dipped = false
             object.stripped = true
             self.update_objects(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -84,7 +80,6 @@ let define_room7 = function():
             autoclose = false,
             state_change = function(self):
                 Room7.update_objects(Room7)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -96,11 +91,9 @@ let define_room7 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a bowl of wax fruit.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room7.take(Room7, self, Items.wax_fruit)
-                return nil
             end
         }),
         paint_brush = define_object("paint_brush", {
@@ -109,11 +102,9 @@ let define_room7 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's an old paint brush.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room7.take(Room7, self, Items.paint_brush)
-                return nil
             end
         }),
         paint_remover = define_object("paint_remover", {
@@ -122,11 +113,9 @@ let define_room7 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a large can of paint remover.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room7.take(Room7, self, Items.paint_remover)
-                return nil
             end
         }),
 
@@ -136,15 +125,12 @@ let define_room7 = function():
         unfinished_painting = define_object("unfinished_painting", {
             name = "unfinished painting",
             stripped = false,
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 == Items.paint_brush
             end,
             verb_use_with = function(self, noun2):
                 Room7.strip(Room7, self)
-                return nil
             end
         }),
         object4 = define_object("object4", {
@@ -158,14 +144,12 @@ let define_room7 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It sure is spooky.")
-                return nil
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 == Items.paint_brush
             end,
             verb_use_with = function(self, noun2):
                 Room7.strip(Room7, self)
-                return nil
             end
         }),
         object5 = define_object("object5", {
@@ -175,15 +159,11 @@ let define_room7 = function():
         # Real hotspots 3 and 4: they only walk there.
         easel = define_object("easel", {
             name = "easel",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
         crate = define_object("crate", {
             name = "crate",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
 
         # Real hotspot7.
@@ -192,13 +172,10 @@ let define_room7 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "I'M not going to touch that slime!")
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_look_at(self)
-                return nil
             end
         })
     })
-    return nil
 end

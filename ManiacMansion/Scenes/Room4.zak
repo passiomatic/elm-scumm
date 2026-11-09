@@ -36,7 +36,7 @@ let define_room4 = function():
     let Room4 = define_scene("Room4", {
         # Real room_a's `PlayMusic (13)`, or the music of the tape that's
         # playing (`player_music_pool`), started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "living_room",
 
         # Flag 18: the radio tube is out of the radio.
@@ -57,7 +57,6 @@ let define_room4 = function():
             # over.
             self.ambient_sound = self.player_ambience(self)
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -77,7 +76,6 @@ let define_room4 = function():
             Actor.set_visible(self.old_rusty_key, self.chandelier_broken and not self.old_rusty_key.taken)
             Actor.set_visible(self.object12, self.chandelier_broken)
             Actor.set_visible(self.object13, self.chandelier_broken)
-            return nil
         end,
 
         # The music room_a plays for the cassette player: the tape's while
@@ -119,7 +117,6 @@ let define_room4 = function():
             else:
                 stop_ambient()
             end
-            return nil
         end,
 
         # The screech, the first time it plays: the windows crack one
@@ -139,7 +136,6 @@ let define_room4 = function():
                 Room4.chandelier_broken = true
                 Room4.update_objects(Room4)
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -155,7 +151,6 @@ let define_room4 = function():
             autoclose = false,
             state_change = function(self):
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -169,7 +164,6 @@ let define_room4 = function():
             autoclose = false,
             state_change = function(self):
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
         object1 = define_object("object1", {
@@ -183,7 +177,6 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It sure is old.")
-                return nil
             end,
             can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
             can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
@@ -191,13 +184,11 @@ let define_room4 = function():
                 Sound.play(Sounds.drawer_open)
                 Actor.set_state(self, OPEN)
                 Room4.update_objects(Room4)
-                return nil
             end,
             verb_close = function(self):
                 Sound.play(Sounds.drawer_open)
                 Actor.set_state(self, "default")
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
 
@@ -209,11 +200,9 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "This looks pretty technical.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Actor.say_line(Actor.current(), "I don't know how this stuff works!")
-                return nil
             end
         }),
 
@@ -225,7 +214,6 @@ let define_room4 = function():
                 Sound.play(Sounds.drawer_open)
                 Room4.cabinet_open = true
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
 
@@ -238,7 +226,6 @@ let define_room4 = function():
                 Sound.play(Sounds.drawer_close)
                 Room4.cabinet_open = false
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
 
@@ -251,16 +238,15 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Nice! Looks like it can only play tapes, though.")
-                return nil
             end,
             verb_use = function(self):
                 if Room4.player_tape == nil:
                     Actor.say_line(Actor.current(), "There's no tape in the player.")
-                    return nil
+                    return
                 end
                 if not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
-                    return nil
+                    return
                 end
                 Sound.play(Sounds.tape_button)
                 Room4.player_playing = not Room4.player_playing
@@ -277,7 +263,6 @@ let define_room4 = function():
                         Room4.shatter(Room4)
                     end
                 end
-                return nil
             end,
             # Real `UsedInvItem (14)`/`(26)`: in goes a tape, with the
             # power on and the player empty.
@@ -295,7 +280,6 @@ let define_room4 = function():
                     Room4.player_tape = noun2
                     Room4.update_objects(Room4)
                 end
-                return nil
             end
         }),
 
@@ -304,35 +288,28 @@ let define_room4 = function():
         cassette_tape_1 = define_object("cassette_tape_1", {
             name = "cassette tape",
             initial_state = "on",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Room4.take_tape(Room4)
-                return nil
             end
         }),
         cassette_tape_2 = define_object("cassette_tape_2", {
             name = "cassette tape",
             initial_state = "on",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Room4.take_tape(Room4)
-                return nil
             end
         }),
 
         take_tape = function(self):
             if self.player_playing:
                 Actor.say_line(Actor.current(), "It's still playing!")
-                return nil
+                return
             end
             pickup_object(self.player_tape)
             self.player_tape = nil
             self.update_objects(self)
-            return nil
         end,
 
         # Real object8.
@@ -341,7 +318,6 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It looks expensive.")
-                return nil
             end
         }),
 
@@ -351,11 +327,9 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "I can't reach it.")
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_look_at(self)
-                return nil
             end
         }),
 
@@ -363,9 +337,7 @@ let define_room4 = function():
         broken_chandelier = define_object("broken_chandelier", {
             name = "broken chandelier",
             initial_state = "on",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
 
         # Real object11, `any_click_walk_look_pick (.., 11, 5, ...)`.
@@ -373,14 +345,11 @@ let define_room4 = function():
             name = "old rusty key",
             initial_state = "on",
             taken = false,
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 pickup_object(Items.old_rusty_key)
                 self.taken = true
                 Room4.update_objects(Room4)
-                return nil
             end
         }),
         object12 = define_object("object12", {
@@ -393,24 +362,18 @@ let define_room4 = function():
         # Real hotspots 5 and 6.
         window_1 = define_object("window_1", {
             name = "window",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_look_at = function(self):
                 walk_to_object(self)
                 Room4.look_out(Room4)
-                return nil
             end
         }),
         window_2 = define_object("window_2", {
             name = "window",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_look_at = function(self):
                 walk_to_object(self)
                 Room4.look_out(Room4)
-                return nil
             end
         }),
 
@@ -420,7 +383,6 @@ let define_room4 = function():
             else:
                 Actor.say_line(Actor.current(), "It's dark outside.")
             end
-            return nil
         end,
 
         # Real hotspot7.
@@ -429,7 +391,6 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Cozy.")
-                return nil
             end
         }),
 
@@ -439,9 +400,7 @@ let define_room4 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "That's castle Brunwald.")
-                return nil
             end
         })
     })
-    return nil
 end

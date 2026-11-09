@@ -1,6 +1,6 @@
 module Engine.Conversation exposing
     ( Conversations, Choice, OnceKey, Host
-    , init, isRunning, menu, onceFlags
+    , init, isRunning, menu, onceFlags, restoreOnceFlags
     , start, stop, update, choose
     , yackThreadsOwner
     )
@@ -24,7 +24,7 @@ had ended: telling the two apart needs `Zak` to say which thread
 failed.
 
 @docs Conversations, Choice, OnceKey, Host
-@docs init, isRunning, menu, onceFlags
+@docs init, isRunning, menu, onceFlags, restoreOnceFlags
 @docs start, stop, update, choose
 @docs yackThreadsOwner
 
@@ -32,10 +32,9 @@ failed.
 
 import Array
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
-import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
-import Engine.Scene as Scene
+import Engine.Actor as Actor exposing (Actor, ActorId)
+import Engine.Callback as Callback
+import Engine.Scene as Scene exposing (SceneId)
 import Engine.Yack.Script as Script exposing (Once(..), Statement, Yack)
 import List.Extra
 import Set exposing (Set)
@@ -124,8 +123,10 @@ type alias OnceKey =
 {-| What the runner waits for:
 
   - `Ready`: nothing; it runs statements this frame.
-  - `Silence`: a say whose conditions held, until no one is talking.
-    Its speaker and text are evaluated when it runs, not before.
+  - `Silence`: a statement whose conditions held, until no one is
+    talking (`waitsForSilence`): a say line, a pause, or the first
+    choice of a menu. It runs after the wait: a say's speaker and text
+    are evaluated then, not before.
   - `ThreadEnd`: a thread (`Zak.startThread`) until it ends: a code
     block, or `Game.on_yack_started`.
   - `Pause`: the seconds left of a `pause`.
@@ -144,8 +145,9 @@ type Waiting
 
 {-| What a conversation needs from the game it runs in: where its
 `Conversations` are (`get`, `set`), the actors, to hear who's talking and
-make one say a line (`actors`, `updateActor`), and the current scene,
-whose thread `Game.on_yack_ended` runs as (`sceneId`).
+make one say a line (`actors`, `updateActor`), at the game's text speed
+(`textSpeed`), and the current scene, whose thread `Game.on_yack_ended`
+runs as (`sceneId`).
 `Game.conversationHost` is the one for `Engine.Game`.
 -}
 type alias Host game =
@@ -154,6 +156,7 @@ type alias Host game =
     , actors : game -> Dict ActorId Actor
     , updateActor : ActorId -> (Actor -> Actor) -> game -> game
     , sceneId : game -> SceneId
+    , textSpeed : game -> Float
     }
 
 
@@ -197,6 +200,35 @@ menu (Conversations conversations) =
 onceFlags : Conversations -> Set OnceKey
 onceFlags (Conversations conversations) =
     conversations.once
+
+
+{-| The `[once]` and `[showonce]` flags of a saved game
+(`Engine.SaveGame`), set in place of these: the boot's, which are none. A
+flag whose yack, or label, the game no longer has is dropped, with one
+warning for each yack and label gone. The statements before a yack's
+first label are under the label `""`, which every yack has.
+-}
+restoreOnceFlags : Set OnceKey -> Conversations -> ( Conversations, List String )
+restoreOnceFlags saved (Conversations conversations) =
+    let
+        problem ( yackName, _, ( label, _ ) ) =
+            case Dict.get yackName conversations.yacks of
+                Nothing ->
+                    Just ("the game has no yack " ++ yackName)
+
+                Just yack ->
+                    if label == "" || Dict.member label yack.labels then
+                        Nothing
+
+                    else
+                        Just (yackName ++ " has no label " ++ label)
+
+        ( kept, dropped ) =
+            Set.partition (\key -> problem key == Nothing) saved
+    in
+    ( Conversations { conversations | once = kept }
+    , dropped |> Set.toList |> List.filterMap problem |> Set.fromList |> Set.toList
+    )
 
 
 
@@ -267,7 +299,7 @@ what the conversation waits for: its thread, or nothing.
 -}
 startedHandler : List Value -> World game -> Result Problem ( Waiting, World game )
 startedHandler args world =
-    case Engine.handler "Game" "on_yack_started" world of
+    case Callback.find (Callback.Game "on_yack_started") world of
         Just handler ->
             Zak.startThread yackThreadsOwner handler args world
                 |> Result.map (Tuple.mapFirst ThreadEnd)
@@ -295,9 +327,8 @@ stop host world =
             world
                 |> Zak.updateGame (host.set (Conversations { conversations | running = Nothing }))
                 |> Zak.stopThreads yackThreadsOwner
-                |> Engine.startHandler (Scene.sceneThreadsOwner (host.sceneId game))
-                    "Game"
-                    "on_yack_ended"
+                |> Callback.run (Scene.sceneThreadsOwner (host.sceneId game))
+                    (Callback.Game "on_yack_ended")
                     (actorTables host game [ conversation.actor, conversation.other ])
 
         Nothing ->
@@ -416,7 +447,7 @@ step host dt conversation world =
         ActorIdle id ->
             case Dict.get id (host.actors (Zak.game world)) of
                 Just actor ->
-                    if Motor.isWalking actor || Motor.isTalking actor then
+                    if Actor.isWalking actor || Actor.isTalking actor then
                         Stop (save host conversation world)
 
                     else
@@ -433,20 +464,15 @@ step host dt conversation world =
                 Continue { conversation | waiting = Ready } world
 
         Silence ->
-            if List.any Motor.isTalking (Dict.values (host.actors (Zak.game world))) then
+            if List.any Actor.isTalking (Dict.values (host.actors (Zak.game world))) then
                 Stop (save host conversation world)
 
             else
-                case Array.get conversation.next conversation.yack.statements |> Maybe.map (\statement -> ( statement, statement.command )) of
-                    Just ( statement, Script.Say line ) ->
-                        case speak host statement line world of
-                            Ok spoken ->
-                                Continue { conversation | next = conversation.next + 1, waiting = Ready } spoken
+                case Array.get conversation.next conversation.yack.statements of
+                    Just statement ->
+                        runPassed host { conversation | waiting = Ready } statement world
 
-                            Err message ->
-                                Stop (fail host conversation message world)
-
-                    _ ->
+                    Nothing ->
                         Continue { conversation | waiting = Ready } world
 
         Ready ->
@@ -463,10 +489,8 @@ step host dt conversation world =
                         Stop (showMenu host conversation world)
 
 
-{-| Runs the statement at `conversation.next`, if it passes (`passes`). A
-choice adds itself to the menu; an `if` or an `else` jumps or carries
-on, menu or not; anything else shows the menu if there is one, as a
-label does, instead of running.
+{-| Runs the statement at `conversation.next`, if it passes (`passes`),
+once no one is talking if it waits for that (`waitsForSilence`).
 -}
 runStatement : Host game -> Conversation -> Statement Value -> World game -> Step game
 runStatement host conversation statement world =
@@ -483,36 +507,71 @@ runStatement host conversation statement world =
                     Continue { conversation | next = conversation.next + 1 } checked
 
         Ok ( True, checked ) ->
-            case ( statement.command, conversation.menu ) of
-                ( Script.Choice choice, shown ) ->
-                    if List.any (\other -> other.slot == choice.slot) shown then
-                        -- Each slot shows its first choice.
-                        Continue { conversation | next = conversation.next + 1 } checked
+            if waitsForSilence conversation statement then
+                Continue { conversation | waiting = Silence } checked
 
-                    else
-                        case callForString statement choice.text checked of
-                            Ok ( text, called ) ->
-                                Continue
-                                    { conversation
-                                        | next = conversation.next + 1
-                                        , menu = shown ++ [ { slot = choice.slot, text = text, target = Script.labelIndex conversation.yack choice.target, statement = conversation.next } ]
-                                    }
-                                    called
+            else
+                runPassed host conversation statement checked
 
-                            Err message ->
-                                Stop (fail host conversation message checked)
 
-                ( Script.If _, _ ) ->
-                    runCommand host conversation statement statement.command (spendOnce host conversation statement checked)
+{-| Whether a statement that passed waits until no one is talking before
+it runs: a say line, a pause, and the first choice of a menu, so the
+line before them is over, as in DeloresDev. Code and jumps don't wait:
+DeloresDev starts code while a line is still playing (`design/Yack.md`,
+section 6).
+-}
+waitsForSilence : Conversation -> Statement Value -> Bool
+waitsForSilence conversation statement =
+    case statement.command of
+        Script.Say _ ->
+            True
 
-                ( Script.Else _, _ ) ->
-                    runCommand host conversation statement statement.command checked
+        Script.Pause _ ->
+            True
 
-                ( _, _ :: _ ) ->
-                    Stop (showMenu host conversation checked)
+        Script.Choice _ ->
+            List.isEmpty conversation.menu
 
-                ( command, [] ) ->
-                    runCommand host conversation statement command (spendOnce host conversation statement checked)
+        _ ->
+            False
+
+
+{-| Runs a statement that passed. A choice adds itself to the menu; an
+`if` or an `else` jumps or carries on, menu or not; anything else shows
+the menu if there is one, as a label does, instead of running.
+-}
+runPassed : Host game -> Conversation -> Statement Value -> World game -> Step game
+runPassed host conversation statement world =
+    case ( statement.command, conversation.menu ) of
+        ( Script.Choice choice, shown ) ->
+            if List.any (\other -> other.slot == choice.slot) shown then
+                -- Each slot shows its first choice.
+                Continue { conversation | next = conversation.next + 1 } world
+
+            else
+                case callForString statement choice.text world of
+                    Ok ( text, called ) ->
+                        Continue
+                            { conversation
+                                | next = conversation.next + 1
+                                , menu = shown ++ [ { slot = choice.slot, text = text, target = Script.labelIndex conversation.yack choice.target, statement = conversation.next } ]
+                            }
+                            called
+
+                    Err message ->
+                        Stop (fail host conversation message world)
+
+        ( Script.If _, _ ) ->
+            runCommand host conversation statement statement.command (spendOnce host conversation statement world)
+
+        ( Script.Else _, _ ) ->
+            runCommand host conversation statement statement.command world
+
+        ( _, _ :: _ ) ->
+            Stop (showMenu host conversation world)
+
+        ( command, [] ) ->
+            runCommand host conversation statement command (spendOnce host conversation statement world)
 
 
 {-| Runs a statement that isn't a choice, once it has passed: with no
@@ -528,8 +587,13 @@ runCommand host conversation statement command world =
         Script.Label _ ->
             Continue { conversation | next = next } world
 
-        Script.Say _ ->
-            Continue { conversation | waiting = Silence } world
+        Script.Say line ->
+            case speak host statement line world of
+                Ok spoken ->
+                    Continue { conversation | next = next } spoken
+
+                Err message ->
+                    Stop (fail host conversation message world)
 
         Script.Goto target ->
             Continue { conversation | next = Script.labelIndex conversation.yack target } world
@@ -556,7 +620,7 @@ runCommand host conversation statement command world =
         Script.WaitFor actor ->
             case Zak.call actor [] world of
                 Ok ( value, called ) ->
-                    case Engine.actorId called value of
+                    case Actor.idOf called value of
                         Just id ->
                             Continue { conversation | next = next, waiting = ActorIdle id } called
 
@@ -688,7 +752,7 @@ speak host statement line world =
         |> Result.mapError zakMessage
         |> Result.andThen
             (\( speaker, called ) ->
-                Engine.actorId called speaker
+                Actor.idOf called speaker
                     |> Result.fromMaybe (atLine statement "The speaker isn't an actor.")
                     |> Result.andThen
                         (\id ->
@@ -718,7 +782,7 @@ say : Host game -> ActorId -> String -> World game -> World game
 say host id text world =
     case Dict.get id (host.actors (Zak.game world)) of
         Just actor ->
-            Zak.updateGame (host.updateActor id (Motor.say (Actor.talkColor world actor) text [])) world
+            Zak.updateGame (host.updateActor id (Actor.say (Actor.talkColor world actor) (host.textSpeed (Zak.game world)) text [])) world
 
         Nothing ->
             world

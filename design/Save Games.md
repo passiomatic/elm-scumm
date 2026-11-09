@@ -1,70 +1,30 @@
 # Save Games
 
-How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phase 1, the engine data, is done; the rest isn't yet.
+How a game is saved to the browser's `localStorage` and restored from it, what scripts must know about it, and the issues and improvements still open.
 
-**Sources:**
-- TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
-- TWP game scripts, `../Thimbleweed Park Game Data/Extracted`: `Boot.nut`, `Globals.nut`, `DefineActors.nut`, and the rooms' `postLoad`s.
-- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Game.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Delores/*.zak`.
+## How it works
 
-Points marked *(inferred)* are readings of the code, not something stated in it.
+**One save per game,** under `scumm:save:` plus the game's folder (`scumm:save:Delores`).
+- `game.html` reads the saves before the app starts and passes them to Elm as flags. `Main.loadOrStart` loads the game's save. With none, or one that doesn't read (corrupt, another `format`), or one whose scene the game no longer has, it starts a new game; the last two with a warning.
+- `game.html?new` skips the stored save, for development: the new game runs the debug scenario, if one is set. The save stays stored until the next checkpoint replaces it.
+- The options dialog's "Restart game" deletes the save and reloads the page.
+- Storage errors (a private window, blocked site data) are console warnings.
 
-## Settled
+**Checkpoints.** A script calls `Game.save()` where progress is worth keeping. It sets `Game.saveRequested` and returns at once. `Main.takeCheckpoint` takes the save at the first quiet frame, when `Engine.Game.canSave` holds: no `Thread.with_input_off` block, no cutscene, no running yack, and not in `Scene.void`. Several requests before then make one save. Delores asks on every scene entered (`Game.on_entered_scene`, `Delores/Boot.zak`) and after each good shot (`Items.zak`'s `verb_take_photo`). Its save is about 390 KB, and a scene change with the save takes no longer than one without, in the dev build.
 
-- **Saving is refused while input is off** (`Engine.Game.hasInputOffThreads`, a `Thread.with_input_off` block) **and during a cutscene.** This matches TWP's `_allowSaveGame && !_cutscene` (`twp.cpp:1374`). It also means a save never has to describe a half-run blocking script.
-- **Saving is refused while a yack is running.** Like a thread, a running yack holds a position in a dialog and maybe a waiting code block, and neither is saved (see "Yacks").
-- **`src/SaveGame.elm` moves to `Engine.SaveGame`.** Everything outdated is dropped (see "What the old `SaveGame.elm` gets wrong").
-- **Storage is `localStorage`, reached through a port pair.** `game.html` handles it, next to the existing `logToConsole` and `audioPort` ports.
+**The boot is split in two** (`Engine.Boot`), so that a load can boot without starting a new game:
+- `boot()` runs on every start, a load included. It only defines things.
+- `new_game()` runs only when nothing is loaded. It starts the game, and has to enter a scene before it first waits.
 
-## What a game is made of
+Both run as threads the game owns; a missing one fails as `UndefinedName`.
 
-`World Game` holds almost everything. Zak's world carries the engine's `Game` (`Engine.Game.Game`): the actors, the scenes (a zipper focused on the current scene), `currentActorId`, the camera, the triggers, the sounds and `gameTime`. Outside it, in `Main.PlayingModel`, are only the UI (hover text, verb menu, drag, inventory row), the console's logs and the loaded assets. None of that is saved.
+**Loading** (`Engine.SaveGame.load`) runs over the world `boot()` leaves, still in `Scene.void`:
+1. The engine part and then the scripts' part are laid over what the boot made (`apply`).
+2. The saved scene is entered without a door and without leaving another (`Engine.Game.enterCurrentScene`): its `enter` runs and its triggers are armed; no `exit` runs. The camera snaps onto the selected actor and follows her when she's in that scene. On a close-up she isn't in, it's at the scene's center, and ESC leads back to her.
 
-### Why the world can't be dumped as it is
+There's no load hook, and the random generator isn't reseeded.
 
-- **Threads are Elm closures.** A waiting thread keeps `resume : State -> Result …` (`Runtime.elm:270-300`), and a `Host` wait condition is an Elm function. There's no program counter or stack to write down. TWP doesn't save threads either.
-- **Functions have no stable identity.** Natives are Elm functions. A Zak closure is an AST plus a chain of frame ids (`Runtime.elm:99-102`), with no name and no file.
-- **There's no garbage collection.** Every call allocates a frame that's never freed (`Interpreter.elm:1752-1759`), so the heap only grows. `localStorage` holds about 5 MB.
-- **The world is opaque.** A host can only walk from the globals (`Zak.globals`, `fields`, `items`). Variables captured by closures can't be reached.
-- **The game points into the heap.** `Actor.zakBehavior` and `Scene.zakBehavior` are table references, so after a load they must still point at the right tables.
-- **The random seed can't be read back.** It can only be set (`Zak.reseed`).
-
-## How TWP does it
-
-TWP saves data, never the VM (`savegame.cpp`).
-
-- **What it saves** (`createSaveGame`, 1076-1095):
-  - the root table `g`;
-  - the script tables of every actor, object and room;
-  - a few engine fields:
-    - actors: costume, facing, position, room, hidden, use position;
-    - objects: state, hidden, touchable;
-    - the game: dialog once-flags, `addCallback` callbacks (by function name), inventory, `gameTime`, selected actor and current room.
-- **How a value is written** (`tojson`, 737-760):
-  - Only ints, floats, strings, null, arrays and tables are written. Functions and threads are dropped.
-  - Keys starting with `_` are skipped (677).
-  - A nested table that's an actor, object or room becomes a marker such as `{_actorKey: "ray"}` (700-724).
-- **What it doesn't save:** threads, sounds, motors, the camera and verbs.
-- **Loading:**
-  1. The game boots as usual, then loads the save instead of starting a new game (`twp.cpp:1083-1096`).
-  2. The saved values are merged over the freshly booted tables. A key the save doesn't have keeps its booted value (278-281, 595).
-  3. The saved room is entered again by force (`twp.cpp:1738`), which runs its `enter` and so restarts its threads.
-  4. Every object and actor gets a `postLoad`, then the root `postLoad()` runs.
-- **The scripts depend on those hooks:**
-  - `preLoad` sets defaults for keys that old saves lack (`Boot.nut:737-742`);
-  - `postLoad`s close doors again and reapply costumes;
-  - global threads are restarted by hand (`MansionEntry.nut:183-187`);
-  - the root `postLoad` stops the music and migrates old saves by `SAVEBUILD` (`Boot.nut:769-800`).
-
-## Design (option A: merge by path)
-
-**In one sentence:** boot the game as usual, then overlay the saved data onto it, then enter the saved scene again.
-
-Saves survive script edits and Pages deploys. A save holds values, not heap ids, so a changed script only shifts what the game itself decides to migrate. The alternative, snapshotting the heap by id, was rejected: any change to a script, a native or the boot order would break every save.
-
-### The save file
-
-One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` don't overwrite each other's saves:
+### The file
 
 ```json
 {
@@ -73,165 +33,103 @@ One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` d
   "gameTime": 812.4,
   "scene": "Bathroom",
   "actor": "Delores",
-  "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "direction": "Left", "...": "..." } } },
+  "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
   "scenes": { "Bathroom": { "hiddenLayers": [], "disabledWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
+  "onceFlags": [ { "yack": "Natalie", "actor": "Natalie", "label": "main", "position": 2 } ],
   "zak": {
-    "hired_lenore_state": 1,
-    "_inventory": { "Delores": [ { "$ref": ["Items", "glass"] } ] },
-    "Bathroom": { "has_power": true, "tried_switch": true }
+    "characters": { "Delores": { "tried_door": true } },
+    "objects": { "Bathroom": { "lightswitch": { "flipped": 3 } } },
+    "scenes": { "Bathroom": { "has_power": true } },
+    "globals": {
+      "Items": { "glass": { "name": "glass", "_key": "glass" }, "photo": { "name": "photo", "_key": "photo" } },
+      "inventory": { "Delores": [
+        { "$ref": ["globals", "Items", "glass"] },
+        { "name": "photo", "_key": "photo", "photo_of": "a map",
+          "verb_look_at": { "$function": ["globals", "Items", "photo", "verb_look_at"] } }
+      ] }
+    }
   }
 }
 ```
 
-- **`format`** is the engine's file version. A different `format` means the file is refused, with a warning.
-- **The game's own version** (TWP's `SAVEBUILD`) is just a Zak global, saved with the rest. The game reads it in `post_load` to migrate old saves.
+`format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a trigger's `triggerEnabled`, and the fields only some kinds of actor have) read as empty when absent, so older saves still load. A field this engine no longer writes is ignored: the scenes' `disabledTriggers` of the saves from before triggers kept their own state, whose triggers come back enabled.
 
-### Engine side: `Engine.SaveGame`
+### The engine part (`Engine.SaveGame`)
 
-Everything is keyed by **name, never by engine id**. Ids depend on scene name order and on object order in the scene files (`Main.startPlaying`), so they shift when a scene is added.
-
-- **Characters** are keyed by their name (`_key`, `Actor.name`).
-- **Objects** are keyed by their scene (`sceneId`) plus their name. No scene file has two objects with the same name.
-  - Only characters move between scenes in today's scripts (`Actor.place_at` is only ever called on characters), so an object's scene is the one it's loaded from.
-  - **Known limit:** a script that moves an object to another scene would have its save look for it in the wrong scene.
-- **Scenes** are keyed by `Scene.name`.
-
-**What's saved:**
+Everything is keyed by name, never by engine id, since ids shift when a scene is added: characters by name, objects by scene and name, scenes by name.
 
 | Where | Fields |
 |---|---|
-| Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
-| Each character, too | `sceneId`, as a scene name |
-| Each scene | `hiddenLayers`, `disabledWalkboxes`, `lighting.ambient`, which lights are on |
-| The game | current scene, `currentActorId` (as a name), `gameTime` |
-| Yacks (once yacks exist) | the once-flags; see "Yacks" below |
+| Each character and object | `position`, `direction`, `facingLock`, `animationRemap` when not empty, `visible`, `interactive`, `hotspot`, `state`, `costume` (a character's, by its file's name), `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting`; `visible`, `offset` and `useLighting` only for what's drawn, `interactive` and `usePlace` only for characters and objects, `hotspot` for them and triggers, `state` only for objects and props, `direction`, `facingLock`, `animationRemap`, `hiddenLayers` and `ignoresWalkboxes` only for characters, and a trigger's `triggerEnabled` (`Actor.Saved`, which `Actor.save` and `Actor.restore` capture and lay back) |
+| Each character, too | its scene, by name |
+| Each scene | `hiddenLayers`, `disabledWalkboxes`, the ambient light, which lights are on (`Scene.Saved`, which `Scene.save` and `Scene.restore` capture and lay back) |
+| The game | the current scene, the selected actor (by name), `gameTime`, the yacks' once-flags |
 
-**Not saved**, because the boot or the scene entry rebuilds it:
-- `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
-- `walkRegions`, rebuilt from `disabledWalkboxes`;
-- the camera, which centers on the actor;
-- `triggers`, rearmed on every entry (`Trigger.arm`). This also means `Scene.disable_trigger` doesn't survive leaving the scene today, which looks like a separate bug;
-- `fx` and `sounds`. Music comes back from the scene's `enter`, as in TWP;
-- `soundTable` and `costumeSizes`, which are assets;
-- `lastFrameTime`.
+Not saved, because the boot or the scene's entry rebuilds it: walks under way, animation progress, walk regions (rebuilt from `disabledWalkboxes`), the camera, whether the actor is inside a trigger (entering the scene puts her outside), effects, sounds and music (the scene's `enter` and `music_pool` start them again).
 
-**Loading** (`Engine.SaveGame.apply`) lays each saved entry over the actor or scene the boot created. An object's state is set first, as `Actor.set_state` sets it, then the other fields, so a saved `interactive` wins over what a `"gone"` state turns off. An actor or object the save doesn't mention keeps its booted state. A name the game no longer has is logged as a warning and skipped, as TWP does for a missing object or room (`savegame.cpp:186-206`).
+A load sets an object's state first, then its other fields, so a saved `interactive` wins over what a `"gone"` state turns off. Whatever the save doesn't mention keeps its booted value, and a name the game no longer has is skipped, with a warning.
 
-### Zak side: data reachable from the globals
+**Yacks.** The `[once]` and `[showonce]` flags are saved as `onceFlags`, each keyed by the yack's name, the actor's name, and the statement's label and its position in that label (`Conversation.OnceKey`; the statements before a yack's first label are under `""`). Editing a yack only moves the flags of the label edited. A load drops, with a warning, a flag whose yack or label is gone. `[temponce]` flags aren't saved, and no save is taken while a yack runs.
 
-**Saving** walks the world frame's globals (`Zak.globals`, which leaves out the natives' frame) breadth-first, in sorted key order.
-- **Numbers, strings, bools** are written as they are.
-- **Functions** are skipped. A function always comes from the scripts, so after a load the field holds the booted one. TWP does the same; its `postLoad`s reset function fields by hand (`DefineActors.nut:365-368`).
-- **A table or array** is written by value the first time the walk reaches it. Every later time it's written as `{"$ref": path}`, the path where it was first written.
-  - So shared references and cycles survive.
-  - So does identity: the inventory's `[Items.glass]` is still `Items.glass`, which `Array.contains` needs.
-  - Breadth-first gives each table its shortest path, so an actor is written at `Delores` and an object at `Diner.door`, not somewhere deep inside the inventory.
-- **`_id`, `_key` and `_scene_id`** are skipped: they're stamped by the engine and always come from the boot. Other `_` fields are saved, because in Zak `_` means "private to the game" (`_inventory`, `_once_checks`), not "owned by the engine" as in TWP.
+### The scripts' part (`Engine.SaveGame.Zak`)
 
-**Loading** runs in two passes over the freshly booted world.
+Everything the scripts can reach, written as values rather than as a heap, so that a save outlives an edit to the scripts.
 
-1. **Values.** Each by-value entry is merged at its path:
-   - a table merges its fields into the table already there, so its identity is kept: `zakBehavior` and closures still see it. If nothing is there, the entry creates a new table;
-   - an array has its contents replaced in place;
-   - a plain value is set.
-2. **References.** Each `$ref` is set to whatever its path holds after pass 1.
+- **The roots,** in this order: the script tables the engine holds for the characters, the objects and the scenes (`zakBehavior`), then the public globals. The engine's tables come first so that each is written at its own root, and a load fills the very tables the engine holds, even when a global that sorts before them refers to one.
+- **The walk** goes breadth-first, in sorted key order. A table or an array is written whole where the walk first reaches it, and as `{"$ref": path}` everywhere else, so shared tables, cycles and identity survive: the inventory still holds `Items.glass` itself.
+- **Functions** are never written. Where the walk first reaches one, in a field or a global, the boot puts it back. Everywhere else it's `{"$function": path}`, so a copy of a booted table made during play (a photo, `Table.clone(Items.photo)`) comes back with the boot's verbs, edited ones included. An array item is never that first place: a function there is a `$function` when a field holds it too, otherwise `null`, with a warning.
+- **Not saved:** top-level `_` names, and a table's `_` fields but `_key`.
 
-If a reference would replace a table that the engine holds in a `zakBehavior`, that's a broken save: it's logged, and that field is skipped.
+**Loading** runs in two passes over the booted world:
+1. Each value written whole is placed at its path. A table merges into the one the boot put there, keeping its identity, and a field the save lacks keeps its booted value. An array is refilled in place. A new table or array takes the place when there's none, or when the one there was already filled from another path (two names the boot gave one table, which play split).
+2. Each `$ref` gets what its path holds after the first pass. So does each `$function`, but only into a place that holds no function, and only as a function: a field the boot gave a function keeps it, since the place the walk first reached a function isn't always where it's defined.
 
-**Where it lives.** The walk and the merge use the public API (`globals`, `fields`, `items`, `getField`, `setField`, `setGlobal`, `newTable`), so they sit in the engine, in `Engine.SaveGame`. elm-zak needs two small additions, because a host can't build or refill an array today:
-- `Zak.newArray : List Value -> World game -> ( Value, World game )`;
-- `Zak.setItems : List Value -> Value -> World game -> World game`, which refills an array in place.
+What can't be placed is skipped, with a warning.
 
-### Yacks
+The walk and the merge use only elm-zak's public API, with three functions added for them: `Zak.newArray`, `Zak.setItems` (refills an array in place) and `Zak.refId`.
 
-A save must keep what the yacks remember (`design/Yack.md`). A yack has three kinds of state, and each one is saved differently.
+## What scripts must know
 
-**Once-flags (`[once]`, `[showonce]`, `[onceever]`, `[showonceever]`) are saved.** Without them, a reload offers every used-up choice again.
-- TWP saves them under `dialog`, one string key per flag: the mode, the dialog name, the source line and the actor key, e.g. `#ChetAgentStreetDialog14reyes` (`savegame.cpp:884-903`, 528-546).
-- Ours are typed engine state in `Game`, not a Zak global: `Conversation.onceFlags` (`Engine.Conversation`), for `Engine.SaveGame` to save in its own `yacks` section of the file. Only `[once]` and `[showonce]` exist; no yack uses the `ever` modes.
-- **The key survives edits to the yack files, which TWP's doesn't.** A source line number shifts with every line added above it, and our files have no text ids (`SAY(12006, …)` is plain text). So the key is the yack's name, the actor's name, and the statement's label and position in that label (`Conversation.OnceKey`): editing a yack only moves the flags of the label edited.
-- Not saved yet: `Engine.SaveGame` doesn't capture them.
+The scripts don't register or mark anything: whatever a public global reaches is saved, in any shape. What must survive a load goes in a public global or a public field of a table, never only in:
+- a top-level `_` name, or a table's `_` field other than `_key`. Those are a file's or a table's working state (thread and sound handles, timers, the action under way, the engine's ids), and start afresh on a load;
+- a thread's local variables, or a variable only a closure sees: after a load, only what the saved scene's `enter` starts runs again;
+- a function swapped at runtime: a field the boot gave a function comes back with the boot's.
 
-**`[temponce]` flags are not saved,** as in TWP (`savegame.cpp:909`). They last one conversation.
+A sound or thread handle, or an engine id, goes in a `_` field: in a public one it comes back as a number that means nothing, or that names a new sound or thread.
 
-**`YACK(name)` variables** (`YACK(a_who_counter) <- 0`) are data the scripts set and test. Ours are plain Zak globals (`Delores/Globals.zak`), so the Zak walk saves them with everything else.
+Code that runs again on a load must be safe to run again. `boot()` only defines, so starting a game goes in `new_game()`. The saved scene's `enter` runs again, so a first-time-only action checks a public flag (`Diner.first_time`), and whatever the scene shows or keeps running is started from its `enter`.
 
-**A running yack is not saved** (settled). Like a thread, it holds a position inside a dialog and maybe a waiting code block, so saving is refused while one is running, as while input is off.
+## Known issues
 
-### Loading, step by step
+1. **The scene-entry checkpoint saves before the scene has settled.** `Game.on_entered_scene` calls `Game.save()` on every scene entered, and the save is taken at the next quiet frame. Two things come back wrong:
+   - **A close-up.** `Scene.show` runs `Game.on_entered_scene` too, so the save has the close-up as its scene. A load runs only the close-up's `enter`, and drawn texts aren't saved. The Assignment and the Book draw in `enter` and come back whole, but the Newspaper comes back blank: `Newspaper.show_article` draws its article after `Scene.show`. ESC still leads back to Delores's scene.
+   - **The door Delores arrives at.** It closes behind her 0.1 s after the entry (`exit_scene_from_door`'s `autoclose`), so the save has it, and its other side, open, with "open" already its default verb: after a load, the first click on it does nothing visible.
 
-1. Boot the scripts and define every actor and scene, **without starting a new game** (open decision 1).
-2. Apply the saved engine data (`Engine.SaveGame`), then the saved Zak data.
-3. Enter the saved scene, without a door. This runs its `enter` (the music, the scene's threads) and arms its triggers. The selected actor stays where the save put it. It replaces the ToDo "run Scene.enter for the scene just restored".
-4. Center the camera on the selected actor.
-5. Call the game's `post_load()` if it defines one (open decision 2).
-6. Reseed the world's random generator from the current time. The saved sequence can't be resumed, and doesn't need to be.
+   The cause is where the scripts save, not the engine or the scenes: placing `Game.save()` more deliberately, at moments where nothing is under way, avoids both. Fixes for the symptoms alone were weighed and dropped:
+   - skipping close-ups in `Game.on_entered_scene`: the scripts can't read `closeUp` without a new native (`Scene.is_close_up`) or `Actor.in_scene(Actor.current(), scene)`, and the "Read Note", "Read Newspaper" and "Read Book" debug scenarios would still save on their close-up, since the checkpoint reads the scene when it's taken;
+   - drawing the Newspaper's article in `enter`, from a public field: convoluted, and it sets the Newspaper apart from the other close-ups;
+   - keeping the arrival door's default verb at `verb_use` until it has closed: a hack in the door helpers.
+2. **A field removed at runtime comes back.** A load merges, so a field a script removed (`Table.remove`) comes back with its booted value. An exact restore would fix that, but would also drop the fields a newer script adds to old saves. To revisit when a real case shows up.
+3. **Some functions are lost.** A function made during play (a closure built at runtime) and kept only in tables made during play has no place in the boot to come back from. A booted function that a script put, during play, in a place the walk reaches first, and where the boot puts something else, is lost to its copies, with a warning.
+4. **Script edits don't reach old saves.** A save holds the scripts' data as it was, text and constants included (an object's `name`, its `*_desc` lines), so an edit shows only in a new game. During development, `?new` and the debug scenarios start from the edited scripts. Saving only what play changed, by diffing against the booted world, was weighed and dropped as too complex.
+5. **Limits of the format.** A table with a field named `$ref` or `$function` reads back as a reference. An object a script moved to another scene would be looked for in its old one; no script moves one, only characters.
+6. **A sound a verb started doesn't come back** after a load, as it doesn't when its scene is entered again: the Bathroom faucet's running water.
+7. **A flashback caught by a save.** AStreet's Willie and MainStreet's green hydrant flashbacks flicker actors' visibility for 0.7 s, then restore it; a save taken in between keeps what it caught. Only a good shot's checkpoint could fall there, and the shot outlasts the flicker.
 
-**Lost on purpose:** threads (`main()`'s continuation included), an action half-done, sounds, effects.
+## Possible improvements
 
-### Saving, step by step
+- **Considered checkpoints,** in place of one on every scene entry (issue 1).
+- **A load hook,** when a real need shows up: to migrate old saves after a release, reading a version the game keeps in a global, or to set what a load can't restore.
+- **Several saves:** a save screen with slots and thumbnails.
+- **A confirmation for "Restart game".** It doesn't ask first, since a dialog on top of the options dialog is bad UX; it waits for a better design.
+- **`Game.restart()`** for scripts, when a game's ending needs it.
+- **The options' settings** (volumes, text speed) aren't kept: they're preferences, not progress, and need a `localStorage` key of their own (`design/Unimplemented.md`).
+- **The module layout:** `Engine.SaveGame` sits beside an `Engine/SaveGame/` folder, to be reorganized now that saves work.
+- **ManiacMansion's `Boot.zak`** (on the `maniac` branch) needs the `boot()`/`new_game()` split when it's merged.
+- **The engine owning the music,** a separate piece of work. Today each scene's `enter` and `music_pool` start it again after a load.
 
-1. **Refuse** while `Engine.Game.hasInputOffThreads`, during a cutscene, while a yack is running, or in `Scene.void`. Log why to the console.
-2. **Encode** the engine data and the Zak data into one JSON value.
-3. **Store it** through the port. `game.html` writes it to `localStorage`, under the game's key.
+## Code and tests
 
-`Note.save_game` in the scripts is not this. It's DeloresDev's "completed stories" private preference (`design/Stories.md`), a separate store that outlives a new game.
-
-## Open decisions
-
-1. **Boot without a new game.** `main()` currently defines everything and also starts a new game:
-   - it deals the stories (`Note.create_stories`, which is random);
-   - it runs the debug scenarios;
-   - it enters the Diner.
-
-   Loading needs only the first part, as TWP runs `Boot` and then loads instead of `start(1)`. *Proposal:* `main()` keeps defining everything, and the new-game part moves to a `new_game()` the engine calls after `main()` only when nothing is loaded. The "boot must enter a scene" check moves with it. This touches the parked "`main()` as a language concept" idea.
-2. **`pre_load()`/`post_load()` hooks.** These are game-defined globals, called if present, as TWP's root ones are. Per-scene `post_load`s are probably not needed at first, since the scene's `enter` runs anyway. *Proposal:* only a global `post_load()`, added when the first script needs one.
-3. **Fields removed at runtime.**
-   - Merging (TWP's way) keeps any booted field the save lacks. That's good for a field added by a newer script, wrong for one a script removed (`Table.remove`): it comes back after a load.
-   - Exact restore fixes the second case but drops new defaults, which `post_load` would then have to set.
-   - *Proposal:* merge, as TWP does. Revisit when a real case shows up (`_sounds_playing` holds sound handles, which are dead after a load anyway).
-4. **Slots and triggers.**
-   - Option: one slot, saved and loaded with two keys (as the debug overlay's `d` key is), and loaded at boot when present.
-   - Option: several slots and a save/load screen with thumbnails, which is UI work later.
-   - *Proposal:* the first option.
-5. **Sound handles kept in Zak** (`_music_sid`, `_ambient_sid`, `_room_music_sid`, `SoundHelpers.zak`) point at sounds that don't exist after a load. *Proposal:* `post_load` (or the scene's `enter`) resets them. Check each one in phase 5.
-6. **Yack once-flag keys.** Proposed: dialog name, text id, mode and actor, with label plus position as the fallback (see "Yacks"). It's decided together with the yack runtime.
-
-## Order of work
-
-Each phase ends with a review stop. On the feature branch, each phase is committed when it's done.
-
-1. **`Engine.SaveGame`, engine data only. Done.**
-   - `src/SaveGame.elm` became `Engine.SaveGame`. Its id-keyed actors, its skipping of actors with no scene, and its unused `thumbnailUrl` are gone.
-   - It exposes `capture`, `apply` (which returns warnings), `encode` and `decode` (which refuses another `format`). `SaveGame` is opaque.
-   - `Scene.rebuildWalkRegions` now holds the walk-region rebuild, which `Scene.enableWalkbox` uses too.
-   - Tests (`tests/Test/Engine/SaveGame.elm`):
-     - a played game comes back exactly;
-     - `star1` in two scenes;
-     - `"gone"` but interactive;
-     - walk regions rebuilt;
-     - warnings for unknown names;
-     - another format refused;
-     - a save without the optional fields.
-   - Nothing in `Main` calls it yet.
-2. **Zak data.**
-   - Add `Zak.newArray` and `Zak.setItems` to elm-zak, with tests.
-   - Add the breadth-first walk and the two-pass merge in `Engine.SaveGame`.
-   - Add tests on a small world: a shared table, a cycle, an array of tables, functions kept, `_id`/`_key` kept, a reference that would replace a `zakBehavior` table.
-3. **Load path.**
-   - Split the boot (decision 1).
-   - Enter a scene without a door.
-   - Add the load sequence above, in Elm, behind a function `Main` can call.
-   - Test it by loading a save built in a test from a booted world.
-4. **Browser.**
-   - Add the port pair and the `localStorage` handling in `game.html`, keyed per game.
-   - Add the save and load keys (decision 4), refusing to save while input is off.
-   - At boot, read the save before the Elm app starts, as SceneStudio and AnimationStudio already do with their `localStorage` flags.
-   - Handle a bad save: a corrupt one, or another `format`. Log a warning and start a new game.
-5. **Script audit.**
-   - Play through the debug scenarios (`DEBUG_SCENARIO`), saving and loading at each step.
-   - Fix what doesn't come back: sound handles, doors, anything that needs a `post_load`.
-   - Update `design/Puzzle Dependencies.md` if saving shows a puzzle step that doesn't restore.
-
-**When yacks land** (not a phase here; part of the yack work): once phase 1 is in, the yack runtime adds its once-flags (and `YACK()` variables, if it keeps them in Elm) as a `yacks` section of the save file. It gets its own codec in `Engine.SaveGame` and a round-trip test, and saving is refused while a yack is running.
+- `src/Engine/SaveGame.elm` (the file, the engine part, `load`), `src/Engine/SaveGame/Zak.elm` (the scripts' part), `src/Engine/Boot.elm`, `Engine.Game.canSave` and `enterCurrentScene`, `Main.loadOrStart` and `takeCheckpoint`, and `game.html` (the `writeSave` and `restartGame` ports).
+- `tests/Test/Engine/SaveGame.elm`, `tests/Test/Engine/SaveGame/Zak.elm`, `tests/Test/Engine/Boot.elm`, and the `Game.save` tests in `tests/Test/Engine/Natives/Game.elm`.

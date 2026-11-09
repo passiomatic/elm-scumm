@@ -258,6 +258,8 @@ type Msg
     | PickedObjectName String
     | AddObject
     | ChangedObjectFilter String
+    | ChangedObjectId String
+    | ChangedObjectKind String
     | ChangedZOrder String
     | ChangedAmbientLight String
     | ToggledAmbientLight Bool
@@ -545,6 +547,16 @@ update msg model =
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
+
+        ChangedObjectId objectId ->
+            let
+                updatedModel =
+                    updateSelectedObject model (\object -> { object | name = objectId })
+            in
+            ( { updatedModel | selectedObjectName = Just objectId }, Cmd.none )
+
+        ChangedObjectKind raw ->
+            ( updateSelectedObject model (\object -> { object | kind = objectKindFromLabel raw }), Cmd.none )
 
         ChangedZOrder raw ->
             case raw of
@@ -1571,8 +1583,6 @@ freshSceneObject scene =
     , zOrder = defaultZOrder
     , animations = []
     , layer = Nothing
-    , usepos2 = Nothing
-    , usedir2 = Nothing
     }
 
 
@@ -1592,8 +1602,21 @@ nextAvailableObjectName index scene =
 
 objectInspectorRows : ObjectEntry -> List ( String, Html Msg )
 objectInspectorRows object =
-    [ ( "Id", text object.name )
-    , ( "Kind", text (objectKindLabel object.kind) )
+    [ ( "Id"
+      , Html.input
+            [ type_ "text"
+            , value object.name
+            , onInput ChangedObjectId
+            , style "width" "100%"
+            , style "box-sizing" "border-box"
+            , style "font-size" "var(--text-sm)"
+            , style "padding" "0.25rem"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            ]
+            []
+      )
+    , ( "Kind", viewObjectKindField object.kind )
     , ( "Position", viewPositionFields object.position )
     , ( "zOrder", viewZOrderField object.zOrder )
     , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
@@ -1688,6 +1711,27 @@ zebraBackground index =
 
     else
         "transparent"
+
+
+viewObjectKindField : ObjectKind -> Html Msg
+viewObjectKindField kind =
+    select
+        [ onInput ChangedObjectKind
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        ]
+        (List.map
+            (\objectKind ->
+                option
+                    [ value (objectKindLabel objectKind)
+                    , selected (objectKind == kind)
+                    ]
+                    [ text (objectKindLabel objectKind) ]
+            )
+            [ Default, Prop, Trigger, Spot ]
+        )
 
 
 {-| A `<select>` covering every real `Direction`, plus a "—" option for
@@ -1804,6 +1848,25 @@ objectKindLabel kind =
             "Spot"
 
 
+objectKindFromLabel : String -> ObjectKind
+objectKindFromLabel label =
+    case label of
+        "Default" ->
+            Default
+
+        "Prop" ->
+            Prop
+
+        "Trigger" ->
+            Trigger
+
+        "Spot" ->
+            Spot
+
+        _ ->
+            Default
+
+
 maybeFieldText : (a -> String) -> Maybe a -> String
 maybeFieldText toText maybeValue =
     maybeValue |> Maybe.map toText |> Maybe.withDefault "—"
@@ -1901,7 +1964,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
             , on "click" (Decode.map2 ClickedScene (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float))
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
-                ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
+                ++ List.map (viewObject imageUrl sheet) scene.objects
                 ++ ambientLightOverlay
                 ++ walkboxesOverlay
                 ++ lightsOverlay
@@ -2159,16 +2222,12 @@ viewTiles imageUrl sheet names =
 {-| One object, if it has anything to show -- see this module's own doc
 for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
-_center_ rather than its top-left. Outlined in cyan when it's the
-currently-selected one -- selection itself is resolved elsewhere (see
-`smallestObjectAt`'s own doc for why this div has no `onClick` of its
-own). `outline` rather than `border` deliberately: it doesn't add to
-the box's own size/position the way a border would, so the selection
-highlight can't ever nudge this object's real, already-verified
-geometry.
+_center_ rather than its top-left. Selection itself is resolved elsewhere
+(see `smallestObjectAt`'s own doc for why this div has no `onClick` of its
+own).
 -}
-viewObject : Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
-viewObject selectedObjectName imageUrl sheet object =
+viewObject : String -> SpriteSheet -> ObjectEntry -> Html Msg
+viewObject imageUrl sheet object =
     case renderableFrame sheet object of
         Nothing ->
             text ""
@@ -2181,15 +2240,7 @@ viewObject selectedObjectName imageUrl sheet object =
                 , style "z-index" (objectZIndexFor zOrder)
                 ]
                 [ viewFrame
-                    [ style "cursor" "pointer"
-                    , style "outline"
-                        (if selectedObjectName == Just object.name then
-                            "2px solid cyan"
-
-                         else
-                            "none"
-                        )
-                    ]
+                    [ style "cursor" "pointer" ]
                     imageUrl
                     geometry
                 ]
@@ -2203,7 +2254,7 @@ flip all three itself, at render time (`objectPositionY`'s own
 specifically, confirmed at the time against the real Wimpy editor's own
 `wallClock` numbers). `scripts/convert_wimpy.py` now bakes all of that
 in once, at conversion time (the same engine-side flip `Engine.Actor.
-objectActor`/`Engine.Scene.objectPositionY` used to also duplicate at
+sceneObject`/`Engine.Scene.objectPositionY` used to also duplicate at
 runtime, before this same change removed those too -- see this feature's
 own plan doc, "Normalize Y-coordinates at the source for every remaining
 game entity") -- so `object.position.y` is already plain top-down CSS Y,
@@ -2553,17 +2604,8 @@ hitRectContains rect x y =
 rather than shared, since the two tools' view code has no other reason
 to depend on each other.
 
-`extraAttrs` lets `viewObject` attach `onClick`/`cursor`/`outline`
-directly to _this_ div rather than the canvas-anchor wrapper around it
--- that wrapper only ever gets a real on-screen size from its own
-`width`/`height` styles, and (confirmed live, the hard way) a
-`position: absolute` child never contributes to its parent's size, so
-attaching click/outline to the wrapper instead produced a real bug: the
-click still worked (events bubble regardless of the target's box size),
-but the outline traced an invisible 0x0 box instead of the visible
-sprite. This div (unlike that wrapper) already has its own real
-`width`/`height`, so anything attached here traces the actual, visible
-frame correctly.
+`extraAttrs` lets `viewObject` attach its `cursor` directly to _this_ div
+rather than the canvas-anchor wrapper around it.
 
 -}
 viewFrame : List (Html.Attribute msg) -> String -> FrameGeometry -> Html msg

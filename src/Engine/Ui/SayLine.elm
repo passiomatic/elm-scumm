@@ -14,7 +14,6 @@ instead, centered, at 90% of its height (its y points up).
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Color
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
 import Engine.Ui.Placement as Placement
 import Html as H exposing (Html)
 import Html.Attributes as A
@@ -47,39 +46,38 @@ view screen scaling translation actors =
 
 {-| The line sits on the middle of the hotspot's top edge
 (`Actor.absHotspot`). `.say-line`'s CSS sits the text on the bottom of its
-box (`Placement.above`).
+box (`Placement.above`). Only characters talk, and every one has a
+hotspot.
 -}
 sayLineView : { width : Float, height : Float } -> Float -> Vec2 -> Actor -> Maybe (Html msg)
 sayLineView screen scaling translation actor =
-    Motor.sayLine actor
-        |> Maybe.map
-            (\{ text, color } ->
-                let
-                    hotspot =
-                        Actor.absHotspot actor
-
-                    box =
-                        vec2 (hotspot.x + hotspot.width / 2) hotspot.y
-                            |> (\point -> Vector2.sub point translation)
-                            |> Vector2.scale scaling
-                            |> Placement.above screen margin
-                in
-                H.div
-                    [ A.class "say-line"
-                    , A.classList [ ( "say-line--from-right", box.fromRight ) ]
-                    , A.style "left" (px box.left)
-                    , A.style "top" (px box.top)
-                    , A.style "width" (px box.width)
-                    , A.style "height" (px box.height)
+    Maybe.map2
+        (\{ text, color } hotspot ->
+            let
+                box =
+                    vec2 (hotspot.x + hotspot.width / 2) hotspot.y
+                        |> (\point -> Vector2.sub point translation)
+                        |> Vector2.scale scaling
+                        |> Placement.above screen margin
+            in
+            H.div
+                [ A.class "say-line"
+                , A.classList [ ( "say-line--from-right", box.fromRight ) ]
+                , A.style "left" (px box.left)
+                , A.style "top" (px box.top)
+                , A.style "width" (px box.width)
+                , A.style "height" (px box.height)
+                ]
+                [ H.div
+                    [ A.class "say-line__text"
+                    , A.style "max-width" (px (screen.width * maxWidthRatio))
+                    , A.style "color" (Color.toCssString color)
                     ]
-                    [ H.div
-                        [ A.class "say-line__text"
-                        , A.style "max-width" (px (screen.width * maxWidthRatio))
-                        , A.style "color" (Color.toCssString color)
-                        ]
-                        [ H.text text ]
-                    ]
-            )
+                    [ H.text text ]
+                ]
+        )
+        (Actor.sayLine actor)
+        (Actor.absHotspot actor)
 
 
 px : Float -> String

@@ -3,8 +3,18 @@ module Test.Engine.Ui.VerbMenu exposing (suite)
 import AltMath.Vector2 exposing (vec2)
 import Engine.Ui.VerbMenu as VerbMenu
 import Expect
+import Html
+import Json.Encode as Encode
 import Test exposing (Test, describe, test)
+import Test.Html.Event as Event
+import Test.Html.Query as Query
+import Test.Html.Selector as Selector
 import Zak exposing (Value(..))
+
+
+type Msg
+    = Chosen String
+    | Ignored
 
 
 entries : List VerbMenu.Entry
@@ -14,16 +24,15 @@ entries =
     ]
 
 
-open : Float -> Float -> Maybe VerbMenu.VerbMenu
-open x y =
-    VerbMenu.open 1280 720 (String "target") entries (vec2 x y)
-
-
-centers : Maybe VerbMenu.VerbMenu -> List ( Float, Float )
-centers menu =
-    menu
-        |> Maybe.map (.rows >> List.map (\row -> ( row.center.x, row.center.y )))
-        |> Maybe.withDefault []
+{-| The "Pick up" row of a menu opened at 600, 300.
+-}
+pickUpRow : Query.Single Msg
+pickUpRow =
+    VerbMenu.open (String "target") entries (vec2 600 300)
+        |> Maybe.map (VerbMenu.view { choose = Chosen, ignore = Ignored })
+        |> Maybe.withDefault (Html.text "")
+        |> Query.fromHtml
+        |> Query.find [ Selector.class "verb-menu__row", Selector.containing [ Selector.text "Pick up" ] ]
 
 
 suite : Test
@@ -31,31 +40,29 @@ suite =
     describe "Engine.Ui.VerbMenu"
         [ test "no rows opens nothing" <|
             \_ ->
-                VerbMenu.open 1280 720 (String "target") [] (vec2 600 300)
+                VerbMenu.open (String "target") [] (vec2 600 300)
                     |> Expect.equal Nothing
-        , test "the first row sits 25 px below the click, one row every 33 px" <|
+        , test "one button per row, in order" <|
             \_ ->
-                centers (open 600 300)
-                    |> Expect.equal [ ( 600, 325 ), ( 600, 358 ) ]
-        , test "near the bottom-right corner the whole menu is moved back 10 px inside the screen" <|
+                VerbMenu.open (String "target") entries (vec2 600 300)
+                    |> Maybe.map (VerbMenu.view { choose = Chosen, ignore = Ignored })
+                    |> Maybe.withDefault (Html.text "")
+                    |> Query.fromHtml
+                    |> Query.findAll [ Selector.tag "button" ]
+                    |> Query.count (Expect.equal 2)
+        , test "a click on a row chooses its verb" <|
             \_ ->
-                -- 200 px wide, 2 * 33 px tall.
-                centers (open 1275 715)
-                    |> Expect.equal [ ( 1170, 660.5 ), ( 1170, 693.5 ) ]
-        , test "near the left edge too" <|
+                pickUpRow
+                    |> Event.simulate Event.click
+                    |> Event.expect (Chosen "verb_pick_up")
+        , test "a right click on a row chooses its verb too" <|
             \_ ->
-                centers (open 5 300)
-                    |> List.map Tuple.first
-                    |> Expect.equal [ 110, 110 ]
-        , test "hitTest finds the row under the point, across the menu's full width" <|
+                pickUpRow
+                    |> Event.simulate (Event.custom "contextmenu" (Encode.object []))
+                    |> Event.expect (Chosen "verb_pick_up")
+        , test "a press on a row is kept from the scene" <|
             \_ ->
-                open 600 300
-                    |> Maybe.andThen (VerbMenu.hitTest (vec2 690 360))
-                    |> Maybe.map .verb
-                    |> Expect.equal (Just "verb_pick_up")
-        , test "hitTest outside the menu finds nothing" <|
-            \_ ->
-                open 600 300
-                    |> Maybe.andThen (VerbMenu.hitTest (vec2 600 200))
-                    |> Expect.equal Nothing
+                pickUpRow
+                    |> Event.simulate Event.mouseDown
+                    |> Event.expect Ignored
         ]

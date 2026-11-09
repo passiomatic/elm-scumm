@@ -80,7 +80,6 @@ let heard_about = function(subject, force = false):
     if not subject in heard_about_subjects:
         Array.push(heard_about_subjects, subject)
     end
-    return nil
 end
 
 # Real `hasHeardAbout(subject)` (`Globals.dinky:21-23`). The Sheriff's and

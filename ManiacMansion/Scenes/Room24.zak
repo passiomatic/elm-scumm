@@ -79,22 +79,19 @@
 let define_room24 = function():
     let Room24 = define_scene("Room24", {
         # Real room_a's `PlayMusic (8)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "third_floor",
 
         enter = function(self, from_door):
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
-            return nil
         end,
         # Its light (`is_lit`, Lighting.zak): the switch. Until it's on,
         # with the power, the room's darkness layer shows.
         lights_on = function(self):
             return self.light.on
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -114,7 +111,6 @@ let define_room24 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's broken electrical wires.")
                 end
-                return nil
             end,
             # Real: silently does nothing while the power's off (no `else`
             # branch in the source) -- an original-game quirk, kept as is
@@ -124,7 +120,6 @@ let define_room24 = function():
                     Sound.play(Sounds.electric_shock)
                     Actor.say_line(Actor.current(), "YOWL!")
                 end
-                return nil
             end,
             # Real hotspot5's `A_USE_INV` branch, for the tools (item 22):
             # with the power on they shock; off, the flashlight has to be
@@ -149,7 +144,6 @@ let define_room24 = function():
                     Flags.wires_fixed = true
                     Actor.say_line(Actor.current(), "There, that should do it.")
                 end
-                return nil
             end
         }),
 
@@ -160,15 +154,12 @@ let define_room24 = function():
             name = "boarded up window",
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "Looks like this job was done in a rush.")
-                return nil
             end,
             verb_open = function(self):
                 Actor.say_line(Actor.current(), "The  boards won't budge.")
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_open(self)
-                return nil
             end
         }),
 
@@ -201,14 +192,13 @@ let define_room24 = function():
                 end
                 self.on = not self.on
                 adjust_lights(Room24)
-                return nil
             end
         }),
 
         # Real hotspot1 ("hatch>v") -- a door to Room22, confirmed
         # reciprocally (see header). `verb_open`/`verb_close`/`verb_use`
         # and the walk-to-open-door dance all come from `is_door` itself
-        # (`Shared/DoorHelpers.zak`'s `_base_door`). Its sounds are the
+        # (`Shared/DoorHelpers.zak`'s `base_door`). Its sounds are the
         # door call's own (its 10th and 11th arguments, 72 and 84), not
         # the default door's.
         #
@@ -227,5 +217,4 @@ let define_room24 = function():
             door_sound = { open = Sounds.hatch_open, close = Sounds.hatch_close }
         })
     })
-    return nil
 end

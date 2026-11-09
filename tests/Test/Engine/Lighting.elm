@@ -8,7 +8,6 @@ screenshots"), with the scenes' real converted light data.
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Color exposing (Color)
 import Color.Extra
-import Engine
 import Engine.Actor as Actor
 import Engine.Lighting as Lighting exposing (Light, Lighting)
 import Engine.Rect exposing (Rect)
@@ -279,7 +278,7 @@ suite =
             )
         , test "characters use lighting by default, objects don't" <|
             \_ ->
-                [ Actor.make Engine.firstCharacterId "Delores", Actor.make Engine.firstObjectId "hotDog1" ]
-                    |> List.map .useLighting
+                [ Actor.character Actor.firstCharacterId "Delores", Actor.object Actor.firstObjectId "hotDog1" ]
+                    |> List.map Actor.usesLighting
                     |> Expect.equal [ True, False ]
         ]

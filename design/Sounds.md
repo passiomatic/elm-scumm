@@ -395,7 +395,7 @@ So loading everything at boot is out: sounds load per scene (see [Loading](#load
 
 - **Scripts:** the converter writes each variant's `channels`, and `manifest.py` lists `Sounds/Sounds.json` as `Manifest.soundTable`. MP3s stay out of the manifest.
 - **`elm-audio`:** `MartinSStewart/elm-audio` 4.0.4, plus `ianmackenzie/elm-units` for `Duration`.
-- **Its JS is copied to `Misc/elm-audio.js`** (MIT; master at `39c7df9`, the same port protocol as 4.0.4). `game.html` calls `startAudio(app)`. Two local changes, marked `elm-adventure:` in the file:
+- **Its JS is copied to `misc/elm-audio.js`** (MIT; master at `39c7df9`, the same port protocol as 4.0.4). `game.html` calls `startAudio(app)`. Two local changes, marked `elm-adventure:` in the file:
   - the `AudioContext` resumes on the first `pointerdown`/`keydown`, since browsers create it suspended and the original never resumes it;
   - a looping sound's buffer is no longer copied when its loop fits in it. The original copies every looping buffer plus 10 s of silence when it starts, in case the loop end moves later, which would double a loop's memory while it plays (61 MB more for `music/town`). "Fits" allows one sample over (fixed in phase 6): Chromium decodes at 48 kHz, and every looping file came out up to 0.02 ms shorter than its loop end, so the exact check copied all of them anyway; Web Audio clamps such a loop end to the buffer's.
 - **`Engine.Sound`:** the table's types and codec, `Sound.event`, and `Sound.smallFiles` (events under 2,000,000 decoded bytes). Tested in `tests/Test/Engine/Sound.elm`.
@@ -490,7 +490,7 @@ Checks:
 
 Not yet: volumes, pausing, `stopLocalSounds`, `stopAllSounds`, and the getters.
 
-**The natives act on the game** (since 2026-10-21, `design/TWP-like Model.md`, B.4.7): the table is the game's (`Game.soundTable`, `Nothing` without one), the handle counter is in `Sounds` (`Sound.nextHandle`, shared with the interface beeps), and `play`, `stop` and `finish` change `Game.sounds` at once, at the frame's time. `is_playing` reads it, so it's `true` right after `play` and `false` right after `stop`. A play that can't start (an unknown event) logs a warning and hands back a handle that isn't playing, so nothing waits on it forever; without a table, nothing plays and nothing is warned about. `define` checks the game's table.
+**The natives act on the game** (since 2026-10-21): the table is the game's (`Game.soundTable`, `Nothing` without one), the handle counter is in `Sounds` (`Sound.nextHandle`, shared with the interface beeps), and `play`, `stop` and `finish` change `Game.sounds` at once, at the frame's time. `is_playing` reads it, so it's `true` right after `play` and `false` right after `stop`. A play that can't start (an unknown event) logs a warning and hands back a handle that isn't playing, so nothing waits on it forever; without a table, nothing plays and nothing is warned about. `define` checks the game's table.
 
 Until then, natives couldn't reach the game: they queued `sound_play`, `sound_stop` and `sound_finish` effects (`SoundPlay`, `SoundStop`, `SoundFinish`), and scripts read a copy of the state kept in hidden globals (`_sound_events`, `_next_sound_handle`, `_sounds_playing`, synced every frame by `Sound.syncPlaying`). See [`_sounds_playing` holds only live sounds](#_sounds_playing-holds-only-live-sounds-done) for that copy's history.
 
@@ -530,7 +530,7 @@ The name followed `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14; it 
 - Our frames are worked out from the time, so `Main` compares each actor's frame at the last engine frame and at this one, for actors in the current scene. An animation that replaced another since the last frame fires as a fresh start (`Actor.triggersReached`). Stand and walk run on a shared clock that started at the epoch, so one that just came in fires from its next frame on, not on the frame it shows first.
 - It runs before finished animations settle, so a trigger on a non-looping animation's last frame still fires (George's `package`). What the scripts ask for is applied the next frame, as for a trigger's `trigger_enter`.
 
-**A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomitAnimation`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
+**A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomit`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
 
 **Actors (`Delores/Actors.zak`):**
 - `footstep_sound`: `footstep_normal` for Delores and George, `footstep_ransome` for Ransome. Willie's walk has only `@1`, so he walks silently, as in DeloresDev.
@@ -552,13 +552,13 @@ Checks:
 Planned and decided 2026-10-14: music and ambience through a scene-entry hook, then the system sounds (doors, pickup, interface beeps), then the commented-out calls in ported code, one commit per file. Sounds whose code isn't ported yet stay with their features: the neon and Diner sign loops (light switching), the valve and hydrant scrapes (loosen and tighten), the radio's `water_pour` and `kscum_music`, the letter's `mailbox_drop`.
 
 **Music and ambience (done).**
-- **`Game.on_entered_scene(scene)`** (`Shared/SystemHelpers.zak`, `_on_enter_scene` until 2026-10-23) is DeloresDev's `_enterRoom` stage 2, called as TWP's `enteredRoom`: `Engine.Scene.runEnter` runs the scene's `enter`, then this, each as a scene-owned thread (the two used to be one: `_on_enter_scene` called `enter` itself, until exit got the same shape, 2026-10-22). It starts the scene's `music_pool` and `ambient_sound`, and stops the ambience if the scene has none. Future entry logic (closeups, `enter_at_time`) goes there too.
+- **`Game.on_entered_scene(scene)`** (`Delores/Boot.zak`, `_on_enter_scene` until 2026-10-23) is DeloresDev's `_enterRoom` stage 2, called as TWP's `enteredRoom`: `Engine.Scene.runEnter` runs the scene's `enter`, then this, each as a scene-owned thread (the two used to be one: `_on_enter_scene` called `enter` itself, until exit got the same shape, 2026-10-22). It starts the scene's `music_pool` and `ambient_sound`, and stops the ambience if the scene has none. Future entry logic (closeups, `enter_at_time`) goes there too.
 - **`Shared/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
 - The five ported scenes set `music_pool = "town"`; the Diner and PostOffice use `ambient_inside`, the streets `ambient_town`.
 - Checked in Chromium: the town music starts once its file has loaded on demand, and keeps playing from the Diner to MainStreet; the inside ambience stops there and the town one starts.
 
 **System sounds (done).**
-- **Doors:** `_base_door`'s open and close play the door's `door_sound` (`{ open = ..., close = ... }`), else `door_open`/`door_close`; DeloresDev's close falls back to the open sound, a bug not copied. The AStreet and PostOffice doors have sliding-door sounds.
+- **Doors:** `base_door`'s open and close play the door's `door_sound` (`{ open = ..., close = ... }`), else `door_open`/`door_close`; DeloresDev's close falls back to the open sound, a bug not copied. The AStreet and PostOffice doors have sliding-door sounds.
 - **Pickups:** `pickup_object(object, actor, silent)` plays `pickup` unless `silent`; the boot's pickups are silent, as `Boot.dinky:145-146`'s. `pickup_sound` isn't ported: no item sets one.
 - **Interface beeps** (DeloresDev's `hover_beep`, on by default): `hover_object` when the hover text moves to another object (hovering, or dragging an item over a target), or comes back after the mouse left one; `open_verb_menu` when the verb pop-up opens. The hover text and the pop-up are Elm's, so `Main` plays them itself (`playInterfaceSound`):
   - its handle comes from the scripts' counter (`Sound.nextHandle`), so the two never share one;

@@ -49,7 +49,7 @@ See `design/Sounds.md`.
 import Audio exposing (Audio)
 import Dict exposing (Dict)
 import Duration
-import Engine exposing (ActorId)
+import Engine.Actor exposing (ActorId)
 import Time exposing (Posix)
 
 

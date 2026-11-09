@@ -2,8 +2,7 @@ module Test.Engine.Boot exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
-import Engine exposing (ActorId)
-import Engine.Actor as Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Game exposing (Game)
@@ -29,7 +28,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
 `Main.elm` does), and its own synthetic `"Boot.zak"` content needs to
-`include` them before `main()` runs, exactly like the real one does.
+`include` them before `boot()` runs, exactly like the real one does.
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
@@ -61,12 +60,12 @@ cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, _and_
 that a subfolder file's own include call names its real path, matching
 `Delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
-the now-required `main`.
+the now-required `boot`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
 themselves (`_create_actor`, `_register_global`) -- matching the real
 `Boot.zak`/`Diner.zak`, every actor/scene here is defined from _inside_ a
-function called from `main`, not via a bare top-level `let`. That's not
+function called from `boot`, not via a bare top-level `let`. That's not
 just style: a bare top-level `let Sheriff = define_actor(...)` would have
 `let`'s own binding and `_create_actor`'s land in the very same frame (the
 global one), so the second one to run collides with the first
@@ -111,7 +110,7 @@ testSources =
 
             include("Scenes/Diner.zak")
 
-            let main = function():
+            let boot = function():
                 defineActors()
                 defineDiner()
                 return nil
@@ -177,22 +176,28 @@ bootInto sources actors scenes world =
         |> Boot.run sources
         |> Result.map
             (\booted ->
-                { logs =
-                    Zak.takeEffects booted
-                        |> Tuple.first
-                        |> List.filterMap
-                            (\effect ->
-                                case effect of
-                                    Zak.Log _ message ->
-                                        Just message
-
-                                    Zak.Effect _ _ ->
-                                        Nothing
-                            )
+                { logs = logsOf booted
                 , actors = (Zak.game booted).actors
                 , scenes = (Zak.game booted).scenes
                 , state = booted
                 }
+            )
+
+
+{-| What `world` logged, in order.
+-}
+logsOf : World Game -> List String
+logsOf world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Zak.Log _ message ->
+                        Just message
+
+                    Zak.Effect _ _ ->
+                        Nothing
             )
 
 
@@ -217,8 +222,8 @@ suite =
                         case ( Dict.get 1000 newActors, Dict.get 1001 newActors ) of
                             ( Just hero, Just sheriff ) ->
                                 Expect.all
-                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
-                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
+                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 1000)
+                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 1001)
                                     , \_ ->
                                         sheriff.zakBehavior
                                             |> Maybe.andThen (\v -> Zak.getField "verb_talkto" v newState)
@@ -236,7 +241,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3999, Actor.make 3999 "bear" )
+                            [ ( 3999, Actor.object 3999 "bear" )
                             ]
                 in
                 case freshWorld actors of
@@ -256,7 +261,7 @@ suite =
                     -- (`_create_actor`), exactly as they do for the real
                     -- game's own Boot.zak/Diner.zak.
                     actors =
-                        Dict.singleton 3998 (Actor.make 3998 "note")
+                        Dict.singleton 3998 (Actor.object 3998 "note")
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -268,16 +273,16 @@ suite =
                                 result.state
                         in
                         Expect.all
-                            [ \_ -> Dict.keys newActors |> List.filter Engine.isCharacter |> Expect.equal [ 1000, 1001 ]
+                            [ \_ -> Dict.values newActors |> List.filter Actor.isCharacter |> List.map .id |> Expect.equal [ 1000, 1001 ]
                             , \_ -> Dict.get 3998 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
-                            , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
-                            , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
+                            , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 1000)
+                            , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 1001)
                             ]
                             ()
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept Actor.make's zero-size hotspot despite define_actor visibly 'setting' one" <|
+        , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept its constructor's zero-size hotspot despite define_actor visibly 'setting' one" <|
             \_ ->
                 let
                     actors =
@@ -287,7 +292,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
-                            |> Maybe.map .hotspot
+                            |> Maybe.andThen (Actor.save Dict.empty >> .hotspot)
                             |> Expect.notEqual (Just Rect.zero)
 
                     Err err ->
@@ -302,7 +307,7 @@ suite =
                     Ok result ->
                         result.actors
                             |> Dict.get 1001
-                            |> Maybe.map .hiddenLayers
+                            |> Maybe.andThen (Actor.save Dict.empty >> .hiddenLayers)
                             |> Expect.equal
                                 (Just
                                     (Set.fromList
@@ -330,7 +335,7 @@ suite =
                         case diner.zakBehavior of
                             Just dinerValue ->
                                 Expect.all
-                                    [ \_ -> Engine.sceneId newState dinerValue |> Expect.equal (Just 3)
+                                    [ \_ -> Scene.idOf newState dinerValue |> Expect.equal (Just 3)
                                     , \_ -> Zak.getField "enter" dinerValue newState |> Expect.notEqual Nothing
                                     ]
                                     ()
@@ -365,7 +370,7 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -380,7 +385,7 @@ suite =
                         case Dict.get 3000 newActors of
                             Just hotDog1 ->
                                 Expect.all
-                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 3000)
+                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 3000)
                                     , \_ ->
                                         hotDog1.zakBehavior
                                             |> Maybe.andThen (\v -> Zak.getField "verb_lookat" v newState)
@@ -398,8 +403,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
-                            , ( 3002, Actor.make 3002 "daveSpot1" |> Actor.setScene 3 )
+                            [ ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
+                            , ( 3002, Actor.object 3002 "daveSpot1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -415,11 +420,11 @@ suite =
                                 Dict.get 3002 newActors |> Maybe.andThen .zakBehavior
                         in
                         Expect.all
-                            [ \_ -> spotTable |> Maybe.andThen (Engine.actorId result.state) |> Expect.equal (Just 3002)
+                            [ \_ -> spotTable |> Maybe.andThen (Actor.idOf result.state) |> Expect.equal (Just 3002)
                             , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (String "daveSpot1"))
                             , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (Number 3))
-                            , \_ -> Dict.get 3002 newActors |> Maybe.map .interactive |> Expect.equal (Just False)
-                            , \_ -> Dict.get 3000 newActors |> Maybe.map .interactive |> Expect.equal (Just True)
+                            , \_ -> Dict.get 3002 newActors |> Maybe.map Actor.isInteractive |> Expect.equal (Just False)
+                            , \_ -> Dict.get 3000 newActors |> Maybe.map Actor.isInteractive |> Expect.equal (Just True)
                             ]
                             ()
 
@@ -430,8 +435,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( 3001, Actor.make 3001 "radio" |> Actor.setScene 3 )
-                            , ( 3000, Actor.make 3000 "hotDog1" |> Actor.setScene 3 )
+                            [ ( 3001, Actor.object 3001 "radio" |> Actor.setScene 3 )
+                            , ( 3000, Actor.object 3000 "hotDog1" |> Actor.setScene 3 )
                             ]
                 in
                 case freshWorld actors of
@@ -443,18 +448,18 @@ suite =
                         Expect.all
                             [ \_ ->
                                 Dict.get 3001 newActors
-                                    |> Maybe.map (\radio -> ( radio.state, radio.animation ))
+                                    |> Maybe.map (\radio -> ( Actor.state radio, Actor.animation radio ))
                                     |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
                             , \_ ->
                                 Dict.get 3000 newActors
-                                    |> Maybe.map .state
+                                    |> Maybe.map Actor.state
                                     |> Expect.equal (Just Nothing)
                             ]
                             ()
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns" <|
+        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns, and one on a trigger warns" <|
             \_ ->
                 let
                     animation name loop =
@@ -470,33 +475,34 @@ suite =
                         , zOrder = Nothing
                         , animations = animations
                         , layer = Nothing
-                        , usepos2 = Nothing
-                        , usedir2 = Nothing
                         }
 
                     diner =
                         Scene.make "Diner"
 
+                    trigger =
+                        entry "gasOffTrigger" []
+
+                    dinerWithObjects =
+                        { diner
+                            | id = 3
+                            , objects =
+                                [ entry "hotDog1" [ animation "state0" True ]
+                                , entry "radio" [ animation "off" False, animation "on" False ]
+                                , entry "daveSpot1" [ animation "on" False, animation "off" False ]
+                                , { trigger | kind = Scene.Trigger }
+                                ]
+                        }
+
                     scenes =
-                        Zipper.singleton
-                            { diner
-                                | id = 3
-                                , objects =
-                                    [ entry "hotDog1" [ animation "state0" True ]
-                                    , entry "radio" [ animation "off" False, animation "on" False ]
-                                    , entry "daveSpot1" [ animation "on" False, animation "off" False ]
-                                    ]
-                            }
+                        Zipper.singleton dinerWithObjects
 
-                    inDiner actor =
-                        { actor | sceneId = Just 3 }
-
+                    -- 3000 to 3003, as the game builds them.
                     actors =
-                        Dict.fromList
-                            [ ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
-                            , ( 3001, Actor.make 3001 "radio" |> inDiner )
-                            , ( 3002, Actor.make 3002 "daveSpot1" |> inDiner )
-                            ]
+                        dinerWithObjects.objects
+                            |> List.indexedMap (\index object -> Actor.sceneObject (3000 + index) dinerWithObjects object)
+                            |> List.map (\actor -> ( actor.id, actor ))
+                            |> Dict.fromList
 
                     state =
                         Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ Boot.natives hotDogSources)
@@ -508,7 +514,8 @@ suite =
                                 let Diner = define_scene("Diner", {
                                     hotDog1 = define_object("hotDog1", { initial_state = "state0" }),
                                     radio = define_object("radio", { initial_state = "on" }),
-                                    daveSpot1 = define_object("daveSpot1", { initial_state = "lit" })
+                                    daveSpot1 = define_object("daveSpot1", { initial_state = "lit" }),
+                                    gasOffTrigger = define_object("gasOffTrigger", { initial_state = "on" })
                                 })
                                 return nil
                             end
@@ -520,7 +527,7 @@ suite =
                         Expect.all
                             [ \_ ->
                                 [ 3000, 3001 ]
-                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen .animation)
+                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen Actor.animation)
                                     |> Expect.equal
                                         [ Just { name = "state0", playback = Animation.looping }
                                         , Just { name = "on", playback = Settled }
@@ -531,12 +538,18 @@ suite =
                                     |> List.filter (String.contains "daveSpot1 has no \"lit\" animation")
                                     |> List.length
                                     |> Expect.equal 1
+                            , \_ ->
+                                -- A trigger has no state: a warning, and none set.
+                                ( result.logs |> List.filter (String.contains "initial_state: gasOffTrigger has no state") |> List.length
+                                , Dict.get 3003 result.actors |> Maybe.andThen Actor.state
+                                )
+                                    |> Expect.equal ( 1, Nothing )
                             ]
                             ()
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
+        , test "create_actor + place together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
             \_ ->
                 let
                     sources =
@@ -566,7 +579,7 @@ suite =
 
                                 include("Extra.zak")
 
-                                let main = function():
+                                let boot = function():
                                     defineCoroner()
                                     defineDiner()
                                     placeCoroner()
@@ -577,7 +590,7 @@ suite =
                                    , ( "Extra.zak"
                                      , """
                                 let placeCoroner = function():
-                                    Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
+                                    Actor.place(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
                                 end
                                 """
@@ -603,7 +616,7 @@ suite =
                         case Dict.get 1000 newActors of
                             Just coroner ->
                                 Expect.all
-                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
+                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Actor.idOf newState) |> Expect.equal (Just 1000)
                                     , \_ -> coroner.sceneId |> Expect.equal (Just 3)
                                     , \_ -> coroner.position |> Expect.equal (Vector2.vec2 330 140)
                                     ]
@@ -631,14 +644,14 @@ suite =
                         _ ->
                             Expect.fail "expected YackErrors"
             ]
-        , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
+        , describe "include/boot -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
                     Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
-            , test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
+            , test "boot() is required: a Boot.zak with no boot fails the same way any undefined name would, not a silent no-op (as DeloresDev's _main() is just a bare main() call, no special-cased diagnostic)" <|
                 \_ ->
                     let
                         sources =
@@ -652,10 +665,10 @@ suite =
                     in
                     case bootInto sources Dict.empty scenes state of
                         Err (Boot.ScriptError error) ->
-                            Zak.errorProblem error |> Expect.equal (UndefinedName "main")
+                            Zak.errorProblem error |> Expect.equal (UndefinedName "boot")
 
                         other ->
-                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"main\", got: " ++ Debug.toString other)
+                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"boot\", got: " ++ Debug.toString other)
             , test "bootFile itself missing from the fetched map fails with BootFileNotFound, not a crash" <|
                 \_ ->
                     let
@@ -674,7 +687,7 @@ suite =
                             Dict.singleton "Boot.zak"
                                 """
                                 include("Nonexistent.zak")
-                                let main = function(): return nil end
+                                let boot = function(): return nil end
                                 """
 
                         state =
@@ -689,13 +702,13 @@ suite =
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)
-            , test "main() runs as a thread the game owns: it can wait, and what it queues before waiting is boot's" <|
+            , test "boot() runs as a thread the game owns: it can wait, and what it queues before waiting is boot's" <|
                 \_ ->
                     let
                         sources =
                             Dict.singleton "Boot.zak"
                                 """
-                                let main = function():
+                                let boot = function():
                                     Debug.log("before")
                                     Thread.wait_for(1)
                                     Debug.log("after")
@@ -713,7 +726,50 @@ suite =
 
                         Err error ->
                             Expect.fail ("expected boot to succeed, got: " ++ Debug.toString error)
-            , test "main() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
+            , test "new_game() runs after boot(), as a thread the game owns: it can wait, and what it queues before waiting is applied" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak"
+                                """
+                                let boot = function():
+                                    Debug.log("boot")
+                                    return nil
+                                end
+                                let new_game = function():
+                                    Debug.log("new game")
+                                    Thread.wait_for(1)
+                                    Debug.log("later")
+                                    return nil
+                                end
+                                """
+
+                        state =
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
+                    in
+                    case Boot.run sources state |> Result.andThen Boot.newGame of
+                        Ok started ->
+                            ( logsOf started, Zak.hasThreads Boot.gameThreadsOwner started )
+                                |> Expect.equal ( [ "boot", "new game" ], True )
+
+                        Err error ->
+                            Expect.fail ("expected the boot and the new game to succeed, got: " ++ Debug.toString error)
+            , test "new_game() is required too: a game with none fails the same way any undefined name would" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak" "let boot = function(): return nil end"
+
+                        state =
+                            Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
+                    in
+                    case Boot.run sources state |> Result.andThen Boot.newGame of
+                        Err (Boot.ScriptError error) ->
+                            Zak.errorProblem error |> Expect.equal (UndefinedName "new_game")
+
+                        other ->
+                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"new_game\", got: " ++ Debug.toString other)
+            , test "boot() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
                 \_ ->
                     let
                         sources =
@@ -731,7 +787,7 @@ suite =
                                 include("Shared/IdleHelpers.zak")
                                 include("Shared/InventoryHelpers.zak")
 
-                                let main = function():
+                                let boot = function():
                                     let extra = define_actor("Extra", {})
                                     return nil
                                 end
@@ -751,7 +807,7 @@ suite =
                             result.actors
                                 |> Dict.get 1000
                                 |> Maybe.andThen .zakBehavior
-                                |> Maybe.andThen (Engine.actorId result.state)
+                                |> Maybe.andThen (Actor.idOf result.state)
                                 |> Expect.equal (Just 1000)
 
                         Err err ->

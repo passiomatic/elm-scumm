@@ -1,0 +1,18 @@
+{
+    "ambientLight": "#ffffffff",
+    "background": [
+        "background"
+    ],
+    "name": "Assignment",
+    "closeUp": true,
+    "pixelScale": 2,
+    "sheet": "Assignment",
+    "layers": [],
+    "objects": [],
+    "size": {
+        "x": 640,
+        "y": 360
+    },
+    "scaling": [],
+    "walkboxes": []
+}

@@ -8,19 +8,16 @@ A scene argument must be a scene the game has (`Shared.gameScene`).
 
 -}
 
+import AltMath.Vector2 exposing (Vec2)
+import Color exposing (Color)
 import Color.Extra
 import Dict
-import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Animation as Animation
-import Engine.Camera as Camera exposing (Camera)
-import Engine.Direction as Direction
 import Engine.Game as Game exposing (Game)
 import Engine.Natives.Shared as Shared
-import Engine.Scene as Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
-import Engine.Sound as Sound
-import Engine.Trigger as Trigger
+import Engine.SceneText as SceneText exposing (SceneText)
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
@@ -33,11 +30,15 @@ natives =
             , ( "enter_from", Zak.nativeFunction enterFrom )
             , ( "show", Zak.nativeFunction show )
             , ( "current", Zak.nativeFunction current )
+            , ( "size", Zak.nativeFunction size )
+            , ( "create_object", Zak.nativeFunction createObject )
+            , ( "actor_at", Zak.nativeFunction actorAt )
             , ( "transition", Zak.nativeFunction transition )
             , ( "flash", Zak.nativeFunction flash )
-            , ( "set_trigger_enabled", Zak.nativeFunction setTriggerEnabled )
-            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True setTriggerEnabled) )
-            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False setTriggerEnabled) )
+            , ( "draw_text", Zak.nativeFunction drawText )
+            , ( "set_trigger_enabled", Zak.nativeFunction (setTriggerEnabled "Scene.set_trigger_enabled") )
+            , ( "enable_trigger", Zak.nativeFunction (withValue 1 True (setTriggerEnabled "Scene.enable_trigger")) )
+            , ( "disable_trigger", Zak.nativeFunction (withValue 1 False (setTriggerEnabled "Scene.disable_trigger")) )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
             , ( "set_light_enabled", Zak.nativeFunction (setLightEnabled "Scene.set_light_enabled") )
             , ( "enable_light", Zak.nativeFunction (withValue 2 True (setLightEnabled "Scene.enable_light")) )
@@ -104,7 +105,7 @@ before any script runs; this gives it its script side:
 
 A scene the game has no file for, or an object table its scene has no
 object for, is only warned about, as is an `initial_state` its art has no
-animation for.
+animation for, or on a spot or a trigger, which have no state.
 
 -}
 define : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -141,7 +142,7 @@ defineScene scene table world =
     let
         objects =
             Actor.actorsInScene (Just scene.id) (Zak.game world).actors
-                |> List.filter (.id >> Engine.isObject)
+                |> List.filter (not << Actor.isCharacter)
 
         fields =
             Zak.fields table world |> Maybe.withDefault Dict.empty
@@ -152,8 +153,8 @@ defineScene scene table world =
                     case List.filter (\object -> object.name == key) objects |> List.head of
                         Just object ->
                             w
-                                |> Zak.setField "_id" (Engine.idValue object.id) value
-                                |> Zak.setField "_scene_id" (Engine.idValue scene.id) value
+                                |> Zak.setField "_id" (Number (toFloat object.id)) value
+                                |> Zak.setField "_scene_id" (Number (toFloat scene.id)) value
 
                         Nothing ->
                             Zak.log LogWarning (scene.name ++ "." ++ key ++ " has no object in the scene data") w
@@ -170,8 +171,8 @@ defineScene scene table world =
                     ( placeholder, w1 ) =
                         Zak.newTable
                             [ ( "_key", String object.name )
-                            , ( "_id", Engine.idValue object.id )
-                            , ( "_scene_id", Engine.idValue scene.id )
+                            , ( "_id", Number (toFloat object.id) )
+                            , ( "_scene_id", Number (toFloat scene.id) )
                             ]
                             w
                 in
@@ -180,7 +181,7 @@ defineScene scene table world =
                     |> Zak.updateGame (Game.updateActor object.id (Actor.setInteractive False))
     in
     world
-        |> Zak.setField "_id" (Engine.idValue scene.id) table
+        |> Zak.setField "_id" (Number (toFloat scene.id)) table
         |> Zak.setField "_key" (String scene.name) table
         |> (\w -> Dict.foldl stamp w fields)
         |> (\w -> List.foldl addUndefined w objects)
@@ -197,16 +198,16 @@ attach sceneId table world =
             Zak.fields table world
                 |> Maybe.withDefault Dict.empty
                 |> Dict.values
-                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
+                |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Number (toFloat sceneId)))
 
         attachObject value w =
-            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.actor id (Zak.game w)) of
+            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.findActor id (Zak.game w)) of
                 Just actor ->
                     let
                         ( attached, warning ) =
                             actor
                                 |> Actor.setZakBehavior value
-                                |> initialState w value (Zak.game w).scenes
+                                |> initialState w value
                     in
                     w
                         |> Zak.updateGame (\game -> { game | actors = Dict.insert attached.id attached game.actors })
@@ -237,22 +238,21 @@ attach sceneId table world =
 that state instead of on its `"default"` animation, at rest
 (`Engine.Animation.resting`): settled on its last frame, as
 `Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
-to loop (the Diner's hot dogs). With a warning when its art has no such
-animation (`Actor.stateWarning`).
+to loop (the Diner's hot dogs). With a warning when its costume has no such
+animation (`Actor.stateWarning`), and instead of a state on a spot or a
+trigger, which have none.
 -}
-initialState : World Game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
-initialState world value scenes actor =
+initialState : World Game -> Value -> Actor -> ( Actor, Maybe String )
+initialState world value actor =
     case Zak.getField "initial_state" value world of
         Just (String name) ->
-            let
-                playback =
-                    Animation.resting name (Actor.objectAnimations scenes actor)
-                        |> Maybe.map .playback
-                        |> Maybe.withDefault Animation.Settled
-            in
-            ( Actor.setState name playback actor
-            , Actor.stateWarning scenes name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
-            )
+            if Actor.hasState actor then
+                ( Actor.setStateAtRest name actor
+                , Actor.stateWarning name actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+                )
+
+            else
+                ( actor, Just ("initial_state: " ++ actor.name ++ " has no state") )
 
         _ ->
             ( actor, Nothing )
@@ -284,8 +284,8 @@ It all happens before the script's next line, as in TWP's `enterRoom`
     `_enterActor` runs after the room's `enter`.
 
 An error in any of these is logged, and the change goes on. Nobody
-selected, or a door the game doesn't have or that's in no scene, is an
-error here.
+selected, or a door the game doesn't have, that's in no scene, or that
+has no use position (a prop, a trigger), is an error here.
 
 The thread that called it carries on: a door's verb belongs to the actor's
 action, not the scene (TWP has to spare the calling thread for that). If
@@ -314,110 +314,52 @@ enterFrom args world =
                                             Err (Problem ("the game has no scene with id " ++ String.fromInt sceneId))
 
                                         else
-                                            Ok ( Nil, changeScene actorId door sceneId world )
+                                            Ok ( Nil, Game.enterSceneFrom actorId door sceneId world )
                             )
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `enter_from`'s door: an object the game has.
+{-| `enter_from`'s door: an object the game has, with a use position
+(`Actor.resolveUsePlace`), where the actor arrives.
 -}
 doorArg : World Game -> Value -> Result Problem Actor
 doorArg world value =
-    case Engine.actorId world value of
+    case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
+                |> Result.andThen
+                    (\door ->
+                        if Actor.resolveUsePlace (Game.actorSize world door) door == Nothing then
+                            Err (Problem ("Scene.enter_from: " ++ door.name ++ " has no use position"))
+
+                        else
+                            Ok door
+                    )
 
         Nothing ->
             Err (TypeError { expected = "a door table (with an id field)", got = value })
 
 
-{-| The scene change `enter_from` makes: `actorId` through `door` into the
-scene `sceneId`. After `exit`, everything is read from the game as `exit`
-left it.
--}
-changeScene : ActorId -> Actor -> Int -> World Game -> World Game
-changeScene actorId door sceneId world =
-    let
-        exited =
-            leaveScene world
-
-        game =
-            Zak.game exited
-
-        through =
-            Game.actor door.id game |> Maybe.withDefault door
-
-        arrival =
-            Actor.resolveUsePlace (Game.actorSize exited through) through
-
-        place actor =
-            Actor.placeIntoScene (Game.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
-    in
-    exited
-        |> Zak.updateGame (\g -> { g | actors = Dict.update actorId (Maybe.map place) g.actors })
-        |> enterScene sceneId (Camera.at arrival.position >> Camera.follow actorId)
-
-
-{-| The first half of a scene change: every sound not started as global
-stops, then the current scene's `exit` runs (`Scene.runExit`).
--}
-leaveScene : World Game -> World Game
-leaveScene world =
-    world
-        |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
-        |> Scene.runExit (Zipper.current (Zak.game world).scenes)
-
-
-{-| The second half: the scene `sceneId` becomes the current one, with
-the camera `Camera.init` gives it, then `aim`ed, and its triggers armed,
-then its `enter` runs (`Scene.runEnter`), then each of its characters
-enters (`Actor.runEnter`).
--}
-enterScene : SceneId -> (Camera -> Camera) -> World Game -> World Game
-enterScene sceneId aim world =
-    let
-        game =
-            Zak.game world
-    in
-    case Scene.find sceneId game.scenes of
-        Just scenes ->
-            let
-                scene =
-                    Zipper.current scenes
-
-                entering =
-                    Zak.updateGame
-                        (\g ->
-                            { g
-                                | scenes = scenes
-                                , camera = aim (Camera.init scene)
-                                , triggers = Trigger.arm world scene g.actors
-                            }
-                        )
-                        world
-            in
-            List.foldl (Actor.runEnter sceneId)
-                (Scene.runEnter scene entering)
-                (Actor.actorsInScene (Just sceneId) game.actors)
-
-        Nothing ->
-            world
-
-
 {-| `Scene.show(scene)`, DeloresDev's `enterRoom(room)` with no door:
-`scene` becomes the one on screen, and nobody moves. The selected actor
-stays in her own scene, so she isn't drawn, and the player's input is off
-until she's in the one on screen again (`Game.input`), as `enter_from`
-brings her. For a scene nobody walks into, such as the opening's title
-cards.
+`scene` becomes the one on screen, and nobody moves. For a scene nobody
+walks into, such as the opening's title cards and the close-ups, and to
+come back from one to the selected actor's own scene, as DeloresDev's
+`cameraFollow(selectedActor)` does.
 
 It's `enter_from`'s scene change without the actor: the old scene's
 `exit`, then the new one's `enter` and its characters' (see
-`enter_from`), the camera parked at its center, following nobody. A cover
-`Scene.transition` left holds across it. Not a scene the game has is an
-error.
+`enter_from`). Where the camera goes depends on the selected actor:
+
+  - in `scene`: it snaps onto her and follows her, as TWP's `follow`
+    does when the actor is in another scene (`twp.cpp:1796`);
+  - elsewhere: it's parked at the scene's center, following nobody. She
+    isn't drawn, and the player's input is off until she's in the scene
+    on screen again (`Game.input`).
+
+A cover `Scene.transition` left holds across it. Not a scene the game has
+is an error.
 
 -}
 show : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -425,7 +367,7 @@ show args world =
     case args of
         [ sceneValue ] ->
             Shared.gameScene world sceneValue
-                |> Result.map (\scene -> ( Nil, world |> leaveScene |> enterScene scene.id identity ))
+                |> Result.map (\scene -> ( Nil, Game.showScene scene.id world ))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -444,6 +386,103 @@ current args world =
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Scene.size(scene)`, DeloresDev's `roomSize(room)`: the whole scene's
+size in pixels, as `{ x, y }`, its width and its height, not just the
+part on screen. Not a scene the game has is an error.
+-}
+size : List Value -> World Game -> Result Problem ( Value, World Game )
+size args world =
+    case args of
+        [ sceneValue ] ->
+            Shared.gameScene world sceneValue
+                |> Result.map (\scene -> Zak.newTable [ ( "x", Number scene.size.x ), ( "y", Number scene.size.y ) ] world)
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Scene.create_object(table, sheet, frame)`, TWP's `createObject(sheet,
+frame)`: makes `table` a new object in the current scene, wearing the
+frame `frame` of the sprite sheet `sheet`, and gives `table` back
+(`Game.createObject`). The table gets the object's id (`_id`), its name
+(`_key`) and its scene's id (`_scene_id`), as a scene's objects do. The
+name is the table's own `_key` if it has one (a `define_object` table),
+else the frame's, as TWP names a created object.
+
+The object is clickable, in front of the scene's objects, at (0, 0), with
+no hotspot and no use position, until the script sets them. It's gone
+when the scene is left, and never saved.
+
+A table that's already an actor's (one with an `_id`) is an error. A sheet
+or frame the game doesn't have isn't checked: the object shows nothing.
+
+-}
+createObject : List Value -> World Game -> Result Problem ( Value, World Game )
+createObject args world =
+    case args of
+        [ (Table _) as table, String sheet, String frame ] ->
+            if Zak.getField "_id" table world /= Nothing then
+                Err (Problem "Scene.create_object: the table is already an actor's (it has an _id)")
+
+            else
+                let
+                    name =
+                        case Zak.getField "_key" table world of
+                            Just (String key) ->
+                                key
+
+                            _ ->
+                                frame
+
+                    ( object, game ) =
+                        Game.createObject table name sheet frame (Zak.game world)
+                in
+                Ok
+                    ( table
+                    , world
+                        |> Zak.updateGame (\_ -> game)
+                        |> Zak.setField "_id" (Number (toFloat object.id)) table
+                        |> Zak.setField "_key" (String name) table
+                        |> Zak.setField "_scene_id" (Number (toFloat (Maybe.withDefault 0 object.sceneId))) table
+                    )
+
+        [ Table _, String _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ Table _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Scene.actor_at(point)`, TWP's `findObjectAt(x, y)`: the table of the
+actor under `point` in the current scene, the one the cursor would point
+at there (`Game.findActorAt`), or `nil` for none. Hidden and
+non-interactive actors don't count, nor does the selected actor.
+-}
+actorAt : List Value -> World Game -> Result Problem ( Value, World Game )
+actorAt args world =
+    case args of
+        [ value ] ->
+            Shared.pointArg world value
+                |> Result.fromMaybe (TypeError { expected = "a { x, y } point", got = value })
+                |> Result.map
+                    (\point ->
+                        ( Game.findActorAt point (Zak.game world)
+                            |> Maybe.andThen .zakBehavior
+                            |> Maybe.withDefault Nil
+                        , world
+                        )
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the scene
@@ -540,41 +579,183 @@ flash args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
+{-| `Scene.draw_text(at, text, options)`: draws `text` over the scene on
+screen until it's left, as DeloresDev's close-ups draw theirs with
+`createTextImage` (`Engine.SceneText`).
+
+  - `at` is an actor or an object, where it is when called, or a
+    `{ x, y }` point.
+  - `text` takes DeloresDev's markup (`SceneText.parse`).
+  - `options` is its look. `font` (a font family the page knows) and
+    `size` are required; `color` (`"#rrggbb"`, black by default), `align`
+    (`"left"`, the default, `"center"` or `"right"`), `width` (where lines
+    wrap; with none they don't) and `rotation` (degrees, 0 by default) are
+    optional.
+
+Positions and sizes are in scene pixels. An option it doesn't know is an
+error, as a bad value is.
+
+-}
+drawText : List Value -> World Game -> Result Problem ( Value, World Game )
+drawText args world =
+    case args of
+        [ atValue, String markup, options ] ->
+            Result.map3
+                (\scene at pieces -> ( scene, at, pieces ))
+                (currentScene "Scene.draw_text" world)
+                (textAt world atValue)
+                (SceneText.parse markup |> Result.mapError (\message -> Problem ("Scene.draw_text: " ++ message)))
+                |> Result.andThen
+                    (\( scene, at, pieces ) ->
+                        textLook world options (SceneText at pieces)
+                            |> Result.map (\text -> ( Nil, updateScenes (Scene.addText scene.id text) world ))
+                    )
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a text string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `draw_text`'s `at`: an actor's or object's position (`Actor.absAnchor`,
+as `Actor.position` gives it), or a point.
+-}
+textAt : World Game -> Value -> Result Problem Vec2
+textAt world value =
+    case Actor.idOf world value of
+        Just _ ->
+            Shared.gameActor world value
+                |> Result.map (\actor -> Actor.absAnchor (Game.actorSize world actor) actor)
+
+        Nothing ->
+            Shared.pointArg world value
+                |> Result.fromMaybe (TypeError { expected = "an actor, an object or a { x, y } point", got = value })
+
+
+{-| `draw_text`'s `options`, given to `toText`.
+-}
+textLook : World Game -> Value -> (String -> Float -> Color -> SceneText.Align -> Maybe Float -> Float -> SceneText) -> Result Problem SceneText
+textLook world options toText =
+    case Zak.fields options world of
+        Nothing ->
+            Err (TypeError { expected = "an options table", got = options })
+
+        Just fields ->
+            let
+                option name expected default read =
+                    case Dict.get name fields of
+                        Just value ->
+                            read value |> Result.fromMaybe (TypeError { expected = expected ++ " (option " ++ name ++ ")", got = value })
+
+                        Nothing ->
+                            default |> Result.fromMaybe (Problem ("Scene.draw_text: the " ++ name ++ " option is required"))
+
+                andMap =
+                    Result.map2 (|>)
+            in
+            case List.filter (\name -> not (List.member name textOptions)) (Dict.keys fields) of
+                unknown :: _ ->
+                    Err (Problem ("Scene.draw_text: unknown option " ++ unknown ++ " (its options: " ++ String.join ", " textOptions ++ ")"))
+
+                [] ->
+                    Ok toText
+                        |> andMap (option "font" "a font family" Nothing (stringValue >> Maybe.andThen nonEmpty))
+                        |> andMap (option "size" "a number above 0" Nothing (numberValue >> Maybe.andThen positive))
+                        |> andMap (option "color" "a #rrggbb color" (Just Color.black) (stringValue >> Maybe.andThen Color.Extra.parse))
+                        |> andMap (option "align" "\"left\", \"center\" or \"right\"" (Just SceneText.Left) (stringValue >> Maybe.andThen alignment))
+                        |> andMap (option "width" "a number above 0" (Just Nothing) (numberValue >> Maybe.andThen positive >> Maybe.map Just))
+                        |> andMap (option "rotation" "a number (degrees)" (Just 0) numberValue)
+
+
+textOptions : List String
+textOptions =
+    [ "font", "size", "color", "align", "width", "rotation" ]
+
+
+stringValue : Value -> Maybe String
+stringValue value =
+    case value of
+        String string ->
+            Just string
+
+        _ ->
+            Nothing
+
+
+numberValue : Value -> Maybe Float
+numberValue value =
+    case value of
+        Number number ->
+            Just number
+
+        _ ->
+            Nothing
+
+
+nonEmpty : String -> Maybe String
+nonEmpty string =
+    if String.isEmpty string then
+        Nothing
+
+    else
+        Just string
+
+
+positive : Float -> Maybe Float
+positive number =
+    if number > 0 then
+        Just number
+
+    else
+        Nothing
+
+
+alignment : String -> Maybe SceneText.Align
+alignment name =
+    case name of
+        "left" ->
+            Just SceneText.Left
+
+        "center" ->
+            Just SceneText.Center
+
+        "right" ->
+            Just SceneText.Right
+
+        _ ->
+            Nothing
+
+
 {-| `Scene.set_trigger_enabled(trigger, enabled)`, and
 `Scene.enable_trigger(trigger)` and `Scene.disable_trigger(trigger)` with
 `enabled` fixed: DeloresDev's `enableTrigger(trigger, state)`, with
-`state` a boolean.
+`state` a boolean (`Engine.Actor.setTriggerEnabled`). `native` is the name
+the script called, for its warnings.
 
-Disabling stops `trigger` reporting until it's enabled or the scene is
-entered again (`Engine.Trigger.disable`); `_on_trigger` uses it for a
-`once` trigger. Enabling arms it again with the actor outside, so one
-standing in it enters it on the next frame (`Engine.Trigger.enable`).
-The BookStore's ladders switch theirs as they move. Both act on the
-scene the player is in: a trigger of another scene isn't armed, and
-entering it arms its triggers afresh.
+A disabled trigger stays off until it's enabled, across visits and saves,
+like a disabled walkbox: a trigger that fires once disables itself
+(MainStreet's `WillieMeetTrigger`). Enabling arms it again with the actor
+outside, so one standing in it enters it on the next frame. The
+BookStore's ladders switch theirs as they move. A trigger of another
+scene is switched for the next time its scene is entered.
+
+Anything but a trigger is a console warning, as an unknown walkbox is,
+and changes nothing.
 
 -}
-setTriggerEnabled : List Value -> World Game -> Result Problem ( Value, World Game )
-setTriggerEnabled args world =
+setTriggerEnabled : String -> List Value -> World Game -> Result Problem ( Value, World Game )
+setTriggerEnabled native args world =
     case args of
         [ triggerValue, Bool enabled ] ->
             Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
-                        ( Nil
-                        , Zak.updateGame
-                            (\game ->
-                                { game
-                                    | triggers =
-                                        if enabled then
-                                            Trigger.enable world (Zipper.current game.scenes) trigger game.triggers
+                        if Actor.isTrigger trigger then
+                            ( Nil, Zak.updateGame (Game.updateActor trigger.id (Actor.setTriggerEnabled enabled)) world )
 
-                                        else
-                                            Trigger.disable trigger.id game.triggers
-                                }
-                            )
-                            world
-                        )
+                        else
+                            ( Nil, warn native (Just (trigger.name ++ " isn't a trigger")) world )
                     )
 
         [ _, other ] ->

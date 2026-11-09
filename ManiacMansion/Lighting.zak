@@ -33,15 +33,4 @@ let adjust_lights = function(scene):
     if "lights_on" in scene:
         Scene.set_layer_visible(scene, DARKNESS_LAYER, SHOW_DARKNESS and not is_lit(scene))
     end
-    return nil
-end
-
-# ENGINE-CALLED -- on entering a scene, after its `enter`: Shared/
-# SystemHelpers.zak's, which starts the music and the ambience, then
-# `AdjustLights`, which the global script runs on every room entry.
-let _start_music_and_ambience = Game.on_entered_scene
-Game.on_entered_scene = function(scene):
-    _start_music_and_ambience(scene)
-    adjust_lights(scene)
-    return nil
 end

@@ -167,7 +167,6 @@
             "name": "postOfficeDoor",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 98,
             "animations": [
                 {
@@ -202,11 +201,16 @@
             "usePosition": {
                 "x": -2,
                 "y": 34
-            },
-            "usepos2": [
-                3,
-                -61
-            ]
+            }
+        },
+        {
+            "name": "postOfficeDoorPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 1244,
+                "y": 173
+            }
         },
         {
             "name": "postOfficeDoorMask",
@@ -572,7 +576,6 @@
             "name": "trashcan",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 91,
             "animations": [
                 {
@@ -605,11 +608,16 @@
             "usePosition": {
                 "x": 0,
                 "y": 38
-            },
-            "usepos2": [
-                -5,
-                -54
-            ]
+            }
+        },
+        {
+            "name": "trashcanPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 1595,
+                "y": 169
+            }
         },
         {
             "name": "trashcanFire",
@@ -687,7 +695,6 @@
             "name": "bottle",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 115,
             "animations": [
                 {
@@ -714,11 +721,16 @@
             "usePosition": {
                 "x": 2,
                 "y": 13
-            },
-            "usepos2": [
-                -9,
-                -17
-            ]
+            }
+        },
+        {
+            "name": "bottlePhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 2495,
+                "y": 161
+            }
         },
         {
             "name": "booksStoreDoorOld",
@@ -1206,7 +1218,6 @@
             "name": "bookStoreSaleSign",
             "kind": "Default",
             "useDirection": "Front",
-            "usedir2": "Right",
             "zOrder": 86,
             "animations": [
                 {
@@ -1235,11 +1246,16 @@
             "usePosition": {
                 "x": -37,
                 "y": 30
-            },
-            "usepos2": [
-                -78,
-                -34
-            ]
+            }
+        },
+        {
+            "name": "bookStoreSaleSignPhotoSpot",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 1699,
+                "y": 161
+            }
         },
         {
             "name": "bookStoreTrigger",

@@ -8,3 +8,16 @@
 [screen]
 width = 1280
 height = 800
+
+# The close-ups' back button and the options button: Delores's art for
+# now (DeloresDev's `exit_cu` and `icon_gear`, copied from its UI sheet
+# into `SpriteSheets/Ui`, in its colors), until Maniac has its own.
+[close_up]
+back_button_sheet = "Ui"
+back_button_frame = "exit_cu"
+back_button_color = "#e492ff"
+back_button_hover_color = "#db6cff"
+
+[options]
+button_sheet = "Ui"
+button_frame = "icon_gear"

@@ -19,11 +19,8 @@ let define_room1 = function():
             # Real room_a's `PlayAmbientSound (1, 96, ...)`. Its
             # `StopMusic` has nothing to stop, music isn't ported.
             self.ambient_sound = Sounds.outdoors
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -36,7 +33,6 @@ let define_room1 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "WARNING!!", "Trespassers will be...", "...horribly mutilated.")
-                return nil
             end
         }),
 
@@ -51,9 +47,7 @@ let define_room1 = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Room2.region_1)
-                return nil
             end
         })
     })
-    return nil
 end

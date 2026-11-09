@@ -35,7 +35,7 @@
 let define_room25 = function():
     let Room25 = define_scene("Room25", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's,
+        # (`Game.on_entered_scene`, Boot.zak): the main hall's,
         # which carries on between the two.
         music_pool = "ground_floor",
 
@@ -52,7 +52,7 @@ let define_room25 = function():
             # Real room_a: until she's hunted, Edna is at the fridge, which
             # she's opened.
             if not self.edna_away:
-                Actor.place_at(Edna, self, { x = 518, y = 135 })
+                Actor.place(Edna, self, { x = 518, y = 135 })
                 Actor.face(Edna, BACK)
                 self.fridge_open = true
             end
@@ -66,7 +66,6 @@ let define_room25 = function():
                 self.ambient_sound = nil
             end
             self.update_objects(self)
-            return nil
         end,
         # Real room_b: leaving while Edna's in the kitchen, the fridge
         # closes, silently.
@@ -74,7 +73,6 @@ let define_room25 = function():
             if Actor.in_scene(Edna, self):
                 self.fridge_open = false
             end
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -89,7 +87,6 @@ let define_room25 = function():
             Array.each(self.fridge_items(self), function(entry):
                 Actor.set_visible(entry.object, self.fridge_open and not entry.object.taken)
             end)
-            return nil
         end,
 
         # What's in the fridge: each object, and the item it is. An
@@ -110,14 +107,12 @@ let define_room25 = function():
             self.fridge_open = true
             self.refrigerator.default_verb = "verb_close"
             self.update_objects(self)
-            return nil
         end,
         close_fridge = function(self):
             Sound.play(Sounds.drawer_close)
             self.fridge_open = false
             self.refrigerator.default_verb = "verb_open"
             self.update_objects(self)
-            return nil
         end,
 
         # Picking something out of the fridge, from its own spot: it's the
@@ -131,7 +126,6 @@ let define_room25 = function():
             let kid = Actor.current()
             Actor.walk_to(kid, { x = 490, y = 136 }, BACK)
             Thread.wait_while_walking(kid)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -152,7 +146,6 @@ let define_room25 = function():
                     Room25.close_fridge(Room25)
                     start_hunting(Edna)
                 end
-                return nil
             end
         }),
 
@@ -166,7 +159,6 @@ let define_room25 = function():
             autoclose = false,
             state_change = function(self):
                 Room25.update_objects(Room25)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -180,7 +172,6 @@ let define_room25 = function():
             autoclose = false,
             state_change = function(self):
                 Room25.update_objects(Room25)
-                return nil
             end
         }),
         object1 = define_object("object1", {
@@ -195,7 +186,6 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "There's red stuff oozing out of it.")
-                return nil
             end,
             verb_open = function(self):
                 if Room25.fridge_open:
@@ -203,7 +193,6 @@ let define_room25 = function():
                 else:
                     Room25.open_fridge(Room25)
                 end
-                return nil
             end,
             verb_close = function(self):
                 if Room25.fridge_open:
@@ -211,7 +200,6 @@ let define_room25 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's already closed.")
                 end
-                return nil
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
@@ -220,7 +208,7 @@ let define_room25 = function():
             # in, while it's open. Anything else does nothing.
             verb_use_with = function(self, noun2):
                 if not Room25.fridge_open:
-                    return nil
+                    return
                 end
                 Array.each(Room25.fridge_items(Room25), function(entry):
                     if entry.item == noun2:
@@ -230,7 +218,6 @@ let define_room25 = function():
                         Room25.update_objects(Room25)
                     end
                 end)
-                return nil
             end
         }),
         object4 = define_object("object4", {
@@ -246,11 +233,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "It's quite moldy.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room25.take_from_fridge(Room25, self, Items.cheese)
-                return nil
             end
         }),
         old_batteries = define_object("old_batteries", {
@@ -260,11 +245,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "I doubt these would last long.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room25.take_from_fridge(Room25, self, Items.old_batteries)
-                return nil
             end
         }),
         lettuce = define_object("lettuce", {
@@ -274,11 +257,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "It's very dirty.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room25.take_from_fridge(Room25, self, Items.lettuce)
-                return nil
             end
         }),
         can_of_pepsi = define_object("can_of_pepsi", {
@@ -288,11 +269,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "'12 fluid ounces (354 ml)'")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room25.take_from_fridge(Room25, self, Items.can_of_pepsi)
-                return nil
             end
         }),
         broken_bottles_of_ketchup = define_object("broken_bottles_of_ketchup", {
@@ -302,11 +281,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(Room25.refrigerator)
                 Actor.say_line(Actor.current(), "What a mess!")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room25.take_from_fridge(Room25, self, Items.broken_bottle_of_ketchup)
-                return nil
             end
         }),
 
@@ -318,7 +295,6 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "These things are powerful.")
-                return nil
             end,
             can_open = function(self, noun2 = nil): return not Room25.microwave_open end,
             can_close = function(self, noun2 = nil): return Room25.microwave_open end,
@@ -327,14 +303,12 @@ let define_room25 = function():
                 Room25.microwave_open = true
                 self.default_verb = "verb_close"
                 Room25.update_objects(Room25)
-                return nil
             end,
             verb_close = function(self):
                 Sound.play(Sounds.lid_open)
                 Room25.microwave_open = false
                 self.default_verb = "verb_open"
                 Room25.update_objects(Room25)
-                return nil
             end,
             verb_use = function(self):
                 if Flags.power_on:
@@ -342,7 +316,6 @@ let define_room25 = function():
                 else:
                     Actor.say_line(Actor.current(), "I guess the power's out.")
                 end
-                return nil
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
@@ -351,7 +324,6 @@ let define_room25 = function():
                 if not Room25.microwave_open:
                     Actor.say_line(Actor.current(), "The door is closed.")
                 end
-                return nil
             end
         }),
         object2 = define_object("object2", {
@@ -364,15 +336,12 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "I don't think it's been used for awhile.")
-                return nil
             end,
             verb_use = function(self):
                 Actor.say_line(Actor.current(), "I'd rather use the microwave.")
-                return nil
             end,
             verb_open = function(self):
                 self.verb_use(self)
-                return nil
             end
         }),
 
@@ -388,7 +357,6 @@ let define_room25 = function():
                 else:
                     Room25.turn_water(Room25, true)
                 end
-                return nil
             end,
             verb_close = function(self):
                 if Room25.water_on:
@@ -396,11 +364,9 @@ let define_room25 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's already closed.")
                 end
-                return nil
             end,
             verb_use = function(self):
                 Room25.turn_water(Room25, not Room25.water_on)
-                return nil
             end
         }),
         object6 = define_object("object6", {
@@ -417,7 +383,6 @@ let define_room25 = function():
                 stop_ambient()
             end
             self.update_objects(self)
-            return nil
         end,
 
         # Real object3.
@@ -427,13 +392,11 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Heh, heh, heh.")
-                return nil
             end,
             verb_pick_up = function(self):
                 pickup_object(Items.chainsaw)
                 self.taken = true
                 Room25.update_objects(Room25)
-                return nil
             end
         }),
 
@@ -444,13 +407,11 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It needs batteries.")
-                return nil
             end,
             verb_pick_up = function(self):
                 pickup_object(Items.flashlight)
                 self.taken = true
                 Room25.update_objects(Room25)
-                return nil
             end
         }),
 
@@ -460,11 +421,9 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "They're very dull.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Actor.say_line(Actor.current(), "They're glued to the wall.")
-                return nil
             end
         }),
 
@@ -474,7 +433,6 @@ let define_room25 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Yuck!")
-                return nil
             end
         }),
 
@@ -483,10 +441,7 @@ let define_room25 = function():
         window = define_object("window", {
             name = "window",
             default_verb = "verb_walk_to",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         })
     })
-    return nil
 end

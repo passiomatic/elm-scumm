@@ -10,7 +10,8 @@
 #  (layers -1 to -3), its ambient and its door's light overlay: lit, dim
 #  (the door open, light from outside), or dark.
 #
-#  Ported: the lights, the door, the toilet and its handle, the sink and
+#  Ported: the lights and their switch (jabbed with the screwdriver, it
+#  shocks Delores), the door, the toilet and its handle, the sink and
 #  its faucet (broken until repaired with the screwdriver, then a water
 #  source for the glass), the toilet paper (flip and spin; "over" makes
 #  the mirror smile), the screwdriver, the mirror (a selfie), the trash
@@ -18,11 +19,13 @@
 #
 #  Not ported, and why:
 #    - keeping the power on in a later session (DeloresDev's
-#      `bathroom_power` pref). Mailing Leonard's electricity bill turns
-#      it on (`Items.letter`), as do the "Bathroom Power On" and
-#      "Photograph Ransome Poster" debug scenarios (`Boot.zak`).
-#    - `twinkleStar` on `star1`, `no_speck_of_dust`, and `lights_off`
-#      (read only by the dust, which isn't ported).
+#      `bathroom_power` pref): there are no sessions here
+#      (`design/Stories.md`), and `has_power` is scene state, which a
+#      saved game keeps. Mailing Leonard's electricity bill turns it on
+#      (`Items.letter`), as do the "Bathroom Power On" and "Photograph
+#      Ransome Poster" debug scenarios (`Boot.zak`).
+#    - `twinkleStar` on `star1`, and `lights_off` (read only by the dust,
+#      which never lies in the Bathroom anyway).
 #    - DeloresDev's cutscene for the faucet repair: it runs with input
 #      off until cutscenes exist, as the other cutscenes do.
 #    - `room_bounds`, 60 px taller than the scene (design/Unimplemented.md).
@@ -34,7 +37,7 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Bathroom` as a
 # global itself.
 let defineBathroom = function():
@@ -49,6 +52,7 @@ let defineBathroom = function():
     end
 
     let Bathroom = define_scene("Bathroom", {
+        no_speck_of_dust = true,
         has_power = false,
         tried_switch = false,
         lights_on = false,
@@ -56,12 +60,10 @@ let defineBathroom = function():
         enter = function(self, from_door):
             self.adjust_lights(self)
             # twinkleStar(star1, 0.01, 0.1, random(0,0.3), random(0.6, 1)) -- not ported: no twinkling yet
-            return nil
         end,
         exit = function(self):
             stop_room_music()
             self.toilet.in_use = false
-            return nil
         end,
 
         # Real `adjustLights`: lit when the switch is on; else dim with the
@@ -101,7 +103,6 @@ let defineBathroom = function():
                     play_room_music(Sounds.bathroom_music)
                 end
             end
-            return nil
         end,
 
         # Real `useToilet`: Delores walks to the handle, without input, and
@@ -112,13 +113,12 @@ let defineBathroom = function():
             let toilet = self.toilet
             if toilet.in_use:
                 Actor.say_line(Actor.current(), "It's in use.")
-                return nil
+                return
             end
             toilet.in_use = true
             Thread.with_input_off(function():
                 Actor.walk_to(Actor.current(), Bathroom.toiletHandle)
                 Thread.wait_while_walking(Actor.current())
-                return nil
             end)
             Actor.play_animation(Actor.current(), "reach_med")
             let toilet_sid = Sound.play_at(Sounds.flush_toilet, toilet)
@@ -126,7 +126,6 @@ let defineBathroom = function():
             Actor.play_animation(Actor.current(), "stand")
             Thread.wait_while_sound(toilet_sid)
             toilet.in_use = false
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -150,7 +149,6 @@ let defineBathroom = function():
             to_door = function(): return QuickiePalOutside.bathroomDoor end,
             state_change = function(self):
                 Bathroom.adjust_lights(Bathroom)
-                return nil
             end
         }),
 
@@ -164,7 +162,7 @@ let defineBathroom = function():
                 if not Bathroom.has_power:
                     Actor.say_line(Actor.current(), "I don't think the power is on.")
                     Bathroom.tried_switch = true
-                    return nil
+                    return
                 end
                 if Actor.state(self) == ON:
                     Actor.set_state(self, OFF)
@@ -173,7 +171,6 @@ let defineBathroom = function():
                 end
                 # The real `stateChange`.
                 Bathroom.adjust_lights(Bathroom)
-                return nil
             end
         }),
 
@@ -190,15 +187,12 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
                 Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
-                    return nil
                 end)
-                return nil
             end
         }),
 
@@ -215,15 +209,12 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
                 Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
-                    return nil
                 end)
-                return nil
             end
         }),
 
@@ -243,7 +234,6 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_turn_on = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == OFF and Bathroom.lights_on
@@ -253,24 +243,21 @@ let defineBathroom = function():
             verb_turn_on = function(self):
                 if Bathroom.sinkFaucet.broken:
                     Actor.say_line(Actor.current(), "This has been broken for as long as I can remember.")
-                    return nil
+                    return
                 end
                 Bathroom.sinkFaucet.verb_turn_on(Bathroom.sinkFaucet)
-                return nil
             end,
             can_turn_off = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on
             end,
             verb_turn_off = function(self):
                 Bathroom.sinkFaucet.verb_turn_off(Bathroom.sinkFaucet)
-                return nil
             end,
             can_repair = function(self, noun2 = nil):
                 return Bathroom.sinkFaucet.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
             verb_repair = function(self, noun2):
                 Bathroom.sinkFaucet.verb_repair(Bathroom.sinkFaucet, noun2)
-                return nil
             end,
             can_fill = function(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
@@ -279,7 +266,6 @@ let defineBathroom = function():
                 if noun2 == Items.glass:
                     Bathroom.sinkFaucet.verb_fill(Bathroom.sinkFaucet, Items.glass)
                 end
-                return nil
             end,
             can_empty = function(self, noun2 = nil):
                 return Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with != nil
@@ -290,7 +276,6 @@ let defineBathroom = function():
                     Sound.play_at(Sounds.water_pour, self)
                     Actor.say_line(Actor.current(), "Down the drain.")
                 end
-                return nil
             end
         }),
 
@@ -303,7 +288,7 @@ let defineBathroom = function():
             default_verb = "verb_turn_on",
             for_story = "disgusting",
             isWaterSource = false,
-            water_sid = nil,
+            _water_sid = nil,
             broken = true,
             bad_story = nil,
             verb_look_at = function(self):
@@ -313,24 +298,21 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF and Bathroom.lights_on end,
             # The real `VERB_PRE(turn_on)` says the broken line instead.
             verb_turn_on = function(self):
                 if self.broken:
                     Actor.say_line(Actor.current(), "This has been broken for as long as I can remember.")
-                    return nil
+                    return
                 end
                 Actor.set_state(self, ON)
                 self.state_change(self)
-                return nil
             end,
             can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON and Bathroom.lights_on end,
             verb_turn_off = function(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
-                return nil
             end,
 
             # Real `stateChange`, called by the verbs above: the running water,
@@ -340,11 +322,11 @@ let defineBathroom = function():
                 let sink = Bathroom.sink
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
-                    self.water_sid = Sound.stop(self.water_sid)
-                    self.water_sid = Sound.loop_at(Sounds.water_running, self)
+                    self._water_sid = Sound.stop(self._water_sid)
+                    self._water_sid = Sound.loop_at(Sounds.water_running, self)
                 else:
                     self.default_verb = "verb_turn_on"
-                    self.water_sid = Sound.stop(self.water_sid)
+                    self._water_sid = Sound.stop(self._water_sid)
                 end
                 if Bathroom.lights_on:
                     if Actor.state(self) == ON:
@@ -367,7 +349,6 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
 
             can_repair = function(self, noun2 = nil):
@@ -384,9 +365,7 @@ let defineBathroom = function():
                     end
                     actor_quick_reach(Delores, REACH_MED)
                     faucet.verb_turn_on(faucet)
-                    return nil
                 end)
-                return nil
             end,
 
             can_fill = function(self, noun2 = nil):
@@ -403,10 +382,8 @@ let defineBathroom = function():
                         Items.glass.fill_with(Items.glass, "water")
                         Actor.play_animation(Delores, "stand")
                         Actor.say_line(Delores, "That should do it.")
-                        return nil
                     end)
                 end
-                return nil
             end
         }),
 
@@ -432,7 +409,6 @@ let defineBathroom = function():
                 else:
                     Actor.set_state(Bathroom.mirror, "default")
                 end
-                return nil
             end,
 
             verb_look_at = function(self):
@@ -448,7 +424,6 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_flip = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flip = function(self):
@@ -469,9 +444,7 @@ let defineBathroom = function():
                         paper.first_time_flipped = false
                         paper.verb_look_at(paper)
                     end
-                    return nil
                 end)
-                return nil
             end,
             can_spin = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_spin = function(self):
@@ -488,9 +461,7 @@ let defineBathroom = function():
                     Actor.play_animation(Delores, "toilet_paper3")
                     Thread.wait_while_animating(Delores)
                     Thread.wait_while_animating(paper)
-                    return nil
                 end)
-                return nil
             end
         }),
 
@@ -506,7 +477,6 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end,
             can_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_pick_up = function(self):
@@ -516,7 +486,6 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end
         }),
 
@@ -529,16 +498,13 @@ let defineBathroom = function():
             can_look_at = function(self, noun2 = nil): return not Bathroom.lights_on end,
             verb_look_at = function(self):
                 Actor.say_line(Actor.current(), "It's too dark to see.")
-                return nil
             end,
             can_look_in = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_look_in = function(self):
                 Actor.say_line(Actor.current(), "I can see myself through the grime.")
-                return nil
             end,
             start_taking_photo = function(self, photo):
                 Actor.say_line(Actor.current(), "Smile!")
-                return nil
             end
         }),
 
@@ -556,9 +522,7 @@ let defineBathroom = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
-                return nil
             end
         })
     })
-    return nil
 end

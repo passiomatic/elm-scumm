@@ -24,13 +24,12 @@ Game.on_yack_started = function(actor, other):
     let scene = Scene.current()
     if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
         if not _no_yack_face(actor):
-            _face_toward(actor, other)
+            face_toward(actor, other)
         end
         if not _no_yack_face(other):
-            _face_toward(other, actor)
+            face_toward(other, actor)
         end
     end
-    return nil
 end
 
 # ENGINE-CALLED -- when a conversation ends, as a thread of the current
@@ -44,5 +43,4 @@ Game.on_yack_ended = function(actor, other):
             who.end_yack(who)
         end
     end
-    return nil
 end

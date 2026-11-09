@@ -13,7 +13,7 @@ import Time
 
 decodeCostume : String -> Result String Costume
 decodeCostume input =
-    Codec.decodeString Animation.codec input
+    Codec.decodeString Animation.costumeCodec input
         |> Result.mapError Json.Decode.errorToString
 
 
@@ -47,7 +47,7 @@ decodeEntry entry =
 suite : Test
 suite =
     describe "Engine.Animation"
-        [ describe "codec: a small, hand-written sample" <|
+        [ describe "costumeCodec: a small, hand-written sample" <|
             let
                 sample =
                     """
@@ -127,7 +127,7 @@ suite =
                         |> Result.map (List.map (\a -> ( a.name, a.loop )))
                         |> Expect.equal (Ok [ ( "walk_back", True ), ( "stand_front", False ) ])
             ]
-        , describe "codec: decodes the real, converted Costumes/DeloresAnimation.json" <|
+        , describe "costumeCodec: decodes the real, converted Costumes/Delores.json" <|
             [ test "decodes successfully" <|
                 \_ ->
                     decode AnimationFixture.json |> Expect.ok
@@ -173,7 +173,7 @@ suite =
                         |> Result.map (\a -> ( a.flags, List.length (layersOf a) ))
                         |> Expect.equal (Ok ( Just 1, 12 ))
             ]
-        , describe "codec: an animation is either frames or layers (Content)"
+        , describe "costumeCodec: an animation is either frames or layers (Content)"
             [ test "an entry with layers decodes to Layers" <|
                 \_ ->
                     decodeEntry """{ "name": "stand", "layers": [ { "name": "body", "frames": [ "a", "b" ] } ] }"""
@@ -191,13 +191,13 @@ suite =
             , test "encoding and decoding again keeps the content" <|
                 \_ ->
                     decodeEntry """{ "name": "open", "frames": [ "a" ] }, { "name": "stand", "layers": [ { "name": "body", "frames": [ "b" ] } ] }"""
-                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec { sheet = "Test", animations = animations }))
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations }))
                         |> Result.map (List.map (.content >> layersOrFrames))
                         |> Expect.equal (Ok [ "frames: a", "layers: body" ])
             , test "a flat animation's own triggers decode, null included, and encode back" <|
                 \_ ->
                     decodeEntry """{ "name": "vomit", "frames": [ "a", "b" ], "triggers": [ null, "liquid_spill" ] }"""
-                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec { sheet = "Test", animations = animations }))
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.costumeCodec { sheet = "Test", animations = animations }))
                         |> Result.map (List.map .triggers)
                         |> Expect.equal (Ok [ [ Nothing, Just "liquid_spill" ] ])
             ]

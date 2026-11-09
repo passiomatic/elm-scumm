@@ -46,52 +46,52 @@ const Sounds = {
 
     # Footsteps
     footstep_normal = [
-        Sound.define("foot_steps/normal-1.mp3"),
-        Sound.define("foot_steps/normal-2.mp3"),
-        Sound.define("foot_steps/normal-3.mp3")
+        Sound.define("footsteps/normal-1.mp3"),
+        Sound.define("footsteps/normal-2.mp3"),
+        Sound.define("footsteps/normal-3.mp3")
     ],
     footstep_grass = [
-        Sound.define("foot_steps/grass-1.mp3"),
-        Sound.define("foot_steps/grass-2.mp3")
+        Sound.define("footsteps/grass-1.mp3"),
+        Sound.define("footsteps/grass-2.mp3")
     ],
     footstep_water = [
-        Sound.define("foot_steps/water-1.mp3"),
-        Sound.define("foot_steps/water-2.mp3")
+        Sound.define("footsteps/water-1.mp3"),
+        Sound.define("footsteps/water-2.mp3")
     ],
     footstep_ransome = [
-        Sound.define("foot_steps/ransome-1.mp3"),
-        Sound.define("foot_steps/ransome-2.mp3"),
-        Sound.define("foot_steps/ransome-3.mp3"),
-        Sound.define("foot_steps/ransome-4.mp3")
+        Sound.define("footsteps/ransome-1.mp3"),
+        Sound.define("footsteps/ransome-2.mp3"),
+        Sound.define("footsteps/ransome-3.mp3"),
+        Sound.define("footsteps/ransome-4.mp3")
     ],
     dance_swish = [
-        Sound.define("foot_steps/dance_swish-1.mp3"),
-        Sound.define("foot_steps/dance_swish-2.mp3"),
-        Sound.define("foot_steps/dance_swish-3.mp3"),
-        Sound.define("foot_steps/dance_swish-4.mp3")
+        Sound.define("footsteps/dance_swish-1.mp3"),
+        Sound.define("footsteps/dance_swish-2.mp3"),
+        Sound.define("footsteps/dance_swish-3.mp3"),
+        Sound.define("footsteps/dance_swish-4.mp3")
     ],
     dance_cabbage_step1 = [
-        Sound.define("foot_steps/dance_cabbage_step1-1.mp3"),
-        Sound.define("foot_steps/dance_cabbage_step1-2.mp3"),
-        Sound.define("foot_steps/dance_cabbage_step1-3.mp3")
+        Sound.define("footsteps/dance_cabbage_step1-1.mp3"),
+        Sound.define("footsteps/dance_cabbage_step1-2.mp3"),
+        Sound.define("footsteps/dance_cabbage_step1-3.mp3")
     ],
     dance_cabbage_step2 = [
-        Sound.define("foot_steps/dance_cabbage_step2-1.mp3"),
-        Sound.define("foot_steps/dance_cabbage_step2-2.mp3"),
-        Sound.define("foot_steps/dance_cabbage_step2-3.mp3")
+        Sound.define("footsteps/dance_cabbage_step2-1.mp3"),
+        Sound.define("footsteps/dance_cabbage_step2-2.mp3"),
+        Sound.define("footsteps/dance_cabbage_step2-3.mp3")
     ],
     dance_cabbage_arms = [
-        Sound.define("foot_steps/dance_cabbage_arms-1.mp3"),
-        Sound.define("foot_steps/dance_cabbage_arms-2.mp3"),
-        Sound.define("foot_steps/dance_cabbage_arms-3.mp3"),
-        Sound.define("foot_steps/dance_cabbage_arms-4.mp3"),
-        Sound.define("foot_steps/dance_cabbage_arms-5.mp3"),
-        Sound.define("foot_steps/dance_cabbage_arms-6.mp3")
+        Sound.define("footsteps/dance_cabbage_arms-1.mp3"),
+        Sound.define("footsteps/dance_cabbage_arms-2.mp3"),
+        Sound.define("footsteps/dance_cabbage_arms-3.mp3"),
+        Sound.define("footsteps/dance_cabbage_arms-4.mp3"),
+        Sound.define("footsteps/dance_cabbage_arms-5.mp3"),
+        Sound.define("footsteps/dance_cabbage_arms-6.mp3")
     ],
     dance_egyptian = [
-        Sound.define("foot_steps/dance_egyptian-1.mp3"),
-        Sound.define("foot_steps/dance_egyptian-2.mp3"),
-        Sound.define("foot_steps/dance_egyptian-3.mp3")
+        Sound.define("footsteps/dance_egyptian-1.mp3"),
+        Sound.define("footsteps/dance_egyptian-2.mp3"),
+        Sound.define("footsteps/dance_egyptian-3.mp3")
     ],
 
     # PostalWorker sorting
@@ -297,7 +297,7 @@ const Sounds = {
 # SoundHelpers.zak): each a list of tracks, as TWP's `townMusicPool` and
 # the rest (`MusicHelpers.nut`), of which a play picks one at random,
 # looping it (design/Sounds.md).
-const MUSIC_POOLS = {
+const music_pools = {
     town = Sounds.town_music,
     quickiepal = Sounds.quickiepal_music,
     bathroom = [Sounds.bathroom_music],

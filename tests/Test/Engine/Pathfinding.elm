@@ -120,7 +120,30 @@ suite : Test
 suite =
     describe "Engine.Pathfinding"
         [ findPathSuite
+        , closestReachableSuite
         , regionsSuite
+        ]
+
+
+closestReachableSuite : Test
+closestReachableSuite =
+    describe "Engine.Pathfinding.closestReachable"
+        [ test "a point in the start's region is itself" <|
+            \_ ->
+                Pathfinding.closestReachable (Pathfinding.regions openScene) (Vec2 10 10) (Vec2 90 40)
+                    |> Expect.equal (Vec2 90 40)
+        , test "a point outside every walkbox lands on the nearest edge" <|
+            \_ ->
+                Pathfinding.closestReachable (Pathfinding.regions openScene) (Vec2 50 50) (Vec2 500 50)
+                    |> Expect.equal (Vec2 100 50)
+        , test "a point in a region that doesn't connect lands in the start's own" <|
+            \_ ->
+                Pathfinding.closestReachable (Pathfinding.regions disjointSquares) (Vec2 5 5) (Vec2 1005 1005)
+                    |> Expect.equal (Vec2 10 10)
+        , test "no regions: the point itself" <|
+            \_ ->
+                Pathfinding.closestReachable [] (Vec2 5 5) (Vec2 1005 1005)
+                    |> Expect.equal (Vec2 1005 1005)
         ]
 
 

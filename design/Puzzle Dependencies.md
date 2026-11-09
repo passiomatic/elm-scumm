@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-23.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-11-06.
 
 ## How the game is won
 
@@ -33,7 +33,7 @@ flowchart TB
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>TitleCards, AStreet, Nickel, Natalie yack</i><br/>missing: the camera zoom"]:::partial
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i>"]:::done
-    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints, Natalie's film<br/>missing: flash, the usepos2 spot"]:::partial
+    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints, Natalie's film, flash, photo spots<br/>missing: the assignment's bounce"]:::partial
     OPEN --> CAMERA --> SHOOT
 
     %% ---------- Glass and water ----------
@@ -48,7 +48,7 @@ flowchart TB
 
     DISSOLVE["Pour it on the ThimbleCon poster:<br/>the glue dissolves<br/><i>Alleyway</i>"]:::done
     PULL["Pull the poster down<br/><i>Alleyway</i>"]:::done
-    SCRAPE["Scrape the poster off with the screwdriver<br/><i>Alleyway</i>"]:::todo
+    SCRAPE["Scrape the poster off with the screwdriver<br/><i>Alleyway</i>"]:::done
     POSTER(["ThimbleCon poster;<br/>the Ransome poster is uncovered"]):::done
     FULL --> DISSOLVE --> PULL
     PULL -.-> POSTER
@@ -63,7 +63,7 @@ flowchart TB
     STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::done
     STAMP["Put the stamps on the letter"]:::done
     MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::done
-    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>missing: keeping it between sessions"]:::partial
+    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>the saved game keeps the power on"]:::done
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
@@ -74,37 +74,37 @@ flowchart TB
     LIGHTS --> FLIP
     SCREW --> SCRAPE
 
-    CRANK["Loosen the gas valve with the screwdriver:<br/>the Diner's fireballs go wild<br/><i>Alleyway, then Diner</i>"]:::todo
+    CRANK["Loosen the gas valve with the screwdriver:<br/>the Diner's fireballs go wild<br/><i>Alleyway, then Diner</i>"]:::done
     VANDAL["Vandalize the mailbox with the screwdriver<br/><i>PostOffice</i>"]:::done
     SCREW --> CRANK
     SCREW --> VANDAL
 
     %% ---------- Bottle ----------
     BOTTLE["Pick up the bottle<br/><i>AStreet</i>"]:::done
-    NICKEL["Give the bottle to Leonard: a nickel<br/><i>QuickiePal</i>"]:::todo
+    NICKEL["Give the bottle to Leonard: a nickel<br/><i>QuickiePal</i>"]:::done
     BOTTLE --> NICKEL
 
     %% ---------- Lenore and the Bank ----------
     SIGN["Photograph the bank's Help Wanted sign<br/>Natalie never throws this photo away<br/><i>MainStreet</i>"]:::done
     HIRE["Show the photo to Lenore: she takes the job,<br/>the Bank opens, her family leaves AStreet<br/><i>AStreet</i>"]:::done
-    BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::partial
+    BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::done
     SHOOT --> SIGN --> HIRE --> BANK
 
-    DEVICE["Take Philipp's Dangerous Dövice<br/><i>Bank</i>"]:::partial
-    SHOCK["Get a shock while holding it: pour a full glass<br/>on a radio, or jab a radio or the Bathroom's<br/>switch with the screwdriver<br/><i>Diner, SheriffsOffice, Bathroom</i>"]:::todo
-    ACTIVATE["Activate the powered device:<br/>the mansion blows up<br/><i>Vista</i>"]:::todo
+    DEVICE["Take Philipp's Dangerous Dövice<br/><i>Bank</i>"]:::done
+    SHOCK["Get a shock while holding it: pour a full glass<br/>on a radio, or jab a radio or the Bathroom's<br/>switch with the screwdriver<br/><i>Diner, SheriffsOffice, Bathroom</i>"]:::done
+    ACTIVATE["Activate the powered device:<br/>the mansion blows up<br/><i>Vista</i>"]:::done
     BANK --> DEVICE --> SHOCK --> ACTIVATE
     FULL -.-> SHOCK
     SCREW -.-> SHOCK
 
     %% ---------- Chuckie ----------
     CANDY["Look at the candy display, take a Ransome candy<br/><i>QuickiePal</i>"]:::done
-    CHUCKIE["Give the candy to Chuckie<br/><i>AStreet, or the Bank later</i>"]:::todo
+    CHUCKIE["Give the candy to Chuckie<br/><i>AStreet, or the Bank later</i>"]:::done
     CANDY --> CHUCKIE
 
     %% ---------- BookStore ----------
     LADDER["Climb and push the library ladders<br/><i>BookStore</i>"]:::done
-    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i><br/>missing: reading it (the Book close-up)"]:::partial
+    BOOK["Take the Fortran book from the top shelf<br/><i>BookStore</i>"]:::done
     LADDER --> BOOK
 
     %% ---------- Seeing double ----------
@@ -119,7 +119,7 @@ flowchart TB
     LURE --> FETCH --> DOUBLE
 
     %% ---------- Dust ----------
-    DUST["Pick up 10 specks of dust<br/>one per scene, respawning every 5 minutes<br/><i>any scene</i>"]:::todo
+    DUST["Pick up 10 specks of dust<br/>one per scene, respawning every 5 minutes<br/><i>any scene</i>"]:::done
 
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
@@ -129,19 +129,19 @@ flowchart TB
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
         S_WILDLIFE{{"wildlife"}}:::partial
-        S_JEFFERSON{{"jefferson"}}:::todo
+        S_JEFFERSON{{"jefferson"}}:::partial
         S_SELFIE{{"selfie"}}:::partial
         S_DISGUSTING{{"disgusting"}}:::partial
         S_CATS{{"cats"}}:::partial
-        S_DANGER{{"danger_job"}}:::todo
+        S_DANGER{{"danger_job"}}:::partial
         S_VANDAL{{"vandalism"}}:::partial
         S_TELLER{{"bankteller"}}:::partial
-        S_MANSION{{"mansion"}}:::todo
-        S_POVERTY{{"poverty"}}:::todo
+        S_MANSION{{"mansion"}}:::partial
+        S_POVERTY{{"poverty"}}:::partial
         S_DEADLANG{{"dead_languages"}}:::partial
         S_BIRDEYE{{"birdeye_view"}}:::partial
         S_DOUBLE{{"seeing_double"}}:::partial
-        S_CLEANING{{"cleaning_up"}}:::todo
+        S_CLEANING{{"cleaning_up"}}:::partial
     end
 
     FULL --> S_BADWATER
@@ -218,35 +218,36 @@ These need the subject's scene and the story to be active, nothing else.
 ## Where the port stands
 
 **Ported steps (green):**
-- picking up the bottle;
-- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop;
+- picking up the bottle, and giving it to Leonard for its nickel deposit;
+- the Bathroom's power: Leonard's electricity bill, Natalie's stamps, stamping it and mailing it at either mail drop. It stays on, as DeloresDev's `bathroom_power` pref keeps it into later sessions: there are no sessions here, and the saved game keeps `Bathroom.has_power` (`design/Save Games.md`);
 - Natalie's film and photo review, from her yack or by giving her a photo;
 - filling the glass at the hydrant;
 - dissolving the glue;
-- pulling the ThimbleCon poster down;
+- pulling the ThimbleCon poster down, or scraping it off with the screwdriver;
+- loosening the Alleyway's gas valve with the screwdriver: the Diner's fireballs go wild, and Dave and the fireballs make the danger_job photo, until Delores walks out of MainStreet's `gasOffTrigger` (or tightens the valve);
 - photographing the bank's job posting (a kept photo, marked for Lenore);
 - hiring Lenore, by showing her the photo or through her yack: the Bank opens, and she works the counter with Peter and Chuckie moved in;
 - vandalizing the Post Office mailbox;
 - poisoning the snapping plant;
-- taking a Ransome candy dispenser;
+- taking a Ransome candy dispenser, and giving it to Chuckie, after which he lets Delores photograph him;
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
-- in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem;
+- the shock: jabbing the Diner's or the SheriffsOffice's radio, or the Bathroom's switch, with the screwdriver, or pouring the full glass on a radio; it powers the strange device when Delores carries it;
+- taking the strange device from the Bank and, powered, activating it at Vista: the mansion blows up, for the mansion story (anywhere else, or without power, it only clicks);
+- in the BookStore: pushing the library ladders along their rails and climbing them, reading the poem, taking the Fortran book from the top shelf;
+- reading the assignment, the Fortran book and the Nickel's headlines: their close-ups, left with ESC or the back button;
+- picking up specks of dust, one in every scene but the Bathroom, and photographing 10 of them for cleaning_up (`Delores/Dust.zak`);
 - in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there; asking him to fetch the Coroner, telling the Coroner, and photographing the two arguing through the bars (the Coroner finds no Sheriff if he isn't locked in).
 
 **Stand-ins (amber):**
 - the opening starts the game (DeloresDev's StartScreen before it won't be ported), without its camera zoom into AStreet, and it can always be skipped, since nothing records that it was seen;
-- the screwdriver comes from the "Rotate Valve" debug scenario (the glass is Sandy's, ported);
-- the Bathroom's power doesn't last into a later session yet, since nothing is kept between sessions;
-- taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- the Fortran book can be taken from the top shelf, but not read: DeloresDev opens the Book close-up;
-- 25 stories can be photographed in the fifteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view), but not turned in yet.
+- taking a photo doesn't bounce the assignment's icon (`bounceInventory`);
+- All 30 stories can be photographed in the ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats, seeing_double, dead_languages, birdeye_view, danger_job, cleaning_up, jefferson, poverty, mansion), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Not started: the close-ups (Note, Book, Newspaper, Ending; see `design/Close-ups.md`). Won't do: StartScreen.
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank, BookStore, TitleCards. Close-ups: Assignment (DeloresDev's Note), Book and Newspaper ported, the Ending not started (see `design/Unimplemented.md`). Won't do: StartScreen.
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Natalie's turn-in is the only dialogue step left. Sandy's glass, Leonard's letter, Natalie's stamps and film, Lenore's job and the Sheriff/Coroner errand are ported.
-- **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 
 ## Not in the chart
 

@@ -1,0 +1,114 @@
+# ----------------------------------------------------------------------------
+#
+#  Specks of dust, ported from DeloresDev's
+#  `Scripts/Helpers/DustHelpers.dinky`: one speck lies in every scene
+#  Delores enters but the Bathroom (`no_speck_of_dust`), for Natalie's
+#  `cleaning_up` story. Each one picked up counts in `Items.specksOfDust`,
+#  whose photo the story takes once there are `SPECKS_OF_DUST_COMPLETE`.
+#
+#  Divergences, deliberate:
+#    - DeloresDev's `_speck_of_dust_pos` and `_speck_expire_time` lose
+#      their `_`, and its file-local `first_speck_of_dust` is a public
+#      global, so a saved game keeps them: with the `_`, every load would
+#      roll each scene a new speck (`design/Save Games.md`).
+#    - When all 11 tries land on an object, DeloresDev hides a `dust` that
+#      doesn't exist there (`DustHelpers.dinky:63-64`); here the scene
+#      only tries again on its next entry, which is what the real one
+#      ends up doing.
+#    - No darkness: DeloresDev's speck is "something", and too dark to
+#      see, in a scene with `lights_off`. Only the Bathroom has it, and
+#      the Bathroom never has a speck.
+#
+#  Not ported yet: the speck's half alpha (`objectAlpha`: actors have no
+#  alpha), and its use position (`objectUsePos(dust, point(0,4),
+#  DIR_FRONT)`: `Actor.set_use_position` only copies one from a spot, an
+#  object or an actor). Delores picks it up standing on it, facing right.
+#
+# ----------------------------------------------------------------------------
+
+# Real `SETTING(specks_of_dust_complete)` (`Settings.dinky:58`): the specks
+# the story's photo needs.
+const SPECKS_OF_DUST_COMPLETE = 10
+
+# How long a scene keeps its speck's spot, in seconds of game time: real
+# `gametime()+(60*5)`.
+const SPECK_LIFETIME = 60 * 5
+
+# Real `first_speck_of_dust`: the first speck is looked at, the next ones
+# picked up.
+let first_speck_of_dust = true
+
+# Real `_create_dust` (`DustHelpers.dinky:9-44`): the speck at `position`
+# in the current scene.
+let _create_dust = function(position):
+    let first_verb = "verb_pick_up"
+    if first_speck_of_dust:
+        first_verb = "verb_look_at"
+    end
+    let dust = Scene.create_object({
+        name = "speck of dust",
+        default_verb = first_verb,
+        reach = REACH_LOW,
+        photo_reach = REACH_LOW,
+        bad_story = ["cleaning_up", "I don't think this is enough dust for Natalie."],
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a speck of dust.")
+        end,
+        verb_pick_up = function(self):
+            Scene.current().speck_of_dust_pos = nil
+            Actor.hide(self)
+            first_speck_of_dust = false
+            if not in_inventory(Items.specksOfDust):
+                pickup_object(Items.specksOfDust)
+            end
+            Items.specksOfDust.add_dust(Items.specksOfDust)
+        end
+    }, "Inventory", "speck_of_dust_room")
+    check_verbs(dust, "speck of dust")
+    Actor.place(dust, Scene.current(), position)
+    Actor.set_hotspot(dust, { x = -4, y = -4 }, { x = 4, y = 4 })
+    return dust
+end
+
+# Real `createSpeckOfDust` (`DustHelpers.dinky:46-75`): the speck of
+# `scene`, the one just entered. Its spot is rolled on the first entry,
+# then kept for `SPECK_LIFETIME`, so leaving and coming back finds the
+# speck where it was, until it's picked up; after that, a new one is
+# rolled. The spot is random in the bottom half of the scene (DeloresDev's
+# `random(0, roomSize(room).y/2)`, whose y grows upward), moved to where
+# Delores can walk to, and tried again, 11 times at most, while an object
+# is there.
+#
+# Nothing when Delores isn't in the scene: a close-up, or a scene shown
+# without her.
+let create_speck_of_dust = function(scene):
+    if not Actor.in_scene(Actor.current(), scene) or ("no_speck_of_dust" in scene):
+        return
+    end
+    if not ("speck_expire_time" in scene) or Game.time() > scene.speck_expire_time:
+        let size = Scene.size(scene)
+        let rolled = nil
+        let blocked = true
+        for attempt in Array.range(0, 10):
+            rolled = Actor.closest_reachable_point(Actor.current(), {
+                x = Random.number(0, size.x),
+                y = Random.number(size.y / 2, size.y)
+            })
+            blocked = Scene.actor_at(rolled) != nil
+            if not blocked:
+                break
+            end
+        end
+        if blocked:
+            scene.speck_expire_time = 0
+            return
+        end
+        scene.speck_of_dust_pos = rolled
+        scene.speck_expire_time = Game.time() + SPECK_LIFETIME
+    end
+    let spot = Table.get_default(scene, "speck_of_dust_pos")
+    if spot != nil:
+        _create_dust(spot)
+    end
+end

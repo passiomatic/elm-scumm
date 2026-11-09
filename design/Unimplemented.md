@@ -12,9 +12,8 @@ Once work on an entry starts, its design goes in its own design doc.
 
 ## Issues
 
-## At Nickel News
+### At Nickel News
 
-* Natalie typewriter never animates while she's typing like DeloresDev.
 * Walkboxes seems wrong, starting with Delores on the door click on the floor just after the pile of newspapers make her to cut thru them.
 
 ### Turning an actor mid-animation
@@ -53,33 +52,56 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** `exec_sentence` walking to the noun itself (`Actor.walk_to(actor, place)`), so the engine picks the use position or the approach, and checking that the verb still runs on arrival (`Game.on_actor_arrived`) and faces the use direction.
 
+### An `exit` that waits ends silently
+
+**What it is.** A scene's `exit` and `Game.on_exited_scene` can't wait: the scene they belong to is going away.
+
+**What we do.** `Scene.runExit` runs both as threads of the old scene and stops all of its threads right after, so a wait just ends them there and the rest never runs. Nothing says so. A wait in a plain call is an error ("a waiting call must be a statement on its own"), and `exit` was such a call until `Scene.enter_from` became synchronous (2026-10-21). No ported scene's `exit` waits.
+
+**What it takes.** An error for a waiting `exit`, without new thread API.
+
+### Triggers on the way back from a close-up
+
+**What it is.** Entering a scene puts the selected actor outside its triggers (`Engine.Trigger.reset`), so one she stands in runs its `trigger_enter` on the first frame. That's right when she arrives through a door, but coming back from a close-up isn't an arrival: she never left.
+
+**Where Delores hits it.** The BookStore's `dollTrigger`: reading the assignment while standing by the doll, then leaving the close-up, opens the doll's eyes again.
+
+**What we do.** `Game.showScene` arms the triggers afresh every time, for the close-up and for the way back alike.
+
+**What it takes.** Arming them from where she stands, on the way back only, so a trigger she's in starts out as inside. Undecided. A plain call from inside `Scene.enter_from` would need to give `exit`'s threads their owner and then give the caller's back, which the host can't read, so the threads the calling script starts after `enter_from` would get the wrong owner. Rejected: a new elm-zak `Zak.callAs owner fn args`, too much thread machinery for this.
+
 ## Unimplemented
 
-### Specks of dust (`createObject`)
+### The ending (`startEnding`)
 
-**Priority: high.** The ending needs it.
+**Priority: high.** The game has no ending without it.
 
-**What it is.** One speck of dust lies in each scene, for Natalie's `cleaning_up` story ("Story about allergies"). DeloresDev makes it on every scene entry (`createSpeckOfDust`, `Helpers/DustHelpers.dinky:46-75`): the last stage of `_enterRoom`, skipped for close-ups (`SystemHelpers.dinky:383`), and the door exit (`:1157`). A scene with `no_speck_of_dust` never has one: only the Bathroom sets it. The spot is random, in the upper half of the scene, clamped into the selected actor's walkbox, and retried up to 10 times until no object is there. The scene keeps it in `_speck_of_dust_pos` for 5 minutes of game time (`_speck_expire_time`), then rolls a new one.
+**What it is.** DeloresDev's ending cutscene (`Ending.dinky:67-191`), which Natalie starts once every story is turned in (`Natalie.yack:168-176`, `end_game`). Delores feels the glitches in the Nickel, collapses on AStreet, and wakes in the Ending scene, where Ransome walks in from afar, the two talk across fades, then walk away into the distance. Then the credits, which won't be done.
 
-The speck is an object made at runtime (`_create_dust`, `:9-44`): `createObject("Inventory", "speck_of_dust_room")`, drawn at half alpha, with a small hotspot and a low reach. Its first default verb is look at, then pick up. In a dark scene it's called "something" and both verbs say it's too dark. Picking it up hides it, gives Delores the `specksOfDust` item the first time, and counts it (`Inventory.dinky:651-686`): the count sets the item's name and icon (`speck_of_dust_1` to `_10`). Photographing the item for the active `cleaning_up` story needs 10 specks (`SETTING(specks_of_dust_complete)`, `Settings.dinky:58`).
+**Where Delores uses it.** Only there. Ransome grows from far away as he walks in, `actorScale(ransome, 0.05)` then `actorScaleTo(ransome, 1.0, 15.0, EASE_IN)`, and fades in, `actorAlpha(ransome, 0.0)` then `actorAlphaTo(ransome, 1.0, 11.0, EASE_IN)`. At the end both shrink to nothing (`actorScaleTo(…, 0.0, 15.0, EASE_OUT)`) and fade out (`actorAlphaTo(…, 0.0, 4.0, EASE_OUT)`).
 
-**Where Delores uses it.** Every scene but the Bathroom. It isn't optional: the ending needs all 30 stories turned in (`Natalie.yack:147`, `Note.totalLeftToTurnin() == 0`), `cleaning_up` is one of them, and the session that assigns it can't be turned in without its photo (`Note.isDone()`). It comes up in a later session: the story list is in order of difficulty and `cleaning_up` is about 20th.
-
-**What we do.** Nothing. The sprites are in `SpriteSheets/Inventory.json`, `Bathroom.zak` notes `no_speck_of_dust` as unported, and the puzzle chart has it as `DUST` (`design/Puzzle Dependencies.md`).
-
-**What it takes.** The item and the story check are Zak only: an item's name and icon can already be functions (`design/Inventory.md`). The spawn fits `Game.on_entered_scene`, with `Game.time()` for the expiry, `Random.number` for the spot and `Actor.in_scene` for the selected actor. The hotspot, use position, interactive flag and hiding map to `Actor.set_hotspot`, `Actor.set_use_position`, `Actor.set_interactive` and `Actor.hide`. Natives that are missing:
+**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` and `Scene.transition` for `enterRoom` and the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|
-| `createObject(sheet, image)` | a new object in the current scene, drawn with a frame of any sprite sheet | nothing: objects come only from the scene's JSON (`Actor.objectActors`), drawn from their own `animations` |
-| `objectAlpha(object, alpha)` | the object's opacity | nothing: actors have no alpha |
-| `roomSize(room)` | the scene's size | nothing in Zak |
-| `clampInWalkbox(actor, pos)` | the closest point inside the actor's walkboxes | `Walkbox.clampToWalkable`, Elm only |
-| `findObjectAt(pos)` | the object at a point | `Actor.findAt`, Elm only (the hover's hit-test) |
+| `actorScale(actor, scale)` | the actor's own scale, times the scene's | nothing: actors are drawn at the scene's scale at their feet (`Actor.renderScale`) |
+| `actorScaleTo(actor, scale, time, curve)` | the same, over `time` seconds, along `curve` | nothing; `Actor.set_offset` already slides along the same curves (`Engine.Motor`) |
+| `actorAlpha(actor, alpha)` | the actor's opacity | nothing: actors have no alpha (as `objectAlpha`, for the speck of dust below) |
+| `actorAlphaTo(actor, alpha, time, curve)` | the same, over `time` seconds, along `curve` | nothing |
 
-To settle with `createObject`: what becomes of a created object when its scene is left (DeloresDev makes a new speck on every entry, so it must not pile up), and how a created object is saved.
+Not natives, but missing too:
 
-DeloresDev's own code has a slip: when all 10 tries land on an object, `createSpeckOfDust` hides `dust` (`DustHelpers.dinky:63`), a local of `_create_dust` that doesn't exist there. The port just makes no speck for that visit.
+- **`stopMusic`, `suspendMusic`, `suspendAmbients`:** Zak helpers in DeloresDev's `SoundHelpers.dinky`, not ported yet (`Shared/SoundHelpers.zak`'s header). The suspend flags keep a scene's entry from starting its music pool or ambience again.
+- **`setprivatepref` and `syncprefs`:** the ending clears the completed stories and the Bathroom's power, kept between sessions (Settings, below).
+
+Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one screen, and `Scene.show` already parks the camera at its center.
+
+**What it takes.**
+
+- The two pairs of natives, say `Actor.set_scale(actor, scale, time = 0, curve = "linear")` and `Actor.set_alpha(actor, alpha, time = 0, curve = "linear")`, shaped like `Actor.set_offset`, on characters and objects alike. The scale multiplies the scene's, and the alpha reaches the sprite shader, its lighting included.
+- The Ending scene, converted with `scripts/convert_wimpy.py`.
+- The cutscene in Zak, reachable from a debug scenario, as DeloresDev's `DEBUG(watch_ending)`, until the turn-in leads to it.
+- Deciding what follows the walk-off, since the credits won't be done: DeloresDev's last credit line quits the game.
 
 ### Objects on parallax layers
 
@@ -105,22 +127,45 @@ DeloresDev's own code has a slip: when all 10 tries land on an object, `createSp
 - Hit-testing, the hover text and the say line use the same translation, so a building in Vista is clicked where it is drawn.
 - A native for `objectAttachToLayer`, only if ported content needs one.
 
-Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
+Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (DeloresDev's `roomLayer`).
+
+### Scaling triggers
+
+**Priority: medium.** On MainStreet, Delores is drawn at the wrong size on the Bank's steps, City Hall's steps and in the park.
+
+**What it is.** A scene's `scaling` can be a list of curves instead of one. The first is the scene's own; each of the others names a trigger object, `{ "trigger": "scalingBank", "scaling": [...] }` (TWP's `room.cpp:340-355`). On entering the scene, every trigger object named by a zone becomes a scaling trigger, with no script and no `trigger_enter`/`trigger_leave` (`twp.cpp:1636-1640`). Each frame, while the selected actor's feet are inside one, the scene's curve is that zone's; leaving it switches back to the scene's own (`twp.cpp:2022-2038`). The curve is the scene's, so it most likely scales every actor in the scene, not only the selected one: inferred from TWP's code, not tested (`design/Triggers.md`).
+
+**Where Delores uses it.** Only MainStreet, the only `.wimpy` file in DeloresDev with zones. Its own curve goes from 1.0 at the sidewalk (y 151) to 0.6 at y 130 and above; its walkboxes reach y 121 in all four zones.
+
+| Zone | Its curve | At y 122, against the scene's 0.6 | Why |
+|---|---|---|---|
+| `scalingBank` | `1.0@151`, `0.8@122` | 0.8 | the steps rise toward the door, not away from the viewer, so she stays near full size |
+| `scalingCityHall` | `1.0@151`, `0.7@140`, `0.65@125`, `0.50@122` | 0.5 | the door is further back, so she shrinks more as she climbs |
+| `scalingParkLeft`, `scalingParkRight` | `1.0@151`, `0.7@140`, `0.60@130` | 0.6 | she shrinks a little sooner going in: 0.7 at y 140 instead of 0.8 |
+
+**What we do.** `Scene.scalingCodec` reads the zones and keeps them as `Scene.scalingTriggers`, so Scene Studio saves them back unchanged, but the game never reads them. `Main.actorEntities` scales every actor with the scene's own curve (`Scene.scaleAt (Scene.parseScaling scene.scaling)`). On the Bank's steps Delores is drawn at 0.6 instead of about 0.8, 25% too small; at the top of City Hall's, at 0.6 instead of 0.5.
+
+**What it takes.**
+
+- The scene's active curve, picked each frame from where the selected actor's feet are: the zone of the scaling trigger they're inside (the same containment test as `Actor.crossTriggers`, against the trigger object's hotspot), else the scene's own. It isn't stored, so nothing has to be reset on a scene change.
+- `Main.actorEntities`, the only reader of the scale today, using that curve instead of `scene.scaling`.
+- Parsing each zone's curve once, as `parseScaling` does for the scene's own.
+- Checking it live on MainStreet's steps against the table above, and whether DeloresDev scales the other actors in the scene with the zone's curve too.
 
 ### Settings (`getSetting`, `setuserpref`)
 
-**Priority: medium.** The first opening can be skipped, the volumes are lost on reload, and the debug starts are edited by hand in `Boot.zak`.
+**Priority: medium.** The first opening can be skipped, the volumes and the text speed are lost on reload, and the debug starts are edited by hand in `Boot.zak`.
 
 **What it is.** DeloresDev reads its settings at boot (`Settings.dinky`), from user preferences that outlive the game, and writes some back with `setuserpref`:
-- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverPop`, `smallFont`, `language` and fullscreen, and the volumes from the options screen.
+- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverPop`, `smallFont`, `language` and fullscreen, and the volumes and the text speed (`sayLineSpeed`) from the options screen.
 - **For testing (`DEBUG(...)`):** `skipIntro` (start in the Nickel, with the camera, skipping the opening and the start screen), `scenario`, `startRoom` and `startPos` (Ctrl-J saves where Delores stands), `force_story`, `unlimited_photos`, `retake_photos`, and more.
 
 **What we do.**
-- Nothing is stored between sessions. The options dialog (`Engine.Ui.Options`) changes the volumes for this session only.
+- Nothing is stored between sessions. The options dialog (`Engine.Ui.Options`) changes the volumes and the text speed for this session only.
 - The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
 - The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
 
-**What it takes.** A settings store in `localStorage`, through the port pair `design/Save Games.md` plans, read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes there too. The debug settings could be set from the browser console, or a debug panel.
+**What it takes.** A settings store in `localStorage`, through a port pair, as the saved game is (`design/Save Games.md`), read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
 
 ### Lighting an object (`objectUseLighting`)
 
@@ -137,7 +182,7 @@ Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Roo
 
 Both are Peter's leather chair, by the burning trash can: lit, it takes the fire's glow, as Peter sitting in it does.
 
-**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.make`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
+**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Delores/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.character`, `Actor.object`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
 
 **What it takes.**
 
@@ -152,7 +197,7 @@ Both are Peter's leather chair, by the burning trash can: lit, it takes the fire
 
 **Where Delores uses it.** The Coroner hurrying out of his office to see the Sheriff (`Coroner.yack:69-75`).
 
-**What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalk`), with no native.
+**What we do.** `Yacks/Coroner.yack` walks him at his usual speed. The double-click speed-up exists in the engine (`Actor.setFastWalking`), with no native.
 
 **What it takes.** A native over it, say `Actor.set_fast_walk(actor, fast)`, and the two calls in the Coroner's walk-out.
 
@@ -210,6 +255,41 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Game.on_yack_started` calling it for the second actor, in the current scene, as `_startYack` does.
 - Dave's `beginYack`/`endYack`, which turn his eyes front, if his eyes ever end up elsewhere when a conversation starts or ends.
 
+### Pausing behind the options dialog (`openOptions`)
+
+**Priority: low.** The game goes on behind the options dialog: a cutscene or a conversation runs on while the player sets the volumes.
+
+**What it is.** DeloresDev's `openOptions` (`Options.dinky:240-254`) freezes the game (`freezeGame(YES)`), pauses the music, the effects and the voices (`pauseAllSounds`), and plays `pause_music` in a group of its own, `paused`, at the music's volume. `closeOptions` (`:223-238`) stops the pause music and resumes the rest. DeloresDev's pause key, space, pauses the same way (`_pauseGame`, `SystemHelpers.dinky:1211-1232`), and also shows "Game Paused" across the screen.
+
+**What we do.** Opening the dialog only shows it: the frame update (`Main`'s `AnimationFrame`) goes on, and so do the threads, the actors, the conversation and the sounds. The track is already there, `music/pause_music.mp3` (`Sounds.pause_music`, `Delores/Sounds.zak`). There's no pause key.
+
+**What it takes.**
+
+- `Main` skipping the frame update while `optionsOpen`.
+- The time the dialog was open taken out of the clock: animations and sounds are timed by the real clock (`lastFrameTime`, each sound's start time), so after closing they'd jump ahead by it. Either shifting their times by it, or a game clock that stops.
+- Pausing the sounds that play, and resuming each where it stopped.
+- The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
+
+### The speck of dust's look (`objectAlpha`, `objectUsePos`)
+
+**Priority: low.** Only the speck's look and Delores's stance at it.
+
+**What it is.** DeloresDev draws the speck at half alpha (`objectAlpha(dust, 0.5)`, `DustHelpers.dinky:16`) and gives it a use position 4 px behind it, facing front (`objectUsePos(dust, point(0,4), DIR_FRONT)`, `:15`).
+
+**What we do.** The speck (`Delores/Dust.zak`) is drawn opaque, and Delores picks it up standing on it, facing right: the default use position of an object made at runtime.
+
+**What it takes.** An alpha on actors, in the drawing too, which the ending's `actorAlpha` needs as well (above). For the use position, a native that sets one from an offset and a facing, relative to the object, as `objectUsePos` does: `Actor.set_use_position` only copies one from a spot, an object or an actor. BookStore's book (`BookStore.dinky:91`) uses `objectUsePos` that way too.
+
+### The buttons' alpha and wiggle (`imageAlpha`, `imageWiggle`)
+
+**Priority: low.** At rest, the options button is fully opaque, where DeloresDev's is half see-through.
+
+**What it is.** DeloresDev's options gear is drawn at half alpha, and fully opaque under the mouse (`imageAlpha`, 0.5 and 1). Both buttons wiggle on hover with `imageWiggle(image, 0.25, 2, n)`, where `n` is 1 for the close-up's exit button and 2 for the gear; what `n` does is unknown.
+
+**What we do.** `Engine.Ui.Button` draws the gear always opaque, and wiggles both buttons the same way, with no `n`.
+
+**What it takes.** The rest and hover alpha as button settings (the `[options]` table in `Settings.toml`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
+
 ## Won't do
 
 ### The start screen (`StartScreen`)
@@ -217,3 +297,15 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 **What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.
 
 **Why not.** It's a title screen in front of the game, and it would need scene-level click and key handlers in the engine for that one screen. The game starts with the opening instead (`Boot.zak`'s `start_opening`). The scene's files aren't copied into `Delores/`.
+
+### The credits (`rollCredits`)
+
+**What it is.** After the ending cutscene, DeloresDev scrolls the 403 lines of `Data/Credits.txt` up the Ending scene (`rollCredits`, `Ending.dinky:11-64`): one line a second, each one a Savior1 text image that rises for 20 s and fades in and out, some scaled up or down, a few playing a sound or showing the FMOD logo. The last line quits the game.
+
+**Why not.** The credits don't matter in the game, and they'd need text drawing, image tweens and the credits file for nothing else.
+
+### Sprite glyphs in fonts (`fontAddImage`)
+
+**What it is.** DeloresDev can draw a character of a font with a sprite: `fontAddImage(NOTE_FONT, "✓", UI_SHEET+":text_checkmark_big", …)` (`Boot.dinky:122-123`), so the assignment sheet's check mark is drawn art, not a glyph.
+
+**Why not.** It's a workaround for a font that lacks a glyph. A game should pick fonts that have the characters its texts use. `Scene.draw_text` draws only fonts, so a missing glyph comes from the browser's fallback font. Our Savior1 has the assignment sheet's check mark as a `✓` glyph instead, traced from the sprite (`scripts/add_checkmark_glyph.py`).

@@ -29,7 +29,7 @@
 let define_room6 = function():
     let Room6 = define_scene("Room6", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak): the main hall's,
+        # (`Game.on_entered_scene`, Boot.zak): the main hall's,
         # which carries on up the stairs.
         music_pool = "ground_floor",
 
@@ -37,14 +37,12 @@ let define_room6 = function():
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             self.update_objects(self)
-            return nil
         end,
 
         # Room_a's `init_object` calls.
         update_objects = function(self):
             Actor.set_visible(self.object0, Actor.state(self.door_1) == OPEN)
             Actor.set_visible(self.object1, Actor.state(self.door_2) == OPEN)
-            return nil
         end,
 
         # Its lights (`is_lit`, Lighting.zak): the room's "lightsource"
@@ -63,7 +61,6 @@ let define_room6 = function():
             end
             lamp.on = not lamp.on
             adjust_lights(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -79,7 +76,6 @@ let define_room6 = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Room3.stairs)
-                return nil
             end
         }),
 
@@ -92,7 +88,6 @@ let define_room6 = function():
             autoclose = false,
             state_change = function(self):
                 Room6.update_objects(Room6)
-                return nil
             end
         }),
         object0 = define_object("object0", {
@@ -108,7 +103,6 @@ let define_room6 = function():
             autoclose = false,
             state_change = function(self):
                 Room6.update_objects(Room6)
-                return nil
             end
         }),
         object1 = define_object("object1", {
@@ -124,7 +118,6 @@ let define_room6 = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Room9.door_1)
-                return nil
             end
         }),
 
@@ -136,7 +129,6 @@ let define_room6 = function():
             on = false,
             verb_use = function(self):
                 Room6.switch_lamp(Room6, self)
-                return nil
             end
         }),
         wall_lamp_2 = define_object("wall_lamp_2", {
@@ -145,23 +137,17 @@ let define_room6 = function():
             on = false,
             verb_use = function(self):
                 Room6.switch_lamp(Room6, self)
-                return nil
             end
         }),
 
         # Real hotspots 4 and 5: they only walk there.
         painting_of_fred = define_object("painting_of_fred", {
             name = "painting of Fred",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
         painting_of_edna = define_object("painting_of_edna", {
             name = "painting of Edna",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         })
     })
-    return nil
 end

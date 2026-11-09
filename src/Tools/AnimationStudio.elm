@@ -2,7 +2,7 @@ port module Tools.AnimationStudio exposing (main)
 
 {-| A small standalone viewer for DeloresDev's real animation assets —
 separate from the actual game (`Main.elm`).
-Loads the real `Costumes/DeloresAnimation.json` costume and the real
+Loads the real `Costumes/Delores.json` costume and the real
 `SpriteSheets/Delores.json` atlas over HTTP, and renders the picked
 animation using CSS alone (`background-position` cropping a `<div>`
 against the real `SpriteSheets/Delores.png`) — no WebGL, no `elm-canvas`,
@@ -36,7 +36,7 @@ overlay or alternation, so left out of the _composited_ preview — they
 still show up in the layer list below, just not stacked into one
 character. Compositing the general case (head-swapping, hats,
 lip-syncing to a `blink`/`eyes_*` layer) is real, separate work. A flat
-animation (`Frames`, e.g. in `DeloresDancingAnimation`) shows its one
+animation (`Frames`, e.g. in `DeloresDancing`) shows its one
 layer of frames.
 
 **Playback is the game's own (`Engine.Animation`).** The studio keeps a
@@ -126,7 +126,7 @@ main =
 
 
 {-| Remembers the last successfully-loaded costume's own file
-name (e.g. `"DeloresAnimation.json"`) in `localStorage`, keyed on the
+name (e.g. `"Delores.json"`) in `localStorage`, keyed on the
 host page's own JS -- see `animation-studio.html`, and `SceneStudio`'s
 own `saveLastSceneFileName` (this tool's port mirrors it exactly, down
 to the reasoning: only the _name_ is persisted, looked up fresh under
@@ -185,7 +185,7 @@ read out of `localStorage` before starting the Elm app -- the last
 costume file name saved by `saveLastAnimationFileName`, or
 `Nothing` if there isn't one yet. When present, it names a file under
 `Costumes/`, fetched over `Http` exactly the way this tool used to
-always fetch `DeloresAnimation.json`; any failure there (missing/
+always fetch `Delores.json`; any failure there (missing/
 renamed file, bad JSON) just falls back to the ordinary blank slate
 rather than showing an error the user never asked to see -- this is an
 automatic background retry of what they had open last time, not
@@ -211,7 +211,7 @@ init lastAnimationFileName =
             ( { model | costume = Loading }
             , Http.get
                 { url = "./" ++ Manifest.baseFolder ++ "/Costumes/" ++ fileName
-                , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.codec)
+                , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.costumeCodec)
                 }
             )
 
@@ -241,7 +241,7 @@ update msg model =
             )
 
         GotDroppedAnimationFileContent fileName raw ->
-            case Codec.decodeString Animation.codec raw of
+            case Codec.decodeString Animation.costumeCodec raw of
                 Ok costume ->
                     -- A drop replaces whatever was loaded before -- reset
                     -- playback state so nothing from the old costume lingers,
@@ -644,7 +644,7 @@ type AnimationEntry
 
 
 {-| The costume's 101 real animation names are too flat a list to scan
-(confirmed against `Costumes/DeloresAnimation.json`) -- but they do
+(confirmed against `Costumes/Delores.json`) -- but they do
 follow a real naming convention: an action word, then qualifiers, then
 often a direction (`front`/`back`/`right`). Grouping by each name's
 first `_`-delimited token recovers that structure cheaply and, checked

@@ -42,7 +42,8 @@ for the shape and why no branching on `trimmed` is needed at all.
     (the trim offset) are kept.
   - `meta.version`/`app`/`format`/`scale`/`smartupdate` — TexturePacker's
     own bookkeeping, no use for any of it here; only `meta.image` (which
-    `.png` this atlas pairs with) is kept.
+    `.png` this atlas pairs with) and `meta.size` (that `.png`'s size, for
+    the HTML UI's buttons, which scale the whole sheet in CSS) are kept.
 
 -}
 
@@ -55,6 +56,7 @@ import Engine.Rect as Rect exposing (Rect)
 
 type alias SpriteSheet =
     { image : String
+    , size : Vec2
     , frames : Dict String FrameGeometry
     }
 
@@ -112,20 +114,23 @@ sourceSize sheet =
 
 codec : Codec SpriteSheet
 codec =
-    Codec.object (\meta frames -> SpriteSheet meta.image frames)
-        |> Codec.field "meta" (\sheet -> { image = sheet.image }) metaCodec
+    Codec.object (\meta frames -> SpriteSheet meta.image meta.size frames)
+        |> Codec.field "meta" (\sheet -> { image = sheet.image, size = sheet.size }) metaCodec
         |> Codec.field "frames" .frames (Codec.dict frameGeometryCodec)
         |> Codec.buildObject
 
 
 type alias Meta =
-    { image : String }
+    { image : String
+    , size : Vec2
+    }
 
 
 metaCodec : Codec Meta
 metaCodec =
     Codec.object Meta
         |> Codec.field "image" .image Codec.string
+        |> Codec.field "size" .size sizeCodec
         |> Codec.buildObject
 
 
@@ -140,7 +145,7 @@ frameGeometryCodec =
     Codec.object FrameGeometry
         |> Codec.field "frame" .frame frameRectCodec
         |> Codec.field "spriteSourceSize" .offset Vector2.codec
-        |> Codec.field "sourceSize" .sourceSize sourceSizeCodec
+        |> Codec.field "sourceSize" .sourceSize sizeCodec
         |> Codec.buildObject
 
 
@@ -158,12 +163,13 @@ frameRectCodec =
         |> Codec.buildObject
 
 
-{-| `sourceSize` is `{"w": ..., "h": ...}`, no `x`/`y` at all — a plain
-`w`/`h`-to-`Vec2` rename, the same shape `frameRectCodec` already needs
-for `Frame`'s own `width`/`height`.
+{-| A frame's `sourceSize` and the sheet's `meta.size` are both
+`{"w": ..., "h": ...}`, no `x`/`y` at all — a plain `w`/`h`-to-`Vec2`
+rename, the same shape `frameRectCodec` already needs for `Frame`'s own
+`width`/`height`.
 -}
-sourceSizeCodec : Codec Vec2
-sourceSizeCodec =
+sizeCodec : Codec Vec2
+sizeCodec =
     Codec.object Vec2
         |> Codec.field "w" .x Codec.float
         |> Codec.field "h" .y Codec.float

@@ -4,7 +4,7 @@ How a scene object is drawn and clicked: the rules to follow when writing a game
 
 ## Where objects come from
 
-Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Actor.objectActors`), whether or not a script mentions it. Its `kind` comes from the file:
+Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Game.init`), whether or not a script mentions it. Its `kind` comes from the file:
 
 | Kind | What it is | Drawn | Clickable |
 |---|---|---|---|
@@ -18,8 +18,8 @@ A script defines an object with `define_object` inside its scene's `define_scene
 ## Drawing
 
 1. **An object shows its `default` animation, or the state a script gives it.** Nothing else: there's no falling back to some other animation of its art (`Engine.Animation.resting`).
-2. **A script gives a state** with `initial_state` in the object's definition, for how it starts, or with `Actor.set_state(obj, state)` later. The state is the name of the animation shown. Doors and drawers start `CLOSED` (`_base_door`, `_base_drawer`).
-   - A state the object's art has no animation for draws nothing, and logs a console warning naming the art it has (`Engine.Actor.stateWarning`): most likely a typo. An object with no art at all (a spot, a hotspot-only street exit) can still hold a state as plain data, without a warning.
+2. **A script gives a state** with `initial_state` in the object's definition, for how it starts, or with `Actor.set_state(obj, state)` later. The state is the name of the animation shown. Doors and drawers start `CLOSED` (`base_door`, `base_drawer`).
+   - A state the object's art has no animation for draws nothing, and logs a console warning naming the art it has (`Engine.Actor.stateWarning`): most likely a typo. An object with no art at all (a hotspot-only street exit) can still hold a state as plain data, without a warning. Only objects and props have a state: `Actor.set_state` refuses a character, a spot or a trigger, and an `initial_state` on a spot or a trigger is warned about.
 3. **A state is shown at rest when the scene starts:** settled on its last frame, or looping if its art is authored to loop (the Diner's hot dogs). `Actor.set_state` plays it from the start; with `true` (`INSTANT`) it settles at once.
 4. **`Actor.set_visible(obj, false)` hides an object**, and it can't be clicked while hidden. Use it to hide something on purpose; the `gone` state is a convention of the art (usually empty frames).
 5. **Only the current scene's visible objects are drawn**, in `zOrder`.

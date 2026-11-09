@@ -39,7 +39,7 @@ let define_room8 = function():
     let Room8 = define_scene("Room8", {
         # Real room_a's `PlayMusic (6)`, or the old record's while it
         # plays (`victrola_music_pool`), started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "ground_floor",
 
         # Flag 15: the record on the Victrola (`nil`, `Items.old_record`
@@ -60,7 +60,6 @@ let define_room8 = function():
             # over.
             self.ambient_sound = self.victrola_ambience(self)
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -70,7 +69,6 @@ let define_room8 = function():
             Actor.set_visible(self.record_2, self.on_victrola == Items.record)
             Actor.set_visible(self.cassette_tape, self.tape_in_recorder)
             Actor.set_visible(self.old_record, not self.old_record.taken)
-            return nil
         end,
 
         # What the Victrola plays, as the cassette tape's `recording`
@@ -118,7 +116,6 @@ let define_room8 = function():
             else:
                 stop_ambient()
             end
-            return nil
         end,
 
         # A record off the Victrola, unless it's playing (the records'
@@ -127,12 +124,11 @@ let define_room8 = function():
             Thread.wait_for(0.125)
             if self.victrola_playing:
                 Actor.say_line(Actor.current(), "It's still playing!")
-                return nil
+                return
             end
             pickup_object(item)
             self.on_victrola = nil
             self.update_objects(self)
-            return nil
         end,
 
         # The record's screech, the first time it plays: a while later the
@@ -144,7 +140,6 @@ let define_room8 = function():
                 Actor.set_state(Room8.vase, "broken")
                 Room8.vase_broken = true
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -160,7 +155,6 @@ let define_room8 = function():
             autoclose = false,
             state_change = function(self):
                 Room8.update_objects(Room8)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -169,18 +163,16 @@ let define_room8 = function():
         # on. Recording, the tape gets what starts playing.
         victrola = define_object("victrola", {
             name = "Victrola",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_use = function(self):
                 Thread.wait_for(0.125)
                 if not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
-                    return nil
+                    return
                 end
                 if Room8.on_victrola == nil:
                     Actor.say_line(Actor.current(), "There's no record on the Victrola.")
-                    return nil
+                    return
                 end
                 Room8.victrola_playing = not Room8.victrola_playing
                 if Room8.victrola_playing and Room8.recording:
@@ -194,7 +186,6 @@ let define_room8 = function():
                 if Room8.sound_playing(Room8) == "record" and not Room8.vase_broken:
                     Room8.shatter(Room8)
                 end
-                return nil
             end,
             # Real `A_USE_INV` with item 18 or 19: on goes a record, if
             # there's none. The record needs the power on; the old record
@@ -206,13 +197,13 @@ let define_room8 = function():
                 if Room8.on_victrola != nil:
                     Thread.wait_for(0.25)
                     Actor.say_line(Actor.current(), "There's already a record here.")
-                    return nil
+                    return
                 end
                 if noun2 == Items.record:
                     Thread.wait_for(0.125)
                     if not Flags.power_on:
                         Actor.say_line(Actor.current(), "The power is off.")
-                        return nil
+                        return
                     end
                 else:
                     Thread.wait_for(0.25)
@@ -221,7 +212,6 @@ let define_room8 = function():
                 remove_inventory(noun2)
                 Room8.on_victrola = noun2
                 Room8.update_objects(Room8)
-                return nil
             end
         }),
 
@@ -237,11 +227,9 @@ let define_room8 = function():
                 else:
                     Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album.'")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 Room8.take_record(Room8, Items.old_record)
-                return nil
             end
         }),
         record_2 = define_object("record_2", {
@@ -254,11 +242,9 @@ let define_room8 = function():
                 else:
                     Actor.say_line(Actor.current(), "'Tentacle mating calls.'")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 Room8.take_record(Room8, Items.record)
-                return nil
             end
         }),
 
@@ -268,14 +254,12 @@ let define_room8 = function():
         # with it silent records silence.
         cassette_recorder = define_object("cassette_recorder", {
             name = "cassette recorder",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_use = function(self):
                 if not Room8.tape_in_recorder:
                     Thread.wait_for(0.25)
                     Actor.say_line(Actor.current(), "There's no tape in the recorder.")
-                    return nil
+                    return
                 end
                 if Room8.recording:
                     Thread.wait_for(0.25)
@@ -285,18 +269,17 @@ let define_room8 = function():
                     end
                     Sound.play(Sounds.tape_button)
                     Actor.say_line(Actor.current(), "It stopped recording.")
-                    return nil
+                    return
                 end
                 Thread.wait_for(0.125)
                 if not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
-                    return nil
+                    return
                 end
                 Items.cassette_tape.recording = Room8.sound_playing(Room8)
                 Room8.recording = true
                 Sound.play(Sounds.tape_button)
                 Actor.say_line(Actor.current(), "Ok, it's recording.")
-                return nil
             end,
             # Real `A_USE_INV` with item 14, or 26, the demo tape, which
             # it won't record on.
@@ -307,18 +290,17 @@ let define_room8 = function():
                 if noun2 == Items.demo_tape:
                     Thread.wait_for(0.25)
                     Actor.say_line(Actor.current(), "I can't record on this tape.")
-                    return nil
+                    return
                 end
                 Thread.wait_for(0.125)
                 if not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
-                    return nil
+                    return
                 end
                 Sound.play(Sounds.insert)
                 remove_inventory(noun2)
                 Room8.tape_in_recorder = true
                 Room8.update_objects(Room8)
-                return nil
             end
         }),
 
@@ -330,19 +312,17 @@ let define_room8 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Items.cassette_tape.verb_look_at(Items.cassette_tape)
-                return nil
             end,
             verb_pick_up = function(self):
                 if Room8.recording:
                     Thread.wait_for(0.25)
                     Actor.say_line(Actor.current(), "It's still recording!")
-                    return nil
+                    return
                 end
                 Thread.wait_for(0.125)
                 pickup_object(Items.cassette_tape)
                 Room8.tape_in_recorder = false
                 Room8.update_objects(Room8)
-                return nil
             end
         }),
 
@@ -357,14 +337,12 @@ let define_room8 = function():
                 else:
                     Actor.say_line(Actor.current(), "It says: 'Loom soundtrack album'.")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 Thread.wait_for(0.125)
                 pickup_object(Items.old_record)
                 self.taken = true
                 Room8.update_objects(Room8)
-                return nil
             end
         }),
 
@@ -379,7 +357,6 @@ let define_room8 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's a fragile-looking glass vase.")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 Thread.wait_for(0.125)
@@ -388,7 +365,6 @@ let define_room8 = function():
                 else:
                     Actor.say_line(Actor.current(), "I'd better not.", "It's obviously a valuable antique!")
                 end
-                return nil
             end
         }),
 
@@ -400,20 +376,18 @@ let define_room8 = function():
             default_verb = "verb_use",
             verb_look_at = function(self):
                 walk_to_object(self)
-                return nil
             end,
             verb_use = function(self):
                 Thread.wait_for(0.5)
                 if not Flags.power_on:
                     Actor.say_line(Actor.current(), "The power is off.")
-                    return nil
+                    return
                 end
                 Sound.play(Sounds.light_switch)
                 Actor.set_visible(Room8.object6, true)
                 Thread.wait_for(0.25)
                 Debug.log_warning("Room8's TV: the ad (Room44) isn't ported")
                 Actor.set_visible(Room8.object6, false)
-                return nil
             end
         }),
         object6 = define_object("object6", {
@@ -423,33 +397,25 @@ let define_room8 = function():
         # Real hotspot9: only Syd and Razor can play it (see header).
         piano = define_object("piano", {
             name = "piano",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_use = function(self):
                 Thread.wait_for(0.125)
                 Actor.say_line(Actor.current(), "I can't play that thing!")
-                return nil
             end
         }),
 
         # Real hotspots 5 and 7: they only walk there.
         speaker = define_object("speaker", {
             name = "speaker",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
         piano_bench = define_object("piano_bench", {
             name = "piano bench",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
 
         # Real object7, "dummy": its script does nothing, and nothing turns
         # it on.
         dummy = define_object("dummy", {})
     })
-    return nil
 end

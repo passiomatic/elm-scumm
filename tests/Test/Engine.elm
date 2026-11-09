@@ -1,7 +1,6 @@
 module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
-import Engine
 import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Conversation as Conversation
@@ -65,112 +64,11 @@ runWorldWithActor source =
 
 suite : Test
 suite =
-    describe "Engine (ids in Zak, calling Zak)"
-        [ describe "startThread / startGlobalThread / startHandler" <|
-            let
-                world =
-                    Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives)
-                        |> DefineHelpersFixture.loadHelpers
-                        |> (\loaded ->
-                                Zak.run
-                                    """
-                                    let waits = function():
-                                        Debug.log("before")
-                                        Thread.wait_for(1)
-                                        Debug.log("after")
-                                        return nil
-                                    end
-                                    let fails = function():
-                                        return missing
-                                    end
-                                    Game.on_waiting = waits
-                                    """
-                                    loaded
-                                    |> Result.map Tuple.second
-                                    |> Result.withDefault loaded
-                           )
-                        |> Zak.takeEffects
-                        |> Tuple.second
-            in
-            [ test "what the function logs before its first wait is in the world, and it waits as a thread of its owner" <|
-                \_ ->
-                    let
-                        started =
-                            Engine.startGlobalThread "scene:3" "waits" [] world
-                    in
-                    ( logged LogPrint started, Zak.hasThreads "scene:3" started, Zak.hasThreads "game" started )
-                        |> Expect.equal ( [ "before" ], True, False )
-            , test "an error is logged as one, and a missing global too" <|
-                \_ ->
-                    [ Engine.startGlobalThread "game" "fails" [] world, Engine.startGlobalThread "game" "nowhere" [] world ]
-                        |> List.map (logged LogError >> List.length)
-                        |> Expect.equal [ 1, 1 ]
-            , test "startHandler starts the game's handler as a thread of its owner, and one the game didn't set changes nothing" <|
-                \_ ->
-                    let
-                        started =
-                            Engine.startHandler "scene:3" "Game" "on_waiting" [] world
-                    in
-                    ( ( logged LogPrint started, Zak.hasThreads "scene:3" started )
-                    , Engine.startHandler "scene:3" "Game" "on_nothing" [] world == world
-                    )
-                        |> Expect.equal ( ( [ "before" ], True ), True )
-            , test "the thread owners, each named in the module that uses it, are all different, per scene and per actor too" <|
-                \_ ->
-                    [ Boot.gameThreadsOwner, Scene.sceneThreadsOwner 3, Scene.sceneThreadsOwner 4, Actor.actionThreadsOwner 1000, Game.inputOffThreadsOwner, Cutscene.cutsceneThreadsOwner, Conversation.yackThreadsOwner ]
-                        |> Expect.equal [ "game", "scene:3", "scene:4", "action:1000", "input_off", "cutscene", "yack" ]
-            ]
-        , describe "queryField" <|
-            let
-                worldWith source =
-                    Zak.run source (Zak.init () [])
-                        |> Result.map Tuple.second
-                        |> Result.withDefault (Zak.init () [])
-
-                query world =
-                    Engine.queryField "Inventory" "view" [ Number 2 ] world
-                        |> Maybe.map (Result.map Tuple.first)
-            in
-            [ test "calls the function in the global table's field, and gives back its value" <|
-                \_ ->
-                    worldWith "const Inventory = { view = function(n): return n * 10 end }"
-                        |> query
-                        |> Expect.equal (Just (Ok (Number 20)))
-            , test "without the table or the field, it's Nothing: the game doesn't have that part" <|
-                \_ ->
-                    [ worldWith "const Items = {}", worldWith "const Inventory = {}" ]
-                        |> List.map query
-                        |> Expect.equal [ Nothing, Nothing ]
-            , test "a field that isn't a function is an error" <|
-                \_ ->
-                    worldWith "const Inventory = { view = 3 }"
-                        |> query
-                        |> Maybe.map (Result.toMaybe >> (==) Nothing)
-                        |> Expect.equal (Just True)
-            ]
-        , describe "actorId" <|
-            [ test "reads back the id define_actor stamped on" <|
-                \_ ->
-                    let
-                        ( value, state ) =
-                            runWorld "return define_actor(\"Taylor\", { health = 100 })"
-                    in
-                    Engine.actorId state value |> Expect.equal (Just 1000)
-            , test "Nothing for a table with no id field at all -- not every table is an actor definition" <|
-                \_ ->
-                    let
-                        ( value, state ) =
-                            runWorld "return { health = 100 }"
-                    in
-                    Engine.actorId state value |> Expect.equal Nothing
-            , test "Nothing for a value that isn't a table at all" <|
-                \_ ->
-                    let
-                        ( value, state ) =
-                            runWorld "return 1"
-                    in
-                    Engine.actorId state value |> Expect.equal Nothing
-            ]
+    describe "The engine's thread owners, and natives acting on the game"
+        [ test "the thread owners, each named in the module that uses it, are all different, per scene and per actor too" <|
+            \_ ->
+                [ Boot.gameThreadsOwner, Scene.sceneThreadsOwner 3, Scene.sceneThreadsOwner 4, Actor.actionThreadsOwner 1000, Game.inputOffThreadsOwner, Cutscene.cutsceneThreadsOwner, Conversation.yackThreadsOwner ]
+                    |> Expect.equal [ "game", "scene:3", "scene:4", "action:1000", "input_off", "cutscene", "yack" ]
         , describe "natives act on the game: nothing queued" <|
             [ test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|
                 \_ ->

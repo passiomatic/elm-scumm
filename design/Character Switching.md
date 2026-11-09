@@ -78,7 +78,7 @@ Turning input off for the whole switch keeps a second click from starting a seco
 
 **`Actor.select(actor)` becomes TWP's `setActor` plus `follow`.** Today it only sets `Game.currentActorId` (`Engine.Natives.Actor.select`). It would also:
 
-- **when the character is in a scene that isn't on screen:** change the scene, as `Scene.enter_from` does but without moving anyone: `leaveScene`, then `enterScene sceneId (Camera.at position >> Camera.follow actorId)`;
+- **when the character is in a scene that isn't on screen:** change the scene without moving anyone: `Game.showScene sceneId`, which, once the character is selected, snaps the camera onto them and follows them;
 - **in the scene on screen:** make the camera follow the new character from where it is, easing over, as TWP's `follow`;
 - **when the character is in no scene:** only select them. Delores's boot does this, selecting her before any scene is entered, so the boot is unchanged.
 
@@ -89,18 +89,18 @@ Whether that's still `Actor.select` or a new native is open (see the end).
 These follow from what the engine does today. Each one is a bug if left out.
 
 1. **The old character's action stops.** A click-walk-react thread for kid A that runs on after the switch would see kid B in `Actor.current()`. The switch stops kid A's action threads, as a new click does (`cancelAction` in `Main.elm`), and TWP's `resetVerb`. It also closes the verb pop-up, drops a drag in progress, and clears the hover text.
-2. **The triggers are armed again for the new character.** Triggers follow only the selected character (`Main.elm`, `Trigger.update`). `Trigger.arm` arms every trigger as "outside", so switching to a kid who stands inside a trigger zone would fire its `trigger_enter` on the next frame. The switch arms each trigger as inside or outside from the new character's position, in the same scene too.
+2. **The triggers are armed again for the new character.** Triggers follow only the selected character (`Game.runTriggers`). Entering a scene puts her outside every trigger (`Actor.resetTriggers`), so switching to a kid who stands inside a trigger zone would fire its `trigger_enter` on the next frame. The switch sets each trigger inside or outside from the new character's position, in the same scene too.
 3. **Leaving and entering the scene runs `exit` and `enter` again.** Sounds that aren't global stop, the ambient sound starts again, and Maniac's `update_objects` runs. That's correct, and TWP's `setRoom` does the same, but every scene's `enter` must be safe to run any number of times. Maniac's scenes need a check for this.
 
 ## Known limits
 
 - **Characters in another scene freeze.** `Main.elm` updates the motors only of the actors in the scene on screen (`actorIds` in the frame update). A kid left mid-walk stops there, and a script waiting on them with `Thread.wait_while_walking` waits until the player goes back. That's fine for switching itself. It will matter when actors move between scenes on their own, such as Edna or Ed chasing a kid. That isn't part of this work.
 - **Picking two kids out of six** on Room50's title screen isn't part of this work either. Until it's ported, Maniac's boot puts Dave and two fixed kids on the list. Their costumes exist already.
-- **What carries over already:** the inventory, which is per character (`Inventory.view(actor)`), and kid-only state such as `trained`, a field on each kid.
+- **What carries over already:** the inventory, which is per character (`Inventory.items(actor)`), and kid-only state such as `trained`, a field on each kid.
 
 ## Phases
 
-1. **Merge `rework` into `maniac`.** `maniac` doesn't have `leaveScene`/`enterScene`, `Scene.show`, holding transitions or `Game.isAway`.
+1. **Merge `rework` into `maniac`.** `maniac` doesn't have `Game.showScene`, `Scene.show`, holding transitions or `Game.isAway`.
 2. **The engine:** the list and its natives, `Actor.select` changing scene, what a switch resets, `Game.on_actor_picked`, SaveGame, tests and guide pages.
 3. **The row:** `Engine.Ui.ActorSwitcher`, hit-testing and the click.
 4. **Maniac:** the other two kids, their heads cut from Room50, and the handler with the blinds.

@@ -24,14 +24,13 @@
 let define_room26 = function():
     let Room26 = define_scene("Room26", {
         # Real room_a's `PlayMusic (6)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak).
+        # (`Game.on_entered_scene`, Boot.zak).
         music_pool = "ground_floor",
 
         enter = function(self, from_door):
             # Real room_a's `AlarmSound ()`.
             self.ambient_sound = alarm_ambience()
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
@@ -40,7 +39,6 @@ let define_room26 = function():
             Actor.set_visible(self.object1, Actor.state(self.door_2) == OPEN)
             Actor.set_visible(self.old_rotting_turkey, not self.old_rotting_turkey.taken)
             Actor.set_visible(self.week_old_roast, not self.week_old_roast.taken)
-            return nil
         end,
 
         # Picking food off the table, from in front of it (`Wait (5)`,
@@ -50,7 +48,6 @@ let define_room26 = function():
             pickup_object(item)
             object.taken = true
             self.update_objects(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -66,7 +63,6 @@ let define_room26 = function():
             autoclose = false,
             state_change = function(self):
                 Room26.update_objects(Room26)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -80,7 +76,6 @@ let define_room26 = function():
             autoclose = false,
             state_change = function(self):
                 Room26.update_objects(Room26)
-                return nil
             end
         }),
         object1 = define_object("object1", {
@@ -94,11 +89,9 @@ let define_room26 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "I wouldn't be surprised...", "...if this was leftover from Thanksgiving dinner.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room26.take_from_table(Room26, self, Items.old_rotten_turkey)
-                return nil
             end
         }),
 
@@ -109,78 +102,58 @@ let define_room26 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Ewww.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Room26.take_from_table(Room26, self, Items.week_old_roast)
-                return nil
             end
         }),
 
         # Real hotspot5.
         gravy_stain = define_object("gravy_stain", {
             name = "gravy stain",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Thread.wait_for(0.125)
                 Actor.say_line(Actor.current(), "I don't do table cloths.")
-                return nil
             end
         }),
 
         # Real hotspots 4, 6 and 8.
         candle_1 = define_object("candle_1", {
             name = "candle",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Room26.too_heavy(Room26)
-                return nil
             end
         }),
         candle_2 = define_object("candle_2", {
             name = "candle",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Room26.too_heavy(Room26)
-                return nil
             end
         }),
         candle_3 = define_object("candle_3", {
             name = "candle",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 Room26.too_heavy(Room26)
-                return nil
             end
         }),
 
         too_heavy = function(self):
             Thread.wait_for(0.125)
             Actor.say_line(Actor.current(), "It's too heavy!")
-            return nil
         end,
 
         # Real hotspots 3 and 7: they only walk there.
         chair_1 = define_object("chair_1", {
             name = "chair",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         }),
         chair_2 = define_object("chair_2", {
             name = "chair",
-            verb_walk_to = function(self):
-                return nil
-            end
+            verb_walk_to = function(self): end
         })
     })
-    return nil
 end

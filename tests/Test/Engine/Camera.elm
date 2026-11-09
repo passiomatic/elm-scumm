@@ -5,6 +5,7 @@ import Dict
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera as Camera exposing (Camera)
 import Expect
+import Settings
 import Test exposing (Test, describe, test)
 
 
@@ -30,7 +31,7 @@ updateFor : Float -> Vec2 -> Camera -> Camera
 updateFor dt position camera =
     let
         actor =
-            Actor.make 1000 "Delores" |> Actor.setPosition position
+            Actor.character 1000 "Delores" |> Actor.setPosition position
     in
     Camera.update dt noSize { actors = Dict.singleton 1000 actor, camera = camera }
         |> .camera
@@ -120,8 +121,9 @@ suite =
                         settled =
                             List.foldl (\_ camera -> updateWith (vec2 1540 120) camera) tall (List.range 1 600)
 
+                        -- Half the view: the game's screen at pixelScale 4.
                         center =
-                            Vector2.add (Camera.translation settled) (vec2 160 90)
+                            Vector2.add (Camera.translation settled) (vec2 (Settings.screenWidth / 8) (Settings.screenHeight / 8))
                     in
                     ( ( abs (center.x - 1540) < 1, abs (center.y - 120) < 1 )
                     , Camera.translation (updateWith (vec2 1540 120) settled) == Camera.translation settled

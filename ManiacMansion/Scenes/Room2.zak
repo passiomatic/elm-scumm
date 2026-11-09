@@ -54,11 +54,8 @@ let define_room2 = function():
             # clicked, the door's hotspot is.
             Actor.set_interactive(self.front_door_1, false)
             self.update_objects(self)
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # room_a's `ObjectOn`/`ObjectOff`, and `init_object (104, 4)` for
         # the open door's art.
@@ -70,7 +67,6 @@ let define_room2 = function():
             Actor.set_visible(self.grating_1, self.bushes_pulled and not Flags.grating_open)
             Actor.set_visible(self.grating_2, self.bushes_pulled and Flags.grating_open)
             Actor.set_visible(self.front_door_1, Actor.state(self.front_door_2) == OPEN)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -83,17 +79,14 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says 'Go Away!'")
-                return nil
             end,
             verb_pull = function(self):
                 Sound.play(Sounds.hatch_close)
                 Room2.mat_pulled = true
                 Room2.update_objects(Room2)
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_pull(self)
-                return nil
             end
         }),
 
@@ -104,17 +97,14 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says 'Go Away!'")
-                return nil
             end,
             verb_push = function(self):
                 Sound.play(Sounds.hatch_close)
                 Room2.mat_pulled = false
                 Room2.update_objects(Room2)
-                return nil
             end,
             verb_pick_up = function(self):
                 Actor.say_line(Actor.current(), "I'll leave it here.")
-                return nil
             end
         }),
 
@@ -126,14 +116,12 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It looks like an ordinary house key.")
-                return nil
             end,
             verb_pick_up = function(self):
                 Thread.wait_for(0.125)
                 pickup_object(Items.key)
                 Room2.key_taken = true
                 Room2.update_objects(Room2)
-                return nil
             end
         }),
 
@@ -153,9 +141,9 @@ let define_room2 = function():
             verb_open = function(self, noun2 = nil):
                 if Flags.front_door_locked:
                     Actor.say_line(Actor.current(), "The door is locked.")
-                    return nil
+                    return
                 end
-                return _base_door.verb_open(self, noun2)
+                base_door.verb_open(self, noun2)
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 != nil
@@ -165,13 +153,11 @@ let define_room2 = function():
                     Actor.say_line(Actor.current(), "I can't unlock the door with this.")
                 else if Flags.front_door_locked:
                     Flags.front_door_locked = false
-                    _base_door.verb_open(self)
+                    base_door.verb_open(self)
                 end
-                return nil
             end,
             state_change = function(self):
                 Room2.update_objects(Room2)
-                return nil
             end
         }),
 
@@ -189,15 +175,12 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It says, 'This is the home of Dr. Fred,", "Nurse Edna, Weird Ed, Dead Cousin Ted,", "Green Tentacle and Purple Tentacle.'")
-                return nil
             end,
             verb_push = function(self):
                 Sound.play(Sounds.doorbell)
-                return nil
             end,
             verb_use = function(self):
                 self.verb_push(self)
-                return nil
             end
         }),
 
@@ -207,7 +190,6 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a patch of bushes.")
-                return nil
             end
         }),
 
@@ -218,17 +200,14 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a patch of bushes.")
-                return nil
             end,
             verb_pull = function(self):
                 Sound.play(Sounds.bushes)
                 Room2.bushes_pulled = true
                 Room2.update_objects(Room2)
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_pull(self)
-                return nil
             end
         }),
 
@@ -241,7 +220,6 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's welded shut.")
-                return nil
             end,
             verb_open = function(self):
                 if Actor.current().trained:
@@ -252,15 +230,12 @@ let define_room2 = function():
                 else:
                     Actor.say_line(Actor.current(), "I can't budge it.", "It's rusted shut.")
                 end
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_open(self)
-                return nil
             end,
             verb_pull = function(self):
                 self.verb_open(self)
-                return nil
             end
         }),
 
@@ -273,13 +248,11 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It leads under the house.")
-                return nil
             end,
             verb_close = function(self):
                 Sound.play(Sounds.grate_close)
                 Flags.grating_open = false
                 Room2.update_objects(Room2)
-                return nil
             end
         }),
 
@@ -290,7 +263,6 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), String.format("%d Cemetery Lane", [Random.number(1000, 9999)]))
-                return nil
             end
         }),
 
@@ -307,7 +279,6 @@ let define_room2 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's empty.")
                 end
-                return nil
             end,
             can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
             can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
@@ -315,13 +286,11 @@ let define_room2 = function():
                 Sound.play(Sounds.lid_open)
                 Actor.set_state(self, OPEN)
                 self.default_verb = "verb_close"
-                return nil
             end,
             verb_close = function(self):
                 Sound.play(Sounds.lid_open)
                 Actor.set_state(self, "default")
                 self.default_verb = "verb_open"
-                return nil
             end
         }),
 
@@ -333,7 +302,6 @@ let define_room2 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's a mailbox flag.")
-                return nil
             end,
             verb_push = function(self):
                 if Room2.flag_up:
@@ -343,7 +311,6 @@ let define_room2 = function():
                 else:
                     Actor.say_line(Actor.current(), "I can't move it.")
                 end
-                return nil
             end,
             verb_pull = function(self):
                 Sound.play(Sounds.sound_85)
@@ -353,11 +320,9 @@ let define_room2 = function():
                 else:
                     Actor.set_state(self, "default")
                 end
-                return nil
             end,
             verb_use = function(self):
                 self.verb_pull(self)
-                return nil
             end
         }),
 
@@ -371,9 +336,7 @@ let define_room2 = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Room1.region_1)
-                return nil
             end
         })
     })
-    return nil
 end

@@ -6,8 +6,7 @@ who is saying what, which way an actor faces, what it plays.
 
 import AltMath.Vector2 exposing (Vec2)
 import Dict
-import Engine exposing (ActorId)
-import Engine.Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Direction exposing (Direction)
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
@@ -20,29 +19,29 @@ lines : World Game -> List ( ActorId, String )
 lines world =
     (Zak.game world).actors
         |> Dict.values
-        |> List.filterMap (\actor -> Motor.sayLine actor |> Maybe.map (\line -> ( actor.id, line.text )))
+        |> List.filterMap (\actor -> Actor.sayLine actor |> Maybe.map (\line -> ( actor.id, line.text )))
 
 
 {-| Where the actor with this id is walking to in the game (the last point
-of its route, `Motor.walkRoute`), or `Nothing` when it isn't walking.
+of its route, `Actor.walkRoute`), or `Nothing` when it isn't walking.
 -}
 walkTarget : ActorId -> World Game -> Maybe Vec2
 walkTarget id world =
-    Game.actor id (Zak.game world) |> Maybe.andThen (Motor.walkRoute >> List.reverse >> List.head)
+    Game.findActor id (Zak.game world) |> Maybe.andThen (Actor.walkRoute >> List.reverse >> List.head)
 
 
 {-| Which way the actor with this id faces in the game.
 -}
 directionOf : ActorId -> World Game -> Maybe Direction
 directionOf id world =
-    Game.actor id (Zak.game world) |> Maybe.map .direction
+    Game.findActor id (Zak.game world) |> Maybe.andThen (Actor.save Dict.empty >> .direction)
 
 
 {-| The animation the actor with this id plays in the game.
 -}
 animationOf : ActorId -> World Game -> Maybe String
 animationOf id world =
-    Game.actor id (Zak.game world) |> Maybe.andThen .animation |> Maybe.map .name
+    Game.findActor id (Zak.game world) |> Maybe.andThen Actor.animation |> Maybe.map .name
 
 
 {-| Every line the actor says, in order: what it says now, then each queued
@@ -50,16 +49,16 @@ one, its motor run on through each line's time (`Motor.lineDuration`).
 -}
 spoken : Actor -> List String
 spoken actor =
-    case Motor.sayLine actor of
+    case Actor.sayLine actor of
         Just line ->
-            line.text :: spoken (actor |> Motor.update (Motor.lineDuration line.text) |> Tuple.second |> Motor.update 0 |> Tuple.second)
+            line.text :: spoken (actor |> Actor.update (Motor.lineDuration line.text) |> Tuple.second |> Actor.update 0 |> Tuple.second)
 
         Nothing ->
             []
 
 
 {-| What the scripts logged at `level`, in order, a script's error
-included (`Engine.call` logs it as an error).
+included (`Callback.run` logs it as an error).
 -}
 logged : LogLevel -> World game -> List String
 logged level world =

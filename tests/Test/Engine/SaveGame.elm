@@ -1,27 +1,45 @@
 module Test.Engine.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import Array
 import Color
 import Dict
 import Engine.Actor as Actor exposing (UsePlace(..))
-import Engine.Animation exposing (Playback(..))
+import Engine.Animation exposing (Costume, Playback(..))
 import Engine.Camera as Camera
+import Engine.Conversation as Conversation exposing (OnceKey)
 import Engine.Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
+import Engine.Rect as Rect
 import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Yack.Script exposing (Yack)
 import Expect
 import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Time
+import Zak
+
+
+{-| Delores's costume, and the one she changes into while playing.
+-}
+deloresCostume : Costume
+deloresCostume =
+    { sheet = "Delores", animations = [] }
+
+
+wetCostume : Costume
+wetCostume =
+    { sheet = "DeloresWet", animations = [] }
 
 
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light
 that's off, a named walkbox) and the Street (its own `star1`), Delores
-and Dave in the Diner, Delores selected.
+in her costume and Dave in the Diner, Delores selected, and two yacks,
+Natalie's and Sandy's, with no once flag set.
 -}
 booted : Game
 booted =
@@ -53,20 +71,44 @@ booted =
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
 
         game =
-            Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+            Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ])
+                (Camera.init { pixelScale = 4, size = vec2 320 180 })
+                (Dict.fromList [ ( "Delores", deloresCostume ), ( "DeloresWet", wetCostume ) ])
+                Dict.empty
     in
     { game
         | actors =
             Dict.fromList
-                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setScene 1 )
-                , ( 1001, Actor.make 1001 "Dave" |> Actor.setScene 1 )
-                , ( 3000, Actor.make 3000 "door" |> Actor.setScene 1 )
-                , ( 3001, Actor.make 3001 "star1" |> Actor.setScene 1 )
-                , ( 3002, Actor.make 3002 "star1" |> Actor.setScene 2 )
+                [ ( 1000, Actor.character 1000 "Delores" |> Actor.setCostume deloresCostume |> Actor.setScene 1 )
+                , ( 1001, Actor.character 1001 "Dave" |> Actor.setScene 1 )
+                , ( 3000, Actor.object 3000 "door" |> Actor.setScene 1 )
+                , ( 3001, Actor.object 3001 "star1" |> Actor.setScene 1 )
+                , ( 3002, Actor.object 3002 "star1" |> Actor.setScene 2 )
+                , ( 3003, Actor.trigger 3003 "alarm" Rect.zero |> Actor.setScene 1 )
                 ]
         , currentActorId = Just 1000
         , scenes = Zipper.findFirst (\s -> s.name == "Diner") game.scenes |> Maybe.withDefault game.scenes
+        , conversations = Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water" ] ])
     }
+
+
+{-| A yack with these labels and no statements: all a once flag's check
+looks at.
+-}
+yackNamed : String -> List String -> ( String, Yack Zak.Value )
+yackNamed name labels =
+    ( name, { name = name, statements = Array.empty, labels = Dict.fromList (List.map (\label -> ( label, 0 )) labels) } )
+
+
+{-| The once flags `played` has spent: one before Natalie's first label,
+one under it, and one in Sandy's.
+-}
+spentFlags : List OnceKey
+spentFlags =
+    [ ( "Natalie", "Delores", ( "", 1 ) )
+    , ( "Natalie", "Delores", ( "main", 5 ) )
+    , ( "Sandy", "Delores", ( "water", 2 ) )
+    ]
 
 
 scene : Int -> String -> Scene
@@ -100,10 +142,10 @@ played =
                             >> Actor.setDirection Left
                             >> Actor.setFacingLock (Just Back)
                             >> Actor.setAnimationRemap (Dict.fromList [ ( "walk", "climb_walk" ) ])
-                            >> Actor.setCostume "DeloresWet"
+                            >> Actor.setCostume wetCostume
                             >> Actor.setLayerVisible "blink" False
-                            >> Motor.setOffset (vec2 3 -2)
-                            >> Actor.setIgnoresWalkboxes True
+                            >> Actor.setOffset (vec2 3 -2)
+                            >> Actor.ignoreWalkboxes
                         )
                     )
                 |> Dict.update 1001 (Maybe.map (Actor.setUsePlace (Fixed { position = vec2 60 40, facing = Front })))
@@ -116,6 +158,7 @@ played =
                         )
                     )
                 |> Dict.update 3002 (Maybe.map (Actor.setState "lit" Settled))
+                |> Dict.update 3003 (Maybe.map (Actor.setTriggerEnabled False))
 
         scenes =
             game.scenes
@@ -129,17 +172,46 @@ played =
         , scenes = Zipper.findFirst (\s -> s.name == "Street") scenes |> Maybe.withDefault scenes
         , currentActorId = Just 1001
         , gameTime = 42.5
+        , conversations = Conversation.restoreOnceFlags (Set.fromList spentFlags) game.conversations |> Tuple.first
     }
 
 
-{-| `game` saved, written, read back and laid over `booted`.
+{-| The Diner's disabled triggers in `game`, by name.
+-}
+dinerTriggers : Game -> List String
+dinerTriggers game =
+    Dict.values game.actors
+        |> List.filter
+            (\actor ->
+                actor.sceneId == Just 1 && Actor.isTrigger actor && not (Actor.isTriggerEnabled actor)
+            )
+        |> List.map .name
+
+
+{-| `game` saved, written, read back and laid over `booted`, each in a
+world with no scripts.
 -}
 reload : Game -> Result String ( Game, List String )
 reload game =
-    SaveGame.capture (Time.millisToPosix 1000) game
+    SaveGame.capture (Time.millisToPosix 1000) (Zak.init game [])
+        |> Tuple.first
         |> SaveGame.encode
         |> SaveGame.decode
-        |> Result.map (\saveGame -> SaveGame.apply saveGame booted)
+        |> Result.map (\saveGame -> applyTo booted saveGame)
+
+
+applyTo : Game -> SaveGame.SaveGame -> ( Game, List String )
+applyTo game saveGame =
+    SaveGame.apply saveGame (Zak.init game [])
+        |> Tuple.mapFirst Zak.game
+
+
+{-| The Zak part of a save with nothing in it, for the saves written by
+hand below.
+-}
+noZak : String
+noZak =
+    """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {} }"""
 
 
 suite : Test
@@ -151,7 +223,7 @@ suite =
         , test "an object named the same in two scenes comes back in the right one" <|
             \_ ->
                 reload played
-                    |> Result.map (\( game, _ ) -> ( Dict.get 3001 game.actors |> Maybe.andThen .state, Dict.get 3002 game.actors |> Maybe.andThen .state ))
+                    |> Result.map (\( game, _ ) -> ( Dict.get 3001 game.actors |> Maybe.andThen Actor.state, Dict.get 3002 game.actors |> Maybe.andThen Actor.state ))
                     |> Expect.equal (Ok ( Nothing, Just "lit" ))
         , test "a gone object made interactive again comes back interactive" <|
             \_ ->
@@ -160,7 +232,7 @@ suite =
                         { booted | actors = Dict.update 3000 (Maybe.map (Actor.setState "gone" Settled >> Actor.setInteractive True)) booted.actors }
                 in
                 reload game
-                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( door.state, door.interactive )))
+                    |> Result.map (\( loaded, _ ) -> Dict.get 3000 loaded.actors |> Maybe.map (\door -> ( Actor.state door, Actor.isInteractive door )))
                     |> Expect.equal (Ok (Just ( Just "gone", True )))
         , test "disabled walkboxes rebuild the walk regions" <|
             \_ ->
@@ -178,8 +250,8 @@ suite =
                         { played
                             | actors =
                                 played.actors
-                                    |> Dict.insert 1002 (Actor.make 1002 "Ghost" |> Actor.setScene 3)
-                                    |> Dict.insert 3003 (Actor.make 3003 "ghostObject" |> Actor.setScene 1)
+                                    |> Dict.insert 1002 (Actor.character 1002 "Ghost" |> Actor.setScene 3)
+                                    |> Dict.insert 3004 (Actor.object 3004 "ghostObject" |> Actor.setScene 1)
                             , scenes =
                                 played.scenes
                                     |> Zipper.map
@@ -214,6 +286,49 @@ suite =
                             , Just (vec2 140 52)
                             )
                         )
+        , test "a once flag of a yack or a label the game no longer has is dropped, with a warning, and the others come back" <|
+            \_ ->
+                let
+                    withMoreYacks =
+                        { played
+                            | conversations =
+                                Conversation.init (Dict.fromList [ yackNamed "Natalie" [ "main" ], yackNamed "Sandy" [ "water", "gone" ], yackNamed "Willie" [ "main" ] ])
+                                    |> Conversation.restoreOnceFlags (Set.fromList (spentFlags ++ [ ( "Sandy", "Delores", ( "gone", 2 ) ), ( "Willie", "Delores", ( "main", 1 ) ) ]))
+                                    |> Tuple.first
+                        }
+                in
+                reload withMoreYacks
+                    |> Result.map (\( game, warnings ) -> ( Conversation.onceFlags game.conversations, warnings ))
+                    |> Expect.equal (Ok ( Set.fromList spentFlags, [ "Sandy has no label gone", "the game has no yack Willie" ] ))
+        , test "an object a script made isn't saved, so loading doesn't look for it" <|
+            \_ ->
+                let
+                    withSpeck =
+                        { booted | actors = Dict.insert 3003 (Actor.temporaryObject 3003 "speck" 1 "Inventory" "speck_of_dust_room") booted.actors }
+                in
+                reload withSpeck
+                    |> Result.map Tuple.second
+                    |> Expect.equal (Ok [])
+        , test "a costume the game no longer has is warned about, and the character keeps the booted one" <|
+            \_ ->
+                SaveGame.decode
+                    ("""{
+                        "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
+                        "characters": {
+                            "Delores": { "scene": "Diner", "actor": {
+                                "position": {"x": 5, "y": 6}, "direction": "Front", "visible": true, "interactive": true,
+                                "hotspot": {"x": 0, "y": 0, "width": 0, "height": 0}, "hiddenLayers": [], "costume": "DeloresMuddy",
+                                "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
+                            } }
+                        },
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo booted)
+                    |> Result.map (\( game, warnings ) -> ( Dict.get 1000 game.actors |> Maybe.andThen Actor.sheet, warnings ))
+                    |> Expect.equal (Ok ( Just deloresCostume.sheet, [ "Delores wears a costume the game has no more: DeloresMuddy" ] ))
         , test "a save in another format is refused" <|
             \_ ->
                 SaveGame.decode """{"format": 2}"""
@@ -224,10 +339,26 @@ suite =
                 SaveGame.decode "not json"
                     |> Result.map (\_ -> ())
                     |> Expect.err
+        , test "a disabled trigger comes back disabled" <|
+            \_ ->
+                reload played
+                    |> Result.map (\( game, _ ) -> dinerTriggers game)
+                    |> Expect.equal (Ok [ "alarm" ])
+        , test "a save that disabled triggers on its scenes, as they were saved once, reads, and its triggers are enabled" <|
+            \_ ->
+                SaveGame.capture (Time.millisToPosix 1000) (Zak.init played [])
+                    |> Tuple.first
+                    |> SaveGame.encode
+                    |> String.replace ",\"triggerEnabled\":false" ""
+                    |> String.replace "\"disabledWalkboxes\":[\"counter\"]" "\"disabledWalkboxes\":[\"counter\"],\"disabledTriggers\":[\"alarm\"]"
+                    |> SaveGame.decode
+                    |> Result.map (applyTo booted)
+                    |> Result.map (\( game, warnings ) -> ( dinerTriggers game, warnings ))
+                    |> Expect.equal (Ok ( [], [] ))
         , test "a save without the optional fields reads, and what it doesn't mention keeps the booted state" <|
             \_ ->
                 SaveGame.decode
-                    """{
+                    ("""{
                         "format": 1, "savedAt": 0, "gameTime": 1, "scene": "Diner",
                         "characters": {
                             "Delores": { "actor": {
@@ -236,15 +367,18 @@ suite =
                                 "offset": {"x": 0, "y": 0}, "ignoresWalkboxes": false, "useLighting": true
                             } }
                         },
-                        "objects": {}, "scenes": {}
-                    }"""
-                    |> Result.map (\saveGame -> SaveGame.apply saveGame played)
+                        "objects": {}, "scenes": {},
+                    """
+                        ++ noZak
+                        ++ "}"
+                    )
+                    |> Result.map (applyTo played)
                     |> Result.map
                         (\( game, warnings ) ->
-                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, delores.currentCostume ))
-                            , ( Dict.get 3000 game.actors |> Maybe.andThen .state, game.currentActorId )
+                            ( Dict.get 1000 game.actors |> Maybe.map (\delores -> ( delores.position, delores.sceneId, Actor.sheet delores ))
+                            , ( Dict.get 3000 game.actors |> Maybe.andThen Actor.state, game.currentActorId )
                             , warnings
                             )
                         )
-                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Nothing ), ( Just "open", Nothing ), [] ))
+                    |> Expect.equal (Ok ( Just ( vec2 5 6, Nothing, Just wetCostume.sheet ), ( Just "open", Nothing ), [] ))
         ]

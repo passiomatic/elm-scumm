@@ -9,7 +9,7 @@ module Manifest exposing (baseFolder, costumes, scenes, sounds, sources, spriteS
 under `Shared/`, as `( key, path )` pairs -- `path` relative to the site
 root, the real fetch URL; `key` is what the rest of the game already
 looks this asset up by (a Zak `include(...)` call, a scene's own `sheet`
-field, an actor's `default_costume`, ...). Loaded upfront, in full,
+field, a costume `Actor.set_costume` names, ...). Loaded upfront, in full,
 before any Zak script runs -- see `Main.elm`'s `LoadingModel`.
 
 `baseFolder` is the game's own folder, for the tools that load a game
@@ -194,6 +194,7 @@ spriteSheetData =
     , ( "Sandy", "ManiacMansion/SpriteSheets/Sandy.json" )
     , ( "Simon", "ManiacMansion/SpriteSheets/Simon.json" )
     , ( "Syd", "ManiacMansion/SpriteSheets/Syd.json" )
+    , ( "Ui", "ManiacMansion/SpriteSheets/Ui.json" )
     , ( "Weird_Ed", "ManiacMansion/SpriteSheets/Weird_Ed.json" )
     , ( "Wendy", "ManiacMansion/SpriteSheets/Wendy.json" )
     , ( "Wink_Smiley", "ManiacMansion/SpriteSheets/Wink_Smiley.json" )
@@ -275,6 +276,7 @@ textures =
     , ( "Sandy", "ManiacMansion/SpriteSheets/Sandy.png" )
     , ( "Simon", "ManiacMansion/SpriteSheets/Simon.png" )
     , ( "Syd", "ManiacMansion/SpriteSheets/Syd.png" )
+    , ( "Ui", "ManiacMansion/SpriteSheets/Ui.png" )
     , ( "Weird_Ed", "ManiacMansion/SpriteSheets/Weird_Ed.png" )
     , ( "Wendy", "ManiacMansion/SpriteSheets/Wendy.png" )
     , ( "Wink_Smiley", "ManiacMansion/SpriteSheets/Wink_Smiley.png" )
@@ -415,6 +417,8 @@ sounds =
     , ( "sound97.mp3", 0.25542 )
     , ( "sound98.mp3", 2.581224 )
     , ( "sound99.mp3", 1.248005 )
+    , ( "ui/hover_object.mp3", 0.13 )
+    , ( "ui/open_verb_menu.mp3", 0.13 )
     ]
 
 
@@ -425,4 +429,4 @@ yacks =
 
 totalFiles : Int
 totalFiles =
-    257
+    259

@@ -27,14 +27,14 @@
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` --
+# Deferred into a function, called from `Boot.zak`'s own `boot()` --
 # same reasoning as `Diner.zak`'s own `defineDiner` (see its header):
 # `define_scene` registers its own result as a global itself
 # (`Engine.Natives`' own `bindGlobal`), so `MainStreet` stays resolvable
 # everywhere else despite being defined from inside this function.
 let defineMainStreet = function():
     let MainStreet = define_scene("MainStreet", {
-        # Started on entry (`Game.on_entered_scene`, SystemHelpers.zak).
+        # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_town,
 
@@ -64,11 +64,8 @@ let defineMainStreet = function():
             else:
                 Actor.set_state(self.fireHydrantWater, "closed")
             end
-            return nil
         end,
-        exit = function(self):
-            return nil
-        end,
+        exit = function(self): end,
 
         # Real `flickerNeonLight`: the alley's blue neon blinks at random.
         # Its thread belongs to the scene, so it stops when Delores leaves.
@@ -83,9 +80,7 @@ let defineMainStreet = function():
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # Real `flashDinerSign`: the Diner's sign flashes on and off, its
@@ -102,9 +97,7 @@ let defineMainStreet = function():
                     Actor.set_state(sign, OFF)
                     Sound.stop(sid)
                 end
-                return nil
             end)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -121,11 +114,9 @@ let defineMainStreet = function():
             default_verb = "verb_walk_to",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Looks pretty dark down there.")
-                return nil
             end,
             verb_walk_to = function(self):
                 exit_scene_from_door(self, Alleyway.MainStreetDoor)
-                return nil
             end
         }),
 
@@ -135,7 +126,6 @@ let defineMainStreet = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, AStreet.mainStreetDoor)
-                return nil
             end
         }),
 
@@ -153,7 +143,6 @@ let defineMainStreet = function():
             # anyway, since the door can only be clicked once open.
             verb_look_at = function(self):
                 Actor.say_line(Delores, "That is an impressive door.")
-                return nil
             end
         }),
 
@@ -173,7 +162,7 @@ let defineMainStreet = function():
         greenFireHydrantTrigger = define_object("greenFireHydrantTrigger", {
             trigger_leave = function(self, actor):
                 if Random.odds(FLASHBACK_ODDS):
-                    return nil
+                    return
                 end
                 heard_about("hydrant", true)
                 let hydrant = MainStreet.fireHydrant
@@ -190,9 +179,7 @@ let defineMainStreet = function():
                     Actor.show(hydrant)
                     Actor.show(water)
                     Actor.hide(green)
-                    return nil
                 end)
-                return nil
             end
         }),
 
@@ -224,14 +211,11 @@ let defineMainStreet = function():
                         Items.glass.fill_with(Items.glass, "water")
                         Actor.play_animation(Delores, "stand")
                         Actor.say_line(Delores, "That should do it.")
-                        return nil
                     end)
                 end
-                return nil
             end,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a very leaky fire hydrant.")
-                return nil
             end
         }),
 
@@ -243,7 +227,6 @@ let defineMainStreet = function():
                     Actor.say_line(actor, "Wow! Something smells really bad.")
                     MainStreet.fireHydrant.smell_count = 1
                 end
-                return nil
             end
         }),
 
@@ -254,22 +237,21 @@ let defineMainStreet = function():
         gasOffTrigger = define_object("gasOffTrigger", {
             trigger_leave = function(self, actor):
                 Alleyway.valve.position = "normal"
-                return nil
             end
         }),
 
         # Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
         # (MainStreet.dinky:244-255): open, close and use come from
-        # `is_door` (Shared/SystemHelpers.zak's `_base_door`).
+        # `is_door` (Shared/SystemHelpers.zak's `base_door`).
         dinerDoor = define_object("dinerDoor", {
             name = "door",
             photo_name = "the Diner door",
             is_door = true,
+            verb_use_text = "Enter",
             verb_use_desc = "Enter Diner",
             to_door = function(): return Diner.MainStreetDoor end,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "The Diner is open for business.", once("MainStreet.dinerDoor.look_at", "They have amazing food, and a perfect health record!"))
-                return nil
             end
         }),
 
@@ -280,7 +262,6 @@ let defineMainStreet = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 Actor.say_line(Delores, "The street looks blocked off.")
-                return nil
             end
         }),
 
@@ -301,12 +282,10 @@ let defineMainStreet = function():
             done_taking_photo = function(self, photo):
                 self.took_photo = true
                 Table.set(photo, "bank_sign_photo", true)
-                return nil
             end,
             verb_read = function(self):
                 self.seen = true
                 Actor.say_line(Delores, "Sign says: “Help Wanted: Bank Teller. Closed until we find one.”")
-                return nil
             end
         }),
 
@@ -318,7 +297,6 @@ let defineMainStreet = function():
             photo_name = "the Thimbleweed Park sign",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Thimbleweed Park was a great place to grow up.")
-                return nil
             end
         }),
 
@@ -329,7 +307,6 @@ let defineMainStreet = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 Actor.say_line(Delores, "The highway into town is closed.")
-                return nil
             end
         }),
 
@@ -353,7 +330,6 @@ let defineMainStreet = function():
                 Thread.wait_while_walking(Willie)
                 Actor.remove(Willie)
             end)
-            return nil
         end,
 
         # Real `WillieMeetTrigger` (MainStreet.dinky:382-387): the first
@@ -362,7 +338,6 @@ let defineMainStreet = function():
             trigger_enter = function(self, actor):
                 Scene.disable_trigger(self)
                 MainStreet.meet_willie(MainStreet)
-                return nil
             end
         }),
 
@@ -375,7 +350,6 @@ let defineMainStreet = function():
                 Actor.say_line(Delores, "It says “Willie's Watch & Violin Repairs...",
                     "“Repairing watches and violins since 1957.”",
                     once("MainStreet.willieWatchSign.read", "I think the little clock is fake."))
-                return nil
             end
         }),
 
@@ -385,7 +359,6 @@ let defineMainStreet = function():
             article = "a",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Looks like Willie's Watch & Violin Repairs is closed for the night.")
-                return nil
             end
         }),
 
@@ -396,7 +369,6 @@ let defineMainStreet = function():
             bad_story = ["mansion", "There aren't any photos of demolished homes in there."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Who would want to move here.")
-                return nil
             end
         }),
 
@@ -406,7 +378,6 @@ let defineMainStreet = function():
             photo_name = "the flower shop",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "One of the many casualties of the economy.")
-                return nil
             end
         }),
 
@@ -417,7 +388,6 @@ let defineMainStreet = function():
             for_story = "pillow_bears",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "I can't wait for the new PillowBear™ store to open.", once("MainStreet.electronicsDoor.look_at", "I'm so proud of Dad."))
-                return nil
             end
         }),
 
@@ -428,7 +398,6 @@ let defineMainStreet = function():
             for_story = "pillow_bears",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "These PillowBears™ are so cute!", once("MainStreet.pillowBearsSign.look_at", "They were all Dad's idea."))
-                return nil
             end
         }),
 
@@ -440,7 +409,6 @@ let defineMainStreet = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, QuickiePalOutside.mainStreetDoor)
-                return nil
             end
         }),
 
@@ -466,7 +434,6 @@ let defineMainStreet = function():
             photo_reach = REACH_LOW,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a traffic cone. I'm going to leave it alone.")
-                return nil
             end
         }),
         trafficCone2 = define_object("trafficCone2", {
@@ -492,7 +459,6 @@ let defineMainStreet = function():
 
     # Willie's `init()` (`DefineActors.dinky:41-44`): outside his shop,
     # until Delores meets him, and where she stands to talk to him.
-    Actor.place_at(Willie, MainStreet, MainStreet.willieSpot1)
+    Actor.place(Willie, MainStreet, MainStreet.willieSpot1)
     Actor.set_use_position(Willie, MainStreet.willieTalkSpot)
-    return nil
 end

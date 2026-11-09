@@ -12,7 +12,7 @@
 # The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:12-70`),
 # ported verbatim -- same 57 entries, same order, just underscored per this
 # project's own naming convention (`verb_look_at`, not `verb_lookat`).
-# Only read to order the right-click verb pop-up (`_verbs_for`), as in the
+# Only read to order the right-click verb pop-up (`Input.verb_menu`), as in the
 # real one. Availability of a verb on an object is never gated by this
 # list, in either engine -- it's purely presence of a `verb_`-prefixed
 # field.
@@ -43,7 +43,7 @@ const verb_use_with_list = [
 
 # The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
 # -> label, plain strings (no `TEXT(...)` -- no localization yet). The
-# two-noun entries are `_replace_object_item` templates, where `$NOUN1$` is
+# two-noun entries are `replace_object_item` templates, where `$NOUN1$` is
 # always whichever object *owns* the verb.
 const master_verb_names = {
     verb_default = "NEVER SEEN",

@@ -37,7 +37,6 @@ let actor_eyes_look = function(actor, direction):
         Actor.hide_layer(actor, "eyes_left")
         Actor.hide_layer(actor, "eyes_right")
     end
-    return nil
 end
 
 let stop_actor_idle = function(actor):
@@ -45,7 +44,6 @@ let stop_actor_idle = function(actor):
         Thread.stop(actor._idle_thread)
         Table.remove(actor, "_idle_thread")
     end
-    return nil
 end
 
 # Real `startActorIdle(actor, time, animations)`: `actor` idles for as
@@ -62,7 +60,7 @@ end
 let start_actor_idle = function(actor):
     stop_actor_idle(actor)
     if not ("idle_animations" in actor) or not Actor.in_scene(actor, Scene.current()):
-        return nil
+        return
     end
     let time = actor.idle_time / 2
     actor._idle_thread = Thread.start(function():
@@ -79,9 +77,7 @@ let start_actor_idle = function(actor):
                 end
             end
         end
-        return nil
     end)
-    return nil
 end
 
 # Whether this turn of `actor`'s idles goes ahead: not right after it

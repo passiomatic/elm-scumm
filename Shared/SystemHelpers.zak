@@ -6,8 +6,8 @@
 #    - a sentence, a verb on one or two objects, from the click to the
 #      verb running: walking there, the distance check, reaching, running
 #      it (`exec_sentence`, `Game.on_actor_arrived`, `_call_verb`);
-#    - the engine's entry points for the mouse (`_on_object_clicked`,
-#      `_on_verb_chosen`, `_create_hover_name`), and its scene, actor and
+#    - what the engine calls for the mouse (`Input.on_hover`,
+#      `Input.on_click`, `Input.on_verb_chosen`), and its scene, actor and
 #      animation hooks (`Game.on_*`).
 #
 #  The verbs themselves (lists, labels, default verb) are in
@@ -30,23 +30,24 @@
 # each object the script didn't define (`Diner.daveSpot1`, not clickable),
 # and the scene's name as a global, so whatever the script does to them
 # next acts on the game. Then each object's verbs are checked
-# (`_check_verbs`, VerbHelpers.zak).
+# (`check_verbs`, VerbHelpers.zak).
 let define_scene = function(name, table):
     Scene.define(name, table)
     Table.each(table, function(_, value):
         if type(value) == "table" and "_key" in value:
-            _check_verbs(value, String.format("%s.%s", [name, value._key]))
+            check_verbs(value, String.format("%s.%s", [name, value._key]))
         end
-        return nil
     end)
     return table
 end
 
 # The object's `_id` is stamped by the scene it's defined in
-# (`define_scene`); here it only gets its name.
+# (`define_scene`); here it only gets its name. A door or a drawer is a
+# clone of its base with every field of `table` set over it: what the
+# definition sets itself wins, like the real `!in object` checks.
 let define_object = function(name, table):
     if "is_door" in table:
-        let door = _with_base(_base_door, table)
+        let door = Table.merge(Table.clone(base_door), table)
         # Real `_initObject`: a door with no open/closed art stays in its
         # `default` state and is used, never opened.
         if "no_animation" in table:
@@ -61,23 +62,12 @@ let define_object = function(name, table):
         return door
     end
     if "is_drawer" in table:
-        let drawer = _with_base(_base_drawer, table)
+        let drawer = Table.merge(Table.clone(base_drawer), table)
         drawer._key = name
         return drawer
     end
     table._key = name
     return table
-end
-
-# A clone of `base` with every field of `table` set over it: what the
-# definition sets itself wins, like the real `!in object` checks.
-let _with_base = function(base, table):
-    let object = Table.clone(base)
-    Table.each(table, function(key, value):
-        Table.set(object, key, value)
-        return nil
-    end)
-    return object
 end
 
 # ----------------------------------------------------------------------------
@@ -91,24 +81,21 @@ end
 #  (`Main.elm`'s own `Actor.update`/`walkTo`), everything about what
 #  happens once clicked/arrived is Zak, same as the real source.
 #
-#  `_on_object_clicked`/`_on_verb_chosen`/`Game.on_actor_arrived` are the
-#  genuinely engine-fired entry points -- `Main.elm`'s `MouseClicked`
-#  handler and its two arrival-detection sites call these directly
-#  (`callZak`), unprompted by any other Zak code, so all carry the `_on_` prefix this
-#  project adds on top of the real reference's own naming (which doesn't
-#  consistently distinguish native-fired hooks from script-internal
-#  helpers by name alone) -- see `_on_object_clicked`'s own doc for the
-#  full reasoning. `exec_sentence`/`_call_verb` are ordinary internal
-#  helpers, only ever called by other Zak code here, matching real
-#  `execSentence`/`_callVerb`'s own never-native-invoked role exactly.
+#  `Input.on_click`/`Input.on_verb_chosen`/`Game.on_actor_arrived` are the
+#  genuinely engine-fired entry points -- `Main.elm`'s click handlers and
+#  its two arrival-detection sites call these, unprompted by any other Zak
+#  code, so they're fields of the tables the engine gives the game
+#  (`Input`, `Game`), apart from the script's own helpers.
+#  `exec_sentence`/`_call_verb` are ordinary internal helpers, only ever
+#  called by other Zak code here, matching real `execSentence`/
+#  `_callVerb`'s own never-native-invoked role exactly.
 #
-#  Naming alone is easy to miss mid-file, so every `_on_*` function's own
-#  doc comment also leads with a grep-able `# ENGINE-CALLED --` line
-#  naming exactly which Elm call site invokes it and stating that no
+#  Every such handler's own doc comment also leads with a grep-able
+#  `# ENGINE-CALLED --` line saying when the engine calls it and that no
 #  script should call it directly -- `grep -rn "ENGINE-CALLED" Shared`
-#  lists every engine-fired entry point. Any new `_on_*` function added
-#  later (here, in another shared file or in a game's own) should lead
-#  with the same tag.
+#  lists every engine-fired entry point. Any new handler added later
+#  (here, in another shared file or in a game's own) should lead with the
+#  same tag.
 #
 #  Scope, deliberately narrower than the real reference for now: no
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
@@ -154,7 +141,7 @@ const MIN_USE_DIST = 5
 # item, as high as its `reach` says (`REACH_MED` when it has none).
 let _reach_for = function(actor, verb, target, noun2):
     if Array.contains(verb_no_reach, verb):
-        return nil
+        return
     end
     let noun = nil
     if not in_inventory(target):
@@ -167,36 +154,32 @@ let _reach_for = function(actor, verb, target, noun2):
     if noun != nil:
         actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
     end
-    return nil
 end
 
-# ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
-# move (`Engine.queryGlobal`), for a scene object or an inventory item alike,
-# and shows whatever string it returns; `nil`
-# means "show nothing". Keeps the real function's own name
-# (`_create_hover_name`, `SystemHelpers.dinky:831-858`) rather than this
-# file's `_on_` prefix: it's a query answered with a value, not an event.
-# Runs read-only -- the engine discards any state changes it makes, apart
-# from `Debug.log*` output.
+# ENGINE-CALLED -- asked on every mouse move over a scene object, an
+# actor or an inventory item: the hover text, or `nil` for none. Real
+# `_create_hover_name` (`SystemHelpers.dinky:831-858`). Read-only, like
+# `Inventory.on_drag`: the engine discards any state changes it makes,
+# apart from `Debug.log*` output.
 #
 # Same rule as the real one: no `name`, or no usable default verb
-# (`_default_verb`), means no text at all. `<verb>_desc` replaces the
+# (`default_verb`), means no text at all. `<verb>_desc` replaces the
 # whole sentence ("Enter Diner").
 #
 # Divergences, all deliberate:
 #   - No "has no name" warning: this runs on every mouse move.
 #   - An empty label (`verb_instant`) gives just the name, not a leading
 #     space (a real-engine bug, see `design/Verb System.md`).
-let _create_hover_name = function(object):
-    let name = get_value(object, Table.get_default(object, "name", nil))
+Input.on_hover = function(object):
+    let name = get_value(object, Table.get_default(object, "name"))
     if name == nil:
         return nil
     end
-    let verb = _default_verb(object)
+    let verb = default_verb(object)
     if verb == nil:
         return nil
     end
-    let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
+    let desc = Table.get_default(object, String.format("%s_desc", [verb]))
     if desc != nil:
         return get_value(object, desc)
     end
@@ -207,33 +190,28 @@ let _create_hover_name = function(object):
     return String.format("%s %s", [label, name])
 end
 
-# ENGINE-CALLED -- Main.elm invokes this directly (`callZak
-# "_on_object_clicked" [...]`, from `MouseClicked`), for a scene object or
-# an inventory item alike; no script should call it. See this
-# file's own header for the `_on_` naming convention every such entry
-# point follows.
+# ENGINE-CALLED -- a left click on a scene object, an actor or an
+# inventory item, as the selected actor's new action; no script should
+# call it.
 #
 # Real `_clickedDownAt`'s left-click object branch
-# (`SystemHelpers.dinky:992-1001`): runs `_default_verb(target)` through
+# (`SystemHelpers.dinky:992-1001`): runs `default_verb(target)` through
 # the ordinary `exec_sentence`, or does nothing at all when there's no
 # usable one -- no walk, no line, matching the empty hover text. A right
-# click opens the verb pop-up instead (`_verbs_for`, `_on_verb_chosen`).
-# `Main.elm` owns only the hit-testing.
-let _on_object_clicked = function(target):
-    let verb = _default_verb(target)
+# click opens the verb pop-up instead (`Input.verb_menu`,
+# `Input.on_verb_chosen`). `Main.elm` owns only the hit-testing.
+Input.on_click = function(target):
+    let verb = default_verb(target)
     if verb != nil:
         exec_sentence(verb, target, nil)
     end
-    return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`callZak
-# "_on_verb_chosen" [...]`) when a row of the verb pop-up is clicked. Real
-# `openVerbsFor`'s button handler: `execSentence(null, user.verb,
-# user.object)`.
-let _on_verb_chosen = function(target, verb):
+# ENGINE-CALLED -- a row of the verb pop-up clicked, as the selected
+# actor's new action. Real `openVerbsFor`'s button handler:
+# `execSentence(null, user.verb, user.object)`.
+Input.on_verb_chosen = function(target, verb):
     exec_sentence(verb, target, nil)
-    return nil
 end
 
 # Real `execSentence` (`SystemHelpers.dinky:680-712`): `noun1` runs
@@ -256,19 +234,18 @@ let exec_sentence = function(verb, noun1, noun2):
     let place = _scene_noun(noun1, noun2)
     if place == nil:
         _call_verb(actor, noun1, verb, noun2)
-        return nil
+        return
     end
     if Array.contains(verb_no_walk_to, verb):
         if verb != "verb_instant":
-            _face_toward(actor, place)
+            face_toward(actor, place)
         end
         _call_verb(actor, noun1, verb, noun2)
-        return nil
+        return
     end
     actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
     let use = Actor.use_position(place)
     Actor.walk_to(actor, point(use.x, use.y))
-    return nil
 end
 
 # The noun of a sentence that's in the scene, where the actor walks to:
@@ -300,54 +277,28 @@ Game.on_actor_arrived = function(actor):
     # anything) has no `_exec` field at all yet, and a plain field access
     # on a missing field is a real `UndefinedField` error here, unlike
     # real Squirrel's own null-safe `actor?._exec`.
-    let exec = Table.get_default(actor, "_exec", nil)
+    let exec = Table.get_default(actor, "_exec")
     if exec == nil:
-        return nil
+        return
     end
     actor._exec = nil
     if not Actor.is_interactive(exec.walk_to):
         # The noun became untouchable while the actor was walking there
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
-        return nil
+        return
     end
     let use = Actor.use_position(exec.walk_to)
-    let feet = Actor.position(actor)
-    let dx = feet.x - use.x
-    let dy = feet.y - use.y
-    if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+    if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), use) > MIN_USE_DIST:
         Actor.say_line(actor, "I can't reach that.")
-        return nil
+        return
     end
     Actor.face(actor, use.direction)
     _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
-    return nil
-end
-
-# ENGINE-CALLED -- `Scene.enter_from` calls this when a scene is
-# entered, right after the scene's own `enter(self, from_door)`, as a
-# thread the scene owns, so what it starts stops when the scene is left
-# (TWP's `enteredRoom`). Real `_enterRoom`'s stage 2
-# (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
-# `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
-# stops the current one. Delores has nothing to do on every exit, so it
-# sets no `Game.on_exited_scene`.
-Game.on_entered_scene = function(scene):
-    let pool = Table.get_default(scene, "music_pool", nil)
-    if pool != nil:
-        start_music_pool(pool)
-    end
-    let ambient = Table.get_default(scene, "ambient_sound", nil)
-    if ambient != nil:
-        start_ambient(ambient)
-    else:
-        stop_ambient()
-    end
-    return nil
 end
 
 # ENGINE-CALLED -- for each character in a scene when it's entered (after
 # `Game.on_entered_scene`), and for one placed into the current scene
-# later (`Actor.place_at`), as a thread the scene owns. Real `_enterActor`
+# later (`Actor.place`), as a thread the scene owns. Real `_enterActor`
 # (`SystemHelpers.dinky:467-474`), minus its `enter()`: the actor notes
 # when it arrived (`_arrived_time`), starts blinking (`start_blinking`,
 # ActorHelpers.zak) and idling (`start_actor_idle`, IdleHelpers.zak).
@@ -355,7 +306,6 @@ Game.on_actor_entered = function(actor):
     actor._arrived_time = Game.time()
     start_blinking(actor)
     start_actor_idle(actor)
-    return nil
 end
 
 # ENGINE-CALLED -- the engine calls this when an actor's animation
@@ -368,32 +318,34 @@ end
 # (`@1`, `@soundEyeDrop`: no script handles those either).
 Game.on_animation_triggered = function(actor, name):
     if name == "step":
-        let sound = Table.get_default(actor, "footstep_sound", nil)
+        let sound = Table.get_default(actor, "footstep_sound")
         if sound != nil:
             Sound.play_at(Random.pick(sound), actor)
         end
     else:
-        let handler = Table.get_default(actor, "trigger_sound", nil)
+        let handler = Table.get_default(actor, "trigger_sound")
         if handler != nil:
             handler(actor, name)
         end
     end
-    return nil
 end
 
 # Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
 # minus the okverb/preverb gating this file's own header flags as
 # deferred. `noun1` owns the verb; with `noun2`, the pair is checked again
-# first (`_can`), since things can change during the walk, and
+# first (`can`), since things can change during the walk, and
 # nothing happens if it no longer fits. As in real `_callVerb`, `noun1`
 # runs a two-object verb when it has it and has no `can_*`, or one
 # that accepts `noun2`: looser than the drag's `_can_use_with`, since
 # `noun1` may be a target that has the verb without a `can_*` (Chuckie
 # with the camera, `_drop_sentence`). Real `_callVerb` also tries `noun2`;
-# here `_drop_sentence` already put the one that runs first. `self` in every verb body is the object,
-# never the acting actor -- matches this project's own already-shipped
-# convention (`verb_look_at = function(self): ...`, `self` = the clicked
-# object), itself a deliberate divergence from real Squirrel's own
+# here `_drop_sentence` already put the one that runs first. A verb
+# `noun1` doesn't have does nothing, as in real `_callVerb`, but warns:
+# every caller checks the verb first, so it's a script's mistake.
+# `self` in every verb body is the object, never the acting actor --
+# matches this project's own already-shipped convention
+# (`verb_look_at = function(self): ...`, `self` = the clicked object),
+# itself a deliberate divergence from real Squirrel's own
 # `noun1[verb](actor, noun2)` (which passes the *actor* as the explicit
 # first arg) -- already settled before this, not changed by it.
 # `Table.get_default`/calling the result directly is genuinely enough for
@@ -401,19 +353,18 @@ end
 # (confirmed directly against `Zak.Interpreter`'s own `Call` handling,
 # which evaluates its callee as any expression, not just a bare name).
 let _call_verb = function(actor, noun1, verb, noun2):
-    if noun2 != nil and not _can(noun1, verb, noun2):
-        return nil
+    if noun2 != nil and not can(noun1, verb, noun2):
+        return
     end
     _reach_for(actor, verb, noun1, noun2)
-    let fn = Table.get_default(noun1, verb, nil)
+    let fn = Table.get_default(noun1, verb)
     if fn == nil:
-        Actor.say_line(actor, "Nothing happens.")
-        return nil
+        Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
+        return
     end
     if noun2 == nil:
         fn(noun1)
     else:
         fn(noun1, noun2)
     end
-    return nil
 end

@@ -1,6 +1,5 @@
 module Test.Engine.Natives.Cutscene exposing (suite)
 
-import Engine
 import Engine.Actor as Actor
 import Engine.Cutscene as Cutscene
 import Engine.Game as Game exposing (Game)
@@ -11,6 +10,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Thread as ThreadNatives
 import Expect
 import Test exposing (Test, describe, test)
+import Test.Engine.Calls as Calls
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState as GameState
 import Zak exposing (Problem(..), Value(..), World)
@@ -32,11 +32,16 @@ suite =
                         log.value = "after"
                         """
                         |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "body done" ), ( "on", "after" ) ]
+            , test "no save is taken while it runs (Engine.Game.canSave)" <|
+                \_ ->
+                    Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
+                        |> Game.canSave
+                        |> Expect.equal False
             , test "the body runs as a thread of the cutscene owner, not the caller's" <|
                 \_ ->
                     let
                         started =
-                            Engine.startGlobalThread callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
+                            Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
                     in
                     ( Zak.hasThreads Cutscene.cutsceneThreadsOwner started, Zak.threadCount started )
                         |> Expect.equal ( True, 2 )
@@ -233,7 +238,7 @@ suite =
                                             Err error ->
                                                 Debug.todo (Zak.errorToString "" error)
                                    )
-                                |> Engine.startGlobalThread callerOwner "caller" []
+                                |> Calls.startGlobal callerOwner "caller" []
                     in
                     ( List.sort (GameState.lines world), GameState.lines (Cutscene.skip Game.cutsceneHost world) )
                         |> Expect.equal ( [ ( 1000, "A long line." ), ( 1001, "Another one." ) ], [ ( 1000, "Skipped." ) ] )
@@ -379,7 +384,7 @@ steps : List Step -> String -> List ( String, String )
 steps stepsToTake callerBody =
     let
         started =
-            Engine.startGlobalThread callerOwner "caller" [] (cutsceneWorld callerBody)
+            Calls.startGlobal callerOwner "caller" [] (cutsceneWorld callerBody)
 
         look world =
             ( case Game.input world of

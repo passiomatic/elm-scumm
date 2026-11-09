@@ -66,7 +66,6 @@ json =
             "name": "wallClock",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 142,
             "animations": [
                 {
@@ -99,17 +98,12 @@ json =
             "usePosition": {
                 "x": -4,
                 "y": -79
-            },
-            "usepos2": [
-                9,
-                -90
-            ]
+            }
         },
         {
             "name": "flyerHolder",
             "kind": "Default",
             "useDirection": "Back",
-            "usedir2": "Back",
             "zOrder": 118,
             "animations": [
                 {
@@ -136,11 +130,7 @@ json =
             "usePosition": {
                 "x": -5,
                 "y": -52
-            },
-            "usepos2": [
-                8,
-                -63
-            ]
+            }
         },
         {
             "name": "bankRope",

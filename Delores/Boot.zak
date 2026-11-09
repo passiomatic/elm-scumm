@@ -15,14 +15,12 @@
 #  (`include("Shared/VerbHelpers.zak")`). What's Delores's own -- her
 #  verbs, sounds, items, story, actors and scenes -- stays here.
 #
-#  Also defines the required `main()` (see this file's own end) --
-#  `run` calls it once everything above has loaded, matching
-#  real `Boot.dinky`'s own convention. Kept minimal here on purpose:
-#  there's nothing that *needs* to run after every included file's own
-#  top-level `define_actor`/`define_scene`/`define_object` calls finish
-#  (those already run the instant `include` splices each file in) -- `main`
-#  exists to establish the convention, not because there's real work for
-#  it yet.
+#  Also defines what the engine calls on every scene entered
+#  (`Game.on_entered_scene`), and the two functions it calls at the start
+#  (see this file's end): `boot()`, once everything above has loaded, defines every actor and
+#  scene; then `new_game()` starts a new game, unless the engine loads a
+#  saved one instead (`design/Save Games.md`). DeloresDev's `Boot.dinky`
+#  does both in one `main()`.
 #
 #  No `return`-ed manifest of what got defined here (deliberately, not an
 #  oversight): a `let`-bound top-level name already lands in the one shared
@@ -41,7 +39,7 @@
 # `FX_*`, `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
 # equivalent of real `Defines.dinky`, which every real script sees (it's
 # included, ahead of every include). `DoorHelpers.zak` needs them at load
-# time -- `_base_door`'s `initial_state = CLOSED` is evaluated when the
+# time -- `base_door`'s `initial_state = CLOSED` is evaluated when the
 # table is built, not when a door is used.
 include("Shared/Helpers.zak")
 
@@ -51,7 +49,7 @@ include("Shared/Helpers.zak")
 include("Sounds.zak")
 
 # Music and ambience (real `SoundHelpers.dinky`), which every scene's
-# entry uses (`Game.on_entered_scene`, SystemHelpers.zak).
+# entry uses (`Game.on_entered_scene`, below).
 include("Shared/SoundHelpers.zak")
 
 # `define_actor`/`define_scene`/`define_object` themselves used to be
@@ -61,7 +59,7 @@ include("Shared/SoundHelpers.zak")
 # `SystemHelpers` well before the generic `Helpers.dinky`. `Actors.zak`
 # below calls `define_actor`; every scene file's own
 # `define_scene`/`define_object` calls need `SystemHelpers.zak` too --
-# both must be included before `main()` runs (not necessarily before this
+# both must be included before `boot()` runs (not necessarily before this
 # point specifically: names resolve at *call* time, not *definition*
 # time), but there's no reason not to match the reference's own ordering.
 # The verbs (real `VerbHelpers.dinky`), doors and drawers, and the
@@ -87,17 +85,22 @@ include("Items.zak")
 # (real `Note.dinky`, a room there, a plain table here).
 include("Note.zak")
 
+# Specks of dust (real `DustHelpers.dinky`): one in every scene, for the
+# `cleaning_up` story, made on entering it (`Game.on_entered_scene`,
+# below).
+include("Dust.zak")
+
 # The story's globals (real `Globals.dinky`), which scenes, actors and
 # yacks share.
 include("Globals.zak")
 
 # Every character (real `DefineActors.dinky`). Like the scenes below, the
-# file only defines `define_all_actors`; `main()` calls it.
+# file only defines `define_all_actors`; `boot()` calls it.
 include("Actors.zak")
 
 # Scenes -- each of these `include`s only *defines* `defineDiner`/
 # `defineAStreet`/`defineMainStreet` (functions, not yet called): nothing
-# here runs until `main`, below, decides the order. Actors come first
+# here runs until `boot`, below, decides the order. Actors come first
 # anyway, matching the reading order (actors, then the scenes they show
 # up in).
 include("Scenes/Diner.zak")
@@ -116,43 +119,43 @@ include("Scenes/SheriffsOffice.zak")
 include("Scenes/Bank.zak")
 include("Scenes/BookStore.zak")
 include("Scenes/TitleCards.zak")
+include("Scenes/Assignment.zak")
+include("Scenes/Newspaper.zak")
+include("Scenes/Book.zak")
 
-# Required (see this file's own header) -- `Engine.Boot.run`
-# calls this once every `include(...)` above has finished, matching real
-# `Boot.dinky`'s own `function main() { defineAllRooms(); defineAllActors();
-# ... }`. This is now where every real actor/scene definition above
-# actually happens (each `include(...)` above only *defined* the functions
-# below, matching real `DefineActors.dinky`'s own "DEFINE_ACTOR calls live
-# inside defineAllActors(), not at the top of the file" shape) -- order
-# here is what matters now, not file-include order: `define_all_actors`
-# first (so `Dave` already exists as a global by the time `defineDiner`'s
-# own `Actor.place_at(Dave, Diner, ...)` call needs it), scenes after.
+# The two functions `Engine.Boot` calls. DeloresDev's `Boot.dinky` has one
+# `function main() { defineAllRooms(); defineAllActors(); ... }` that also
+# starts the game; here it's split in two, so that a saved game can be
+# loaded over what `boot()` defined without starting a new one first.
 #
-# `Actor.select(Delores)` right after `define_all_actors()` -- matches real
-# `Boot.dinky:130`'s own `setSelectedActor(delores)`, called once, right
-# after the hero is defined. Replaces what used to be a hardcoded
-# `Engine.Actor.heroId` Elm constant: `Delores` is already a resolvable
-# global by this point (`define_actor`'s own `bindGlobal`, same mechanism
-# already proven for `Coroner`/`Diner` cross-function references above).
-# Without it, `Scene.enter_from` below has no actor to place (an error:
-# no actor is selected yet), and boot fails.
+# `boot()` runs once every `include(...)` above has finished, on every
+# start, a load included, so it only defines. Every actor and scene is
+# defined here, not at include time: each file only defines its
+# `defineX` function, as real `DefineActors.dinky` keeps its
+# `DEFINE_ACTOR` calls inside `defineAllActors()`. The order is what
+# matters: `define_all_actors` first, so that `Dave` already exists when
+# `defineDiner`'s own `Actor.place(Dave, Diner, ...)` needs him, then
+# the scenes.
 #
-# `start_in_nickel`, last, places Delores into the starting scene, as
-# real content: the starting scene is decided here, nowhere in Elm. It
-# needs `defineNickel()` (so `Nickel.door` resolves) and `Actor.select` to
-# have run first. It's an instant cut,
-# like every scene entry: `Scene.transition` is there for a script that
-# wants one. `main()` runs as a thread the game owns
-# (`Engine.Boot.callMain`), so it can wait, but the first scene has to be
-# entered before its first wait: boot fails if it's still in `Scene.void`
-# once `main()` first waits or returns.
+# `new_game()` starts a new game, and runs only for one:
+# `Actor.select(Delores)` (real `Boot.dinky:130`'s
+# `setSelectedActor(delores)`; here after the scenes are defined too,
+# since none of them needs her selected), the deal of the stories, which
+# is random (real `Boot.dinky:132`), and the first scene: the opening, or
+# a debug scenario's. The starting scene is decided here, nowhere in Elm.
+# Both run as threads the game owns (`Engine.Boot`), so they can wait,
+# but the first scene has to be entered before `new_game()` first waits:
+# boot fails if the game is still in `Scene.void` then.
 # Debug scenarios: real `Boot.dinky`'s `DEBUG(scenario)`, picked from its
 # `SETTING(debugScenarioList)`. Set `DEBUG_SCENARIO` to one of the names
 # `start_debug_scenario` knows to start the game in that state, to try a
 # puzzle without playing up to it; `nil` plays the game normally.
 #
 # Ported: "Photograph Ransome Poster", "Rotate Valve", "Bathroom Power
-# On", "Nickel w/Camera" and "Lenore in bank". "Opening" is what `nil`
+# On", "Nickel w/Camera" and "Lenore in bank". Ours: "Read Note" shows
+# the assignment sheet, with its first story photographed, "Read
+# Newspaper" the Nickel's longest article, Franklin's ghost, and "Read
+# Book" the Fortran book. "Opening" is what `nil`
 # does: with no start screen, the game starts with the opening. "Blow up
 # mansion" needs activating the strange device, a cutscene not ported yet.
 #
@@ -181,7 +184,7 @@ let start_debug_scenario = function(name):
         received_stamps = true
     else if name == "Nickel w/Camera":
         # The real one also hands out the camera and the assignment, which
-        # `main()` already does, and starts at the Nickel's `jumpSpot`;
+        # `new_game()` already does, and starts at the Nickel's `jumpSpot`;
         # here at its door.
         return Nickel.door
     else if name == "Lenore in bank":
@@ -194,8 +197,12 @@ let start_debug_scenario = function(name):
     else if name == "Rotate Valve":
         pickup_object(Items.screwdriver, Delores, true)
         Diner.first_time = false
+    else if name == "Read Note":
+        Note.take_photo(Note.active_stories()[0])
+    else if name == "Read Newspaper" or name == "Read Book":
+        return nil
     else:
-        Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
+        Debug.log_warning("Unknown debug scenario: %s", name)
     end
     return nil
 end
@@ -207,7 +214,7 @@ end
 # find the camera first, in the file cabinet.
 let start_in_nickel = function(with_lines):
     Scene.enter_from(Nickel.door)
-    Actor.place_at(Delores, Nickel, Nickel.natalieTalkSpot)
+    Actor.place(Delores, Nickel, Nickel.natalieTalkSpot)
     Actor.face(Delores, FRONT)
     if with_lines:
         Thread.with_input_off(function():
@@ -216,7 +223,6 @@ let start_in_nickel = function(with_lines):
             Actor.say_line(Delores, "I better find that camera, take a look at the list, and get cracking.")
         end)
     end
-    return nil
 end
 
 # Real `doOpening` (`StartScreen.dinky:8-49`): the title cards, then
@@ -228,7 +234,7 @@ end
 # can't be skipped in the real game, until `seen_opening` is set at its
 # end. With no settings kept between sessions, it always can, as a seen
 # one. Nor its first fade to black over 2s, from the start screen: there
-# isn't one, and the boot has to show a scene before `main()` first waits.
+# isn't one, and the boot has to show a scene before `new_game()` first waits.
 # AStreet's own `music_pool` starts the town music, as real
 # `startMusicPool("town")` does.
 let start_opening = function():
@@ -236,9 +242,10 @@ let start_opening = function():
         Scene.transition("fade_out", 0)
         TitleCards.show_titles()
         # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
-        # `cameraFollow`: entering a scene goes through a door here.
-        Scene.enter_from(AStreet.nickelDoor)
-        Actor.place_at(Delores, AStreet, AStreet.startSpot)
+        # `cameraFollow(delores)`: showing her scene starts the camera on
+        # her.
+        Actor.place(Delores, AStreet, AStreet.startSpot)
+        Scene.show(AStreet)
         Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
         Thread.wait_while_yacking()
         pickup_object(Items.assignment, Delores)
@@ -253,14 +260,40 @@ let start_opening = function():
         pickup_object(Items.assignment, Delores)
         start_in_nickel(true)
     end)
-    return nil
 end
 
-let main = function():
+# ENGINE-CALLED -- when a scene is entered, right after the scene's own
+# `enter(self, from_door)`, as a thread the scene owns, so what it starts
+# stops when the scene is left (TWP's `enteredRoom`). Real `_enterRoom`'s
+# stages 2 and 3 (`SystemHelpers.dinky:362-383`):
+#   - the scene's `music_pool` and `ambient_sound` start
+#     (SoundHelpers.zak), and a scene with no ambience stops the current
+#     one;
+#   - its speck of dust (`create_speck_of_dust`, Dust.zak).
+# Delores has nothing to do on every exit, so it sets no
+# `Game.on_exited_scene`.
+#
+# Ours, not DeloresDev's: every scene entered is a checkpoint
+# (`Game.save()`, `design/Save Games.md`), taken once nothing holds the
+# input, so a reload never loses more than the scene's own play. It comes
+# last, after the speck has its spot.
+Game.on_entered_scene = function(scene):
+    let pool = Table.get_default(scene, "music_pool")
+    if pool != nil:
+        start_music_pool(pool)
+    end
+    let ambient = Table.get_default(scene, "ambient_sound")
+    if ambient != nil:
+        start_ambient(ambient)
+    else:
+        stop_ambient()
+    end
+    create_speck_of_dust(scene)
+    Game.save()
+end
+
+let boot = function():
     define_all_actors()
-    Actor.select(Delores)
-    # Real `Boot.dinky:132`, right after selecting Delores.
-    Note.create_stories(FORCE_STORY)
     defineDiner()
     defineAStreet()
     defineAlleyway()
@@ -277,9 +310,18 @@ let main = function():
     defineBank()
     defineBookStore()
     defineTitleCards()
+    defineAssignment()
+    defineNewspaper()
+    defineBook()
+end
+
+let new_game = function():
+    Actor.select(Delores)
+    # Real `Boot.dinky:132`, right after selecting Delores.
+    Note.create_stories(FORCE_STORY)
     if DEBUG_SCENARIO == nil:
         start_opening()
-        return nil
+        return
     end
     # A debug scenario, as real `DEBUG(skip_intro)`: the assignment and the
     # camera, and no lines.
@@ -291,5 +333,12 @@ let main = function():
     else:
         Scene.enter_from(start_door)
     end
-    return nil
+    # After Delores is in her scene, which would replace it.
+    if DEBUG_SCENARIO == "Read Note":
+        Scene.show(Assignment)
+    else if DEBUG_SCENARIO == "Read Newspaper":
+        Newspaper.show_article(String.upper(Nickel.newspaper15.note[1]))
+    else if DEBUG_SCENARIO == "Read Book":
+        Scene.show(Book)
+    end
 end

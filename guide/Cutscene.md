@@ -22,7 +22,7 @@ Cutscene.run(function():
     Thread.wait_while_animating(Hero)
     Actor.set_state(Kitchen.pan, "full")
 end, function():
-    Actor.place_at(Hero, Kitchen, Kitchen.stove)
+    Actor.place(Hero, Kitchen, Kitchen.stove)
     Actor.set_state(Kitchen.pan, "full")
 end)
 ```
@@ -58,7 +58,7 @@ Cutscene.run(function():
     Actor.say_line(Boss, "You're late.")
     Thread.wait_while_talking(Boss)
 end, function():
-    Actor.place_at(Hero, Office, Office.desk)
+    Actor.place(Hero, Office, Office.desk)
     Actor.say_line(Boss, "You're late.")
 end)
 ```

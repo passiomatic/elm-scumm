@@ -8,9 +8,9 @@
 #  object hiding itself -- the caller's job, exactly as in the real game).
 #  Items live in each game's `Items.zak`, in its `Items` table.
 #
-#  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
+#  Ownership is per actor: `inventory` maps an actor's `_key` to an array
 #  of item tables. The engine draws the *current* actor's items, asking
-#  every frame through `Inventory.view` (below) -- so, unlike DeloresDev,
+#  every frame through `Inventory.items` (below) -- so, unlike DeloresDev,
 #  there is no `refreshInventory()` to remember to call after a change.
 #
 #  Divergences, deliberate:
@@ -27,9 +27,10 @@
 # ----------------------------------------------------------------------------
 
 # Actor `_key` (its name) -> array of item tables. Only touch it through the functions
-# below (real `GLOBAL(inventory)`'s own rule). `const`: the table itself is
-# never replaced, only its entries.
-const _inventory = {}
+# below (real `GLOBAL(inventory)`'s own rule). Public, not `_`, so a saved
+# game keeps it. `const`: the table itself is never replaced, only its
+# entries.
+const inventory = {}
 
 # Every name `define_inventory` has seen -- rejects a second definition
 # under the same name (real `master_inventory_list`).
@@ -45,24 +46,23 @@ let define_inventory = function(name, table):
     end
     Array.push(_inventory_names, name)
     table._key = name
-    table._is_inventory = true
-    _check_verbs(table, String.format("Items.%s", [name]))
+    table.is_inventory = true
+    check_verbs(table, String.format("Items.%s", [name]))
     return table
 end
 
 # Real `getInventory` -- the actor's own array, created on first use.
 let get_inventory = function(actor):
-    if not Table.contains(_inventory, actor._key):
-        Table.set(_inventory, actor._key, [])
+    if not Table.contains(inventory, actor._key):
+        Table.set(inventory, actor._key, [])
     end
-    return Table.get(_inventory, actor._key)
+    return Table.get(inventory, actor._key)
 end
 
 # Real `setInventory` -- replaces the actor's whole array (e.g. after
 # filtering it).
 let set_inventory = function(actor, items):
-    Table.set(_inventory, actor._key, items)
-    return nil
+    Table.set(inventory, actor._key, items)
 end
 
 # Real `inInventory` -- identity membership, for the current actor unless
@@ -80,9 +80,9 @@ let pickup_object = function(object, actor = nil, silent = false):
     if actor == nil:
         actor = Actor.current()
     end
-    if not ("_is_inventory" in object):
-        Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
-        return nil
+    if not ("is_inventory" in object):
+        Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
+        return
     end
     if not in_inventory(object, actor):
         Array.push(get_inventory(actor), object)
@@ -90,7 +90,6 @@ let pickup_object = function(object, actor = nil, silent = false):
     if not silent:
         Sound.play(Sounds.pickup)
     end
-    return nil
 end
 
 # Real `removeInventory`.
@@ -99,7 +98,6 @@ let remove_inventory = function(object, actor = nil):
         actor = Actor.current()
     end
     Array.remove(get_inventory(actor), object)
-    return nil
 end
 
 # ----------------------------------------------------------------------------
@@ -125,10 +123,10 @@ end
 # has to say which partners it takes, or an item with `verb_give_to`
 # would fit every target.
 let _can_use_with = function(owner, verb, other):
-    if not is_function(Table.get_default(owner, verb, nil)):
+    if not is_function(Table.get_default(owner, verb)):
         return false
     end
-    let ok = _can_function(owner, verb)
+    let ok = can_function(owner, verb)
     return ok != nil and ok(owner, other)
 end
 
@@ -136,7 +134,7 @@ end
 # label: the verb's `master_verb_names` template, `$NOUN1$` being the
 # owner ("Give to $NOUN2$").
 let _use_with_sentence = function(verb, noun1, noun2):
-    let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+    let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
 
@@ -163,7 +161,7 @@ let _drop_sentence = function(item, target):
             end
         end
         if sentence != nil:
-            if is_function(Table.get_default(target, verb, nil)):
+            if is_function(Table.get_default(target, verb)):
                 sentence.noun1 = target
                 sentence.noun2 = item
             end
@@ -180,7 +178,7 @@ end
 # actor's items, in pickup order, each paired with its resolved icon frame
 # name (`icon` may be a function -- real `get_icon`). Read-only: the
 # engine keeps nothing of the state it changes but logs.
-Inventory.view = function(actor):
+Inventory.items = function(actor):
     return Array.map(get_inventory(actor), function(item):
         return { item = item, icon = get_value(item, item.icon) }
     end)
@@ -188,7 +186,7 @@ end
 
 # Asked on every mouse move while `item` is dragged over `target`: what
 # dropping it there would do, shown as the hover text ("Give dime to
-# Dave"), or `nil` for nothing. Read-only, like `view`.
+# Dave"), or `nil` for nothing. Read-only, like `items`.
 Inventory.on_drag = function(item, target):
     let sentence = _drop_sentence(item, target)
     if sentence == nil:
@@ -205,5 +203,4 @@ Inventory.on_drop = function(item, target):
     if sentence != nil:
         exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
     end
-    return nil
 end

@@ -34,7 +34,7 @@
 let define_room5 = function():
     let Room5 = define_scene("Room5", {
         # Real room_a's `PlayMusic (13)`, started on entry
-        # (`Game.on_entered_scene`, SystemHelpers.zak): the living room's,
+        # (`Game.on_entered_scene`, Boot.zak): the living room's,
         # which carries on between the two.
         music_pool = "living_room",
 
@@ -47,14 +47,12 @@ let define_room5 = function():
             # Real room_d's `DisableRegion (1)`: it's only on after a call.
             Scene.disable_trigger(self.region_1)
             self.update_objects(self)
-            return nil
         end,
 
         # The script's `ObjectOn`/`ObjectOff`, and room_a's `init_object`.
         update_objects = function(self):
             Actor.set_visible(self.object0, Actor.state(self.door) == OPEN)
             Actor.set_visible(self.cassette_tape, Actor.state(self.loose_panel) == OPEN and not self.tape_taken)
-            return nil
         end,
 
         # Its lights (`is_lit`, Lighting.zak): the room's "lightsource"
@@ -75,7 +73,6 @@ let define_room5 = function():
             end
             lamp.on = not lamp.on
             adjust_lights(self)
-            return nil
         end,
 
         # --------------------------------------------------------------
@@ -91,7 +88,6 @@ let define_room5 = function():
             autoclose = false,
             state_change = function(self):
                 Room5.update_objects(Room5)
-                return nil
             end
         }),
         object0 = define_object("object0", {}),
@@ -104,7 +100,6 @@ let define_room5 = function():
             on = false,
             verb_use = function(self):
                 Room5.switch_lamp(Room5, self)
-                return nil
             end
         }),
         lamp_2 = define_object("lamp_2", {
@@ -113,7 +108,6 @@ let define_room5 = function():
             on = false,
             verb_use = function(self):
                 Room5.switch_lamp(Room5, self)
-                return nil
             end
         }),
 
@@ -126,7 +120,6 @@ let define_room5 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It's covered in dust.")
-                return nil
             end,
             verb_use = function(self):
                 Thread.with_input_off(function():
@@ -141,7 +134,6 @@ let define_room5 = function():
                     Sound.play(Sounds.phone_hang_up)
                     Actor.set_state(Room5.phone, "default")
                 end)
-                return nil
             end,
             # Real `UsedInvItem (22)`: the tools.
             can_use_with = function(self, noun2 = nil):
@@ -149,7 +141,6 @@ let define_room5 = function():
             end,
             verb_use_with = function(self, noun2):
                 Actor.say_line(Actor.current(), "I don't know anything about electronics!")
-                return nil
             end
         }),
 
@@ -160,40 +151,34 @@ let define_room5 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "It appears to be loose.")
-                return nil
             end,
             verb_open = function(self):
                 if Actor.state(self) == OPEN:
                     Actor.say_line(Actor.current(), "It's already opened.")
-                    return nil
+                    return
                 end
                 Thread.wait_for(0.125)
                 Sound.play(Sounds.hatch_open)
                 Actor.set_state(self, OPEN)
                 Room5.update_objects(Room5)
-                return nil
             end,
             verb_pull = function(self):
                 self.verb_open(self)
-                return nil
             end,
             verb_pick_up = function(self):
                 self.verb_open(self)
-                return nil
             end,
             verb_close = function(self):
                 if Actor.state(self) != OPEN:
                     Actor.say_line(Actor.current(), "It's already closed.")
-                    return nil
+                    return
                 end
                 Sound.play(Sounds.hatch_open)
                 Actor.set_state(self, "default")
                 Room5.update_objects(Room5)
-                return nil
             end,
             verb_push = function(self):
                 self.verb_close(self)
-                return nil
             end
         }),
 
@@ -202,14 +187,11 @@ let define_room5 = function():
         cassette_tape = define_object("cassette_tape", {
             name = "cassette tape",
             initial_state = "on",
-            verb_walk_to = function(self):
-                return nil
-            end,
+            verb_walk_to = function(self): end,
             verb_pick_up = function(self):
                 pickup_object(Items.cassette_tape)
                 Room5.tape_taken = true
                 Room5.update_objects(Room5)
-                return nil
             end
         }),
 
@@ -219,7 +201,6 @@ let define_room5 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "This looks like the beginning of a beautiful friendship.")
-                return nil
             end
         }),
 
@@ -233,7 +214,6 @@ let define_room5 = function():
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to read.")
                 end
-                return nil
             end
         }),
 
@@ -243,7 +223,6 @@ let define_room5 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Cozy.")
-                return nil
             end
         }),
 
@@ -254,14 +233,12 @@ let define_room5 = function():
             verb_look_at = function(self):
                 walk_to_object(self)
                 Actor.say_line(Actor.current(), "Looks dangerous.")
-                return nil
             end,
             can_use_with = function(self, noun2 = nil):
                 return noun2 == Items.tools
             end,
             verb_use_with = function(self, noun2):
                 Actor.say_line(Actor.current(), "I can't fix the stairs with that.")
-                return nil
             end
         }),
 
@@ -269,5 +246,4 @@ let define_room5 = function():
         # call is under way. Not ported (see header), so it stays off.
         region_1 = define_object("region_1", {})
     })
-    return nil
 end

@@ -1,6 +1,5 @@
 module Engine.Motor exposing
     ( Motors
-    , Moving
     , Slider
     , Walker
     , defaultWalkSpeed
@@ -11,11 +10,12 @@ module Engine.Motor exposing
     , say
     , sayLine
     , setOffset
-    , silence
+    , shutUp
     , skipLine
     , slide
     , stopWalking
     , update
+    , updateSliding
     , walk
     , walkRoute
     )
@@ -24,11 +24,16 @@ module Engine.Motor exposing
 TWP's motors (`engines/twp/motor.cpp`). An actor has at most one of each
 at once, and they can run together: Delores talks while she walks.
 
-The functions take the actor fields they need as an extensible record
-(`Walker`, `Slider`, `Moving`, or just `{ a | motors : Motors }`), so they work on
-an `Engine.Actor.Actor` without this module importing it. What needs more
-of the actor stays there: where a walk goes (`Engine.Actor.walkTo`, from
-the costume's anchor and the scene's walkboxes, then `walk`), its speed
+The three are kept together, in `Motors`. The functions take the fields
+they need as an extensible record (`Walker`, `Slider`, or just
+`{ a | motors : Motors }`), so they work on what a kind of
+`Engine.Actor.Actor` has without this module importing it: a character
+walks, talks and slides, an object or a prop only slides. A walk moves
+the actor's position, which every kind of actor has, so it's given to
+the walk and handed back (`walk`, `update`). What needs more of the actor stays
+there: where a walk goes (`Engine.Actor.walkTo`, from the costume's anchor
+and the scene's walkboxes, then `walk`), the animations a walk plays
+(`Engine.Actor.walkTo`, `Engine.Actor.update`), its speed
 (`Engine.Actor.walkSpeed`) and a line's color (`Engine.Actor.talkColor`),
 both from its Zak table, then `walk` and `say`.
 
@@ -38,7 +43,6 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Ease exposing (Easing)
-import Engine.Animation as Animation
 import Engine.Direction exposing (Direction)
 
 
@@ -60,7 +64,7 @@ defaultWalkSpeed =
     86
 
 
-{-| How much faster an actor walks while fast walking (`fastWalk`),
+{-| How much faster an actor walks while fast walking (`isFastWalking`),
 DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
 too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
 the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
@@ -85,8 +89,8 @@ arrivalDistance =
 -- TYPES
 
 
-{-| What an actor is doing over time: walking, talking, sliding, any of
-them together, or nothing (`none`).
+{-| What an actor is doing over time: walking, talking, sliding its
+offset, any of them together, or nothing (`none`).
 -}
 type Motors
     = Motors
@@ -132,6 +136,11 @@ type alias Talking =
        started (`Engine.Actor.talkColor`).
     -}
     , color : Color
+
+    {- The text speed when the line started (`Game.textSpeed`), for the
+       queued lines' times too.
+    -}
+    , textSpeed : Float
     }
 
 
@@ -148,39 +157,25 @@ type alias Sliding =
     }
 
 
-{-| The actor fields a walk reads and changes: where the actor is and
-faces, whether it walks fast (`Engine.Actor.setFastWalk`, which a walk's
-end turns off), and the animation it shows ("walk", then "stand").
+{-| The character fields a walk reads and changes: which way it faces,
+and whether it walks fast (`Engine.Actor.setFastWalking`, which a walk's
+end turns off). Where it is comes with the call.
 -}
 type alias Walker a =
     { a
         | motors : Motors
-        , position : Vec2
         , direction : Direction
-        , fastWalk : Bool
-        , animation : Maybe Animation.Current
+        , isFastWalking : Bool
     }
 
 
-{-| The actor fields a slide reads and changes: its offset, how far what's
-drawn of it is shifted from its position (`Engine.Actor`'s `offset`).
+{-| The fields a slide reads and changes: the offset, how far what's
+drawn is shifted from the actor's position, and the motors, the slide
+under way among them.
 -}
 type alias Slider a =
     { a
         | motors : Motors
-        , offset : Vec2
-    }
-
-
-{-| The actor fields every motor together reads and changes: `update`'s.
--}
-type alias Moving a =
-    { a
-        | motors : Motors
-        , position : Vec2
-        , direction : Direction
-        , fastWalk : Bool
-        , animation : Maybe Animation.Current
         , offset : Vec2
     }
 
@@ -196,62 +191,69 @@ none =
 -- UPDATE
 
 
-{-| Advances every motor by `dt` seconds. The `Bool` is `True` on the
+{-| Advances a character's three motors by `dt` seconds, its walk, its
+line and its slide, for a walker at `position`, giving back where it is
+then. `arrived` is `True` on the
 frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
 (`Shared/SystemHelpers.zak`), which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}
-update : Float -> Moving a -> ( Bool, Moving a )
-update dt actor =
+update :
+    Float
+    -> Vec2
+    -> { a | motors : Motors, direction : Direction, isFastWalking : Bool, offset : Vec2 }
+    -> { arrived : Bool, position : Vec2, walker : { a | motors : Motors, direction : Direction, isFastWalking : Bool, offset : Vec2 } }
+update dt position walker =
     let
-        ( arrived, walked ) =
-            updateWalking dt actor
+        walked =
+            updateWalking dt position walker
     in
-    ( arrived, walked |> updateTalking dt |> updateSliding dt )
+    { walked | walker = walked.walker |> updateTalking dt |> updateSliding dt }
 
 
 
 -- WALKING
 
 
-{-| Starts walking `route`, a list of points for the actor's `position`,
-in order, at `speed` scene pixels per second, replacing any walk under
-way. The actor turns toward the first leg and plays `"walk"`; at the end
-it plays `"stand"` and turns to `facing`, if given (`updateWalking`).
+{-| Starts a walker at `position` walking `route`, a list of points for
+its position, in order, at `speed` scene pixels per second, replacing any walk under
+way. The actor turns toward the first leg; at the end it turns to
+`facing`, if given (`updateWalking`). The `Bool` is whether it has a leg
+to walk, for `Engine.Actor.walkTo` to play `"walk"`.
 
 Points it already stands on (closer than `arrivalDistance`) are dropped.
 A walk to where it already is is still a walk, with no steps: it ends on
-the next `update` like any other, playing `"stand"`, turning to `facing`
-and reporting the arrival, as TWP's `Object::walk` always starts a
-`WalkTo` motor (`engines/twp/object.cpp:818`). Unlike TWP, it doesn't play
-`"walk"` for that frame, nor turn.
+the next `update` like any other, turning to `facing` and reporting the
+arrival, as TWP's `Object::walk` always starts a `WalkTo` motor
+(`engines/twp/object.cpp:818`). Unlike TWP, it has no leg for that frame,
+so it doesn't turn.
 
 -}
-walk : Float -> List Vec2 -> Maybe Direction -> Walker a -> Walker a
-walk speed route facing actor =
-    case dropReached actor.position route of
+walk : Float -> Vec2 -> List Vec2 -> Maybe Direction -> Walker a -> ( Bool, Walker a )
+walk speed position route facing walker =
+    case dropReached position route of
         [] ->
-            setWalking (Just { target = actor.position, remaining = [], facing = facing, speed = speed }) actor
+            ( False, setWalking (Just { target = position, remaining = [], facing = facing, speed = speed }) walker )
 
         firstLeg :: remaining ->
-            { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
-                |> Animation.set "walk" Animation.looping
+            ( True
+            , { walker | direction = Vector2.toDirection (Vector2.direction firstLeg position) }
                 |> setWalking (Just { target = firstLeg, remaining = remaining, facing = facing, speed = speed })
+            )
 
 
-{-| Ends a walk under way where the actor is, back to `"stand"` and
-normal speed (`Actor.stop_walking`). Does nothing when it isn't walking.
+{-| Ends a walk under way where the actor is, at normal speed
+(`Actor.stop_walking`). Does nothing when it isn't walking.
 -}
 stopWalking : Walker a -> Walker a
-stopWalking actor =
-    if isWalking actor then
-        { actor | fastWalk = False }
+stopWalking walker =
+    if isWalking walker then
+        { walker | isFastWalking = False }
             |> setWalking Nothing
-            |> Animation.set "stand" Animation.looping
 
     else
-        actor
+        walker
 
 
 isWalking : { a | motors : Motors } -> Bool
@@ -273,28 +275,28 @@ walkRoute actor =
 
 
 {-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
-motor.cpp`): the actor moves toward the leg's `target` at the walk's
+motor.cpp`): the walker, at `position`, moves toward the leg's `target` at the walk's
 `speed` (`fastWalkFactor` times that while fast walking), but never past it -- a
 step that would reach it lands exactly on it instead. On the target, the
 next waypoint in `remaining` starts a new leg (the actor turning toward
 it, as `walk` does for the first one); with none left the walk ends,
 fast walking with it, the actor turns to `facing` if there is one, and it
-reports `True` (`update`'s own doc). So a walk always ends exactly on its
-target, whatever the frame rate.
+reports `arrived` (`update`'s own doc). So a walk always ends exactly on
+its target, whatever the frame rate.
 -}
-updateWalking : Float -> Walker a -> ( Bool, Walker a )
-updateWalking dt actor =
-    case walking actor of
+updateWalking : Float -> Vec2 -> Walker a -> { arrived : Bool, position : Vec2, walker : Walker a }
+updateWalking dt position walker =
+    case walking walker of
         Just data ->
             let
                 toTarget =
-                    Vector2.sub data.target actor.position
+                    Vector2.sub data.target position
 
                 distance =
                     Vector2.length toTarget
 
                 speed =
-                    if actor.fastWalk then
+                    if walker.isFastWalking then
                         fastWalkFactor * data.speed
 
                     else
@@ -304,30 +306,32 @@ updateWalking dt actor =
                     dt * speed
             in
             if distance <= step || distance < arrivalDistance then
-                let
-                    onTarget =
-                        { actor | position = data.target }
-                in
                 case data.remaining of
                     next :: rest ->
-                        ( False
-                        , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
-                            |> setWalking (Just { data | target = next, remaining = rest })
-                        )
+                        { arrived = False
+                        , position = data.target
+                        , walker =
+                            { walker | direction = Vector2.toDirection (Vector2.direction next data.target) }
+                                |> setWalking (Just { data | target = next, remaining = rest })
+                        }
 
                     [] ->
-                        ( True
-                        , { onTarget | fastWalk = False }
-                            |> setWalking Nothing
-                            |> Animation.set "stand" Animation.looping
-                            |> faceIfAny data.facing
-                        )
+                        { arrived = True
+                        , position = data.target
+                        , walker =
+                            { walker | isFastWalking = False }
+                                |> setWalking Nothing
+                                |> faceIfAny data.facing
+                        }
 
             else
-                ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
+                { arrived = False
+                , position = Vector2.add position (Vector2.scale (step / distance) toTarget)
+                , walker = walker
+                }
 
         Nothing ->
-            ( False, actor )
+            { arrived = False, position = position, walker = walker }
 
 
 {-| The waypoints left once those the actor already stands on (closer
@@ -381,51 +385,48 @@ setWalking data actor =
 -- TALKING
 
 
-{-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
+{-| How long a line stays up, in seconds: 2.2 s plus 40 ms per character.
 
-    (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
+DeloresDev's own values for these (`sayLineBaseTime`, `sayLineCharTime`)
+are compiled into its engine, so these are measured: recordings of its
+opening and of a talk with Natalie, at the normal text speed, put 13
+lines of 13 to 62 characters within 0.06 s of this. The one exception is
+a line her yack builds with `format`, which ends 0.2 s early there.
+The text speed (`say`) multiplies this, as DeloresDev's `sayLineSpeed`
+does.
 
-with its constants (1.5 s, 0.025 s, speed 0.5) and its 0.2 s minimum,
-which the base time alone already exceeds. So a line takes about 2.1 s
-plus 36 ms per character.
-
-TWP also scales time by ScummVM's own `talkspeed` setting, (60 + 1) / 60
-at its default, which is left out. It counts bytes, so a non-ASCII
-character counts as more than one there; here every character counts as
-one.
+TWP's `TalkingBase::setDuration` has another formula,
+`(1.5 + 0.025 * characters) / (0.2 + 0.5)`, which puts lines up to 0.35 s
+shorter than DeloresDev's.
 
 -}
 lineDuration : String -> Float
 lineDuration text =
     let
         sayLineBaseTime =
-            1.5
+            2.2
 
         sayLineCharTime =
-            0.025
-
-        sayLineMinTime =
-            0.2
-
-        sayLineSpeed =
-            0.5
+            0.04
     in
-    max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
+    sayLineBaseTime + sayLineCharTime * toFloat (String.length text)
 
 
 {-| Starts the actor saying `text`, then each of `queued` in turn, in
 `color` (`Engine.Actor.talkColor`), replacing whatever it was saying
 before, queued lines included (TWP's `Talking::disable` clears them too).
+`textSpeed` (`Game.textSpeed`) multiplies each line's time
+(`lineDuration`): 1 at normal, more is slower.
 -}
-say : Color -> String -> List String -> { a | motors : Motors } -> { a | motors : Motors }
-say color text queued actor =
-    setTalking (Just (talkingLine color text queued)) actor
+say : Color -> Float -> String -> List String -> { a | motors : Motors } -> { a | motors : Motors }
+say color textSpeed text queued actor =
+    setTalking (Just (talkingLine color textSpeed text queued)) actor
 
 
 {-| Stops the actor talking, queued lines included (`Actor.shut_up`).
 -}
-silence : { a | motors : Motors } -> { a | motors : Motors }
-silence actor =
+shutUp : { a | motors : Motors } -> { a | motors : Motors }
+shutUp actor =
     setTalking Nothing actor
 
 
@@ -441,7 +442,7 @@ skipLine actor =
         Just data ->
             case data.queued of
                 next :: rest ->
-                    setTalking (Just (talkingLine data.color next rest)) actor
+                    setTalking (Just (talkingLine data.color data.textSpeed next rest)) actor
 
                 [] ->
                     setTalking Nothing actor
@@ -474,7 +475,7 @@ updateTalking dt actor =
             else
                 case data.queued of
                     next :: rest ->
-                        setTalking (Just (talkingLine data.color next rest)) actor
+                        setTalking (Just (talkingLine data.color data.textSpeed next rest)) actor
 
                     [] ->
                         setTalking Nothing actor
@@ -483,12 +484,13 @@ updateTalking dt actor =
             actor
 
 
-talkingLine : Color -> String -> List String -> Talking
-talkingLine color text queued =
+talkingLine : Color -> Float -> String -> List String -> Talking
+talkingLine color textSpeed text queued =
     { text = text
-    , timeout = lineDuration text
+    , timeout = lineDuration text * textSpeed
     , queued = queued
     , color = color
+    , textSpeed = textSpeed
     }
 
 

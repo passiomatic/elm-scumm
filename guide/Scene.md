@@ -41,7 +41,7 @@ Scene.enter_from(Lobby.kitchenDoor)
 
 ## Scene.show(scene)
 
-Puts `scene` on screen without moving anyone, for a scene nobody walks into, such as title cards or a close-up, and to come back from one. It's the same scene change as `Scene.enter_from`, `exit` and `enter` hooks included, but nobody arrives: `enter` gets `nil` for its door. A screen `Scene.transition` covered stays covered across it.
+Puts `scene` on screen without moving anyone, for a scene nobody walks into, such as title cards or a close-up, and to come back from one. It's the same scene change as `Scene.enter_from`, `exit` and `enter` hooks included, but nobody arrives: `enter` gets `nil` for its door. A screen `Scene.fade_out` or `Scene.blinds_down` covered stays covered across it.
 
 Where the camera goes depends on the player's actor (see `Actor.select`):
 
@@ -53,9 +53,9 @@ A **close-up** is a scene the player only looks at, such as a letter or a map, p
 An error if `scene` isn't a scene the game has.
 
 ```
-Scene.transition("fade_out", 0)
+Scene.fade_out()
 Scene.show(TitleCards)
-Scene.transition("fade_in", 1)
+Scene.fade_in(1)
 ```
 
 ```
@@ -135,36 +135,58 @@ verb_use = function(self):
 end
 ```
 
-## Scene.transition(effect, time)
+## Scene.fade_out([time])
 
-Covers or reveals the whole screen over `time` seconds:
+Covers the screen with black over `time` seconds, or at once with no `time`. The screen stays covered, through scene changes too, until `Scene.fade_in` or `Scene.blinds_up` reveals it. Covering or revealing replaces the one under way, from where it had got to. A negative time is an error.
 
-- `"fade_out"` covers the screen with black, and `"fade_in"` reveals it again;
-- `"blinds_down"` closes a set of black blinds over the screen, and `"blinds_up"` opens them again.
-
-The screen stays covered until a `"fade_in"` or `"blinds_up"`, through scene changes too. A time of 0 covers or reveals it at once. A reveal starts from however much is covered, so a `"fade_in"` on a clear screen does nothing, and either way works: a fade reveals what blinds covered. Starting an effect replaces the one under way, from where it had got to. A negative time is an error.
-
-Entering a scene is an instant cut: pair the effects with `Scene.enter_from` for a transition. The script waits out each effect itself.
+Entering a scene is an instant cut: pair the fades with `Scene.enter_from` for a transition. The script waits out each one itself.
 
 ```
-Scene.transition("fade_out", 0.5)
+Scene.fade_out(0.5)
 Thread.wait_for(0.5)
 Scene.enter_from(Street.lobbyDoor)
-Scene.transition("fade_in", 0.5)
+Scene.fade_in(0.5)
 ```
 
 To start a scene on a black screen, cover it at once and fade in later:
 
 ```
-Scene.transition("fade_out", 0)
+Scene.fade_out()
 Scene.enter_from(Street.lobbyDoor)
 Thread.wait_for(1)
-Scene.transition("fade_in", 2)
+Scene.fade_in(2)
+```
+
+## Scene.fade_in([time])
+
+Reveals a covered screen over `time` seconds, or at once with no `time`. It starts from however much is covered, so on a clear screen it does nothing, and it reveals what `Scene.blinds_down` covered too. A negative time is an error.
+
+```
+Scene.fade_in(2)
+```
+
+## Scene.blinds_down([time])
+
+Closes a set of black blinds over the screen, over `time` seconds, or at once with no `time`. Like `Scene.fade_out`, the screen stays covered until it's revealed.
+
+```
+Scene.blinds_down(0.4)
+Thread.wait_for(0.4)
+Actor.select(Bernard)
+Scene.blinds_up(0.4)
+```
+
+## Scene.blinds_up([time])
+
+Opens the blinds again, over `time` seconds, or at once with no `time`. Like `Scene.fade_in`, it starts from however much is covered, and reveals what a fade covered too.
+
+```
+Scene.blinds_up(0.4)
 ```
 
 ## Scene.flash(color, time)
 
-Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0. It replaces a cover still on screen (see `Scene.transition`), so flash only a screen that isn't covered.
+Fills the screen with `color`, fading back to the scene over `time` seconds. `time` must be more than 0. It replaces a cover still on screen (see `Scene.fade_out`), so flash only a screen that isn't covered.
 
 ```
 Scene.flash("#ffffff", 0.25)   # a camera flash

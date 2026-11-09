@@ -1472,7 +1472,7 @@ playingUpdate msg model =
                 -- backgrounded tab resuming later would otherwise compute
                 -- one huge dt (discovered live, back when `lastFrameTime`
                 -- started at the Unix epoch, before `startPlaying` gave it
-                -- the boot's real time: it froze the "blinds_up" fx fully
+                -- the boot's real time: it froze the blinds fx fully
                 -- "closed" forever, since its own 0.4s duration is
                 -- instantly blown through in one huge step -- see
                 -- SceneFx.update -- and sent every dt-driven actor update

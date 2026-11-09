@@ -1,9 +1,5 @@
 # Light refactors
 
-# `Scene.transition` and others
-
-We should have a named native for every fx, like `Scene.fade_in`, Todaythe split between Scene.flash and Scene.transition(name, ...) is really weird and error prone.
-
 # Move `SaveGame.elm` into `SaveGame` folder
 
 So the save game code it's grouped together.

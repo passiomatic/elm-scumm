@@ -1,10 +1,12 @@
 module Engine.SceneFx exposing
-    ( SceneFx
+    ( Cover(..)
+    , SceneFx
+    , cover
     , coverAmount
     , entitiesWithZOrder
     , flash
     , none
-    , transition
+    , reveal
     , update
     )
 
@@ -15,25 +17,26 @@ entity list `Main.elm`'s `sceneView` already builds from
 `Engine.Scene.entitiesWithZOrder`/`Engine.Actor.toEntity`. Named
 `SceneFx`, not the bare `Fx` this module
 used to be (a top-level, non-`Engine`-namespaced module) -- moved under
-`Engine.*` now that it's driven directly by an `Engine.Scene` native
-(`Scene.transition`), matching every other engine-internal module's own
+`Engine.*` now that it's driven directly by `Engine.Scene` natives
+(`Scene.fade_out` and the like), matching every other engine-internal module's own
 home (`Engine.Actor`, `Engine.Scene`, ...); "SceneFx"
 itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
-Script-triggered only, via `Scene.transition(name, time)` and
-`Scene.flash(color, time)` (`Engine.Natives.Scene`): nothing here fires
-by itself, as in DeloresDev and TWP, where ordinary scene travel has no
+Script-triggered only, via `Scene.fade_out`, `Scene.fade_in`,
+`Scene.blinds_down`, `Scene.blinds_up` and `Scene.flash`
+(`Engine.Natives.Scene`): nothing here fires by itself, as in DeloresDev and TWP, where ordinary scene travel has no
 transition of its own. A script waits out an effect with
 `Thread.wait_for`.
 
-A cover holds: `"fade_out"` and `"blinds_down"` leave the screen covered,
-through scene changes too, until `"fade_in"` or `"blinds_up"` reveals it,
+A cover holds: `Scene.fade_out` and `Scene.blinds_down` leave the screen
+covered, through scene changes too, until `Scene.fade_in` or
+`Scene.blinds_up` reveals it,
 as DeloresDev's `overlayColor` stays until it's changed (`doOpening`
 fades to black, then enters TitleCards with the screen still black).
-DeloresDev's overlay is only ever black or clear, so `"fade_out"` and
-`"fade_in"` are its `overlayColorTo(COLOR_BLACK/COLOR_NONE, time)`, and a
-time of 0 its `overlayColor`. A flash shares the one slot: it starts and
+DeloresDev's overlay is only ever black or clear, so `Scene.fade_out` and
+`Scene.fade_in` are its `overlayColorTo(COLOR_BLACK/COLOR_NONE, time)`, and
+with no time its `overlayColor`. A flash shares the one slot: it starts and
 ends by itself, and DeloresDev never flashes a covered screen.
 
 Deliberately its own small shader pair, not a reuse of the textured ones
@@ -99,46 +102,40 @@ none =
     None
 
 
-{-| The effect `Scene.transition(name, time)` starts over `current`:
-`"fade_out"`/`"blinds_down"` cover the screen, `"fade_in"`/`"blinds_up"`
-reveal it, from however much `current` covers, over `time` seconds, at
-once for 0. Revealing a clear screen stops a cover just started, and
-otherwise leaves `current` as it is, a flash included. `Nothing` for any
-other name: the one place effect names live.
+{-| Covers the screen with `kind` over `time` seconds, at once for 0, from
+however much `current` covers: `Scene.fade_out` and `Scene.blinds_down`.
 -}
-transition : String -> Float -> SceneFx -> Maybe SceneFx
-transition name time current =
+cover : Cover -> Float -> SceneFx -> SceneFx
+cover kind time current =
+    toward kind 1 time current
+
+
+{-| Reveals the screen with `kind` over `time` seconds, at once for 0, from
+however much `current` covers: `Scene.fade_in` and `Scene.blinds_up`.
+Revealing a clear screen stops a cover just started, and otherwise leaves
+`current` as it is, a flash included.
+-}
+reveal : Cover -> Float -> SceneFx -> SceneFx
+reveal kind time current =
+    toward kind 0 time current
+
+
+toward : Cover -> Float -> Float -> SceneFx -> SceneFx
+toward kind target time current =
     let
         from =
             coverAmount current
-
-        toward cover target =
-            if from == 0 && target == 0 then
-                case current of
-                    Covering _ _ ->
-                        None
-
-                    _ ->
-                        current
-
-            else
-                advance 0 cover { from = from, to = target, duration = max 0 time, elapsed = 0 }
     in
-    case name of
-        "blinds_down" ->
-            Just (toward Blinds 1)
+    if from == 0 && target == 0 then
+        case current of
+            Covering _ _ ->
+                None
 
-        "blinds_up" ->
-            Just (toward Blinds 0)
+            _ ->
+                current
 
-        "fade_out" ->
-            Just (toward Fade 1)
-
-        "fade_in" ->
-            Just (toward Fade 0)
-
-        _ ->
-            Nothing
+    else
+        advance 0 kind { from = from, to = target, duration = max 0 time, elapsed = 0 }
 
 
 {-| `Scene.flash`'s effect: `color` fading to clear over `time`.
@@ -177,7 +174,7 @@ rampAmount ramp =
 gone when revealing.
 -}
 advance : Float -> Cover -> Ramp -> SceneFx
-advance dt cover ramp =
+advance dt kind ramp =
     let
         next =
             { ramp | elapsed = min ramp.duration (ramp.elapsed + dt) }
@@ -186,14 +183,14 @@ advance dt cover ramp =
         None
 
     else
-        Covering cover next
+        Covering kind next
 
 
 update : Float -> { a | fx : SceneFx } -> { a | fx : SceneFx }
 update dt model =
     case model.fx of
-        Covering cover ramp ->
-            { model | fx = advance dt cover ramp }
+        Covering kind ramp ->
+            { model | fx = advance dt kind ramp }
 
         Flash color ramp ->
             if ramp.elapsed + dt >= ramp.duration then

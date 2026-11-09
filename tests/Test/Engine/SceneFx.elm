@@ -12,53 +12,53 @@ suite =
         [ describe "covers hold"
             [ test "fade_out covers the screen over its time, then stays covered" <|
                 \_ ->
-                    start "fade_out" 2 SceneFx.none
+                    fadeOut 2 SceneFx.none
                         |> amounts [ 1, 1, 5 ]
                         |> Expect.equal [ 0, 0.5, 1, 1 ]
             , test "blinds_down holds too" <|
                 \_ ->
-                    start "blinds_down" 1 SceneFx.none
+                    blindsDown 1 SceneFx.none
                         |> amounts [ 1, 10 ]
                         |> Expect.equal [ 0, 1, 1 ]
             , test "fade_in reveals a covered screen, and the effect is gone once it has" <|
                 \_ ->
                     covered
-                        |> start "fade_in" 2
+                        |> fadeIn 2
                         |> steps [ 1, 1 ]
                         |> List.map SceneFx.coverAmount
                         |> Expect.equal [ 1, 0.5, 0 ]
             , test "once revealed, nothing is drawn" <|
                 \_ ->
                     covered
-                        |> start "fade_in" 1
+                        |> fadeIn 1
                         |> step 1
                         |> Expect.equal SceneFx.none
             , test "a time of 0 covers and reveals at once" <|
                 \_ ->
-                    ( SceneFx.coverAmount (start "fade_out" 0 SceneFx.none), start "fade_in" 0 covered )
+                    ( SceneFx.coverAmount (fadeOut 0 SceneFx.none), fadeIn 0 covered )
                         |> Expect.equal ( 1, SceneFx.none )
             ]
         , describe "starting from where the screen is"
             [ test "fade_in on a clear screen does nothing" <|
                 \_ ->
-                    start "fade_in" 2 SceneFx.none
+                    fadeIn 2 SceneFx.none
                         |> Expect.equal SceneFx.none
             , test "fade_in halfway through a fade_out reveals from there, over its own time" <|
                 \_ ->
-                    start "fade_out" 2 SceneFx.none
+                    fadeOut 2 SceneFx.none
                         |> step 1
-                        |> start "fade_in" 1
+                        |> fadeIn 1
                         |> amounts [ 0.5 ]
                         |> Expect.equal [ 0.5, 0.25 ]
             , test "fade_in right after a fade_out starts stops it" <|
                 \_ ->
-                    start "fade_out" 2 SceneFx.none
-                        |> start "fade_in" 2
+                    fadeOut 2 SceneFx.none
+                        |> fadeIn 2
                         |> Expect.equal SceneFx.none
             , test "a fade reveals what blinds covered" <|
                 \_ ->
-                    start "blinds_down" 0 SceneFx.none
-                        |> start "fade_in" 2
+                    blindsDown 0 SceneFx.none
+                        |> fadeIn 2
                         |> amounts [ 1 ]
                         |> Expect.equal [ 1, 0.5 ]
             , test "fade_in on a clear screen leaves a flash alone" <|
@@ -67,7 +67,7 @@ suite =
                         flashing =
                             SceneFx.flash Color.white 0.5
                     in
-                    start "fade_in" 1 flashing
+                    fadeIn 1 flashing
                         |> Expect.equal flashing
             ]
         , describe "a flash"
@@ -81,10 +81,6 @@ suite =
                     SceneFx.coverAmount (SceneFx.flash Color.white 0.5)
                         |> Expect.equal 0
             ]
-        , test "an unknown name is Nothing" <|
-            \_ ->
-                SceneFx.transition "sparkle" 1 SceneFx.none
-                    |> Expect.equal Nothing
         ]
 
 
@@ -92,13 +88,24 @@ suite =
 -}
 covered : SceneFx
 covered =
-    start "fade_out" 0 SceneFx.none
+    fadeOut 0 SceneFx.none
 
 
-start : String -> Float -> SceneFx -> SceneFx
-start name time current =
-    SceneFx.transition name time current
-        |> Maybe.withDefault current
+{-| `Scene.fade_out`, `Scene.fade_in` and `Scene.blinds_down`'s effects.
+-}
+fadeOut : Float -> SceneFx -> SceneFx
+fadeOut =
+    SceneFx.cover SceneFx.Fade
+
+
+fadeIn : Float -> SceneFx -> SceneFx
+fadeIn =
+    SceneFx.reveal SceneFx.Fade
+
+
+blindsDown : Float -> SceneFx -> SceneFx
+blindsDown =
+    SceneFx.cover SceneFx.Blinds
 
 
 step : Float -> SceneFx -> SceneFx

@@ -432,11 +432,6 @@ helpersSource =
     const FRONT = "Front"
     const LEFT = "Left"
 
-    const FX_BLINDS_UP = "blinds_up"
-    const FX_BLINDS_DOWN = "blinds_down"
-    const FX_FADE_IN = "fade_in"
-    const FX_FADE_OUT = "fade_out"
-
     const OPEN = "open"
     const CLOSED = "closed"
     const ON = "on"

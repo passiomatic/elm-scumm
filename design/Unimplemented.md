@@ -80,7 +80,7 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **Where Delores uses it.** Only there. Ransome grows from far away as he walks in, `actorScale(ransome, 0.05)` then `actorScaleTo(ransome, 1.0, 15.0, EASE_IN)`, and fades in, `actorAlpha(ransome, 0.0)` then `actorAlphaTo(ransome, 1.0, 11.0, EASE_IN)`. At the end both shrink to nothing (`actorScaleTo(…, 0.0, 15.0, EASE_OUT)`) and fade out (`actorAlphaTo(…, 0.0, 4.0, EASE_OUT)`).
 
-**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` and `Scene.transition` for `enterRoom` and the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
+**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` for `enterRoom`, `Scene.fade_out` and `Scene.fade_in` for the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|

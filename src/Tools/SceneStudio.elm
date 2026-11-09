@@ -128,6 +128,7 @@ renders nothing extra here, correctly.
 
 -}
 
+import Accessibility.Tabs as Tabs
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Browser
 import Browser.Dom as Dom
@@ -237,6 +238,7 @@ type alias Model =
     , lightsVisible : Bool
     , walkboxesVisible : Bool
     , autoCenterObjects : Bool
+    , inspectorTab : InspectorTab
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -246,6 +248,14 @@ type alias Model =
     -}
     , sceneFileName : Maybe String
     }
+
+
+{-| The inspector's tabs: the selected object's fields, or the scene's
+own (its lighting, walkboxes and layers).
+-}
+type InspectorTab
+    = ObjectTab
+    | SceneTab
 
 
 type Msg
@@ -267,6 +277,8 @@ type Msg
     | ToggledWalkboxes Bool
     | ToggledAutoCenterObjects Bool
     | ClickedDownloadScene
+    | PickedInspectorTab InspectorTab (Task.Task Dom.Error ())
+    | FocusedInspectorTab (Result Dom.Error ())
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -317,6 +329,7 @@ init lastSceneFileName =
             , lightsVisible = False
             , walkboxesVisible = False
             , autoCenterObjects = False
+            , inspectorTab = SceneTab
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -389,6 +402,7 @@ update msg model =
                         , ambientLightEnabled = False
                         , lightsVisible = False
                         , walkboxesVisible = False
+                        , inspectorTab = SceneTab
                         , objectFilter = ""
                         , sceneFileName = Just fileName
                       }
@@ -450,7 +464,12 @@ update msg model =
                         sceneY =
                             (clientY - element.element.y) / model.zoom
                     in
-                    ( { model | selectedObjectName = smallestObjectAt sceneX sceneY scene sheet }, Cmd.none )
+                    case smallestObjectAt sceneX sceneY scene sheet of
+                        Just name ->
+                            ( { model | selectedObjectName = Just name, inspectorTab = ObjectTab }, Cmd.none )
+
+                        Nothing ->
+                            ( { model | selectedObjectName = Nothing }, Cmd.none )
 
                 _ ->
                     ( model, Cmd.none )
@@ -487,7 +506,7 @@ update msg model =
                         _ ->
                             Cmd.none
             in
-            ( { model | selectedObjectName = Just name }, centerCmd )
+            ( { model | selectedObjectName = Just name, inspectorTab = ObjectTab }, centerCmd )
 
         AddObject ->
             case model.scene of
@@ -499,6 +518,7 @@ update msg model =
                     ( { model
                         | scene = Loaded { scene | objects = newObject :: scene.objects }
                         , selectedObjectName = Just newObject.name
+                        , inspectorTab = ObjectTab
                       }
                     , Cmd.none
                     )
@@ -544,6 +564,12 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        PickedInspectorTab tab focusTab ->
+            ( { model | inspectorTab = tab }, Task.attempt FocusedInspectorTab focusTab )
+
+        FocusedInspectorTab _ ->
+            ( model, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -1096,43 +1122,121 @@ viewObjectsListPanel model scene =
         [ viewObjectsSection model.objectFilter model.selectedObjectName scene ]
 
 
+{-| Two tabs, so each group gets the whole panel: the selected object's
+fields, and the scene's own. `Accessibility.Tabs` gives them the WAI-ARIA
+tabs roles and keyboard behavior (arrow keys, Home, End), and the focus
+task `PickedInspectorTab` runs; the look is ours, through `Tabs.html`.
+Selecting an object switches to its tab (see `update`). Each panel
+scrolls on its own, `display: none` while its tab isn't active.
+-}
 viewInspector : Model -> Html Msg
 viewInspector model =
     div
         [ style "display" "flex"
         , style "flex-direction" "column"
         , style "flex" "0 0 20rem"
+        , style "min-height" "0"
         , style "border-left" "1px solid #ccc"
         , style "background" "#eee"
-
-        -- , style "overflow-y" "auto"
         ]
-        [ case selectedObject model of
-            Just object ->
-                viewObjectFields object
-
-            Nothing ->
-                div
-                    [ style "padding" "0.75rem"
-
-                    -- , style "font-size" "var(--text-base)"
-                    , style "color" "#666"
-                    , style "font-style" "italic"
+        [ Tabs.view
+            (Tabs.html
+                { container =
+                    [ style "display" "flex"
+                    , style "flex-direction" "column"
+                    , style "flex" "1"
+                    , style "min-height" "0"
                     ]
-                    [ text "No object selected — pick one above, or click one in the scene." ]
-        , case model.scene of
-            Loaded scene ->
-                viewSceneSection model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene
+                , tabList =
+                    [ style "display" "flex"
+                    , style "border-bottom" "1px solid #ccc"
+                    ]
+                , tab =
+                    \isActive ->
+                        [ style "flex" "1"
+                        , style "padding" "0.625rem"
+                        , style "margin-bottom" "-1px"
+                        , style "border" "none"
+                        , style "border-bottom"
+                            (if isActive then
+                                "2px solid #222"
 
-            _ ->
-                text ""
-        , case model.scene of
-            Loaded scene ->
-                viewLayersSection model.hiddenLayerZOrders scene
+                             else
+                                "2px solid transparent"
+                            )
+                        , style "background" "none"
+                        , style "font-family" "inherit"
+                        , style "font-size" "var(--text-base)"
+                        , style "color"
+                            (if isActive then
+                                "#222"
 
-            _ ->
-                text ""
+                             else
+                                "#666"
+                            )
+                        , style "cursor" "pointer"
+                        ]
+                , panel =
+                    \isActive ->
+                        if isActive then
+                            [ style "flex" "1"
+                            , style "min-height" "0"
+                            , style "overflow-y" "auto"
+                            ]
+
+                        else
+                            [ style "display" "none" ]
+                }
+            )
+            { label = Tabs.label "Inspector"
+            , tabs =
+                [ { tag = ObjectTab
+                  , id = "inspector-object"
+                  , label = text "Object"
+                  , panel = viewObjectPanel model
+                  , focusable = selectedObject model == Nothing
+                  }
+                , { tag = SceneTab
+                  , id = "inspector-scene"
+                  , label = text "Scene"
+                  , panel = viewScenePanel model
+                  , focusable = False
+                  }
+                ]
+            , active = model.inspectorTab
+            , onChange = PickedInspectorTab
+            , orientation = Tabs.Horizontal
+            , activation = Tabs.Automatic
+            }
         ]
+
+
+viewObjectPanel : Model -> Html Msg
+viewObjectPanel model =
+    case selectedObject model of
+        Just object ->
+            viewObjectFields object
+
+        Nothing ->
+            div
+                [ style "padding" "0.75rem"
+                , style "color" "#666"
+                , style "font-style" "italic"
+                ]
+                [ text "No object selected — pick one from the list, or click one in the scene." ]
+
+
+viewScenePanel : Model -> Html Msg
+viewScenePanel model =
+    case model.scene of
+        Loaded scene ->
+            div []
+                [ viewSceneSection model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene
+                , viewLayersSection model.hiddenLayerZOrders scene
+                ]
+
+        _ ->
+            text ""
 
 
 {-| Every object in the scene, by name, selectable directly from this
@@ -1276,17 +1380,15 @@ viewKindBadge label backgroundColor textColor =
         [ text label ]
 
 
-{-| Scene-level properties, alongside the per-object "Properties" table --
+{-| Scene-level properties, at the top of the inspector's Scene tab --
 the scene's lighting: its ambient color and its lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
 of rows (a checkbox row per item, `viewLayerRow`) rather than the
 "Properties" table, since that's the layout the ambient light row itself
-now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
-that pushes this and `viewLayersSection` (which follows it directly, no
-`auto` of its own) to the bottom of the inspector's flex column together.
+now follows (see `viewAmbientLightRow`).
 -}
 viewSceneSection : Bool -> Bool -> Bool -> Scene -> Html Msg
 viewSceneSection ambientLightEnabled lightsVisible walkboxesVisible scene =
-    div [ style "padding" "0.75rem", style "margin-top" "auto" ]
+    div [ style "padding" "0.75rem" ]
         [ Html.h2
             [ style "font-size" "var(--text-sm)"
             , style "margin" "0 0 .75rem 0"

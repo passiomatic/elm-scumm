@@ -1,9 +1,11 @@
 /*
  * elm-audio's JavaScript side (MartinSStewart/elm-audio, src/audio.js),
- * copied from https://github.com/MartinSStewart/elm-audio at commit
- * 39c7df97484ac0277dbc4f201ef3488c5cce1973 (master, March 2024; the same
- * port protocol as the 4.0.4 Elm package). game.html loads it and calls
- * startAudio(app).
+ * copied from the `stereo-pan` branch of our fork, passiomatic/elm-audio,
+ * at commit 5300fbb3752221e85da71f0a7308dcc1a34a03c0. That's upstream
+ * master 39c7df97484ac0277dbc4f201ef3488c5cce1973 (March 2024) plus
+ * stereo pan: the `pan` and `setPan` that the same branch's Elm side,
+ * elm.json's `../elm-audio/src`, sends (design/Sounds.md). game.html loads
+ * it and calls startAudio(app).
  *
  * Two local changes, each marked "elm-adventure:" below
  * (design/Sounds.md, phase 2):
@@ -50,7 +52,7 @@ function startAudio(app) {
         /** @type {AudioBuffer[]} */
         let audioBuffers = [];
         let context = new AudioContext();
-        /** @type {{ [key: number]: { bufferId: any; nodes: {sourceNode: AudioBufferSourceNode; gainNode: GainNode; volumeAtGainNodes: GainNode[] } } }} */
+        /** @type {{ [key: number]: { bufferId: any; nodes: {sourceNode: AudioBufferSourceNode; gainNode: GainNode; pannerNode: StereoPannerNode; volumeAtGainNodes: GainNode[] } } }} */
         let audioPlaying = {};
 
         // elm-adventure: browsers start the context suspended until the
@@ -218,7 +220,8 @@ function startAudio(app) {
          * @param {number} currentTime
          * @param {{ loopEnd: number; loopStart: number; } | null} loop
          * @param {number} playbackRate
-         * @returns {{ sourceNode: AudioBufferSourceNode; gainNode: GainNode; volumeAtGainNodes: GainNode[] }}
+         * @param {number | undefined} pan
+         * @returns {{ sourceNode: AudioBufferSourceNode; gainNode: GainNode; pannerNode: StereoPannerNode; volumeAtGainNodes: GainNode[] }}
          */
         function playSound(
             buffer,
@@ -228,7 +231,8 @@ function startAudio(app) {
             startAt,
             currentTime,
             loop,
-            playbackRate
+            playbackRate,
+            pan
         ) {
             let source = context.createBufferSource();
 
@@ -275,9 +279,14 @@ function startAudio(app) {
             let gainNode = context.createGain();
             gainNode.gain.setValueAtTime(volume, 0);
 
+            // An older elm-audio sends no pan: play it centered.
+            let pannerNode = context.createStereoPanner();
+            pannerNode.pan.setValueAtTime(pan ?? 0, 0);
+
             connectNodes([
                 source,
                 gainNode,
+                pannerNode,
                 ...timelineGainNodes,
                 context.destination,
             ]);
@@ -296,6 +305,7 @@ function startAudio(app) {
             return {
                 sourceNode: source,
                 gainNode: gainNode,
+                pannerNode: pannerNode,
                 volumeAtGainNodes: timelineGainNodes,
             };
         }
@@ -311,6 +321,7 @@ function startAudio(app) {
                         value.nodes.sourceNode.stop();
                         value.nodes.sourceNode.disconnect();
                         value.nodes.gainNode.disconnect();
+                        value.nodes.pannerNode.disconnect();
                         value.nodes.volumeAtGainNodes.map((node) =>
                             node.disconnect()
                         );
@@ -329,7 +340,7 @@ function startAudio(app) {
                         value.nodes.volumeAtGainNodes.map((node) =>
                             node.disconnect()
                         );
-                        value.nodes.gainNode.disconnect();
+                        value.nodes.pannerNode.disconnect();
 
                         let newGainNodes = createVolumeTimelineGainNodes(
                             audio.volumeAt,
@@ -337,7 +348,7 @@ function startAudio(app) {
                         );
 
                         connectNodes([
-                            value.nodes.gainNode,
+                            value.nodes.pannerNode,
                             ...newGainNodes,
                             context.destination,
                         ]);
@@ -364,6 +375,14 @@ function startAudio(app) {
                         );
                         break;
                     }
+                    case "setPan": {
+                        let value = audioPlaying[audio.nodeGroupId];
+                        value.nodes.pannerNode.pan.setValueAtTime(
+                            audio.pan,
+                            0
+                        );
+                        break;
+                    }
                     case "startSound": {
                         let nodes = playSound(
                             audioBuffers[audio.bufferId],
@@ -373,7 +392,8 @@ function startAudio(app) {
                             audio.startAt,
                             currentTime,
                             audio.loop,
-                            audio.playbackRate
+                            audio.playbackRate,
+                            audio.pan
                         );
                         audioPlaying[audio.nodeGroupId] = {
                             bufferId: audio.bufferId,

@@ -2,11 +2,19 @@
 -- Run `make manifest GAME=ManiacMansion` after changing it.
 
 
-module Settings exposing (closeUpBackButtonColor, closeUpBackButtonFrame, closeUpBackButtonHoverColor, closeUpBackButtonSheet, optionsButtonFrame, optionsButtonSheet, screenHeight, screenWidth)
+module Settings exposing (buildDebug, screenHeight, screenWidth, uiBackButtonColor, uiBackButtonFrame, uiBackButtonHoverColor, uiOptionsButtonFrame, uiSheet)
 
 {-| The settings of the game in `ManiacMansion/`: the values the engine
 reads that each game sets for itself, in its `Settings.toml`.
 -}
+
+
+{-| Whether this is a debug build: the `d` key shows the debug overlay
+(`Engine.Ui.DebugOverlay`) and the inspector (`Engine.Ui.Inspector`).
+-}
+buildDebug : Bool
+buildDebug =
+    True
 
 
 {-| The screen's width in real pixels: the WebGL canvas is always this
@@ -25,45 +33,37 @@ screenHeight =
     800
 
 
-{-| The sprite sheet the close-ups' back button is drawn from
+{-| The sprite sheet the on-screen buttons are drawn from
 (`Engine.Ui.Button`), one of the game's `SpriteSheets/`.
 -}
-closeUpBackButtonSheet : String
-closeUpBackButtonSheet =
+uiSheet : String
+uiSheet =
     "Ui"
 
 
-{-| The back button's frame in `closeUpBackButtonSheet`.
+{-| The close-ups' back button's frame in `uiSheet`.
 -}
-closeUpBackButtonFrame : String
-closeUpBackButtonFrame =
+uiBackButtonFrame : String
+uiBackButtonFrame =
     "exit_cu"
 
 
 {-| The back button's tint, a `#rrggbb` color its art is multiplied by.
 -}
-closeUpBackButtonColor : String
-closeUpBackButtonColor =
+uiBackButtonColor : String
+uiBackButtonColor =
     "#e492ff"
 
 
 {-| The back button's tint while the mouse is over it.
 -}
-closeUpBackButtonHoverColor : String
-closeUpBackButtonHoverColor =
+uiBackButtonHoverColor : String
+uiBackButtonHoverColor =
     "#db6cff"
 
 
-{-| The sprite sheet the options button is drawn from
-(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.
+{-| The options button's frame in `uiSheet`.
 -}
-optionsButtonSheet : String
-optionsButtonSheet =
-    "Ui"
-
-
-{-| The options button's frame in `optionsButtonSheet`.
--}
-optionsButtonFrame : String
-optionsButtonFrame =
+uiOptionsButtonFrame : String
+uiOptionsButtonFrame =
     "icon_gear"

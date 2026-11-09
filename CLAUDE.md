@@ -6,7 +6,7 @@ An adventure game engine in Elm, inspired by SCUMM, with its own scripting langu
 - `ManiacMansion/`: a second game of the same shape, on hold.
 - `Shared/`: Zak helpers every game includes, as `include("Shared/<file>")`.
 
-Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in through `source-directories`.
+Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in through `source-directories`. So does `elm-audio`: `../elm-audio` is our fork, on its `stereo-pan` branch (stereo pan, not upstream yet; `design/Sounds.md`), and `misc/elm-audio.js` is that branch's JS.
 
 ## Commands
 

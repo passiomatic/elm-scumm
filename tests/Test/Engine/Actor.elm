@@ -1,6 +1,7 @@
 module Test.Engine.Actor exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict
 import Engine.Actor as Actor exposing (Actor)
@@ -33,7 +34,7 @@ has (`runWithNatives`).
 -}
 dancingCostume : Animation.Costume
 dancingCostume =
-    { sheet = "DeloresDancing", animations = [] }
+    { sheet = "DeloresDancing", animations = [], size = Vector2.zero }
 
 
 {-| `actor` in a costume of these animations, cut from no sheet, still
@@ -51,7 +52,7 @@ wearing animations actor =
                     identity
     in
     actor
-        |> Actor.setCostume { sheet = "", animations = animations }
+        |> Actor.setCostume { sheet = "", animations = animations, size = Vector2.zero }
         |> keep
 
 
@@ -729,7 +730,6 @@ suite =
                 , "Actor.set_visible(spot, true)"
                 , "Actor.set_offset(spot, { x = 1, y = 0 })"
                 , "Actor.play_animation(spot, \"wave\")"
-                , "Actor.set_costume(spot, \"DeloresDancing\")"
                 ]
                     |> List.map (\call -> runWithState ("let spot = define_object(\"daveSpot1\", {})\nspot._id = 3002\nreturn " ++ call) |> Result.map Tuple.first)
                     |> Expect.equal
@@ -737,7 +737,6 @@ suite =
                         , Err (Problem "Actor.set_visible: daveSpot1 isn't drawn")
                         , Err (Problem "Actor.set_offset: daveSpot1 isn't drawn")
                         , Err (Problem "Actor.play_animation: daveSpot1 isn't drawn")
-                        , Err (Problem "Actor.set_costume: daveSpot1 isn't drawn")
                         ]
         , test "what changes how an actor is clicked refuses a spot, which isn't clicked, and is_interactive says it isn't" <|
             \_ ->
@@ -753,7 +752,7 @@ suite =
                         , Err (Problem "Actor.set_use_position: daveSpot1 can't be clicked")
                         , Ok (Bool False)
                         ]
-        , test "only a character walks, talks, turns and is selected: the natives that do refuse an object" <|
+        , test "only a character walks, talks, turns, changes costume and is selected: the natives that do refuse an object" <|
             \_ ->
                 [ ( "Actor.walk_to", "Actor.walk_to(radio, { x = 1, y = 1 })" )
                 , ( "Actor.walk_forward", "Actor.walk_forward(radio, 10)" )
@@ -767,6 +766,7 @@ suite =
                 , ( "Actor.show_layer", "Actor.show_layer(radio, \"blink\")" )
                 , ( "Actor.hide_layer", "Actor.hide_layer(radio, \"blink\")" )
                 , ( "Actor.ignore_walkboxes", "Actor.ignore_walkboxes(radio)" )
+                , ( "Actor.set_costume", "Actor.set_costume(radio, \"DeloresDancing\")" )
                 , ( "Actor.select", "Actor.select(radio)" )
                 ]
                     |> List.map
@@ -1689,7 +1689,7 @@ suite =
                 \_ ->
                     let
                         walking =
-                            Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                            Actor.character 1000 "Taylor" |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
@@ -1699,7 +1699,7 @@ suite =
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
                     Actor.character 1000 "Taylor"
-                        |> Actor.walkTo Motor.defaultWalkSpeed (vec2 0 0) [] (vec2 10 0) Nothing
+                        |> Actor.walkTo Motor.defaultWalkSpeed [] (vec2 10 0) Nothing
                         |> Actor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")

@@ -1,6 +1,7 @@
 module Test.Engine.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Array
 import Color
 import Dict
@@ -28,12 +29,12 @@ import Zak
 -}
 deloresCostume : Costume
 deloresCostume =
-    { sheet = "Delores", animations = [] }
+    { sheet = "Delores", animations = [], size = Vector2.zero }
 
 
 wetCostume : Costume
 wetCostume =
-    { sheet = "DeloresWet", animations = [] }
+    { sheet = "DeloresWet", animations = [], size = Vector2.zero }
 
 
 {-| A game as the boot leaves it: the Diner (a door, a `star1`, a light
@@ -74,7 +75,6 @@ booted =
             Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ])
                 (Camera.init { pixelScale = 4, size = vec2 320 180 })
                 (Dict.fromList [ ( "Delores", deloresCostume ), ( "DeloresWet", wetCostume ) ])
-                Dict.empty
     in
     { game
         | actors =

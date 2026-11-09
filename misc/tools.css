@@ -1,0 +1,177 @@
+/*
+ * The tools' shared look: Scene Studio's, and the game's own debug
+ * inspector. Only what a control looks like lives here; where it sits
+ * (margins, widths, flex placement) stays inline in each view, since the
+ * two lay their panels out differently.
+ */
+
+:root {
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.25rem;
+
+    --tool-background: #eee;
+    --tool-border: #ccc;
+    --tool-muted: #666;
+    --tool-active: #222;
+    --tool-radius: 0.25rem;
+}
+
+/* A side panel's surface: the objects list, the inspector. It sets its
+   own text, so a page's (the game's white, large text) doesn't leak in. */
+.tool-panel {
+    background: var(--tool-background);
+    color: black;
+    font-size: var(--text-base);
+    line-height: 1.15;
+}
+
+/* A section's title: "Objects", "Properties", "Layers". */
+.tool-title {
+    font-size: var(--text-sm);
+    text-transform: uppercase;
+    color: var(--tool-muted);
+}
+
+/* Text and number fields, and their large version. */
+.tool-input,
+.tool-select {
+    font-size: var(--text-sm);
+    padding: 0.25rem;
+    border: 1px solid var(--tool-border);
+    border-radius: var(--tool-radius);
+}
+
+.tool-select--large {
+    font-size: var(--text-base);
+    padding: 0.5rem;
+    background: white;
+}
+
+/* A search field: a filter over a list. */
+.tool-search {
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--tool-border);
+    border-radius: var(--tool-radius);
+}
+
+/* A button, with or without an icon before its text, and one that's
+   only an icon. */
+.tool-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: var(--text-base);
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--tool-border);
+    border-radius: var(--tool-radius);
+    background: white;
+    cursor: pointer;
+}
+
+.tool-button--icon {
+    padding: 0.25rem 0.5rem;
+}
+
+/* A checkbox and its text, both one label. */
+.tool-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+
+/* A property table: a label and a value per row, striped. */
+.tool-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tool-table tr:nth-child(odd) {
+    background: white;
+}
+
+.tool-table th {
+    text-align: left;
+    padding: 0.5rem;
+    font-weight: normal;
+    color: var(--tool-muted);
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.tool-table td {
+    padding: 0.5rem;
+    text-align: right;
+    word-break: break-word;
+}
+
+/* A small pill: an object's kind. */
+.tool-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.125rem 0.375rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.tool-badge--prop {
+    background: #f3e8ff;
+    color: #7c3aed;
+}
+
+.tool-badge--trigger {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.tool-badge--spot {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+/* The inspector's mark on an actor's default verb. */
+.tool-badge--default {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+/* A color sample; its color is set inline. */
+.tool-swatch {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    border: 1px solid var(--tool-border);
+    border-radius: var(--tool-radius);
+}
+
+/* Text cut to one line, with an ellipsis. */
+.tool-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A tab, and the one showing. */
+.tool-tab {
+    padding: 0.625rem;
+    margin-bottom: -1px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font-family: inherit;
+    font-size: var(--text-base);
+    color: var(--tool-muted);
+    cursor: pointer;
+}
+
+.tool-tab--active {
+    border-bottom-color: var(--tool-active);
+    color: var(--tool-active);
+}

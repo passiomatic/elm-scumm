@@ -80,7 +80,7 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **Where Delores uses it.** Only there. Ransome grows from far away as he walks in, `actorScale(ransome, 0.05)` then `actorScaleTo(ransome, 1.0, 15.0, EASE_IN)`, and fades in, `actorAlpha(ransome, 0.0)` then `actorAlphaTo(ransome, 1.0, 11.0, EASE_IN)`. At the end both shrink to nothing (`actorScaleTo(…, 0.0, 15.0, EASE_OUT)`) and fade out (`actorAlphaTo(…, 0.0, 4.0, EASE_OUT)`).
 
-**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` and `Scene.transition` for `enterRoom` and the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
+**What we do.** Nothing: the Ending scene isn't converted (`Ending.wimpy`, `SpriteSheets/Ending.*`), and Natalie's turn-in only exits (`Yacks/Natalie.yack`). Most of the cutscene maps to what we have: `Cutscene.run`, `Scene.show` for `enterRoom`, `Scene.fade_out` and `Scene.fade_in` for the overlay fades, `Scene.flash` for `overlayFlashColor` (it takes `#rrggbbaa`), `Actor.set_offset` with a time and curve for `actorOffsetTo`, looping `Actor.play_animation`, `Actor.set_costume`, `Actor.remove`, and `Nickel.stop_typing`. A cutscene already hides the inventory and the options button. Natives that are missing:
 
 | DeloresDev | What it does | What we have |
 |---|---|---|
@@ -268,7 +268,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Main` skipping the frame update while `optionsOpen`.
 - The time the dialog was open taken out of the clock: animations and sounds are timed by the real clock (`lastFrameTime`, each sound's start time), so after closing they'd jump ahead by it. Either shifting their times by it, or a game clock that stops.
 - Pausing the sounds that play, and resuming each where it stopped.
-- The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
+- The pause music, named in the game's settings (an `[options]` table in `Settings.toml`), played at the music's volume while the dialog is open.
 
 ### The speck of dust's look (`objectAlpha`, `objectUsePos`)
 
@@ -288,7 +288,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What we do.** `Engine.Ui.Button` draws the gear always opaque, and wiggles both buttons the same way, with no `n`.
 
-**What it takes.** The rest and hover alpha as button settings (the `[options]` table in `Settings.toml`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
+**What it takes.** The rest and hover alpha as button settings (`options_button_alpha` and `options_button_hover_alpha` in `Settings.toml`'s `[ui]`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
 
 ## Won't do
 

@@ -2,8 +2,8 @@
 
 Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `Actor.define` gives back for a character, or one of a scene's object tables (`Kitchen.radio`). Some only make sense for some kinds of actor, and are an error on the others:
 
-- Only characters walk, talk, turn, hide layers and are selected: `Actor.walk_to`, `Actor.walk_forward`, `Actor.stop_walking`, `Actor.say_line`, `Actor.face`, `Actor.lock_facing`, `Actor.unlock_facing`, `Actor.remap_animations`, the layer functions, `Actor.ignore_walkboxes` and `Actor.select`.
-- Spots and triggers aren't drawn: `Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset`, `Actor.play_animation` and `Actor.set_costume` don't take them.
+- Only characters walk, talk, turn, hide layers, change costume and are selected: `Actor.walk_to`, `Actor.walk_forward`, `Actor.stop_walking`, `Actor.say_line`, `Actor.face`, `Actor.lock_facing`, `Actor.unlock_facing`, `Actor.remap_animations`, the layer functions, `Actor.ignore_walkboxes`, `Actor.set_costume` and `Actor.select`.
+- Spots and triggers aren't drawn: `Actor.hide`, `Actor.show`, `Actor.set_visible`, `Actor.set_offset` and `Actor.play_animation` don't take them.
 - Only characters and objects are clicked: `Actor.set_interactive` and `Actor.set_use_position` take nothing else, and `Actor.set_hotspot` takes a trigger too, for its area.
 - Props and triggers have no use position: nothing walks to them, is placed at them or asks for theirs.
 - Only objects and props have a state: `Actor.set_state` takes nothing else.
@@ -348,7 +348,7 @@ Actor.unlock_facing(Hero)
 
 ### Actor.set_costume(actor, costume)
 
-Dresses `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
+Dresses the character `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
 
 ```
 Actor.set_costume(Hero, "HeroWet")

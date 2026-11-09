@@ -105,7 +105,7 @@ boot : Scripts -> Result String (World Game)
 boot { characters, main, files } =
     let
         game =
-            Game.init (Zipper.fromCons Scene.void [ dinerScene, notebookScene ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+            Game.init (Zipper.fromCons Scene.void [ dinerScene, notebookScene ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
         actors =
             List.indexedMap (\index name -> Actor.character (1000 + index) name) characters

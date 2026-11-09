@@ -3,6 +3,7 @@ port module Main exposing (main)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Audio exposing (Audio)
+import Browser.Dom as Dom
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -34,6 +35,7 @@ import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
+import Engine.Ui.Inspector as Inspector
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
@@ -124,9 +126,18 @@ type alias PlayingModel =
     -- own messages (`logMessage`).
     , consoleLogs : List ( LogLevel, String )
 
-    -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
-    -- key toggles it (`shortcutKey`).
+    -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene, with the
+    -- inspector (`Engine.Ui.Inspector`) beside it; the `d` key toggles
+    -- both (`shortcutKey`).
     , showDebugOverlay : Bool
+
+    -- The actor the inspector shows, picked by its name tag in the debug
+    -- overlay, and dropped on leaving the scene (`dropOnSceneChange`).
+    , selectedActor : Maybe ActorId
+
+    -- The inspector's tab: the scene's to start with, the actor's once
+    -- one is picked.
+    , inspectorTab : Inspector.Tab
 
     -- Whether the options dialog (`Engine.Ui.Options`) is open: the `o`
     -- key opens it (`shortcutKey`), and it tells when it closes.
@@ -412,22 +423,20 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-{-| Every costume's size in pixels, by its sheet's name: the sheet's
-frame size (`Game.actorSize`).
+{-| The costumes, each with its size in pixels (`Costume.size`): its
+sheet's frame size. One whose sheet didn't load keeps its zero.
 -}
-costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
-costumeSizes spriteSheets costumes =
-    Dict.foldl
-        (\_ costume sizes ->
+withSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Costume
+withSizes spriteSheets =
+    Dict.map
+        (\_ costume ->
             case Dict.get costume.sheet spriteSheets |> Maybe.andThen SpriteSheet.sourceSize of
-                Just size ->
-                    Dict.insert costume.sheet size sizes
+                Just sheetSize ->
+                    { costume | size = sheetSize }
 
                 Nothing ->
-                    sizes
+                    costume
         )
-        Dict.empty
-        costumes
 
 
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String Texture.Texture -> Dict String Costume -> Dict String String -> List String -> PlayingModel
@@ -438,7 +447,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
         -- starts in: the first `Scene.enter_from` (from the boot scripts,
         -- run in `startPlaying`) builds the real one.
         initialGame =
-            Game.init (buildScenes scenes) (Camera.init Scene.void) costumes (costumeSizes spriteSheetData costumes)
+            Game.init (buildScenes scenes) (Camera.init Scene.void) (withSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
@@ -450,6 +459,8 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , drag = Drag.none
     , consoleLogs = []
     , showDebugOverlay = False
+    , selectedActor = Nothing
+    , inspectorTab = Inspector.SceneTab
     , optionsOpen = False
     , world = world
     , soundAssets = Dict.empty
@@ -492,6 +503,9 @@ type Msg
     | SoundReceived String (Result Audio.LoadError Audio.Source)
     | ReadyToPlay Posix
     | DebugOverlayToggled
+    | DebugActorSelected ActorId
+    | InspectorTabPicked Inspector.Tab (Task.Task Dom.Error ())
+    | InspectorTabFocused (Result Dom.Error ())
     | OptionsOpened
       -- A press on the options button, by its mouse button
       -- (`viewOptionsButton`).
@@ -569,7 +583,7 @@ update msg model =
             let
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
-                        |> Tuple.mapFirst (dropHoverOnSceneChange model_ >> drainZakLogs)
+                        |> Tuple.mapFirst (dropOnSceneChange model_ >> drainZakLogs)
 
                 ( saved, saveCmd ) =
                     takeCheckpoint newModel
@@ -630,14 +644,15 @@ drainZakLogs model =
     { model | world = drained, consoleLogs = model.consoleLogs ++ logs }
 
 
-{-| `model` without its hover text if the player is in another scene than
-in `previous`: whatever was under the mouse is in the old scene. A script
-changes scene (`Scene.enter_from`), on a click or a frame alike.
+{-| `model` without what belonged to the old scene if the player is in
+another scene than in `previous`: the hover text, whatever was under the
+mouse, and the inspector's selected actor. A script changes scene
+(`Scene.enter_from`), on a click or a frame alike.
 -}
-dropHoverOnSceneChange : PlayingModel -> PlayingModel -> PlayingModel
-dropHoverOnSceneChange previous model =
+dropOnSceneChange : PlayingModel -> PlayingModel -> PlayingModel
+dropOnSceneChange previous model =
     if (Zipper.current (game model).scenes).id /= (Zipper.current (game previous).scenes).id then
-        { model | hoverText = Nothing }
+        { model | hoverText = Nothing, selectedActor = Nothing }
 
     else
         model
@@ -1455,7 +1470,7 @@ playingUpdate msg model =
                 -- backgrounded tab resuming later would otherwise compute
                 -- one huge dt (discovered live, back when `lastFrameTime`
                 -- started at the Unix epoch, before `startPlaying` gave it
-                -- the boot's real time: it froze the "blinds_up" fx fully
+                -- the boot's real time: it froze the blinds fx fully
                 -- "closed" forever, since its own 0.4s duration is
                 -- instantly blown through in one huge step -- see
                 -- SceneFx.update -- and sent every dt-driven actor update
@@ -1495,11 +1510,8 @@ playingUpdate msg model =
                         newActor =
                             if Actor.isCharacter updatedActor then
                                 let
-                                    size =
-                                        Game.actorSize accum.world updatedActor
-
                                     y =
-                                        (Actor.absAnchor size updatedActor).y
+                                        (Actor.absAnchor updatedActor).y
                                 in
                                 Actor.setZOrder (Actor.actorZOrder scene.size.y y) updatedActor
 
@@ -1531,7 +1543,7 @@ playingUpdate msg model =
                         |> (\moved -> { moved | world = Game.runTriggers moved.world })
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> updateGame (Camera.update dt (Game.actorSize model.world))
+                        |> updateGame (Camera.update dt)
                         -- Before the threads run, so `Cutscene.run`'s
                         -- caller carries on the frame the cutscene ends.
                         |> (\settling -> { settling | world = Cutscene.settle Game.cutsceneHost settling.world })
@@ -1590,6 +1602,15 @@ playingUpdate msg model =
 
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
+
+        DebugActorSelected id ->
+            ( { model | selectedActor = Just id, inspectorTab = Inspector.ObjectTab }, Cmd.none )
+
+        InspectorTabPicked tab focusTab ->
+            ( { model | inspectorTab = tab }, Task.attempt InspectorTabFocused focusTab )
+
+        InspectorTabFocused _ ->
+            ( model, Cmd.none )
 
         OptionsOpened ->
             ( { model | optionsOpen = True }, showModal Options.dialogId )
@@ -1818,15 +1839,11 @@ walkHero : Vec2 -> PlayingModel -> PlayingModel
 walkHero point model =
     case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
         Just hero ->
-            let
-                size =
-                    Game.actorSize model.world hero
-            in
-            if Actor.isCloseTo size point hero then
+            if Actor.isCloseTo point hero then
                 model
 
             else
-                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) size (Game.walkRegionsFor (game model) hero) point Nothing)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) (Game.walkRegionsFor (game model) hero) point Nothing)) model
 
         Nothing ->
             model
@@ -2012,7 +2029,45 @@ playingView model =
             [ sceneView model
             ]
         , Options.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (game model)
+        , viewInspector model
         ]
+
+
+{-| The debug inspector, with the debug overlay: the selected actor, if
+it's in the current scene, and the scene, once it's not `Scene.void`.
+-}
+viewInspector : PlayingModel -> Html Msg
+viewInspector model =
+    if model.showDebugOverlay then
+        let
+            scene =
+                Zipper.current (game model).scenes
+        in
+        Inspector.view
+            { tab = model.inspectorTab
+            , pickTab = InspectorTabPicked
+            , selected =
+                model.selectedActor
+                    |> Maybe.andThen (\id -> Game.findActor id (game model))
+                    |> Maybe.andThen
+                        (\actor ->
+                            if actor.sceneId == Just scene.id then
+                                Just { actor = actor, handlers = Actor.inspectHandlers model.world actor }
+
+                            else
+                                Nothing
+                        )
+            , scene =
+                if Scene.isVoid scene then
+                    Nothing
+
+                else
+                    Just scene
+            , camera = (game model).camera
+            }
+
+    else
+        H.text ""
 
 
 mouseOptions : EventOptions
@@ -2050,7 +2105,7 @@ here anymore) and this actor's own anchor Y (`anchor.y`, below) -- not raw
 `actor.position`, which differs from the anchor by a real, non-trivial
 amount for the default anchor, at the feet.
 
-`anchor` (`Actor.absAnchor size actor`, the "where this actor is actually
+`anchor` (`Actor.absAnchor actor`, the "where this actor is actually
 standing" point `walkTo`/`isCloseTo`/`Scene.enter_from` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to grow around
@@ -2073,11 +2128,8 @@ actorEntities projectionMatrix camera model sceneAssets actor =
     case Actor.sheet actor |> Maybe.andThen (\sheet -> sheetAssetsFor sheet model) of
         Just sheetAssets ->
             let
-                size =
-                    Game.actorSize model.world actor
-
                 anchor =
-                    Actor.absAnchor size actor
+                    Actor.absAnchor actor
 
                 scale =
                     Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) anchor.y
@@ -2214,6 +2266,7 @@ sceneView model =
 
                 Nothing ->
                     []
+            , viewDebugBuildNote
             , viewSceneTexts model
             , viewBackButton model
             , viewOptionsButton model
@@ -2223,7 +2276,11 @@ sceneView model =
             , viewChoiceMenu model
             , if model.showDebugOverlay then
                 DebugOverlay.view
-                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Game.actorSize model.world }
+                    { scaling = scaling
+                    , translation = Camera.translation (game model).camera
+                    , select = DebugActorSelected
+                    , selected = model.selectedActor
+                    }
                     scene
                     (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
 
@@ -2261,7 +2318,7 @@ clip-space window) is what makes the GPU upscale to fill it, no CSS
 `transform: scale(...)` needed. `display: block` avoids the couple of
 stray pixels of whitespace a `<canvas>`'s default `display: inline`
 leaves below it (`.scene__canvas canvas`'s own CSS rule already sets this
-via `app.css`, since this canvas is a descendant of the
+via `game.css`, since this canvas is a descendant of the
 `scene__canvas`-classed wrapper).
 -}
 webglLayer : Int -> Int -> List WebGL.Entity -> Html Msg
@@ -2295,24 +2352,43 @@ viewSceneTexts model =
         scene.texts
 
 
+{-| A debug build says so at the top left of the screen, with the key
+that toggles the inspector (`shortcutKey`). Clicks go through it.
+-}
+viewDebugBuildNote : List (Html Msg)
+viewDebugBuildNote =
+    if Settings.buildDebug then
+        [ H.div
+            [ A.class "debug-build-note"
+            , A.style "position" "absolute"
+            , A.style "top" "1rem"
+            , A.style "left" "1rem"
+            ]
+            [ H.text "Debug build, press d key to toggle inspector" ]
+        ]
+
+    else
+        []
+
+
 {-| The close-ups' back button, DeloresDev's `createExitButton`
 (`Helpers.dinky:19-45`), while the player can leave the close-up on screen
 (`Game.canLeaveCloseUp`), with the game's art and tints
-(`Settings.closeUpBackButton*`). At DeloresDev's
+(`Settings.ui*`). At DeloresDev's
 `point(SCREEN_LEFT+60, SCREEN_TOP-60)`, its y up, scaled by 3, with its
 `imageWiggle(image, 0.25, 2, 1)`.
 -}
 viewBackButton : PlayingModel -> List (Html Msg)
 viewBackButton model =
-    case buttonArt Settings.closeUpBackButtonSheet Settings.closeUpBackButtonFrame model of
+    case buttonArt Settings.uiBackButtonFrame model of
         Just art ->
             if Game.canLeaveCloseUp model.world then
                 [ Button.view
                     { art = art
                     , center = vec2 60 60
                     , scale = 3
-                    , color = Settings.closeUpBackButtonColor
-                    , hoverColor = Settings.closeUpBackButtonHoverColor
+                    , color = Settings.uiBackButtonColor
+                    , hoverColor = Settings.uiBackButtonHoverColor
                     , wiggle = 2
                     , press = BackButtonPressed
                     }
@@ -2326,7 +2402,7 @@ viewBackButton model =
 
 
 {-| The options button, DeloresDev's gear (`showGearIcon`,
-`Options.dinky:63-79`), with the game's art (`Settings.optionsButton*`):
+`Options.dinky:63-79`), with the game's art (`Settings.uiOptionsButtonFrame`):
 at DeloresDev's `point(SCREEN_RIGHT-60, SCREEN_TOP-60)`, its y up,
 scaled by 3, untinted, with its `imageWiggle(image, 0.25, 1, 2)`. A press
 opens the options dialog, as the "o" key does. It shows while
@@ -2334,7 +2410,7 @@ opens the options dialog, as the "o" key does. It shows while
 -}
 viewOptionsButton : PlayingModel -> List (Html Msg)
 viewOptionsButton model =
-    case buttonArt Settings.optionsButtonSheet Settings.optionsButtonFrame model of
+    case buttonArt Settings.uiOptionsButtonFrame model of
         Just art ->
             if optionsButtonShown model then
                 [ Button.view
@@ -2377,14 +2453,14 @@ optionsButtonShown model =
 
 
 {-| The art for a button (`Engine.Ui.Button`): the frame named `frame` of
-the sprite sheet named `sheet`, with the URL the browser loads it from, if
-the game has both.
+the game's UI sheet (`Settings.uiSheet`), with the URL the browser loads
+it from, if the game has both.
 -}
-buttonArt : String -> String -> PlayingModel -> Maybe Button.Art
-buttonArt sheet frame model =
+buttonArt : String -> PlayingModel -> Maybe Button.Art
+buttonArt frame model =
     Maybe.map2 (\url spriteSheet -> Button.art url spriteSheet frame)
-        (List.find (Tuple.first >> (==) sheet) Manifest.textures |> Maybe.map Tuple.second)
-        (Dict.get sheet model.spriteSheets)
+        (List.find (Tuple.first >> (==) Settings.uiSheet) Manifest.textures |> Maybe.map Tuple.second)
+        (Dict.get Settings.uiSheet model.spriteSheets)
         |> Maybe.andThen identity
 
 
@@ -2412,7 +2488,8 @@ viewChoiceMenu model =
 
 {-| The game's keys, each only on its own, so a held key doesn't repeat
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
-toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
+toggles the debug overlay (`Engine.Ui.DebugOverlay`) and the inspector
+(`Engine.Ui.Inspector`), in a debug build only (`Settings.buildDebug`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
 DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's
@@ -2430,7 +2507,11 @@ shortcutKey =
             else
                 case key of
                     "d" ->
-                        Just DebugOverlayToggled
+                        if Settings.buildDebug then
+                            Just DebugOverlayToggled
+
+                        else
+                            Nothing
 
                     "o" ->
                         Just OptionsOpened

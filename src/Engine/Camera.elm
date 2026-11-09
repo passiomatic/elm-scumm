@@ -136,19 +136,14 @@ follow actorId camera =
     sits centered on Delores's feet, at y 154.7 for feet at 154 (measured
     from a DeloresDev screenshot, 2026-10-16).
 
-`actorSize` resolves an actor's own rendered costume size (pixels), needed
-for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
-`actorSize`) rather than looked up here, so this module doesn't need to
-know about costume assets/`PlayingModel` at all.
-
 -}
-update : Float -> (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
-update dt actorSize ({ camera, actors } as model) =
+update : Float -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
+update dt ({ camera, actors } as model) =
     case camera.mode of
         Follow actorId ->
             case Actor.get actorId actors of
                 Just actor ->
-                    { model | camera = track dt (Actor.absAnchor (actorSize actor) actor) camera }
+                    { model | camera = track dt (Actor.absAnchor actor) camera }
 
                 Nothing ->
                     -- Do not move camera at all

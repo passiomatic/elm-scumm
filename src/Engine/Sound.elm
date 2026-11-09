@@ -4,6 +4,7 @@ module Engine.Sound exposing
     , Lengths
     , Request
     , Sounds
+    , distancePan
     , distanceVolume
     , files
     , init
@@ -74,6 +75,14 @@ fullVolumeWithin =
 silentBeyond : Float
 silentBeyond =
     1.25
+
+
+{-| Positional pan, as in TWP (the same `updateVolume`): fully to one side
+half a screen's width from the camera, centered on it.
+-}
+fullPanAt : Float
+fullPanAt =
+    0.5
 
 
 {-| The music's mix volume to start with: at full volume the music
@@ -147,8 +156,8 @@ type alias Handle =
 `playSound`, `loopSound`, `playMusic`… A `loop` plays the whole file
 over and over, and fades in over `fadeIn` seconds (0 for none). A
 `global` sound survives `stopLocal` (DeloresDev's `GLOBAL` flag). One
-`attachedTo` an actor follows its distance from the camera, as TWP's
-`playObjectSound`.
+`attachedTo` an actor follows its distance from the camera, in volume and
+pan, as TWP's `playObjectSound`.
 -}
 type alias Request =
     { handle : Handle
@@ -331,11 +340,19 @@ distanceVolume distance =
     clamp 0 1 ((silentBeyond - abs distance) / (silentBeyond - fullVolumeWithin))
 
 
+{-| A positional sound's pan at `distance` from the camera, in screen
+widths, negative to the left: from -1, fully left, to 1, fully right.
+-}
+distancePan : Float -> Float
+distancePan distance =
+    clamp -1 1 (distance / fullPanAt)
+
+
 {-| What `elm-audio` plays: every sound whose file has loaded (`source`),
-at its group's mix volume × its distance, faded in over its `fadeIn`.
-`distance` is an actor's distance from the camera in screen widths,
-`Nothing` if it isn't in the current scene: a sound attached to it is
-then silent, but keeps playing.
+at its group's mix volume × its distance, panned by its distance, faded
+in over its `fadeIn`. `distance` is an actor's distance from the camera
+in screen widths, negative to the left, `Nothing` if it isn't in the
+current scene: a sound attached to it is then silent, but keeps playing.
 -}
 toAudio : { source : String -> Maybe Audio.Source, distance : ActorId -> Maybe Float } -> Sounds -> Audio
 toAudio { source, distance } (Sounds sounds) =
@@ -361,6 +378,7 @@ toAudio { source, distance } (Sounds sounds) =
                                 audioSource
                                 sound.since
                                 |> Audio.scaleVolume (volumeOf (Sounds sounds) distance sound)
+                                |> Audio.pan (panOf distance sound)
                                 |> fadeIn sound
                         )
             )
@@ -381,6 +399,16 @@ volumeOf sounds distance sound =
     mixVolume sound.group sounds * positional
 
 
+{-| Centered, unless the sound is attached to an actor in the scene.
+-}
+panOf : (ActorId -> Maybe Float) -> Playing -> Float
+panOf distance sound =
+    sound.attachedTo
+        |> Maybe.andThen distance
+        |> Maybe.map distancePan
+        |> Maybe.withDefault 0
+
+
 {-| From silence at its start to its volume `fadeIn` seconds later, as
 TWP's `loopSound(sound, times, fadeInTime)`.
 -}
@@ -391,4 +419,3 @@ fadeIn sound audio =
 
     else
         audio
-

@@ -15,6 +15,7 @@ module Engine.Scene exposing
     , find
     , firstId
     , idOf
+    , inspect
     , isVoid
     , layerMeshes
     , layerWarning
@@ -566,6 +567,41 @@ asked.
 isVoid : Scene -> Bool
 isVoid scene =
     scene.id == void.id
+
+
+{-| What the debug inspector shows of the scene (`Engine.Ui.Inspector`):
+a label and a value per row.
+-}
+inspect : Scene -> List ( String, String )
+inspect scene =
+    let
+        count items =
+            String.fromInt (List.length items)
+
+        outOf off all label =
+            if Set.isEmpty off then
+                count all
+
+            else
+                count all ++ " (" ++ String.fromInt (Set.size off) ++ " " ++ label ++ ")"
+    in
+    [ ( "Name", scene.name )
+    , ( "Id", String.fromInt scene.id )
+    , ( "Size", String.fromInt (round scene.size.x) ++ "×" ++ String.fromInt (round scene.size.y) )
+    , ( "Pixel scale", String.fromInt scene.pixelScale )
+    , ( "Sheet", scene.sheet )
+    , ( "Close-up"
+      , if scene.isCloseUp then
+            "yes"
+
+        else
+            "no"
+      )
+    , ( "Layers", outOf scene.hiddenLayers scene.layers "hidden" )
+    , ( "Walkboxes", outOf scene.disabledWalkboxes scene.walkboxes "off" )
+    , ( "Lights", count scene.lighting.lights )
+    , ( "Ambient light", Color.Extra.toString scene.lighting.ambient )
+    ]
 
 
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/

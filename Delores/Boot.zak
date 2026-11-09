@@ -36,7 +36,7 @@
 # ----------------------------------------------------------------------------
 
 # Pure, no-dependency helpers and the shared constants (`BACK`/`FRONT`,
-# `FX_*`, `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
+# `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
 # equivalent of real `Defines.dinky`, which every real script sees (it's
 # included, ahead of every include). `DoorHelpers.zak` needs them at load
 # time -- `base_door`'s `initial_state = CLOSED` is evaluated when the
@@ -239,7 +239,7 @@ end
 # `startMusicPool("town")` does.
 let start_opening = function():
     Cutscene.run(function():
-        Scene.transition("fade_out", 0)
+        Scene.fade_out()
         TitleCards.show_titles()
         # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
         # `cameraFollow(delores)`: showing her scene starts the camera on
@@ -250,7 +250,7 @@ let start_opening = function():
         Thread.wait_while_yacking()
         pickup_object(Items.assignment, Delores)
     end, function():
-        Scene.transition("fade_in", 0)
+        Scene.fade_in()
         # Real `objectState(Nickel.door, "closed")`: both sides here, as
         # the yack may have opened them.
         for door in [Nickel.door, AStreet.nickelDoor]:

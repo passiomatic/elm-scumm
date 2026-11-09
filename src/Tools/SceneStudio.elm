@@ -128,6 +128,7 @@ renders nothing extra here, correctly.
 
 -}
 
+import Accessibility.Tabs as Tabs
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Browser
 import Browser.Dom as Dom
@@ -144,7 +145,7 @@ import Engine.Walkbox exposing (Walkbox)
 import File exposing (File)
 import File.Download
 import Html exposing (Html, div, option, select, text)
-import Html.Attributes exposing (checked, id, selected, style, type_, value)
+import Html.Attributes exposing (checked, class, classList, id, selected, style, type_, value)
 import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
@@ -237,6 +238,7 @@ type alias Model =
     , lightsVisible : Bool
     , walkboxesVisible : Bool
     , autoCenterObjects : Bool
+    , inspectorTab : InspectorTab
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -246,6 +248,14 @@ type alias Model =
     -}
     , sceneFileName : Maybe String
     }
+
+
+{-| The inspector's tabs: the selected object's fields, or the scene's
+own (its lighting, walkboxes and layers).
+-}
+type InspectorTab
+    = ObjectTab
+    | SceneTab
 
 
 type Msg
@@ -267,6 +277,8 @@ type Msg
     | ToggledWalkboxes Bool
     | ToggledAutoCenterObjects Bool
     | ClickedDownloadScene
+    | PickedInspectorTab InspectorTab (Task.Task Dom.Error ())
+    | FocusedInspectorTab (Result Dom.Error ())
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -317,6 +329,7 @@ init lastSceneFileName =
             , lightsVisible = False
             , walkboxesVisible = False
             , autoCenterObjects = False
+            , inspectorTab = SceneTab
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -389,6 +402,7 @@ update msg model =
                         , ambientLightEnabled = False
                         , lightsVisible = False
                         , walkboxesVisible = False
+                        , inspectorTab = SceneTab
                         , objectFilter = ""
                         , sceneFileName = Just fileName
                       }
@@ -450,7 +464,12 @@ update msg model =
                         sceneY =
                             (clientY - element.element.y) / model.zoom
                     in
-                    ( { model | selectedObjectName = smallestObjectAt sceneX sceneY scene sheet }, Cmd.none )
+                    case smallestObjectAt sceneX sceneY scene sheet of
+                        Just name ->
+                            ( { model | selectedObjectName = Just name, inspectorTab = ObjectTab }, Cmd.none )
+
+                        Nothing ->
+                            ( { model | selectedObjectName = Nothing }, Cmd.none )
 
                 _ ->
                     ( model, Cmd.none )
@@ -487,7 +506,7 @@ update msg model =
                         _ ->
                             Cmd.none
             in
-            ( { model | selectedObjectName = Just name }, centerCmd )
+            ( { model | selectedObjectName = Just name, inspectorTab = ObjectTab }, centerCmd )
 
         AddObject ->
             case model.scene of
@@ -499,6 +518,7 @@ update msg model =
                     ( { model
                         | scene = Loaded { scene | objects = newObject :: scene.objects }
                         , selectedObjectName = Just newObject.name
+                        , inspectorTab = ObjectTab
                       }
                     , Cmd.none
                     )
@@ -544,6 +564,12 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        PickedInspectorTab tab focusTab ->
+            ( { model | inspectorTab = tab }, Task.attempt FocusedInspectorTab focusTab )
+
+        FocusedInspectorTab _ ->
+            ( model, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -924,11 +950,7 @@ viewEmptyState isDraggingOver messageView =
                 []
             , Html.button
                 [ Html.Events.onClick UploadSelectedSceneFile
-                , style "padding" "0.5rem 1rem"
-                , style "border" "1px solid #ccc"
-                , style "border-radius" "0.25rem"
-                , style "background" "#eee"
-                , style "cursor" "pointer"
+                , class "tool-button"
                 ]
                 [ text "Upload" ]
             ]
@@ -959,10 +981,7 @@ viewToolbar model scene =
             , viewZoomPicker model
             ]
         , Html.label
-            [ style "display" "flex"
-            , style "align-items" "center"
-            , style "gap" "0.5rem"
-            , style "cursor" "pointer"
+            [ class "tool-checkbox"
             , style "font-size" "var(--text-base)"
             ]
             [ Html.input
@@ -986,16 +1005,8 @@ viewDownloadSceneButton : Html Msg
 viewDownloadSceneButton =
     Html.button
         [ Html.Events.onClick ClickedDownloadScene
+        , class "tool-button"
         , style "margin-left" "auto"
-        , style "display" "flex"
-        , style "align-items" "center"
-        , style "gap" "0.5rem"
-        , style "font-size" "var(--text-base)"
-        , style "padding" "0.5rem 1rem"
-        , style "border" "1px solid #ccc"
-        , style "border-radius" "0.25rem"
-        , style "background" "white"
-        , style "cursor" "pointer"
         ]
         [ Phosphor.downloadSimple Phosphor.Regular |> Phosphor.toHtml []
         , text "Download scene"
@@ -1018,11 +1029,7 @@ viewZoomPicker model =
         Loaded scene ->
             select
                 [ onInput (\raw -> PickedZoom (String.toFloat raw |> Maybe.withDefault model.zoom))
-                , style "font-size" "var(--text-base)"
-                , style "padding" "0.5rem"
-                , style "border" "1px solid #ccc"
-                , style "border-radius" "0.25rem"
-                , style "background" "white"
+                , class "tool-select tool-select--large"
                 ]
                 (toFloat scene.pixelScale
                     :: zoomLevels
@@ -1089,50 +1096,108 @@ viewObjectsListPanel : Model -> Scene -> Html Msg
 viewObjectsListPanel model scene =
     div
         [ style "flex" "0 0 20rem"
+        , class "tool-panel"
         , style "border-right" "1px solid #ccc"
-        , style "background" "#eee"
         , style "overflow-y" "auto"
         ]
         [ viewObjectsSection model.objectFilter model.selectedObjectName scene ]
 
 
+{-| Two tabs, so each group gets the whole panel: the selected object's
+fields, and the scene's own. `Accessibility.Tabs` gives them the WAI-ARIA
+tabs roles and keyboard behavior (arrow keys, Home, End), and the focus
+task `PickedInspectorTab` runs; the look is ours, through `Tabs.html`.
+Selecting an object switches to its tab (see `update`). Each panel
+scrolls on its own, `display: none` while its tab isn't active.
+-}
 viewInspector : Model -> Html Msg
 viewInspector model =
     div
         [ style "display" "flex"
         , style "flex-direction" "column"
         , style "flex" "0 0 20rem"
+        , style "min-height" "0"
+        , class "tool-panel"
         , style "border-left" "1px solid #ccc"
-        , style "background" "#eee"
-
-        -- , style "overflow-y" "auto"
         ]
-        [ case selectedObject model of
-            Just object ->
-                viewObjectFields object
-
-            Nothing ->
-                div
-                    [ style "padding" "0.75rem"
-
-                    -- , style "font-size" "var(--text-base)"
-                    , style "color" "#666"
-                    , style "font-style" "italic"
+        [ Tabs.view
+            (Tabs.html
+                { container =
+                    [ style "display" "flex"
+                    , style "flex-direction" "column"
+                    , style "flex" "1"
+                    , style "min-height" "0"
                     ]
-                    [ text "No object selected — pick one above, or click one in the scene." ]
-        , case model.scene of
-            Loaded scene ->
-                viewSceneSection model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene
+                , tabList =
+                    [ style "display" "flex"
+                    , style "border-bottom" "1px solid #ccc"
+                    ]
+                , tab =
+                    \isActive ->
+                        [ classList [ ( "tool-tab", True ), ( "tool-tab--active", isActive ) ]
+                        , style "flex" "1"
+                        ]
+                , panel =
+                    \isActive ->
+                        if isActive then
+                            [ style "flex" "1"
+                            , style "min-height" "0"
+                            , style "overflow-y" "auto"
+                            ]
 
-            _ ->
-                text ""
-        , case model.scene of
-            Loaded scene ->
-                viewLayersSection model.hiddenLayerZOrders scene
-
-            _ ->
-                text ""
+                        else
+                            [ style "display" "none" ]
+                }
+            )
+            { label = Tabs.label "Inspector"
+            , tabs =
+                [ { tag = ObjectTab
+                  , id = "inspector-object"
+                  , label = text "Object"
+                  , panel = viewObjectPanel model
+                  , focusable = selectedObject model == Nothing
+                  }
+                , { tag = SceneTab
+                  , id = "inspector-scene"
+                  , label = text "Scene"
+                  , panel = viewScenePanel model
+                  , focusable = False
+                  }
+                ]
+            , active = model.inspectorTab
+            , onChange = PickedInspectorTab
+            , orientation = Tabs.Horizontal
+            , activation = Tabs.Automatic
+            }
         ]
+
+
+viewObjectPanel : Model -> Html Msg
+viewObjectPanel model =
+    case selectedObject model of
+        Just object ->
+            viewObjectFields object
+
+        Nothing ->
+            div
+                [ style "padding" "0.75rem"
+                , style "color" "#666"
+                , style "font-style" "italic"
+                ]
+                [ text "No object selected — pick one from the list, or click one in the scene." ]
+
+
+viewScenePanel : Model -> Html Msg
+viewScenePanel model =
+    case model.scene of
+        Loaded scene ->
+            div []
+                [ viewSceneSection model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene
+                , viewLayersSection model.hiddenLayerZOrders scene
+                ]
+
+        _ ->
+            text ""
 
 
 {-| Every object in the scene, by name, selectable directly from this
@@ -1161,7 +1226,7 @@ viewObjectsSection filterText selectedObjectName scene =
         [ div
             [ style "position" "sticky"
             , style "top" "0"
-            , style "background" "#eee"
+            , class "tool-panel"
             , style "z-index" "1"
             , style "display" "flex"
             , style "align-items" "center"
@@ -1169,22 +1234,13 @@ viewObjectsSection filterText selectedObjectName scene =
             , style "gap" "0.5rem"
             ]
             [ Html.h2
-                [ style "font-size" "var(--text-sm)"
+                [ class "tool-title"
                 , style "margin" "0"
-                , style "text-transform" "uppercase"
-                , style "color" "#666"
                 ]
                 [ text "Objects" ]
             , Html.button
                 [ Html.Events.onClick AddObject
-                , style "padding" "0.25rem 0.5rem"
-                , style "border" "1px solid #ccc"
-                , style "border-radius" "0.25rem"
-                , style "background" "#fff"
-                , style "cursor" "pointer"
-                , style "display" "inline-flex"
-                , style "align-items" "center"
-                , style "justify-content" "center"
+                , class "tool-button tool-button--icon"
                 , Html.Attributes.title "Add a new object"
                 ]
                 [ Phosphor.plus Phosphor.Regular |> Phosphor.toHtml [] ]
@@ -1195,11 +1251,9 @@ viewObjectsSection filterText selectedObjectName scene =
             , Html.Attributes.value filterText
             , onInput ChangedObjectFilter
             , type_ "search"
+            , class "tool-search"
             , style "width" "100%"
             , style "box-sizing" "border-box"
-            , style "padding" "0.375rem 0.5rem"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
             , style "margin" "0.75rem 0 0.5rem 0"
             ]
             []
@@ -1228,13 +1282,13 @@ viewObjectRow selectedObjectName object =
                     text ""
 
                 Prop ->
-                    viewKindBadge "Prop" "#f3e8ff" "#7c3aed"
+                    viewKindBadge "Prop" "prop"
 
                 Trigger ->
-                    viewKindBadge "Trigger" "#e0f2fe" "#0369a1"
+                    viewKindBadge "Trigger" "trigger"
 
                 Spot ->
-                    viewKindBadge "Spot" "#dcfce7" "#15803d"
+                    viewKindBadge "Spot" "spot"
     in
     div
         [ Html.Events.onClick (PickedObjectName object.name)
@@ -1252,46 +1306,28 @@ viewObjectRow selectedObjectName object =
         , style "justify-content" "space-between"
         , style "gap" "0.5rem"
         ]
-        [ Html.span [ style "overflow" "hidden", style "text-overflow" "ellipsis", style "white-space" "nowrap" ] [ text object.name ]
+        [ Html.span [ class "tool-truncate" ] [ text object.name ]
         , badgeView
         ]
 
 
-viewKindBadge : String -> String -> String -> Html Msg
-viewKindBadge label backgroundColor textColor =
-    Html.span
-        [ style "display" "inline-flex"
-        , style "align-items" "center"
-        , style "justify-content" "center"
-        , style "padding" "0.125rem 0.375rem"
-        , style "border-radius" "999px"
-        , style "font-size" "0.75rem"
-        , style "line-height" "1"
-        , style "font-weight" "600"
-        , style "letter-spacing" "0.02em"
-        , style "text-transform" "uppercase"
-        , style "background" backgroundColor
-        , style "color" textColor
-        ]
-        [ text label ]
+viewKindBadge : String -> String -> Html Msg
+viewKindBadge label modifier =
+    Html.span [ class ("tool-badge tool-badge--" ++ modifier) ] [ text label ]
 
 
-{-| Scene-level properties, alongside the per-object "Properties" table --
+{-| Scene-level properties, at the top of the inspector's Scene tab --
 the scene's lighting: its ambient color and its lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
 of rows (a checkbox row per item, `viewLayerRow`) rather than the
 "Properties" table, since that's the layout the ambient light row itself
-now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
-that pushes this and `viewLayersSection` (which follows it directly, no
-`auto` of its own) to the bottom of the inspector's flex column together.
+now follows (see `viewAmbientLightRow`).
 -}
 viewSceneSection : Bool -> Bool -> Bool -> Scene -> Html Msg
 viewSceneSection ambientLightEnabled lightsVisible walkboxesVisible scene =
-    div [ style "padding" "0.75rem", style "margin-top" "auto" ]
+    div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-sm)"
+            [ class "tool-title"
             , style "margin" "0 0 .75rem 0"
-            , style "text-transform" "uppercase"
-            , style "color" "#666"
             ]
             [ text "Scene" ]
         , viewAmbientLightRow ambientLightEnabled scene.lighting.ambient
@@ -1313,10 +1349,7 @@ viewWalkboxesRow walkboxesVisible walkboxes =
         , style "padding" "0.5rem"
         ]
         [ Html.label
-            [ style "display" "flex"
-            , style "align-items" "center"
-            , style "gap" "0.5rem"
-            , style "cursor" "pointer"
+            [ class "tool-checkbox"
             , style "flex" "1"
             ]
             [ Html.input
@@ -1350,11 +1383,7 @@ viewLightsRows lightsVisible lights =
                 ]
                 [ text ("#" ++ String.fromInt light.id)
                 , div
-                    [ style "width" "1rem"
-                    , style "height" "1rem"
-                    , style "flex-shrink" "0"
-                    , style "border" "1px solid #ccc"
-                    , style "border-radius" "0.25rem"
+                    [ class "tool-swatch"
                     , style "background-color" (lightColor light.color)
                     ]
                     []
@@ -1377,10 +1406,7 @@ viewLightsRows lightsVisible lights =
             , style "padding" "0.5rem"
             ]
             [ Html.label
-                [ style "display" "flex"
-                , style "align-items" "center"
-                , style "gap" "0.5rem"
-                , style "cursor" "pointer"
+                [ class "tool-checkbox"
                 , style "flex" "1"
                 ]
                 [ Html.input
@@ -1431,10 +1457,7 @@ viewAmbientLightRow ambientLightEnabled ambientLight =
         , style "padding" "0.5rem"
         ]
         [ Html.label
-            [ style "display" "flex"
-            , style "align-items" "center"
-            , style "gap" "0.5rem"
-            , style "cursor" "pointer"
+            [ class "tool-checkbox"
             , style "flex" "1"
             ]
             [ Html.input
@@ -1446,11 +1469,7 @@ viewAmbientLightRow ambientLightEnabled ambientLight =
             , text "Ambient Light"
             ]
         , div
-            [ style "width" "1rem"
-            , style "height" "1rem"
-            , style "flex-shrink" "0"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
+            [ class "tool-swatch"
             , style "background-color" (Color.Extra.toString ambientLight)
             ]
             []
@@ -1460,10 +1479,7 @@ viewAmbientLightRow ambientLightEnabled ambientLight =
             , onInput ChangedAmbientLight
             , style "width" "8ch"
             , style "text-transform" "uppercase"
-            , style "font-size" "var(--text-sm)"
-            , style "padding" "0.25rem"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
+            , class "tool-input"
             ]
             []
         ]
@@ -1481,10 +1497,8 @@ viewLayersSection hiddenLayerZOrders scene =
         [ style "padding" "0.75rem"
         ]
         [ Html.h2
-            [ style "font-size" "var(--text-sm)"
+            [ class "tool-title"
             , style "margin" "0 0 .75rem 0"
-            , style "text-transform" "uppercase"
-            , style "color" "#666"
             ]
             [ text "Layers" ]
         , div [] (allSceneLayers scene |> List.indexedMap (viewLayerRow hiddenLayerZOrders))
@@ -1494,13 +1508,8 @@ viewLayersSection hiddenLayerZOrders scene =
 viewLayerRow : Set Int -> Int -> LayerEntry -> Html Msg
 viewLayerRow hiddenLayerZOrders index layer =
     Html.label
-        [ style "display" "flex"
-        , style "align-items" "center"
-        , style "gap" "0.5rem"
+        [ class "tool-checkbox"
         , style "padding" "0.5rem"
-
-        -- , style "font-size" "var(--text-sm)"
-        , style "cursor" "pointer"
         , style "background" (zebraBackground index)
         ]
         [ Html.input
@@ -1510,10 +1519,8 @@ viewLayerRow hiddenLayerZOrders index layer =
             ]
             []
         , Html.span
-            [ style "min-width" "0"
-            , style "white-space" "nowrap"
-            , style "overflow" "hidden"
-            , style "text-overflow" "ellipsis"
+            [ class "tool-truncate"
+            , style "min-width" "0"
             ]
             [ text (layerLabel layer) ]
         , Html.span
@@ -1609,10 +1616,7 @@ objectInspectorRows object =
             , onInput ChangedObjectId
             , style "width" "100%"
             , style "box-sizing" "border-box"
-            , style "font-size" "var(--text-sm)"
-            , style "padding" "0.25rem"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
+            , class "tool-input"
             ]
             []
       )
@@ -1655,54 +1659,31 @@ viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
     div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-sm)"
+            [ class "tool-title"
             , style "margin" "0 0 .75rem 0"
-            , style "text-transform" "uppercase"
-            , style "color" "#666"
             ]
             [ text "Properties" ]
-        , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
-            (objectInspectorRows object |> List.indexedMap viewFieldRow)
+        , Html.table [ class "tool-table" ]
+            (objectInspectorRows object |> List.map viewFieldRow)
         ]
 
 
 {-| The value cell holds arbitrary `Html`, not just plain text --
 `viewObjectFields` passes `text someString` for the read-only fields
 and the actual editable widget (a pair of number inputs, a `<select>`)
-for "Position"/"Use Position"/"Use Direction". Alternates a pure white
-background with a transparent one by row `index` (see `zebraBackground`)
-rather than a per-row `border-bottom` divider -- the sidebar's own
-background (`#eee`, see `viewInspector`) shows through on the
-transparent rows, so the stripe is still visible without a hard line.
+for "Position"/"Use Position"/"Use Direction". Its look, stripes
+included, is `tools.css`'s `tool-table`.
 -}
-viewFieldRow : Int -> ( String, Html Msg ) -> Html Msg
-viewFieldRow index ( label, content ) =
-    Html.tr [ style "background" (zebraBackground index) ]
-        [ Html.th
-            [ style "text-align" "left"
-            , style "padding" "0.5rem"
-
-            -- , style "font-size" "var(--text-sm)"
-            , style "font-weight" "normal"
-            , style "color" "#666"
-            , style "white-space" "nowrap"
-            , style "vertical-align" "middle"
-            ]
-            [ text label ]
-        , Html.td
-            [ style "padding" "0.5rem"
-
-            -- , style "font-size" "var(--text-sm)"
-            , style "text-align" "right"
-            , style "word-break" "break-word"
-            ]
-            [ content ]
+viewFieldRow : ( String, Html Msg ) -> Html Msg
+viewFieldRow ( label, content ) =
+    Html.tr []
+        [ Html.th [] [ text label ]
+        , Html.td [] [ content ]
         ]
 
 
-{-| Pure white on even rows, transparent on odd ones -- shared by
-`viewFieldRow` (the Properties table) and `viewLayerRow` (the Layers
-list) for one consistent zebra-striping rule.
+{-| Pure white on even rows, transparent on odd ones: the Layers list's
+stripes (`viewLayerRow`), the same as `tools.css`'s `tool-table` draws.
 -}
 zebraBackground : Int -> String
 zebraBackground index =
@@ -1717,10 +1698,7 @@ viewObjectKindField : ObjectKind -> Html Msg
 viewObjectKindField kind =
     select
         [ onInput ChangedObjectKind
-        , style "font-size" "var(--text-sm)"
-        , style "padding" "0.25rem"
-        , style "border" "1px solid #ccc"
-        , style "border-radius" "0.25rem"
+        , class "tool-select"
         ]
         (List.map
             (\objectKind ->
@@ -1743,10 +1721,7 @@ viewUseDirectionField : Maybe Direction -> Html Msg
 viewUseDirectionField useDirection =
     select
         [ onInput ChangedUseDirection
-        , style "font-size" "var(--text-sm)"
-        , style "padding" "0.25rem"
-        , style "border" "1px solid #ccc"
-        , style "border-radius" "0.25rem"
+        , class "tool-select"
         ]
         (option [ value "", selected (useDirection == Nothing) ] [ text "—" ]
             :: List.map
@@ -1782,10 +1757,7 @@ viewZOrderField zOrder =
         , value (Maybe.withDefault "" (Maybe.map String.fromInt zOrder))
         , onInput ChangedZOrder
         , style "width" "6ch"
-        , style "font-size" "var(--text-sm)"
-        , style "padding" "0.25rem"
-        , style "border" "1px solid #ccc"
-        , style "border-radius" "0.25rem"
+        , class "tool-input"
         ]
         []
 
@@ -1824,10 +1796,7 @@ viewNumberField currentValue toMsg =
         , value (String.fromFloat currentValue)
         , onInput toMsg
         , style "width" "6ch"
-        , style "font-size" "var(--text-sm)"
-        , style "padding" "0.25rem"
-        , style "border" "1px solid #ccc"
-        , style "border-radius" "0.25rem"
+        , class "tool-input"
         ]
         []
 

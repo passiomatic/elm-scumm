@@ -53,7 +53,7 @@ testGame =
             { made | id = data.id }
 
         game =
-            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
         objects =
             sceneData
@@ -431,11 +431,6 @@ helpersSource =
     const RIGHT = "Right"
     const FRONT = "Front"
     const LEFT = "Left"
-
-    const FX_BLINDS_UP = "blinds_up"
-    const FX_BLINDS_DOWN = "blinds_down"
-    const FX_FADE_IN = "fade_in"
-    const FX_FADE_OUT = "fade_out"
 
     const OPEN = "open"
     const CLOSED = "closed"

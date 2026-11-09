@@ -33,7 +33,10 @@ natives =
             , ( "size", Zak.nativeFunction size )
             , ( "create_object", Zak.nativeFunction createObject )
             , ( "actor_at", Zak.nativeFunction actorAt )
-            , ( "transition", Zak.nativeFunction transition )
+            , ( "fade_out", Zak.nativeFunction (screenCover "Scene.fade_out" (SceneFx.cover SceneFx.Fade)) )
+            , ( "fade_in", Zak.nativeFunction (screenCover "Scene.fade_in" (SceneFx.reveal SceneFx.Fade)) )
+            , ( "blinds_down", Zak.nativeFunction (screenCover "Scene.blinds_down" (SceneFx.cover SceneFx.Blinds)) )
+            , ( "blinds_up", Zak.nativeFunction (screenCover "Scene.blinds_up" (SceneFx.reveal SceneFx.Blinds)) )
             , ( "flash", Zak.nativeFunction flash )
             , ( "draw_text", Zak.nativeFunction drawText )
             , ( "set_trigger_enabled", Zak.nativeFunction (setTriggerEnabled "Scene.set_trigger_enabled") )
@@ -270,7 +273,7 @@ It all happens before the script's next line, as in TWP's `enterRoom`
 
   - every sound not started as global stops, as DeloresDev's `_exitRoom`
     does before the old scene's `exit` (`stopLocalSounds()`);
-  - the old scene's `exit` runs, then the game's `_on_exit_scene`, and
+  - the old scene's `exit` runs, then the game's `Game.on_exited_scene`, and
     the scene's threads stop, those the two started included
     (`Scene.runExit`);
   - the door's scene becomes the current one, the actor stands at the
@@ -278,7 +281,7 @@ It all happens before the script's next line, as in TWP's `enterRoom`
     does on a scene change, and the scene's triggers are armed, before its
     `enter`, as DeloresDev arms them: an `enter` that disables one wins.
     The old scene's go without a leave, as in TWP;
-  - the new scene's `enter` starts, then the game's `_on_enter_scene`,
+  - the new scene's `enter` starts, then the game's `Game.on_entered_scene`,
     as threads the scene owns (`Scene.runEnter`), then each of its characters enters, in id order,
     and starts blinking (`Actor.runEnter`), as DeloresDev's
     `_enterActor` runs after the room's `enter`.
@@ -331,7 +334,7 @@ doorArg world value =
             Shared.gameActor world value
                 |> Result.andThen
                     (\door ->
-                        if Actor.resolveUsePlace (Game.actorSize world door) door == Nothing then
+                        if Actor.resolveUsePlace door == Nothing then
                             Err (Problem ("Scene.enter_from: " ++ door.name ++ " has no use position"))
 
                         else
@@ -358,7 +361,7 @@ It's `enter_from`'s scene change without the actor: the old scene's
     isn't drawn, and the player's input is off until she's in the scene
     on screen again (`Game.input`).
 
-A cover `Scene.transition` left holds across it. Not a scene the game has
+A cover (`Scene.fade_out`, `Scene.blinds_down`) holds across it. Not a scene the game has
 is an error.
 
 -}
@@ -513,46 +516,48 @@ startThread args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Scene.transition(name, time)`: covers the screen (`"fade_out"`,
-`"blinds_down"`) or reveals it (`"fade_in"`, `"blinds_up"`) over `time`
-seconds, at once for 0 (`Engine.SceneFx.transition`). A cover holds until
+{-| `Scene.fade_out([time])`, `Scene.fade_in([time])`,
+`Scene.blinds_down([time])` and `Scene.blinds_up([time])`: cover the screen
+in black (a fade, or blinds closing) or reveal it, over `time` seconds, or
+at once with none (`Engine.SceneFx.cover`, `reveal`). A cover holds until
 something reveals the screen, as DeloresDev's `overlayColor` does; a
-negative time is an error. Fire-and-continue:
-it doesn't hold back a scene change or anything else after it; a script
-waits out the effect itself, with `Thread.wait_for(time)`, as DeloresDev
-scripts follow `overlayColorTo(...)` with `breaktime(...)` and TWP's
-follow `roomFade(...)` with `breaktime(...)`. Neither engine plays one on
-a scene change by itself.
+negative time is an error. `name` is the native's, for its errors.
+
+Fire-and-continue: it doesn't hold back a scene change or anything else
+after it; a script waits out the effect itself, with
+`Thread.wait_for(time)`, as DeloresDev scripts follow `overlayColorTo(...)`
+with `breaktime(...)` and TWP's follow `roomFade(...)` with
+`breaktime(...)`. Neither engine plays one on a scene change by itself.
+
 -}
-transition : List Value -> World Game -> Result Problem ( Value, World Game )
-transition args world =
+screenCover : String -> (Float -> SceneFx -> SceneFx) -> List Value -> World Game -> Result Problem ( Value, World Game )
+screenCover name effect args world =
+    let
+        start time =
+            if time < 0 then
+                Err (Problem (name ++ ": the time can't be negative"))
+
+            else
+                Ok ( Nil, startFx (effect time (Zak.game world).fx) world )
+    in
     case args of
-        [ String name, Number time ] ->
-            case SceneFx.transition name time (Zak.game world).fx of
-                Just fx ->
-                    if time < 0 then
-                        Err (Problem "Scene.transition: the time can't be negative")
+        [] ->
+            start 0
 
-                    else
-                        Ok ( Nil, startFx fx world )
+        [ Number time ] ->
+            start time
 
-                Nothing ->
-                    Err (Problem ("Scene.transition: unknown effect name " ++ name))
-
-        [ String _, other ] ->
+        [ other ] ->
             Err (TypeError { expected = "a number (duration in seconds)", got = other })
 
-        [ other, _ ] ->
-            Err (TypeError { expected = "an effect name string", got = other })
-
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Scene.flash(color, time)`, DeloresDev's `overlayFlashColor`: the
 screen flashes `color` and fades back in `time` seconds
 (`SceneFx.flash`). `color` is a `"#rrggbb"` or `"#rrggbbaa"` string, like
-an actor's `talk_color`. Fire-and-continue, like `Scene.transition`.
+an actor's `talk_color`. Fire-and-continue, like `Scene.fade_out`.
 -}
 flash : List Value -> World Game -> Result Problem ( Value, World Game )
 flash args world =
@@ -626,7 +631,7 @@ textAt world value =
     case Actor.idOf world value of
         Just _ ->
             Shared.gameActor world value
-                |> Result.map (\actor -> Actor.absAnchor (Game.actorSize world actor) actor)
+                |> Result.map (\actor -> Actor.absAnchor actor)
 
         Nothing ->
             Shared.pointArg world value

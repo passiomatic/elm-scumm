@@ -182,14 +182,22 @@ defaultFps =
     10
 
 
-{-| A costume: an actor's animations and the sprite sheet their frames are
-cut from. A character's is a `Costumes/<Name>.json` file (`costumeCodec`); a
-scene object's is its own animations in its scene's file, with the scene's
-sheet (`Engine.Actor.sceneObject`).
+{-| A costume: an actor's animations, the sprite sheet their frames are
+cut from, and its size in pixels. A character's is a `Costumes/<Name>.json`
+file (`costumeCodec`); a scene object's is its own animations in its
+scene's file, with the scene's sheet (`Engine.Actor.sceneObject`).
+
+`size` is zero when a costume is made, and stays zero for an object: its
+frames are drawn centered on its position (`Engine.Actor.size`). A costume
+file's is its sheet's frame size, every frame of a costume sheet sharing
+one, which `Main` fills in once the sheets have loaded, before the game
+starts. The file doesn't say it.
+
 -}
 type alias Costume =
     { sheet : String
     , animations : List Animation
+    , size : Vec2
     }
 
 
@@ -197,7 +205,7 @@ type alias Costume =
 -}
 noCostume : Costume
 noCostume =
-    { sheet = "", animations = [] }
+    { sheet = "", animations = [], size = Vector2.zero }
 
 
 {-| `layer` is a scene object animation's own `layer` key, kept only so
@@ -239,11 +247,11 @@ type alias Layer =
     }
 
 
-{-| A costume file (`Costume`).
+{-| A costume file (`Costume`), its size zero: the file doesn't say it.
 -}
 costumeCodec : Codec Costume
 costumeCodec =
-    Codec.object Costume
+    Codec.object (\sheet animations -> { sheet = sheet, animations = animations, size = Vector2.zero })
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "animations" .animations (Codec.list codec)
         |> Codec.buildObject

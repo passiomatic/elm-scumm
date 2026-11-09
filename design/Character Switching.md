@@ -64,10 +64,10 @@ Game.on_actor_picked = function(kid):
         if Actor.in_scene(kid, Scene.current()):
             Actor.select(kid)
         else:
-            Scene.transition(FX_BLINDS_DOWN, 0.4)
+            Scene.blinds_down(0.4)
             Thread.wait_for(0.4)
             Actor.select(kid)
-            Scene.transition(FX_BLINDS_UP, 0.4)
+            Scene.blinds_up(0.4)
             Thread.wait_for(0.4)
         end
     end)

@@ -224,14 +224,14 @@ decode input =
 -}
 gameIn : List Scene -> Game
 gameIn scenes =
-    Game.init (Zipper.fromCons Scene.void scenes) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty Dict.empty
+    Game.init (Zipper.fromCons Scene.void scenes) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
 
 {-| A fresh world seeded with `Engine.Natives.Game.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
 `Engine.Natives.Actor.natives` (`say_line`, so an `enter`/`exit` body can
 actually change something), and `Engine.Natives.Scene.natives`
-(`Scene.enter_from`/`Scene.current`/`Scene.transition`, the natives
+(`Scene.enter_from`/`Scene.current`/`Scene.fade_out`…, the natives
 actually under test below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
 are real Zak source now (`Shared/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
@@ -249,7 +249,7 @@ runWithState source =
 
 {-| Same seeded world as `runWithState`, but surfaces a failing script's
 own `Error` instead of crashing the test suite via `Debug.todo` -- needed
-by the `Scene.enter_from`/`Scene.transition` tests below, which assert
+by the `Scene.enter_from`/`Scene.fade_out`… tests below, which assert
 on real `Problem` cases (`UndefinedName`/`TypeError`/`Problem`/
 `WrongArgCount`), not just the happy path `runWithState` itself covers.
 -}
@@ -1567,7 +1567,7 @@ suite =
                 \_ ->
                     runWithStateResult
                         """
-                        Scene.transition("fade_out", 0)
+                        Scene.fade_out()
                         Scene.show({ _id = 2 })
                         return nil
                         """
@@ -1735,15 +1735,29 @@ suite =
                     runWithStateResult "return Scene.start_thread()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
-        , describe "Scene.transition(name, time) -- starts a whole-screen scene effect in the game; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
-            [ test "covers the screen in the game" <|
+        , describe "Scene.fade_out, fade_in, blinds_down, blinds_up -- cover or reveal the screen in the game, at once with no time; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
+            [ test "with no time, covers the screen at once" <|
                 \_ ->
-                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nreturn nil"
+                    runWithStateResult "Scene.fade_out()\nreturn nil"
                         |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
                         |> Expect.equal (Ok 1)
+            , test "with a time, covers it over that time: nothing yet at the start" <|
+                \_ ->
+                    runWithStateResult "Scene.fade_out(1)\nreturn nil"
+                        |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                        |> Expect.equal (Ok 0)
+            , test "blinds close and open too" <|
+                \_ ->
+                    let
+                        coverAfter source =
+                            runWithStateResult (source ++ "\nreturn nil")
+                                |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
+                    in
+                    ( coverAfter "Scene.blinds_down()", coverAfter "Scene.blinds_down()\nScene.blinds_up()" )
+                        |> Expect.equal ( Ok 1, Ok 0 )
             , test "reveals from where the screen is: a fade_in after an instant fade_out starts fully covered" <|
                 \_ ->
-                    runWithStateResult "Scene.transition(\"fade_out\", 0)\nScene.transition(\"fade_in\", 1.0)\nreturn nil"
+                    runWithStateResult "Scene.fade_out()\nScene.fade_in(1.0)\nreturn nil"
                         |> Result.map (\( _, state ) -> SceneFx.coverAmount (Zak.game state).fx)
                         |> Expect.equal (Ok 1)
             , test "the screen stays covered through a scene change" <|
@@ -1752,7 +1766,7 @@ suite =
                         """
                         let hero = define_actor("Delores", {})
                         Actor.select(hero)
-                        Scene.transition("fade_out", 0)
+                        Scene.fade_out()
                         Scene.enter_from({ _id = 3100 })
                         return nil
                         """
@@ -1760,23 +1774,15 @@ suite =
                         |> Expect.equal (Ok ( 2, 1 ))
             , test "a negative time is a Problem" <|
                 \_ ->
-                    case runWithStateResult "return Scene.transition(\"fade_out\", -1)" of
-                        Err (Problem _) ->
-                            Expect.pass
-
-                        other ->
-                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
-            , test "an unknown effect name is a Problem, not a crash" <|
-                \_ ->
-                    case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of
+                    case runWithStateResult "return Scene.fade_out(-1)" of
                         Err (Problem message) ->
-                            String.contains "sparkle" message |> Expect.equal True
+                            String.contains "Scene.fade_out" message |> Expect.equal True
 
                         other ->
                             Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
             , test "a non-number time argument is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithStateResult "return Scene.transition(\"blinds_down\", \"fast\")" of
+                    case runWithStateResult "return Scene.blinds_down(\"fast\")" of
                         Err (TypeError { expected }) ->
                             Expect.equal "a number (duration in seconds)" expected
 
@@ -1784,8 +1790,8 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithStateResult "return Scene.transition(\"blinds_down\")"
-                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+                    runWithStateResult "return Scene.blinds_down(1, 2)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 2 }))
             ]
         , describe "Scene.flash(color, time) -- flashes the screen, in the game" <|
             [ test "flashes the color, fading back in the time" <|

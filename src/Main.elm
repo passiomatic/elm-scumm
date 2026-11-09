@@ -2377,7 +2377,7 @@ viewDebugBuildNote =
             , A.style "top" "1rem"
             , A.style "left" "1rem"
             ]
-            [ H.text "Debug build, press \"d\" to toggle inspector" ]
+            [ H.text "Debug build, press d key to toggle inspector" ]
         ]
 
     else

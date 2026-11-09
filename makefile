@@ -3,7 +3,7 @@
 all: dev
 
 # The game folder to build and serve: delores, or another of the same
-# shape (`make dev GAME=ManiacMansion`). Shared/, the Zak helpers every
+# shape (`make dev GAME=maniac`). Shared/, the Zak helpers every
 # game includes as `Shared/<file>`, goes along with it.
 GAME ?= delores
 

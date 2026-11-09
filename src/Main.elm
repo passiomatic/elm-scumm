@@ -2482,7 +2482,7 @@ viewChoiceMenu model =
 {-| The game's keys, each only on its own, so a held key doesn't repeat
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
 toggles the debug overlay (`Engine.Ui.DebugOverlay`) and the inspector
-(`Engine.Ui.Inspector`), `o` opens the
+(`Engine.Ui.Inspector`), in a debug build only (`Settings.buildDebug`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
 DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's
@@ -2500,7 +2500,11 @@ shortcutKey =
             else
                 case key of
                     "d" ->
-                        Just DebugOverlayToggled
+                        if Settings.buildDebug then
+                            Just DebugOverlayToggled
+
+                        else
+                            Nothing
 
                     "o" ->
                         Just OptionsOpened

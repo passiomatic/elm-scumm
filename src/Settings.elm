@@ -9,8 +9,8 @@ reads that each game sets for itself, in its `Settings.toml`.
 -}
 
 
-{-| Whether this is a debug build, with the tools for developing the
-game.
+{-| Whether this is a debug build: the `d` key shows the debug overlay
+(`Engine.Ui.DebugOverlay`) and the inspector (`Engine.Ui.Inspector`).
 -}
 buildDebug : Bool
 buildDebug =

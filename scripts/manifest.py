@@ -78,7 +78,7 @@ SETTINGS = [
         "build",
         "debug",
         "Bool",
-        "Whether this is a debug build, with the tools for developing the\ngame.",
+        "Whether this is a debug build: the `d` key shows the debug overlay\n(`Engine.Ui.DebugOverlay`) and the inspector (`Engine.Ui.Inspector`).",
     ),
     (
         "screen",

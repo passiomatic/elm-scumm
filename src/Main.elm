@@ -2278,6 +2278,7 @@ sceneView model =
 
                 Nothing ->
                     []
+            , viewDebugBuildNote
             , viewSceneTexts model
             , viewBackButton model
             , viewOptionsButton model
@@ -2362,6 +2363,25 @@ viewSceneTexts model =
         (Camera.translation (game model).camera)
         (SceneFx.coverAmount (game model).fx)
         scene.texts
+
+
+{-| A debug build says so at the top left of the screen, with the key
+that toggles the inspector (`shortcutKey`). Clicks go through it.
+-}
+viewDebugBuildNote : List (Html Msg)
+viewDebugBuildNote =
+    if Settings.buildDebug then
+        [ H.div
+            [ A.class "debug-build-note"
+            , A.style "position" "absolute"
+            , A.style "top" "1rem"
+            , A.style "left" "1rem"
+            ]
+            [ H.text "Debug build, press \"d\" to toggle inspector" ]
+        ]
+
+    else
+        []
 
 
 {-| The close-ups' back button, DeloresDev's `createExitButton`

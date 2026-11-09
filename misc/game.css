@@ -431,6 +431,16 @@ main {
     text-align: center;
 }
 
+/* The note at the top left of the screen in a debug build
+   (`Settings.buildDebug`). */
+.debug-build-note {
+    font-size: 14px;
+    line-height: normal;
+    color: white;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 /* The debug overlay's hotspot boxes (`Engine.Ui.DebugOverlay`): one per
    actor, placed and sized inline, which ignore the mouse, so the game
    plays on under them. Above each, its name tag, a button styled as

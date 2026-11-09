@@ -17,9 +17,13 @@
     --tool-radius: 0.25rem;
 }
 
-/* A side panel's surface: the objects list, the inspector. */
+/* A side panel's surface: the objects list, the inspector. It sets its
+   own text, so a page's (the game's white, large text) doesn't leak in. */
 .tool-panel {
     background: var(--tool-background);
+    color: black;
+    font-size: var(--text-base);
+    line-height: 1.15;
 }
 
 /* A section's title: "Objects", "Properties", "Layers". */

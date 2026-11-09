@@ -23,6 +23,7 @@ module Engine.Actor exposing
     , hasState
     , idOf
     , ignoreWalkboxes
+    , inspect
     , isAnimating
     , isCharacter
     , isClickable
@@ -633,6 +634,90 @@ sheet actor =
 usesLighting : Actor -> Bool
 usesLighting actor =
     readDrawn .useLighting .useLighting .useLighting actor |> Maybe.withDefault False
+
+
+{-| What the debug inspector shows of the actor (`Engine.Ui.Inspector`):
+a label and a value per row, the ones its kind has.
+-}
+inspect : Actor -> List ( String, String )
+inspect actor =
+    let
+        point p =
+            String.fromInt (round p.x) ++ ", " ++ String.fromInt (round p.y)
+
+        rect r =
+            point (vec2 r.x r.y) ++ " · " ++ String.fromInt (round r.width) ++ "×" ++ String.fromInt (round r.height)
+
+        yesNo flag =
+            if flag then
+                "yes"
+
+            else
+                "no"
+
+        usePlace place =
+            case place of
+                Relative { offset, facing } ->
+                    "+" ++ point offset ++ " · " ++ Direction.name facing
+
+                Fixed fixed ->
+                    point fixed.position ++ " · " ++ Direction.name fixed.facing
+
+        common kindName =
+            [ ( "Name", actor.name )
+            , ( "Id", String.fromInt actor.id )
+            , ( "Kind", kindName )
+            , ( "Position", point actor.position )
+            ]
+
+        drawn : { a | costume : Costume, animation : Maybe Animation.Current, zOrder : Int, visible : Bool, offset : Vec2, useLighting : Bool } -> List ( String, String )
+        drawn data =
+            [ ( "Sheet", data.costume.sheet )
+            , ( "Animation", data.animation |> Maybe.map .name |> Maybe.withDefault "—" )
+            , ( "Z-order", String.fromInt data.zOrder )
+            , ( "Visible", yesNo data.visible )
+            , ( "Offset", point data.offset )
+            , ( "Lit", yesNo data.useLighting )
+            ]
+
+        clickable : { a | interactive : Bool, hotspot : Rect, usePlace : UsePlace } -> List ( String, String )
+        clickable data =
+            [ ( "Interactive", yesNo data.interactive )
+            , ( "Hotspot", rect data.hotspot )
+            , ( "Use place", usePlace data.usePlace )
+            ]
+    in
+    case actor.kind of
+        Character data ->
+            common "Character"
+                ++ [ ( "Facing", Direction.name (shownDirection actor) )
+                   , ( "Walking", yesNo (isWalking actor) )
+                   , ( "Talking", yesNo (isTalking actor) )
+                   ]
+                ++ drawn data
+                ++ clickable data
+
+        Object data ->
+            common "Object"
+                ++ ( "State", Maybe.withDefault "—" data.state )
+                :: drawn data
+                ++ clickable data
+                ++ [ ( "Temporary", yesNo data.temporary ) ]
+
+        Prop data ->
+            common "Prop"
+                ++ ( "State", Maybe.withDefault "—" data.state )
+                :: drawn data
+
+        Spot data ->
+            common "Spot" ++ [ ( "Facing", Direction.name data.facing ) ]
+
+        Trigger data ->
+            common "Trigger"
+                ++ [ ( "Zone", rect data.hotspot )
+                   , ( "Enabled", yesNo data.enabled )
+                   , ( "Inside", yesNo data.inside )
+                   ]
 
 
 {-| The actor's costume, if it's drawn.

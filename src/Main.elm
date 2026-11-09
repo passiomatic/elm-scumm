@@ -34,6 +34,7 @@ import Engine.Ui.ChoiceMenu as ChoiceMenu
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
+import Engine.Ui.Inspector as Inspector
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.Options as Options
 import Engine.Ui.SayLine as SayLine
@@ -124,9 +125,14 @@ type alias PlayingModel =
     -- own messages (`logMessage`).
     , consoleLogs : List ( LogLevel, String )
 
-    -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
-    -- key toggles it (`shortcutKey`).
+    -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene, with the
+    -- inspector (`Engine.Ui.Inspector`) beside it; the `d` key toggles
+    -- both (`shortcutKey`).
     , showDebugOverlay : Bool
+
+    -- The actor the inspector shows, picked by its name tag in the debug
+    -- overlay. Shown only while it's in the current scene.
+    , selectedActor : Maybe ActorId
 
     -- Whether the options dialog (`Engine.Ui.Options`) is open: the `o`
     -- key opens it (`shortcutKey`), and it tells when it closes.
@@ -450,6 +456,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
     , drag = Drag.none
     , consoleLogs = []
     , showDebugOverlay = False
+    , selectedActor = Nothing
     , optionsOpen = False
     , world = world
     , soundAssets = Dict.empty
@@ -492,6 +499,7 @@ type Msg
     | SoundReceived String (Result Audio.LoadError Audio.Source)
     | ReadyToPlay Posix
     | DebugOverlayToggled
+    | DebugActorSelected ActorId
     | OptionsOpened
       -- A press on the options button, by its mouse button
       -- (`viewOptionsButton`).
@@ -1591,6 +1599,9 @@ playingUpdate msg model =
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
+        DebugActorSelected id ->
+            ( { model | selectedActor = Just id }, Cmd.none )
+
         OptionsOpened ->
             ( { model | optionsOpen = True }, showModal Options.dialogId )
 
@@ -2012,7 +2023,38 @@ playingView model =
             [ sceneView model
             ]
         , Options.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (game model)
+        , viewInspector model
         ]
+
+
+{-| The debug inspector, with the debug overlay: the selected actor, if
+it's in the current scene, and the scene.
+-}
+viewInspector : PlayingModel -> Html Msg
+viewInspector model =
+    if model.showDebugOverlay then
+        let
+            scene =
+                Zipper.current (game model).scenes
+        in
+        Inspector.view
+            { selected =
+                model.selectedActor
+                    |> Maybe.andThen (\id -> Game.findActor id (game model))
+                    |> Maybe.andThen
+                        (\actor ->
+                            if actor.sceneId == Just scene.id then
+                                Just actor
+
+                            else
+                                Nothing
+                        )
+            , scene = scene
+            , camera = (game model).camera
+            }
+
+    else
+        H.text ""
 
 
 mouseOptions : EventOptions
@@ -2223,7 +2265,12 @@ sceneView model =
             , viewChoiceMenu model
             , if model.showDebugOverlay then
                 DebugOverlay.view
-                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Game.actorSize model.world }
+                    { scaling = scaling
+                    , translation = Camera.translation (game model).camera
+                    , actorSize = Game.actorSize model.world
+                    , select = DebugActorSelected
+                    , selected = model.selectedActor
+                    }
                     scene
                     (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
 
@@ -2412,7 +2459,8 @@ viewChoiceMenu model =
 
 {-| The game's keys, each only on its own, so a held key doesn't repeat
 it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
-toggles the debug overlay (`Engine.Ui.DebugOverlay`), `o` opens the
+toggles the debug overlay (`Engine.Ui.DebugOverlay`) and the inspector
+(`Engine.Ui.Inspector`), `o` opens the
 options dialog (`Engine.Ui.Options`), `1` to `9` pick a conversation's
 choice, as DeloresDev's `onKeyYack` does, ESC skips a cutscene, as
 DeloresDev's `_keyDown` does, or else leaves a close-up, as DeloresDev's

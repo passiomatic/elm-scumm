@@ -4,7 +4,7 @@
 #  shape (same generic helpers included in the same order, a `define_x`
 #  function per actor/scene called from `boot()`, and the first scene
 #  entered by `new_game()`) so the two games stay structurally
-#  interchangeable: `make dev GAME=delores` or `GAME=ManiacMansion`,
+#  interchangeable: `make dev GAME=delores` or `GAME=maniac`,
 #  nothing else changes. `Engine.Boot` itself has no game baked in -- it
 #  always fetches whatever `Boot.zak` the manifest it was built from
 #  points at.

@@ -1,6 +1,6 @@
 # Maniac Mansion Deluxe: porting it onto this engine
 
-Design questions raised by porting Maniac Mansion Deluxe (an Adventure Game Studio fan remake) into `ManiacMansion/` as a second playable game alongside DeloresDev. This is a working design log, like the other `design/` docs. Asset extraction and tooling are in the sibling `Manic Mansion Deluxe Assets` checkout, not here.
+Design questions raised by porting Maniac Mansion Deluxe (an Adventure Game Studio fan remake) into `maniac/` as a second playable game alongside DeloresDev. This is a working design log, like the other `design/` docs. Asset extraction and tooling are in the sibling `Manic Mansion Deluxe Assets` checkout, not here.
 
 Maniac Mansion Deluxe's own source — the AGS scripting language, its API vocabulary, its room/object model — is the reference for *what the game does*, the same role DeloresDev's `.dinky` source plays for `delores/`. It is not a reference for *how this engine should work*: where the two games' own conventions conflict, this engine already has an answer from DeloresDev, and Maniac adapts to it.
 
@@ -10,7 +10,7 @@ Maniac Mansion Deluxe's own source — the AGS scripting language, its API vocab
 
 AGS keeps room-spanning story state as numbered global ints (`GetGlobalInt(1) == INTRO`), read and set from any room script. Nothing in DeloresDev's own port needed an engine mechanism for this before — every scene's state lives on its own objects/actors — so there was no existing answer to copy.
 
-**Decision: a plain top-level table of named fields, in script, no engine change.** `ManiacMansion/Boot.zak` has a `Flags` table, included before any scene, holding just the fields a ported scene actually needs so far (`power_on`, `wires_fixed` — Room24's own two, named from AGS flags 199 and 208, not ported wholesale from AGS's flag numbers). This is exactly the pattern DeloresDev's own port already uses for the same kind of state: `delores/Globals.zak` is a flat file of top-level `let` globals (`hired_lenore_state`, `letter_mailed`, `a_reno_counter`, `heard_about_subjects`, …) — DeloresDev's own `GLOBAL(x)`/`YACK(x)` becoming plain globals, shared because they're declared once and every scene/actor/yack includes the same file. `Flags` is the same idea under one umbrella table instead of separate top-level lets; either shape works equally well in Zak (one shared world frame, per `Boot.zak`'s own doc), and nothing says the two games need to use the same shape as each other.
+**Decision: a plain top-level table of named fields, in script, no engine change.** `maniac/Boot.zak` has a `Flags` table, included before any scene, holding just the fields a ported scene actually needs so far (`power_on`, `wires_fixed` — Room24's own two, named from AGS flags 199 and 208, not ported wholesale from AGS's flag numbers). This is exactly the pattern DeloresDev's own port already uses for the same kind of state: `delores/Globals.zak` is a flat file of top-level `let` globals (`hired_lenore_state`, `letter_mailed`, `a_reno_counter`, `heard_about_subjects`, …) — DeloresDev's own `GLOBAL(x)`/`YACK(x)` becoming plain globals, shared because they're declared once and every scene/actor/yack includes the same file. `Flags` is the same idea under one umbrella table instead of separate top-level lets; either shape works equally well in Zak (one shared world frame, per `Boot.zak`'s own doc), and nothing says the two games need to use the same shape as each other.
 
 No engine mechanism needed: this stays a script-level convention, grown field by field as rooms need it, not a generalized "global flags" native.
 
@@ -42,7 +42,7 @@ DeloresDev has 57 verbs; MMD has ten, the ones its global script's `TranslateAct
 
 - the pop-up lists its verbs in MMD's own numbering (0 Walk to … 9 Pull);
 - the two-object verbs are owned by their target, as AGS runs the target's handler: "Use $NOUN2$ with $NOUN1$", "Give $NOUN2$ to $NOUN1$";
-- the engine doesn't walk for Look at (`verb_no_walk_to`): in MMD each room script decides. Most walk the kid to the object's walk-to point first (the global script's `any_click_walk_look`, `WalkedToLookedAt`, `MovedTo`), and those handlers call `walk_to_object` (`ManiacMansion/ActorHelpers.zak`); a few, like Room24's wires, answer where the kid stands;
+- the engine doesn't walk for Look at (`verb_no_walk_to`): in MMD each room script decides. Most walk the kid to the object's walk-to point first (the global script's `any_click_walk_look`, `WalkedToLookedAt`, `MovedTo`), and those handlers call `walk_to_object` (`maniac/ActorHelpers.zak`); a few, like Room24's wires, answer where the kid stands;
 - no verb reaches: MMD's kids have no reach animations;
 - the default verb is Talk to on a character, Look at otherwise (`CheckDefaultAction`); an AGS name's suffix (`light>u`) gives an object its own `default_verb` when its room is ported.
 
@@ -88,9 +88,9 @@ A trigger isn't used to change scene: `Scene.enter_from` doesn't end the walk th
 
 ### Characters, and hunting
 
-Characters are defined in `ManiacMansion/Actors.zak` (`define_all_actors`), as Delores's, from AGS's character records (`parse_ac2game.py`): name, costume, and talk color. AGS colors below 32 in a hi-color game are its standard palette, the 16 EGA colors first (Dave's 9 is `#5555ffff`, Edna's 7 `#aaaaaaff`).
+Characters are defined in `maniac/Actors.zak` (`define_all_actors`), as Delores's, from AGS's character records (`parse_ac2game.py`): name, costume, and talk color. AGS colors below 32 in a hi-color game are its standard palette, the 16 EGA colors first (Dave's 9 is `#5555ffff`, Edna's 7 `#aaaaaaff`).
 
-The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`ManiacMansion/ActorHelpers.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
+The global script's hunting (`StartHunting`, `DoHunting`, `HunterSucceeded`) is a thread of the scene it starts in (`maniac/ActorHelpers.zak`): every 10 cycles the hunter walks to where the kid is, and `dx² + dy² <= 500` is a catch. AGS stops a hunt when the kid is in another room, so leaving the scene ends it, and `Game.on_exited_scene`, which Shared doesn't set, takes the hunter out of the scene, her own room not being ported. A catch for Edna goes to the dungeon (`ToDungeon`, Room32); until Room32 is ported, the kid is put back in the main hall instead, with a warning in the console.
 
 Each AGS character has a walk speed, and here each actor has a `walk_speed`, in scene pixels per second, read when a walk starts (as TWP's `actorWalkSpeed`). The kids' and Edna's 3 is the engine's default (86); the Green Tentacle's 2 is two thirds of it, 57.
 
@@ -114,7 +114,7 @@ Maniac Mansion Deluxe ships AGS's own on-screen multi-verb UI: a verb coin plus 
 
 MMD's screen is 320×200, and every room is 200 pixels tall, its bottom 56 rows black: AGS draws its verb interface over them. At DeloresDev's 1280×720 the camera window was 180 pixels tall, so the camera panned up and down by up to 20 pixels with the kid, showing the art's black top rows high on Room3's stairs.
 
-**Decision: `ManiacMansion/Settings.toml` sets the screen to 1280×800**, 320×200 at the rooms' `pixelScale` 4. Every room shows whole and never pans vertically, as in AGS, and the inventory row lands in the 56 black rows, where AGS puts its interface. In a browser window under 800 pixels tall, the page crops the canvas.
+**Decision: `maniac/Settings.toml` sets the screen to 1280×800**, 320×200 at the rooms' `pixelScale` 4. Every room shows whole and never pans vertically, as in AGS, and the inventory row lands in the 56 black rows, where AGS puts its interface. In a browser window under 800 pixels tall, the page crops the canvas.
 
 ## Open
 
@@ -186,7 +186,7 @@ Deferred, not converted with the sound effects:
 
 ### Cancelling a sentence
 
-DeloresDev's `cancelSentence(actor)` (`SystemHelpers.dinky`) drops the sentence an actor is walking to run. Shared/SystemHelpers.zak doesn't port it, and Room12 needs it: the Green Tentacle pushes back a kid who walks past him, and without it the kid's arrival would run the clicked verb, or say "I can't reach that.". `ManiacMansion/ActorHelpers.zak` has it as `cancel_sentence(actor)` (clearing `actor._exec`, as DeloresDev's does) until Shared ports it, which is a change to Delores's shared helpers.
+DeloresDev's `cancelSentence(actor)` (`SystemHelpers.dinky`) drops the sentence an actor is walking to run. Shared/SystemHelpers.zak doesn't port it, and Room12 needs it: the Green Tentacle pushes back a kid who walks past him, and without it the kid's arrival would run the clicked verb, or say "I can't reach that.". `maniac/ActorHelpers.zak` has it as `cancel_sentence(actor)` (clearing `actor._exec`, as DeloresDev's does) until Shared ports it, which is a change to Delores's shared helpers.
 
 ### The global script (AGS's shared logic)
 

@@ -19,7 +19,7 @@
 #    - The flashlight lighting the dark room (Lighting.zak).
 #
 #  `Flags` (this file's own `power_on`/`wires_fixed`, defined in
-#  `ManiacMansion/Boot.zak`) is a NEW, proposed mechanism, not an agreed
+#  `maniac/Boot.zak`) is a NEW, proposed mechanism, not an agreed
 #  one: DeloresDev's own Zak port has no equivalent of AGS's numbered
 #  `GetGlobalInt`/`SetGlobalInt` (persistent flags spanning scenes), and
 #  needed one for the first time here -- `power_on` (AGS flag 199, read by

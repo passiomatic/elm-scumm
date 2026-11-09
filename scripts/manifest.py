@@ -93,46 +93,39 @@ SETTINGS = [
         "The screen's height in real pixels (`screenWidth`). Every scene is\nauthored so that its full height fits: `size.y * pixelScale` is this.",
     ),
     (
-        "close_up",
-        "back_button_sheet",
+        "ui",
+        "sheet",
         "String",
-        "The sprite sheet the close-ups' back button is drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
+        "The sprite sheet the on-screen buttons are drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
     ),
     (
-        "close_up",
+        "ui",
         "back_button_frame",
         "String",
-        "The back button's frame in `closeUpBackButtonSheet`.",
+        "The close-ups' back button's frame in `uiSheet`.",
     ),
     (
-        "close_up",
+        "ui",
         "back_button_color",
         "Color",
         "The back button's tint, a `#rrggbb` color its art is multiplied by.",
     ),
     (
-        "close_up",
+        "ui",
         "back_button_hover_color",
         "Color",
         "The back button's tint while the mouse is over it.",
     ),
     (
-        "options",
-        "button_sheet",
+        "ui",
+        "options_button_frame",
         "String",
-        "The sprite sheet the options button is drawn from\n(`Engine.Ui.Button`), one of the game's `SpriteSheets/`.",
-    ),
-    (
-        "options",
-        "button_frame",
-        "String",
-        "The options button's frame in `optionsButtonSheet`.",
+        "The options button's frame in `uiSheet`.",
     ),
 ]
 
-# The buttons whose art is a frame of a sprite sheet: their table, and the
-# prefix of their `_sheet` and `_frame` keys.
-BUTTONS = [("close_up", "back_button"), ("options", "button")]
+# The `[ui]` keys that name a frame of its `sheet`.
+UI_FRAMES = ["back_button_frame", "options_button_frame"]
 
 # The Elm type each kind of setting becomes: a color is a `#rrggbb`
 # string, checked here.
@@ -294,8 +287,7 @@ def read_settings(game_dir):
                 problems.append(f"{table}.{key} is not a known setting")
 
     if not problems:
-        for table, prefix in BUTTONS:
-            problems += check_button(game_dir, table, prefix, values[table])
+        problems += check_ui(game_dir, values["ui"])
 
     if problems:
         for problem in problems:
@@ -305,23 +297,24 @@ def read_settings(game_dir):
     return settings
 
 
-def check_button(game_dir, table, prefix, entries):
-    """The problems with a button's art, `<prefix>_sheet` and
-    `<prefix>_frame` in `[table]`: its sheet must be one of the game's
-    sprite sheets, with the frame in it."""
-    sheet = entries[f"{prefix}_sheet"]
-    frame = entries[f"{prefix}_frame"]
+def check_ui(game_dir, ui):
+    """The problems with the buttons' art in `[ui]`: its `sheet` must be
+    one of the game's sprite sheets, with each of `UI_FRAMES` in it."""
+    sheet = ui["sheet"]
     data = game_dir / "SpriteSheets" / f"{sheet}.json"
     if not data.is_file() or not data.with_suffix(".png").is_file():
-        return [f"{table}.{prefix}_sheet: no sprite sheet {sheet!r} in {game_dir.name}/SpriteSheets/"]
-    if frame not in json.loads(data.read_text()).get("frames", {}):
-        return [f"{table}.{prefix}_frame: no frame {frame!r} in {game_dir.name}/SpriteSheets/{sheet}.json"]
-    return []
+        return [f"ui.sheet: no sprite sheet {sheet!r} in {game_dir.name}/SpriteSheets/"]
+    frames = json.loads(data.read_text()).get("frames", {})
+    return [
+        f"ui.{key}: no frame {ui[key]!r} in {game_dir.name}/SpriteSheets/{sheet}.json"
+        for key in UI_FRAMES
+        if ui[key] not in frames
+    ]
 
 
 def camel_case(table, key):
-    """`screen`, `width` -> `screenWidth`; `close_up`, `back_button_sheet`
-    -> `closeUpBackButtonSheet`."""
+    """`screen`, `width` -> `screenWidth`; `ui`, `back_button_frame` ->
+    `uiBackButtonFrame`."""
     words = table.split("_") + key.split("_")
     return words[0] + "".join(word.capitalize() for word in words[1:])
 

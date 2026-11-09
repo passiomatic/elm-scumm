@@ -2374,21 +2374,21 @@ viewDebugBuildNote =
 {-| The close-ups' back button, DeloresDev's `createExitButton`
 (`Helpers.dinky:19-45`), while the player can leave the close-up on screen
 (`Game.canLeaveCloseUp`), with the game's art and tints
-(`Settings.closeUpBackButton*`). At DeloresDev's
+(`Settings.ui*`). At DeloresDev's
 `point(SCREEN_LEFT+60, SCREEN_TOP-60)`, its y up, scaled by 3, with its
 `imageWiggle(image, 0.25, 2, 1)`.
 -}
 viewBackButton : PlayingModel -> List (Html Msg)
 viewBackButton model =
-    case buttonArt Settings.closeUpBackButtonSheet Settings.closeUpBackButtonFrame model of
+    case buttonArt Settings.uiBackButtonFrame model of
         Just art ->
             if Game.canLeaveCloseUp model.world then
                 [ Button.view
                     { art = art
                     , center = vec2 60 60
                     , scale = 3
-                    , color = Settings.closeUpBackButtonColor
-                    , hoverColor = Settings.closeUpBackButtonHoverColor
+                    , color = Settings.uiBackButtonColor
+                    , hoverColor = Settings.uiBackButtonHoverColor
                     , wiggle = 2
                     , press = BackButtonPressed
                     }
@@ -2402,7 +2402,7 @@ viewBackButton model =
 
 
 {-| The options button, DeloresDev's gear (`showGearIcon`,
-`Options.dinky:63-79`), with the game's art (`Settings.optionsButton*`):
+`Options.dinky:63-79`), with the game's art (`Settings.uiOptionsButtonFrame`):
 at DeloresDev's `point(SCREEN_RIGHT-60, SCREEN_TOP-60)`, its y up,
 scaled by 3, untinted, with its `imageWiggle(image, 0.25, 1, 2)`. A press
 opens the options dialog, as the "o" key does. It shows while
@@ -2410,7 +2410,7 @@ opens the options dialog, as the "o" key does. It shows while
 -}
 viewOptionsButton : PlayingModel -> List (Html Msg)
 viewOptionsButton model =
-    case buttonArt Settings.optionsButtonSheet Settings.optionsButtonFrame model of
+    case buttonArt Settings.uiOptionsButtonFrame model of
         Just art ->
             if optionsButtonShown model then
                 [ Button.view
@@ -2453,14 +2453,14 @@ optionsButtonShown model =
 
 
 {-| The art for a button (`Engine.Ui.Button`): the frame named `frame` of
-the sprite sheet named `sheet`, with the URL the browser loads it from, if
-the game has both.
+the game's UI sheet (`Settings.uiSheet`), with the URL the browser loads
+it from, if the game has both.
 -}
-buttonArt : String -> String -> PlayingModel -> Maybe Button.Art
-buttonArt sheet frame model =
+buttonArt : String -> PlayingModel -> Maybe Button.Art
+buttonArt frame model =
     Maybe.map2 (\url spriteSheet -> Button.art url spriteSheet frame)
-        (List.find (Tuple.first >> (==) sheet) Manifest.textures |> Maybe.map Tuple.second)
-        (Dict.get sheet model.spriteSheets)
+        (List.find (Tuple.first >> (==) Settings.uiSheet) Manifest.textures |> Maybe.map Tuple.second)
+        (Dict.get Settings.uiSheet model.spriteSheets)
         |> Maybe.andThen identity
 
 

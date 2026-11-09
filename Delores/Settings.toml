@@ -9,17 +9,14 @@ debug = true
 width = 1280
 height = 720
 
-# The close-ups' back button: DeloresDev's `createExitButton`, the
-# `exit_cu` sprite of its UI sheet, tinted `EXIT_BUTTON_COLOR`, and
-# `EXIT_BUTTON_HICOLOR` on hover (`Defines.dinky:109-110`).
-[close_up]
-back_button_sheet = "GameSheet"
+# The on-screen buttons, frames of DeloresDev's UI sheet. The close-ups'
+# back button is its `createExitButton`, the `exit_cu` sprite tinted
+# `EXIT_BUTTON_COLOR`, and `EXIT_BUTTON_HICOLOR` on hover
+# (`Defines.dinky:109-110`); the options button is its gear,
+# `showGearIcon` (`Options.dinky:63-79`), the `icon_gear` sprite.
+[ui]
+sheet = "GameSheet"
 back_button_frame = "exit_cu"
 back_button_color = "#e492ff"
 back_button_hover_color = "#db6cff"
-
-# The options button: DeloresDev's gear, `showGearIcon`
-# (`Options.dinky:63-79`), the `icon_gear` sprite of its UI sheet.
-[options]
-button_sheet = "GameSheet"
-button_frame = "icon_gear"
+options_button_frame = "icon_gear"

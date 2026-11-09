@@ -48,7 +48,7 @@ Where the camera goes depends on the player's actor (see `Actor.select`):
 - if she's in `scene`, the camera starts on her and follows her, as after `Scene.enter_from`;
 - if not, it sits at the scene's center, following nobody. She stays in her own scene, out of sight, and the player's input is off (see `Game.is_input_off`) until she's in the scene on screen again: back through `Scene.show` of her scene, or through `Scene.enter_from`.
 
-A **close-up** is a scene the player only looks at, such as a letter or a map, put on screen with `Scene.show`: one with `"closeUp": true` in its data file. Pressing ESC on it, or clicking the back button at the top left of the screen, shows the player's actor's own scene again, unless a cutscene, a conversation or a `Thread.with_input_off` block is running. The button shows only while it would work. Its art and colors are the game's, in the `[close_up]` table of its `Settings.toml`: a frame of one of its sprite sheets, tinted with `back_button_color`, and `back_button_hover_color` under the mouse.
+A **close-up** is a scene the player only looks at, such as a letter or a map, put on screen with `Scene.show`: one with `"closeUp": true` in its data file. Pressing ESC on it, or clicking the back button at the top left of the screen, shows the player's actor's own scene again, unless a cutscene, a conversation or a `Thread.with_input_off` block is running. The button shows only while it would work. Its art and colors are the game's, in the `[ui]` table of its `Settings.toml`: the `back_button_frame` of its `sheet`, tinted with `back_button_color`, and `back_button_hover_color` under the mouse.
 
 An error if `scene` isn't a scene the game has.
 

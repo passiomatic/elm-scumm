@@ -268,7 +268,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Main` skipping the frame update while `optionsOpen`.
 - The time the dialog was open taken out of the clock: animations and sounds are timed by the real clock (`lastFrameTime`, each sound's start time), so after closing they'd jump ahead by it. Either shifting their times by it, or a game clock that stops.
 - Pausing the sounds that play, and resuming each where it stopped.
-- The pause music, named in the game's settings (`Settings.toml`'s `[options]`, as the options button's art is), played at the music's volume while the dialog is open.
+- The pause music, named in the game's settings (an `[options]` table in `Settings.toml`), played at the music's volume while the dialog is open.
 
 ### The speck of dust's look (`objectAlpha`, `objectUsePos`)
 
@@ -288,7 +288,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What we do.** `Engine.Ui.Button` draws the gear always opaque, and wiggles both buttons the same way, with no `n`.
 
-**What it takes.** The rest and hover alpha as button settings (the `[options]` table in `Settings.toml`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
+**What it takes.** The rest and hover alpha as button settings (`options_button_alpha` and `options_button_hover_alpha` in `Settings.toml`'s `[ui]`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
 
 ## Won't do
 

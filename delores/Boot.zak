@@ -230,10 +230,10 @@ end
 # Natalie (`Natalie.yack`'s `start_assignment`), as a cutscene. ESC skips
 # it into the Nickel (`start_in_nickel`), until she's walked in.
 #
-# Not ported (`design/Unimplemented.md`, "Settings"): the first opening
-# can't be skipped in the real game, until `seen_opening` is set at its
-# end. With no settings kept between sessions, it always can, as a seen
-# one. Nor its first fade to black over 2s, from the start screen: there
+# Not ported (`design/Unimplemented.md`, "Remembering the opening"): the
+# first opening can't be skipped in the real game, until `seen_opening`
+# is set at its end. Nothing remembers that between sessions here, so it
+# always can, as a seen one. Nor its first fade to black over 2s, from the start screen: there
 # isn't one, and the boot has to show a scene before `new_game()` first waits.
 # AStreet's own `music_pool` starts the town music, as real
 # `startMusicPool("town")` does.

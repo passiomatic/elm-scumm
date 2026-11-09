@@ -1,6 +1,7 @@
 module Engine.Game exposing
     ( Game
     , Input(..)
+    , applyOptions
     , canLeaveCloseUp
     , canSave
     , closestReachablePoint
@@ -17,6 +18,7 @@ module Engine.Game exposing
     , inputOffThreadsOwner
     , isInputOff
     , leaveCloseUp
+    , options
     , runTriggers
     , showScene
     , shutUpEveryone
@@ -44,6 +46,7 @@ import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
 import Engine.Direction as Direction
+import Engine.Options exposing (Options)
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene, SceneId)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
@@ -75,8 +78,8 @@ every costume and its sheet have loaded, before the game starts. `conversations`
 game's yacks, compiled at boot, the conversation running, if any, and the
 flags they've set (`Engine.Conversation`). `cutscene` is the cutscene
 running, if any (`Engine.Cutscene`). `textSpeed` multiplies the time a
-line stays up (`Engine.Motor.say`): 1 at normal, more is slower, set in
-the options dialog (`Engine.Ui.Options`), DeloresDev's `sayLineSpeed`.
+line stays up (`Engine.Motor.say`): 1 at normal, more is slower, one of
+the player's options (`options`), DeloresDev's `sayLineSpeed`.
 
 -}
 type alias Game =
@@ -125,6 +128,31 @@ init scenes camera costumes =
     , cutscene = Nothing
     , textSpeed = 1
     , saveRequested = False
+    }
+
+
+{-| The player's options (`Engine.Options`), as the game has them: the
+music and effects mix volumes, and `textSpeed`.
+-}
+options : Game -> Options
+options game =
+    { musicVolume = Sound.mixVolume Sound.Music game.sounds
+    , effectsVolume = Sound.mixVolume Sound.Effects game.sounds
+    , textSpeed = game.textSpeed
+    }
+
+
+{-| The game with the player's options: the stored ones at the start,
+then the options dialog's changes.
+-}
+applyOptions : Options -> Game -> Game
+applyOptions newOptions game =
+    { game
+        | sounds =
+            game.sounds
+                |> Sound.setMixVolume Sound.Music newOptions.musicVolume
+                |> Sound.setMixVolume Sound.Effects newOptions.effectsVolume
+        , textSpeed = newOptions.textSpeed
     }
 
 

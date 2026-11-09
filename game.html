@@ -15,34 +15,48 @@
   <script src="./build/app.js"></script>
   <script src="./build/elm-audio.js"></script>
   <script>
-    // Each game's one saved game, under its folder's name (Main.elm's
-    // writeSave): "scumm:save:delores". They go to Elm as flags,
-    // and Elm picks its own game's. "?new" in the address skips them, to
-    // start a new game without deleting the save. Storage can throw (a
-    // private window, blocked site data): then there's no save.
+    // What each game keeps in localStorage, under its folder's name:
+    // its one saved game (Main.elm's writeSave), "scumm:save:delores",
+    // and the player's options (writeOptions), "scumm:options:delores".
+    // They go to Elm as flags, and Elm picks its own game's. "?new" in the
+    // address skips the saves, to start a new game without deleting the
+    // save; the options stay. Storage can throw (a private window, blocked
+    // site data): then there's nothing stored.
     var savePrefix = "scumm:save:";
-    var saves = {};
-    if (!new URLSearchParams(location.search).has("new")) {
+    var optionsPrefix = "scumm:options:";
+    function readStored(prefix, what) {
+      var stored = {};
       try {
         for (var i = 0; i < localStorage.length; i++) {
           var key = localStorage.key(i);
-          if (key.indexOf(savePrefix) === 0) {
-            saves[key.slice(savePrefix.length)] = localStorage.getItem(key);
+          if (key.indexOf(prefix) === 0) {
+            stored[key.slice(prefix.length)] = localStorage.getItem(key);
           }
         }
       } catch (error) {
-        console.warn("The saved games can't be read: " + error);
+        console.warn("The " + what + " can't be read: " + error);
       }
+      return stored;
     }
     var app = Elm.Main.init({
       node: document.getElementById("app"),
-      flags: saves
+      flags: {
+        saves: new URLSearchParams(location.search).has("new") ? {} : readStored(savePrefix, "saved games"),
+        options: readStored(optionsPrefix, "options")
+      }
     });
     app.ports.writeSave.subscribe(function (save) {
       try {
         localStorage.setItem(savePrefix + save.game, save.json);
       } catch (error) {
         console.warn("The game can't be saved: " + error);
+      }
+    });
+    app.ports.writeOptions.subscribe(function (options) {
+      try {
+        localStorage.setItem(optionsPrefix + options.game, options.json);
+      } catch (error) {
+        console.warn("The options can't be stored: " + error);
       }
     });
     // "Restart game": the save goes, and the page starts a new game.

@@ -92,7 +92,7 @@ Once work on an entry starts, its design goes in its own design doc.
 Not natives, but missing too:
 
 - **`stopMusic`, `suspendMusic`, `suspendAmbients`:** Zak helpers in DeloresDev's `SoundHelpers.dinky`, not ported yet (`Shared/SoundHelpers.zak`'s header). The suspend flags keep a scene's entry from starting its music pool or ambience again.
-- **`setprivatepref` and `syncprefs`:** the ending clears the completed stories and the Bathroom's power, kept between sessions (Settings, below).
+- **`setprivatepref` and `syncprefs`:** the ending clears the completed stories and the Bathroom's power, which DeloresDev keeps between sessions. Ours are in the saved game (`Note.zak`, `design/Stories.md`), so the ending resets the globals instead.
 
 Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one screen, and `Scene.show` already parks the camera at its center.
 
@@ -152,20 +152,20 @@ Related: showing and hiding a whole layer is `Scene.show_layer`/`hide_layer` (De
 - Parsing each zone's curve once, as `parseScaling` does for the scene's own.
 - Checking it live on MainStreet's steps against the table above, and whether DeloresDev scales the other actors in the scene with the zone's curve too.
 
-### Settings (`getSetting`, `setuserpref`)
+### Remembering the opening, and debug starts (`getSetting`, `setuserpref`)
 
-**Priority: medium.** The first opening can be skipped, the volumes and the text speed are lost on reload, and the debug starts are edited by hand in `Boot.zak`.
+**Priority: medium.** The first opening can be skipped, and the debug starts are edited by hand in `Boot.zak`.
 
 **What it is.** DeloresDev reads its settings at boot (`Settings.dinky`), from user preferences that outlive the game, and writes some back with `setuserpref`:
-- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverPop`, `smallFont`, `language` and fullscreen, and the volumes and the text speed (`sayLineSpeed`) from the options screen.
-- **For testing (`DEBUG(...)`):** `skipIntro` (start in the Nickel, with the camera, skipping the opening and the start screen), `scenario`, `startRoom` and `startPos` (Ctrl-J saves where Delores stands), `force_story`, `unlimited_photos`, `retake_photos`, and more.
+- **For the player:** `seen_opening`, set at the end of the opening (`StartScreen.dinky:29`): until then, the opening can't be skipped (`StartScreen.dinky:11-13`). Also `hoverBeep`, `hoverPop`, `smallFont`, `language` and fullscreen, from its options screen.
+- **For testing (`DEBUG(...)`, read only in a debug build, `getDebugSetting`):** `skipIntro` (start in the Nickel, with the camera, skipping the opening and the start screen), `debugScenario`, `startRoom` and `startPos` (Ctrl-J saves where Delores stands), `forceStory`, `debugUnlimitedPhotos`, `debugRetakePhotos`, and more.
 
 **What we do.**
-- Nothing is stored between sessions. The options dialog (`Engine.Ui.Options`) changes the volumes and the text speed for this session only.
+- The player's options the dialog has, the two volumes and the text speed, are kept between sessions (`Engine.Options`, stored by `game.html` as `scumm:options:<game>` when the dialog closes). Nothing else is.
 - The opening is always skippable, as if it had been seen, until Delores walks into the Nickel.
-- The opening can't be skipped from boot: no `SKIP_OPENING`, as DeloresDev's `skipIntro`. `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand.
+- `DEBUG_SCENARIO` and `FORCE_STORY` are consts in `Boot.zak`, changed by hand. `skipIntro` is the "Nickel w/Camera" scenario.
 
-**What it takes.** A settings store in `localStorage`, through a port pair, as the saved game is (`design/Save Games.md`), read at boot and written when one changes. Scripts reach it through natives, say `Game.setting(name, default)` and `Game.set_setting(name, value)`. The options dialog stores the volumes and the text speed there too. The debug settings could be set from the browser console, or a debug panel.
+**What it takes.** More stored options, and natives for scripts to read and write them, say `Game.option(name, default)` and `Game.set_option(name, value)`, for `seen_opening`. The debug starts could come from the address in a debug build (`?scenario=...`), as `?new` does, instead of being stored.
 
 ### Lighting an object (`objectUseLighting`)
 

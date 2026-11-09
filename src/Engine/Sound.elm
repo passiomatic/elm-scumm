@@ -4,6 +4,7 @@ module Engine.Sound exposing
     , Lengths
     , Request
     , Sounds
+    , defaultMusicVolume
     , distancePan
     , distanceVolume
     , files

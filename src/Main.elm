@@ -18,6 +18,7 @@ import Engine.Cutscene as Cutscene
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
+import Engine.Options as Options exposing (Options)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Cutscene as CutsceneNatives
 import Engine.Natives.Game as GameNatives
@@ -37,7 +38,7 @@ import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inspector as Inspector
 import Engine.Ui.Inventory as Inventory
-import Engine.Ui.Options as Options
+import Engine.Ui.Options as OptionsDialog
 import Engine.Ui.SayLine as SayLine
 import Engine.Ui.SceneText as SceneText
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
@@ -341,7 +342,9 @@ by running Zak (real, scripted actors like Delores/Coroner -- see
 at all anymore. `storedSave` is this game's saved game, if the browser has
 one (`game.html` reads it before the app starts): `startPlaying` loads it
 over the booted world instead of starting a new game
-(`design/Save Games.md`).
+(`design/Save Games.md`). `storedOptions` are the player's options the
+browser keeps (`Engine.Options`), the defaults if it has none:
+`startPlaying` gives them to the game.
 
 -}
 type alias LoadingModel =
@@ -354,11 +357,14 @@ type alias LoadingModel =
     , yacks : Dict String (LoadStatus String)
     , soundAssets : SoundAssets
     , storedSave : Maybe String
+    , storedOptions : Options
     }
 
 
-{-| `flags` holds the saves `game.html` found in `localStorage`, by game
-folder; this game's is `Manifest.baseFolder`'s. Anything else is no save.
+{-| `flags` holds what `game.html` found in `localStorage`, by game
+folder: the saves (`saves`) and the player's options (`options`), each
+stored as JSON. This game's are `Manifest.baseFolder`'s (`storedForThisGame`).
+Anything else is no save, and the default options.
 -}
 init : Decode.Value -> ( Model, Cmd Msg )
 init flags =
@@ -396,10 +402,11 @@ init flags =
         , costumes = costumes
         , yacks = yacks
         , soundAssets = Dict.empty
-        , storedSave =
-            Decode.decodeValue (Decode.dict Decode.string) flags
-                |> Result.toMaybe
-                |> Maybe.andThen (Dict.get Manifest.baseFolder)
+        , storedSave = storedForThisGame "saves" flags
+        , storedOptions =
+            storedForThisGame "options" flags
+                |> Maybe.map Options.decode
+                |> Maybe.withDefault Options.default
         }
     , Cmd.batch
         [ sourcesCmd
@@ -410,6 +417,15 @@ init flags =
         , yacksCmd
         ]
     )
+
+
+{-| This game's entry in `flags`' `field`, a JSON string by game folder.
+-}
+storedForThisGame : String -> Decode.Value -> Maybe String
+storedForThisGame field flags =
+    Decode.decodeValue (Decode.field field (Decode.dict Decode.string)) flags
+        |> Result.toMaybe
+        |> Maybe.andThen (Dict.get Manifest.baseFolder)
 
 
 {-| Every loaded scene, after `Scene.void`, the current one: the game
@@ -511,7 +527,7 @@ type Msg
       -- (`viewOptionsButton`).
     | OptionsButtonPressed Int
     | OptionsClosed
-    | OptionsChanged Options.Msg
+    | OptionsChanged OptionsDialog.Msg
       -- The options' "Restart game": this game's save goes, and the page
       -- reloads into a new game.
     | RestartChosen
@@ -561,6 +577,12 @@ port showModal : String -> Cmd msg
 one save, over the one before: `game.html` writes it to `localStorage`.
 -}
 port writeSave : { game : String, json : String } -> Cmd msg
+
+
+{-| Stores `json`, the player's options (`Engine.Options.encode`), as
+`game`'s, over the ones before: `game.html` writes them to `localStorage`.
+-}
+port writeOptions : { game : String, json : String } -> Cmd msg
 
 
 {-| Deletes `game`'s save and reloads the page, which then starts a new
@@ -617,6 +639,14 @@ takeCheckpoint model =
 
     else
         ( model, Cmd.none )
+
+
+{-| The player's options as the game has them, written to the browser's
+storage under this game's folder (`writeOptions`), for the next session.
+-}
+storeOptions : PlayingModel -> Cmd Msg
+storeOptions model =
+    writeOptions { game = Manifest.baseFolder, json = Options.encode (Game.options (game model)) }
 
 
 {-| Moves what the scripts logged, a script's error included
@@ -1334,6 +1364,7 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                                                 , soundLengths = soundLengths
                                                 , lastFrameTime = time
                                             }
+                                                |> Game.applyOptions loading.storedOptions
                                         )
                         }
                    )
@@ -1613,25 +1644,26 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
         OptionsOpened ->
-            ( { model | optionsOpen = True }, showModal Options.dialogId )
+            ( { model | optionsOpen = True }, showModal OptionsDialog.dialogId )
 
         OptionsButtonPressed button ->
             -- The main button only, as the back button; any other press
             -- stops at the button.
             if button == 0 then
-                ( { model | optionsOpen = True }, showModal Options.dialogId )
+                ( { model | optionsOpen = True }, showModal OptionsDialog.dialogId )
 
             else
                 ( model, Cmd.none )
 
         OptionsClosed ->
-            ( { model | optionsOpen = False }, Cmd.none )
+            ( { model | optionsOpen = False }, storeOptions model )
 
         OptionsChanged optionsMsg ->
-            ( updateGame (Options.update optionsMsg) model, Cmd.none )
+            ( updateGame (\g -> Game.applyOptions (OptionsDialog.update optionsMsg (Game.options g)) g) model, Cmd.none )
 
         RestartChosen ->
-            ( model, restartGame Manifest.baseFolder )
+            -- The options first: the page reloads right after.
+            ( model, Cmd.batch [ storeOptions model, restartGame Manifest.baseFolder ] )
 
         ChoicePicked slot ->
             ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
@@ -2028,7 +2060,7 @@ playingView model =
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
-        , Options.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (game model)
+        , OptionsDialog.view { toMsg = OptionsChanged, closed = OptionsClosed, restart = RestartChosen } (Game.options (game model))
         , viewInspector model
         ]
 

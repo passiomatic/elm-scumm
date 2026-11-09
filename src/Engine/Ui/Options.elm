@@ -4,14 +4,16 @@ module Engine.Ui.Options exposing (Msg, dialogId, update, view)
 (`Options.dinky`): the music and sound effects volumes, 0 to 100% in
 steps of 10%, the text speed, and "Restart game".
 
-As in DeloresDev, a volume slider is the group's mix volume itself
-(`soundMixVolume`), so the music starts at its default, 10%
+The dialog edits the player's options (`Engine.Options`), which the
+browser keeps between sessions: `Main` stores them when the dialog
+closes. As in DeloresDev, a volume slider is the group's mix volume
+itself (`soundMixVolume`), so the music starts at its default, 10%
 (`Engine.Sound`'s `defaultMusicVolume`). DeloresDev's sliders go up
 to 200%; these stop at 100%.
 
 The text speed (`Game.textSpeed`) is one of DeloresDev's seven, from
-slowest to fastest (`textSpeeds`); its slider steps from one to the
-next.
+slowest to fastest (`Options.textSpeeds`); its slider steps from one to
+the next.
 
 It's a modal `<dialog>`: always in the page, shown by `showModal()`, which
 Elm can't call, so `Main` asks `game.html` through a port, with
@@ -24,27 +26,12 @@ one (`design/Save Games.md`).
 
 -}
 
-import Engine.Sound as Sound exposing (Group(..), Sounds)
+import Engine.Options exposing (Options, textSpeeds)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events as Events
 import Json.Decode as Decode
 import List.Extra
-
-
-{-| The text speeds, slowest first: their names and how much they
-multiply a line's time, DeloresDev's (`Options.dinky:345-351`).
--}
-textSpeeds : List ( String, Float )
-textSpeeds =
-    [ ( "slowest", 2 )
-    , ( "slower", 1.5 )
-    , ( "slow", 1.25 )
-    , ( "normal", 1 )
-    , ( "fast", 0.75 )
-    , ( "faster", 0.5 )
-    , ( "fastest", 0.25 )
-    ]
 
 
 type Msg
@@ -58,21 +45,21 @@ dialogId =
     "options"
 
 
-update : Msg -> { a | sounds : Sounds, textSpeed : Float } -> { a | sounds : Sounds, textSpeed : Float }
-update msg settings =
+update : Msg -> Options -> Options
+update msg options =
     case msg of
         MusicVolumeChanged volume ->
-            { settings | sounds = Sound.setMixVolume Music volume settings.sounds }
+            { options | musicVolume = volume }
 
         EffectsVolumeChanged volume ->
-            { settings | sounds = Sound.setMixVolume Effects volume settings.sounds }
+            { options | effectsVolume = volume }
 
         TextSpeedChanged speed ->
-            { settings | textSpeed = speed }
+            { options | textSpeed = speed }
 
 
-view : { toMsg : Msg -> msg, closed : msg, restart : msg } -> { a | sounds : Sounds, textSpeed : Float } -> Html msg
-view { toMsg, closed, restart } settings =
+view : { toMsg : Msg -> msg, closed : msg, restart : msg } -> Options -> Html msg
+view { toMsg, closed, restart } options =
     H.node "dialog"
         [ A.id dialogId
         , A.class "options"
@@ -80,9 +67,9 @@ view { toMsg, closed, restart } settings =
         , Events.on "close" (Decode.succeed closed)
         ]
         [ H.form [ A.method "dialog" ]
-            [ volumeSlider "Music" (Sound.mixVolume Music settings.sounds) (MusicVolumeChanged >> toMsg)
-            , volumeSlider "Sound effects" (Sound.mixVolume Effects settings.sounds) (EffectsVolumeChanged >> toMsg)
-            , textSpeedSlider settings.textSpeed (TextSpeedChanged >> toMsg)
+            [ volumeSlider "Music" options.musicVolume (MusicVolumeChanged >> toMsg)
+            , volumeSlider "Sound effects" options.effectsVolume (EffectsVolumeChanged >> toMsg)
+            , textSpeedSlider options.textSpeed (TextSpeedChanged >> toMsg)
             , H.div [ A.class "options__actions" ]
                 [ H.button [ A.type_ "button", A.class "btn", Events.onClick restart ] [ H.text "Restart game" ]
                 , H.button [ A.class "btn" ] [ H.text "Done" ]

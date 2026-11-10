@@ -26,8 +26,7 @@ module Engine.Animation exposing
 
 The data is DeloresDev's real "Actor animation rig" format — `Animation/<Name>.json`
 (confirmed against the real, complete `Animation/DeloresAnimation.json`,
-101 named animations; matches `design/DeloresDev Engine Overview.md`'s own
-documented shape, lines 187-215). Despite the `.json` extension this file
+101 named animations). Despite the `.json` extension this file
 isn't valid JSON as authored — unquoted keys, no commas between entries,
 a bare (unwrapped) pair of top-level fields instead of one root object,
 and `NULL` instead of `null` — so each costume in `delores/Costumes/` is

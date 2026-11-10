@@ -9,8 +9,7 @@ module Engine.SpriteSheet exposing
 {-| A packed texture atlas — `SpriteSheets/<Name>.json`, paired with
 `SpriteSheets/<Name>.png` — decoded from the real, standard TexturePacker
 JSON-_hash_ format (confirmed against real assets, `SpriteSheets/Bank.json`/
-`Delores.json`, and against `design/DeloresDev Engine Overview.md`'s own
-documented convention, lines 170-188/372-373: `frames{name:{frame:{x,y,w,h},
+`Delores.json`: `frames{name:{frame:{x,y,w,h},
 sourceSize}}` plus a `meta` block naming the paired `.png`). This is the
 "frame name → pixel rect" half of DeloresDev's own art pipeline only —
 _not_ the separate, layered "Actor animation rig" format

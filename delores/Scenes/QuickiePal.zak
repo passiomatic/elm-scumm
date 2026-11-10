@@ -13,8 +13,6 @@
 #  music and the ambience.
 #
 #  Not ported, and why:
-#    - giving Leonard the bottle for a nickel: no nickel yet, and it's a
-#      cutscene.
 #    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
 #      no-op, so it isn't ported either.
 #    - the plant's `stateChange` hook: it isn't ported as a hook, so the
@@ -265,9 +263,7 @@ let defineQuickiePal = function():
                     Items.ransomeCandy.verb_look_at(Items.ransomeCandy)
                     return
                 end
-                # A cutscene in the real game; here it runs with input off
-                # until cutscenes exist.
-                Thread.with_input_off(function():
+                Cutscene.run(function():
                     Actor.say_line(Delores, "That's a lot of Ransome candy dispensers.")
                     Thread.wait_while_talking(Delores)
                     Actor.say_line(Leonard, "Giving them away as a promotion for the Ransome the Clown House for Wayward Kids. Take one.")

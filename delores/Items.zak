@@ -369,8 +369,8 @@ const Items = {
             return self.filled_with != nil and not ("on_ladder" in Actor.current())
         end,
 
-        # The fourth time, she drinks it. DeloresDev runs that part as a
-        # cutscene; here it runs with input off until cutscenes exist.
+        # The fourth time, she drinks it, in a cutscene with no skip, as in
+        # DeloresDev.
         verb_drink = function(self):
             let actor = Actor.current()
             self.drink_count = self.drink_count + 1
@@ -384,7 +384,7 @@ const Items = {
                 return
             end
             self.fill_with(self, nil)
-            Thread.with_input_off(function():
+            Cutscene.run(function():
                 Actor.face(actor, BACK)
                 Actor.say_line(actor, "Ok, here goes.")
                 Thread.wait_for(0.25)

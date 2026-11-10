@@ -26,8 +26,6 @@
 #      Ransome Poster" debug scenarios (`Boot.zak`).
 #    - `twinkleStar` on `star1`, and `lights_off` (read only by the dust,
 #      which never lies in the Bathroom anyway).
-#    - DeloresDev's cutscene for the faucet repair: it runs with input
-#      off until cutscenes exist, as the other cutscenes do.
 #    - `room_bounds`, 60 px taller than the scene (design/Unimplemented.md).
 #
 #  The other objects in `Bathroom.json` (the dryer, the seat liners, the
@@ -357,7 +355,7 @@ let defineBathroom = function():
             verb_repair = function(self, noun2):
                 self.broken = false
                 let faucet = self
-                Thread.with_input_off(function():
+                Cutscene.run(function():
                     for i in [1, 2, 3, 4, 5]:
                         Sound.play(Random.pick(Sounds.drop_coin))
                         actor_quick_reach(Delores, REACH_MED)

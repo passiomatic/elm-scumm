@@ -215,12 +215,13 @@ const Note = {
     end,
 
     # Real `takePhoto(for_story)`: the camera calls it once per story a
-    # photo is for. Records an active one as photographed (once, moved
-    # to the end if it was already there) and says whether it was active.
+    # photo is for. Records an active one as photographed, once, and
+    # says whether it was active. The real one moves it to the end if it
+    # was already there; nothing reads the order, so `Array.add` keeps it
+    # where it was.
     take_photo = function(for_story):
         if for_story in active_stories:
-            Array.remove(active_photos_taken, for_story)
-            Array.push(active_photos_taken, for_story)
+            Array.add(active_photos_taken, for_story)
             return true
         end
         return false
@@ -254,8 +255,7 @@ const Note = {
     # with the rest. Not called yet: Natalie's turn-in isn't ported.
     save_game = function():
         for story in active_photos_taken:
-            Array.remove(completed_stories, story)
-            Array.push(completed_stories, story)
+            Array.add(completed_stories, story)
         end
     end
 }

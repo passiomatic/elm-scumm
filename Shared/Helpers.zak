@@ -38,6 +38,19 @@ Array.find = function(array, predicate):
     return nil
 end
 
+# `Array.add`, tried here before it goes in the stdlib too: adds `value`
+# at the end, like `Array.push`, unless `array` already holds an equal
+# one, for an array used as a set. Returns whether it added it, as
+# `Array.remove` returns whether it removed one.
+Debug.assert(not ("add" in Array), "Array.add is in the stdlib now: remove this one")
+Array.add = function(array, value):
+    if value in array:
+        return false
+    end
+    Array.push(array, value)
+    return true
+end
+
 # `Math.distance`, tried here before it goes in the stdlib too: the
 # straight-line distance between two points, `{x, y}` tables.
 Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")

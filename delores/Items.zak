@@ -136,7 +136,7 @@ const Items = {
                 scene_name = Scene.current()._key
             end
             let taken_key = String.format("%s/%s/%s/%s", [subject._key, scene_name, subject_name, story])
-            if taken_key in photos_taken:
+            if not Array.add(photos_taken, taken_key):
                 if is_actor(subject):
                     Actor.say_line(actor, "I already took a photo of them.")
                 else:
@@ -144,7 +144,6 @@ const Items = {
                 end
                 return
             end
-            Array.push(photos_taken, taken_key)
 
             let photo = Table.clone(Items.photo)
             photo.photo_of_key = subject._key

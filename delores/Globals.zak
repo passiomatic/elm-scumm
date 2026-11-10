@@ -77,9 +77,7 @@ let heard_about = function(subject, force = false):
         Scene.flash("#ffffff80", 0.5)
         Sound.play_music(Random.pick(Sounds.learn_clue))
     end
-    if not subject in heard_about_subjects:
-        Array.push(heard_about_subjects, subject)
-    end
+    Array.add(heard_about_subjects, subject)
 end
 
 # Real `hasHeardAbout(subject)` (`Globals.dinky:21-23`). The Sheriff's and

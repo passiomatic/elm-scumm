@@ -391,6 +391,15 @@ helpersSource =
         return nil
     end
 
+    Debug.assert(not ("add" in Array), "Array.add is in the stdlib now: remove this one")
+    Array.add = function(array, value):
+        if value in array:
+            return false
+        end
+        Array.push(array, value)
+        return true
+    end
+
     Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
     Math.distance = function(p1, p2):
         let dx = p1.x - p2.x
@@ -1114,10 +1123,9 @@ inventoryHelpersSource =
         if not Table.contains(table, "icon"):
             error(String.format("Inventory %s has no 'icon' defined", [name]))
         end
-        if Array.contains(_inventory_names, name):
+        if not Array.add(_inventory_names, name):
             error(String.format("Inventory %s already defined.", [name]))
         end
-        Array.push(_inventory_names, name)
         table._key = name
         table.is_inventory = true
         check_verbs(table, String.format("Items.%s", [name]))
@@ -1150,9 +1158,7 @@ inventoryHelpersSource =
             Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
             return
         end
-        if not in_inventory(object, actor):
-            Array.push(get_inventory(actor), object)
-        end
+        Array.add(get_inventory(actor), object)
         if not silent:
             Sound.play(Sounds.pickup)
         end

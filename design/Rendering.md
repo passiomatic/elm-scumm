@@ -18,7 +18,7 @@ How the game draws a scene today, from the files to the screen, and where the co
 
 - **The scene file** (`delores/Scenes/<Name>.json`) has a `background` and a list of `layers`. Each layer lists sheet entry names, a `parallax` and a `zOrder` (`LayerEntry`).
 - **The background is a layer** at zOrder 0 with parallax 1, but the data model stores it apart (`Scene.background`). `allSceneLayers` merges it back in for drawing.
-- **A layer can be more than one entry.** The entries are placed side by side, each starting where the previous one's `sourceSize` width ends. Only AStreet (2600 px wide) and MainStreet (3050 px) do this. MainStreet's background is `background_left` (2000 px) then `background_right` (1050 px), and its hills and foreground are split the same way. *(inferred)* They're split because one picture that wide wouldn't fit in a sheet. These pieces are a cut-up picture, not tiles: nothing repeats.
+- **A layer can be more than one entry.** The entries are placed side by side, each starting where the previous one's `sourceSize` width ends. Only AStreet (2600 px wide) and MainStreet (3050 px) do this. MainStreet's background is `background_left` (2000 px) then `background_right` (1050 px), and its hills and foreground are split the same way. *(inferred)* They're split because one picture that wide wouldn't fit in one of DeloresDev's sheets, which all stay within about 2048 px. That's a limit of DeloresDev's art pipeline, not of WebGL 1: its textures can be at least 4096 px on 99.96% of devices (Web3DSurvey, `MAX_TEXTURE_SIZE`). We place the pieces side by side only because the files come split. These pieces are a cut-up picture, not tiles: nothing repeats.
 
 ## 3. Building the layers' meshes, once per scene
 

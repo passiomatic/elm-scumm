@@ -1,5 +1,7 @@
 # Scene Graph
 
+**On hold** until the words and module boundaries in `design/Rendering.md` are agreed; this design will be redone with them.
+
 How a scene is drawn and clicked: a tree of nodes, as in TWP, built fresh every frame from the game's state. It replaces the flat list of entities sorted by invented numbers. This is a design: nothing in it is implemented yet.
 
 **Sources:**

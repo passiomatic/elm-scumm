@@ -233,7 +233,7 @@ gameIn scenes =
 actually change something), and `Engine.Natives.Scene.natives`
 (`Scene.enter_from`/`Scene.current`/`Scene.fade_out`…, the natives
 actually under test below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
-are real Zak source now (`Shared/SystemHelpers.zak`), imported here via
+are real Zak source now (`shared/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
 -}

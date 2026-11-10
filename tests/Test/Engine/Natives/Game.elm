@@ -18,7 +18,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`Shared/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
+(`shared/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
 here via `DefineHelpersFixture.loadHelpers`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real

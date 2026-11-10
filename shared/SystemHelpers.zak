@@ -92,7 +92,7 @@ end
 #
 #  Every such handler's own doc comment also leads with a grep-able
 #  `# ENGINE-CALLED --` line saying when the engine calls it and that no
-#  script should call it directly -- `grep -rn "ENGINE-CALLED" Shared`
+#  script should call it directly -- `grep -rn "ENGINE-CALLED" shared`
 #  lists every engine-fired entry point. Any new handler added later
 #  (here, in another shared file or in a game's own) should lead with the
 #  same tag.

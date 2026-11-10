@@ -88,7 +88,7 @@ error.
 
 The character is in the game from then on, so whatever the script does to
 it next acts on the game. Delores's `define_actor`
-(`Shared/ActorHelpers.zak`) calls it before anything else it does to the
+(`shared/ActorHelpers.zak`) calls it before anything else it does to the
 character.
 
 -}
@@ -758,7 +758,7 @@ its use position by `{ x, y }` from its position, which itself stays put
 With no `time` (or 0) the shift is at once, and stops a slide under way.
 With a `time` in seconds, the offset slides there from wherever it is,
 along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
-(`Shared/Helpers.zak`, `easing`), `Actor.slideOffset`. It doesn't
+(`shared/Helpers.zak`, `easing`), `Actor.slideOffset`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
 A spot or a trigger isn't drawn: it's an error (`actOnDrawn`).
@@ -796,7 +796,7 @@ setOffset args world =
 
 
 {-| A slide's curve from its name in scripts (`LINEAR`, `EASE_IN`,
-`EASE_OUT`, `EASE_INOUT` in `Shared/Helpers.zak`), or `Nothing` for any
+`EASE_OUT`, `EASE_INOUT` in `shared/Helpers.zak`), or `Nothing` for any
 other name. These are DeloresDev's interpolation constants
 (`Defines.dinky`):
 

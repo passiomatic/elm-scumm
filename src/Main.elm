@@ -1061,7 +1061,7 @@ currentActorValue model =
 
 
 {-| Re-reads what the current actor carries -- the game's
-`Inventory.items(actor)` (`Shared/InventoryHelpers.zak`), asked once per
+`Inventory.items(actor)` (`shared/InventoryHelpers.zak`), asked once per
 frame (read-only, like hover text) -- and lays it out on screen
 (`Engine.Ui.Inventory.layout`). Asking every frame, instead of
 DeloresDev's own hand-called `refreshInventory()`, means a pickup, a

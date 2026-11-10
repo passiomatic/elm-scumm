@@ -133,7 +133,7 @@ import Zak exposing (Problem(..), Value(..), World)
 
 {-| The hooks the debug inspector lists when an actor's table has them
 (`inspectHandlers`): a character's `init`, which `define_actor` runs
-(`Shared/ActorHelpers.zak`), and a trigger's `trigger_enter` and
+(`shared/ActorHelpers.zak`), and a trigger's `trigger_enter` and
 `trigger_leave` (`Engine.Trigger`).
 -}
 inspectedHooks : List String
@@ -1150,7 +1150,7 @@ setAnimation name playback =
 (`state`) and shows the animation of the same name (`setAnimation`).
 `Settled` for its `INSTANT` form. Any other kind stays as it is.
 
-`"gone"` (`GONE` in `Shared/Helpers.zak`) also makes the object
+`"gone"` (`GONE` in `shared/Helpers.zak`) also makes the object
 non-interactive, as in DeloresDev and TWP ("Once an object is set to
 GONE, if you want to make it visible and touchable again, you have to
 set both", `engines/twp/objlib.cpp`). One-way: another state doesn't
@@ -1270,7 +1270,7 @@ talkColor world actor =
 the verb a plain click does, its `default_verb`; and which of the hooks
 in `inspectedHooks` it has. Names come sorted. A base's handlers count
 too, since a door or an actor starts as a copy of its base table
-(`Shared/SystemHelpers.zak`). Empty for an actor with no Zak table.
+(`shared/SystemHelpers.zak`). Empty for an actor with no Zak table.
 -}
 inspectHandlers : World game -> Actor -> { verbs : List String, defaultVerb : Maybe String, hooks : List String }
 inspectHandlers world actor =
@@ -1767,7 +1767,7 @@ paired with each one's own original index (needed for z-order --
 filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist, the `blink` layer included, which the scripts show and hide
-(`start_blinking`, `Shared/ActorHelpers.zak`). And while the actor talks,
+(`start_blinking`, `shared/ActorHelpers.zak`). And while the actor talks,
 the mouth: of the
 head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
 `hiddenLayers` says, since the scripts hide every head but `head1`.

@@ -23,7 +23,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`Shared/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
+(`shared/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
 `.zak` file -- every synthetic `sources`/`testSources` dict below that
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
@@ -32,17 +32,17 @@ hand-synced mirror, since `elm-test` can't fetch the real files the way
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
-    [ ( "Shared/Helpers.zak", DefineHelpersFixture.helpersSource )
+    [ ( "shared/Helpers.zak", DefineHelpersFixture.helpersSource )
     , ( "Sounds.zak", DefineHelpersFixture.soundsSource )
-    , ( "Shared/SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
-    , ( "Shared/ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
+    , ( "shared/SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
+    , ( "shared/ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
     , ( "Verbs.zak", DefineHelpersFixture.verbsSource )
-    , ( "Shared/VerbHelpers.zak", DefineHelpersFixture.verbHelpersSource )
-    , ( "Shared/SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
-    , ( "Shared/DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
-    , ( "Shared/YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
-    , ( "Shared/IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
-    , ( "Shared/InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
+    , ( "shared/VerbHelpers.zak", DefineHelpersFixture.verbHelpersSource )
+    , ( "shared/SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
+    , ( "shared/DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
+    , ( "shared/YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
+    , ( "shared/IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
+    , ( "shared/InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
 
 
@@ -80,17 +80,17 @@ testSources =
         (defineHelperFiles
             ++ [ ( "Boot.zak"
                  , """
-            include("Shared/Helpers.zak")
+            include("shared/Helpers.zak")
             include("Sounds.zak")
-            include("Shared/SoundHelpers.zak")
-            include("Shared/ActorHelpers.zak")
+            include("shared/SoundHelpers.zak")
+            include("shared/ActorHelpers.zak")
             include("Verbs.zak")
-            include("Shared/VerbHelpers.zak")
-            include("Shared/SystemHelpers.zak")
-            include("Shared/DoorHelpers.zak")
-            include("Shared/YackHelpers.zak")
-            include("Shared/IdleHelpers.zak")
-            include("Shared/InventoryHelpers.zak")
+            include("shared/VerbHelpers.zak")
+            include("shared/SystemHelpers.zak")
+            include("shared/DoorHelpers.zak")
+            include("shared/YackHelpers.zak")
+            include("shared/IdleHelpers.zak")
+            include("shared/InventoryHelpers.zak")
 
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
@@ -557,15 +557,15 @@ suite =
                             (defineHelperFiles
                                 ++ [ ( "Boot.zak"
                                      , """
-                                include("Shared/Helpers.zak")
-                                include("Shared/ActorHelpers.zak")
+                                include("shared/Helpers.zak")
+                                include("shared/ActorHelpers.zak")
                                 include("Verbs.zak")
-                                include("Shared/VerbHelpers.zak")
-                                include("Shared/SystemHelpers.zak")
-                                include("Shared/DoorHelpers.zak")
-                                include("Shared/YackHelpers.zak")
-                                include("Shared/IdleHelpers.zak")
-                                include("Shared/InventoryHelpers.zak")
+                                include("shared/VerbHelpers.zak")
+                                include("shared/SystemHelpers.zak")
+                                include("shared/DoorHelpers.zak")
+                                include("shared/YackHelpers.zak")
+                                include("shared/IdleHelpers.zak")
+                                include("shared/InventoryHelpers.zak")
 
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
@@ -777,15 +777,15 @@ suite =
                                 (defineHelperFiles
                                     ++ [ ( "Boot.zak"
                                          , """
-                                include("Shared/Helpers.zak")
-                                include("Shared/ActorHelpers.zak")
+                                include("shared/Helpers.zak")
+                                include("shared/ActorHelpers.zak")
                                 include("Verbs.zak")
-                                include("Shared/VerbHelpers.zak")
-                                include("Shared/SystemHelpers.zak")
-                                include("Shared/DoorHelpers.zak")
-                                include("Shared/YackHelpers.zak")
-                                include("Shared/IdleHelpers.zak")
-                                include("Shared/InventoryHelpers.zak")
+                                include("shared/VerbHelpers.zak")
+                                include("shared/SystemHelpers.zak")
+                                include("shared/DoorHelpers.zak")
+                                include("shared/YackHelpers.zak")
+                                include("shared/IdleHelpers.zak")
+                                include("shared/InventoryHelpers.zak")
 
                                 let boot = function():
                                     let extra = define_actor("Extra", {})

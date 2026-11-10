@@ -1,6 +1,6 @@
 module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundLengths, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
 
-{-| Hand-synced mirrors of the Zak helpers every game shares -- `Shared/Helpers.zak`,
+{-| Hand-synced mirrors of the Zak helpers every game shares -- `shared/Helpers.zak`,
 `SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
 `SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`,
 `IdleHelpers.zak` and `InventoryHelpers.zak`, one source each: each file's code with its

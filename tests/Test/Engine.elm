@@ -23,7 +23,7 @@ import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 source calls `Actor.set_hotspot` -- even a bare `define_actor(...)` call
 needs the `Actor` namespace in scope), with `define_actor`/`define_scene`/
 `define_object` themselves imported from `DefineHelpersFixture`'s
-hand-synced mirror of `Shared/ActorHelpers.zak`/`SystemHelpers.zak`
+hand-synced mirror of `shared/ActorHelpers.zak`/`SystemHelpers.zak`
 (real Zak source now, not natives -- `elm-test` can't fetch the real
 files the way `Main.elm` does).
 -}

@@ -4,7 +4,7 @@ An adventure game engine in Elm, inspired by SCUMM, with its own scripting langu
 
 - `delores/`: a port of Ron Gilbert's [DeloresDev](https://github.com/grumpygamer/DeloresDev), the main game.
 - `maniac/`: a second game of the same shape, on hold.
-- `Shared/`: Zak helpers every game includes, as `include("Shared/<file>")`.
+- `shared/`: Zak helpers every game includes, as `include("shared/<file>")`.
 
 Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in through `source-directories`. So does `elm-audio`: `../elm-audio` is our fork, on its `stereo-pan` branch (stereo pan, not upstream yet; `design/Sounds.md`), and `misc/elm-audio.js` is that branch's JS.
 
@@ -22,7 +22,7 @@ Zak itself lives in the sibling checkout `../elm-zak`, which `elm.json` pulls in
 - `src/Main.elm`: the game app. `src/Tools/`: AnimationStudio and SceneStudio.
 - `guide/`: the engine API for game scripts (MkDocs, `make guide`). It lists functions with examples, not design rationale.
 - `design/`: design notes. `design/Puzzle Dependencies.md` is the roadmap of the Delores port: flip a step's status when it's ported. `design/Unimplemented.md` lists what's left out, and `design/Refactors.md` the planned renames.
-- `tests/`: elm-test. `tests/Test/Engine/DefineHelpersFixture.elm` holds hand-synced copies of the `Shared/` helpers: change both together.
+- `tests/`: elm-test. `tests/Test/Engine/DefineHelpersFixture.elm` holds hand-synced copies of the `shared/` helpers: change both together.
 
 ## Primary sources
 
@@ -38,7 +38,7 @@ Read the stdlib reference first, `../elm-zak/guide/stdlib/` (Array, Table, Strin
 
 ### Extend the stdlib tables
 
-When an operation is common and belongs to a stdlib table, add it to that table in `Shared/Helpers.zak` instead of writing a free-standing helper, so call sites read like the stdlib: `Array.any(...)`, `Math.distance(p1, p2)`. Each one gets a `Debug.assert` that fires once elm-zak ships its own, as a reminder to delete ours:
+When an operation is common and belongs to a stdlib table, add it to that table in `shared/Helpers.zak` instead of writing a free-standing helper, so call sites read like the stdlib: `Array.any(...)`, `Math.distance(p1, p2)`. Each one gets a `Debug.assert` that fires once elm-zak ships its own, as a reminder to delete ours:
 
 ```
 # `Math.distance`, tried here before it goes in the stdlib too: the
@@ -85,9 +85,9 @@ end
   - camelCase never. The Delores port still has camelCase names inherited from DeloresDev (`Items.specksOfDust`, `Diner.hotDog1`); they're due for a rename, so don't add new ones.
 - **Strings:** build them with `String.format(fmt, [args])`, not `++`. Not-equal is `!=`.
 - **Presence checks:** `"key" in table`, not `Table.get_default`, for flags and optional fields.
-- **Directions:** the `FRONT`, `BACK`, `LEFT`, `RIGHT` constants from `Shared/Helpers.zak`, not string literals.
+- **Directions:** the `FRONT`, `BACK`, `LEFT`, `RIGHT` constants from `shared/Helpers.zak`, not string literals.
 - **Saves:** names starting with `_` aren't saved; public globals and scene fields are. State the game must remember goes in a public name.
-- **Where code goes:** game-agnostic helpers in `Shared/`, game-specific code in the game folder. All `Game.on_entered_scene` code lives in the game's `Boot.zak`.
+- **Where code goes:** game-agnostic helpers in `shared/`, game-specific code in the game folder. All `Game.on_entered_scene` code lives in the game's `Boot.zak`.
 - **Ported code cites its source:** a ported function's comment names the DeloresDev original and where it is, e.g. "Real `createSpeckOfDust` (`DustHelpers.dinky:46-75`)", and lists deliberate divergences.
 
 ## Elm conventions

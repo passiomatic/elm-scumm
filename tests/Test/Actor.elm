@@ -50,8 +50,8 @@ freshWorld =
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object`, and the click → walk → verb-dispatch
 orchestration (`exec_sentence`/`Game.on_actor_arrived`/`_call_verb`) are all
-real Zak source now (`Shared/ActorHelpers.zak`/`SystemHelpers.zak`,
-`Shared/Helpers.zak`'s own `point`), imported here via
+real Zak source now (`shared/ActorHelpers.zak`/`SystemHelpers.zak`,
+`shared/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
@@ -208,7 +208,7 @@ checkVerbs fields =
 
 checkVerbsSuite : Test
 checkVerbsSuite =
-    describe "check_verbs (Shared/VerbHelpers.zak: real registerVerbs' warnings)"
+    describe "check_verbs (shared/VerbHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
@@ -533,7 +533,7 @@ useWithSuite =
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "click → walk → react orchestration (Shared/SystemHelpers.zak: exec_sentence / Game.on_actor_arrived / _call_verb)"
+    describe "click → walk → react orchestration (shared/SystemHelpers.zak: exec_sentence / Game.on_actor_arrived / _call_verb)"
         [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
@@ -1617,7 +1617,7 @@ object fields =
 
 reachSuite : Test
 reachSuite =
-    describe "The reach before a verb (Shared/SystemHelpers.zak / ActorHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
+    describe "The reach before a verb (shared/SystemHelpers.zak / ActorHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"
@@ -1967,7 +1967,7 @@ actorWaitsSuite =
         ]
 
 
-{-| `start_actor_idle` (`Shared/IdleHelpers.zak`): Delores, in the
+{-| `start_actor_idle` (`shared/IdleHelpers.zak`): Delores, in the
 current scene and facing front unless `setup` turns her, with one idle
 animation, `"wave"`, every second or so (`idle_time = 2`). `setup` runs
 after she's defined (`hero`) and before her idles start; `hold` is a
@@ -2007,7 +2007,7 @@ idleAfter seconds setup prepare =
 
 idleSuite : Test
 idleSuite =
-    describe "Idle animations (Shared/IdleHelpers.zak: start_actor_idle, real startActorIdle)"
+    describe "Idle animations (shared/IdleHelpers.zak: start_actor_idle, real startActorIdle)"
         [ test "an actor standing around plays one of its idle animations" <|
             \_ ->
                 idleAfter 3 "" (\_ world -> world)

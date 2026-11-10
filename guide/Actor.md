@@ -40,14 +40,14 @@ Characters and objects work alike, but they don't come from the same place, and 
 - Objects: one animation per state (`Actor.set_state`), starting on `default`, and `instant` for the last frame at once.
 - Talking heads: `head1` is the closed mouth; while an actor talks, the engine shows one of `head1` to `head5` at random, about every 0.11 s. `head6` never shows.
 - Frame triggers: a frame can carry a name, and the engine calls `Game.on_animation_triggered(actor, name)` when it's reached.
-- What a game adds on top, in scripts: blinking (the `blink` layer), idles (`Shared/IdleHelpers.zak`), reaching before a verb (`Shared/ActorHelpers.zak`).
+- What a game adds on top, in scripts: blinking (the `blink` layer), idles (`shared/IdleHelpers.zak`), reaching before a verb (`shared/ActorHelpers.zak`).
 
 ## Footsteps
 
 *To write.*
 
 - Not an engine feature: the walk animations' frames carry a `"step"` trigger, the engine calls `Game.on_animation_triggered(actor, "step")`, and the game plays a sound at the actor (`Sound.play_at`).
-- Delores's way: each character's `footstep_sound`, and `trigger_sound(self, name)` for any other trigger (`Shared/SystemHelpers.zak`).
+- Delores's way: each character's `footstep_sound`, and `trigger_sound(self, name)` for any other trigger (`shared/SystemHelpers.zak`).
 
 ## Facing
 

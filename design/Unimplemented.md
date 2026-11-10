@@ -81,7 +81,7 @@ Once work on an entry starts, its design goes in its own design doc.
 
 Not natives, but missing too:
 
-- **`stopMusic`, `suspendMusic`, `suspendAmbients`:** Zak helpers in DeloresDev's `SoundHelpers.dinky`, not ported yet (`Shared/SoundHelpers.zak`'s header). The suspend flags keep a scene's entry from starting its music pool or ambience again.
+- **`stopMusic`, `suspendMusic`, `suspendAmbients`:** Zak helpers in DeloresDev's `SoundHelpers.dinky`, not ported yet (`shared/SoundHelpers.zak`'s header). The suspend flags keep a scene's entry from starting its music pool or ambience again.
 - **`setprivatepref` and `syncprefs`:** the ending clears the completed stories and the Bathroom's power, which DeloresDev keeps between sessions. Ours are in the saved game (`Note.zak`, `design/Stories.md`), so the ending resets the globals instead.
 
 Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one screen, and `Scene.show` already parks the camera at its center.
@@ -211,7 +211,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** When a conversation starts, DeloresDev's `_startYack` (`YackHelpers.dinky:127-169`) turns the second actor toward the first, unless it has `no_yack_face`, then turns its eyes toward it too: `actorEyesLook(yack_actor2, yack_actor1)` (`:156`). Given an actor instead of a direction, `actorEyesLook` (`IdleHelpers.dinky:26-51`) compares the two x positions: within 10 px it looks front, otherwise right or left, by showing the `eyes_right` or `eyes_left` layer. An actor with its own `beginYack` (only Dave, who looks front) replaces both.
 
-**What we do.** `Game.on_yack_started` (`Shared/YackHelpers.zak`) turns the two to face each other, but leaves their eyes as they are. `actor_eyes_look(actor, direction)` (`Shared/IdleHelpers.zak`) only takes `LEFT`, `RIGHT` or `FRONT`, since the idles are its only callers.
+**What we do.** `Game.on_yack_started` (`shared/YackHelpers.zak`) turns the two to face each other, but leaves their eyes as they are. `actor_eyes_look(actor, direction)` (`shared/IdleHelpers.zak`) only takes `LEFT`, `RIGHT` or `FRONT`, since the idles are its only callers.
 
 **What it takes.**
 
@@ -270,7 +270,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** DeloresDev's `_callVerb` (`SystemHelpers.dinky:796-815`) checks the verb's `okverb_*` again when the actor arrives, and runs nothing if it no longer passes: a door opened by someone else during the walk isn't opened twice.
 
-**What we do.** `default_verb` and the pop-up check `can_*` at the click. `_call_verb` (`Shared/SystemHelpers.zak`) checks it again only for a two-object verb.
+**What we do.** `default_verb` and the pop-up check `can_*` at the click. `_call_verb` (`shared/SystemHelpers.zak`) checks it again only for a two-object verb.
 
 **What it takes.** `_call_verb` calling `can(noun1, verb, nil)` for a one-object verb too, and running nothing when it says no.
 
@@ -290,13 +290,13 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it is.** In DeloresDev, an actor can set its own `min_use_dist` and `min_talk_dist` and its own `cantReach()` reply (`ActorHelpers.dinky:57-63`). A verb can have a `preverb_*` that runs first and can cancel it (`Defines.dinky:39`, `_callVerb`).
 
-**Why not.** No DeloresDev actor changes the distances or the reply, so `Shared/SystemHelpers.zak` has only `MIN_USE_DIST`, `MIN_TALK_DIST` and "I can't reach that.". The four preverbs (the camera, the Nickel's door, the Bathroom's two faucets) are ported into their verbs.
+**Why not.** No DeloresDev actor changes the distances or the reply, so `shared/SystemHelpers.zak` has only `MIN_USE_DIST`, `MIN_TALK_DIST` and "I can't reach that.". The four preverbs (the camera, the Nickel's door, the Bathroom's two faucets) are ported into their verbs.
 
 ### The trigger options no content uses (`any_actor`, `trigger_on`, `removeTrigger`)
 
 **What it is.** DeloresDev's `_triggerCallback` (`SystemHelpers.dinky:1093-1127`) can run a trigger for any actor (`any_actor`), arm only its enter or its leave (`trigger_on`, with `TRIGGER_ENTER` and `TRIGGER_LEAVE`), call a combined `trigger(actor, state)` handler, or the code passed to `addTrigger`. `removeTrigger` takes one away.
 
-**Why not.** No room uses them: they appear only in `SystemHelpers.dinky`. Triggers here are armed on entering the scene, run `trigger_enter` or `trigger_leave` for the selected actor, and are switched with `Scene.enable_trigger` and `Scene.disable_trigger`. A trigger that fires once (`once`) disables itself. The sliding doors' `trigger(actor, state)` is ported as `door_trigger` (`Shared/DoorHelpers.zak`).
+**Why not.** No room uses them: they appear only in `SystemHelpers.dinky`. Triggers here are armed on entering the scene, run `trigger_enter` or `trigger_leave` for the selected actor, and are switched with `Scene.enable_trigger` and `Scene.disable_trigger`. A trigger that fires once (`once`) disables itself. The sliding doors' `trigger(actor, state)` is ported as `door_trigger` (`shared/DoorHelpers.zak`).
 
 ### What a cutscene doesn't do (`threadpauseglobal`, `cameraFollow`, `endYack`)
 

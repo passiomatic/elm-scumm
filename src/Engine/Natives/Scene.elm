@@ -740,7 +740,10 @@ the script called, for its warnings.
 
 A disabled trigger stays off until it's enabled, across visits and saves,
 like a disabled walkbox: a trigger that fires once disables itself
-(MainStreet's `WillieMeetTrigger`). Enabling arms it again with the actor
+(MainStreet's `WillieMeetTrigger`). DeloresDev and TWP forget a disable
+on the next entry, since they arm every trigger again; DeloresDev's
+`once` survives that only through the trigger's `trigger_on` field
+(`SystemHelpers.dinky:435-438`). Enabling arms it again with the actor
 outside, so one standing in it enters it on the next frame. The
 BookStore's ladders switch theirs as they move. A trigger of another
 scene is switched for the next time its scene is entered.

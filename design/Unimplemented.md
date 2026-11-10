@@ -97,7 +97,7 @@ Not needed: `cameraAt(Ending.ransomeStartSpot)`. The Ending is 320×180, one scr
 
 **Priority: medium.** On MainStreet, Delores is drawn at the wrong size on the Bank's steps, City Hall's steps and in the park.
 
-**What it is.** A scene's `scaling` can be a list of curves instead of one. The first is the scene's own; each of the others names a trigger object, `{ "trigger": "scalingBank", "scaling": [...] }` (TWP's `room.cpp:340-355`). On entering the scene, every trigger object named by a zone becomes a scaling trigger, with no script and no `trigger_enter`/`trigger_leave` (`twp.cpp:1636-1640`). Each frame, while the selected actor's feet are inside one, the scene's curve is that zone's; leaving it switches back to the scene's own (`twp.cpp:2022-2038`). The curve is the scene's, so it most likely scales every actor in the scene, not only the selected one: inferred from TWP's code, not tested (`design/Triggers.md`).
+**What it is.** A scene's `scaling` can be a list of curves instead of one. The first is the scene's own; each of the others names a trigger object, `{ "trigger": "scalingBank", "scaling": [...] }` (TWP's `room.cpp:340-355`). On entering the scene, every trigger object named by a zone becomes a scaling trigger, with no script and no `trigger_enter`/`trigger_leave` (`twp.cpp:1636-1640`). Each frame, while the selected actor's feet are inside one, the scene's curve is that zone's; leaving it switches back to the scene's own (`twp.cpp:2022-2038`). The curve is the scene's, so it most likely scales every actor in the scene, not only the selected one: inferred from TWP's code, not tested.
 
 **Where Delores uses it.** Only MainStreet, the only `.wimpy` file in DeloresDev with zones. Its own curve goes from 1.0 at the sidewalk (y 151) to 0.6 at y 130 and above; its walkboxes reach y 121 in all four zones.
 
@@ -291,6 +291,12 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 **What it is.** In DeloresDev, an actor can set its own `min_use_dist` and `min_talk_dist` and its own `cantReach()` reply (`ActorHelpers.dinky:57-63`). A verb can have a `preverb_*` that runs first and can cancel it (`Defines.dinky:39`, `_callVerb`).
 
 **Why not.** No DeloresDev actor changes the distances or the reply, so `Shared/SystemHelpers.zak` has only `MIN_USE_DIST`, `MIN_TALK_DIST` and "I can't reach that.". The four preverbs (the camera, the Nickel's door, the Bathroom's two faucets) are ported into their verbs.
+
+### The trigger options no content uses (`any_actor`, `trigger_on`, `removeTrigger`)
+
+**What it is.** DeloresDev's `_triggerCallback` (`SystemHelpers.dinky:1093-1127`) can run a trigger for any actor (`any_actor`), arm only its enter or its leave (`trigger_on`, with `TRIGGER_ENTER` and `TRIGGER_LEAVE`), call a combined `trigger(actor, state)` handler, or the code passed to `addTrigger`. `removeTrigger` takes one away.
+
+**Why not.** No room uses them: they appear only in `SystemHelpers.dinky`. Triggers here are armed on entering the scene, run `trigger_enter` or `trigger_leave` for the selected actor, and are switched with `Scene.enable_trigger` and `Scene.disable_trigger`. A trigger that fires once (`once`) disables itself. The sliding doors' `trigger(actor, state)` is ported as `door_trigger` (`Shared/DoorHelpers.zak`).
 
 ### What a cutscene doesn't do (`threadpauseglobal`, `cameraFollow`, `endYack`)
 

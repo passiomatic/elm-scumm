@@ -2443,7 +2443,7 @@ any other actor is left as it is. Disabled, it reports nothing and
 forgets the selected actor was inside, running no leave. Enabled again,
 it starts with her outside, as on entering its scene (`resetTrigger`):
 TWP's `enableTrigger` keeps the old inside state instead; ours is gone
-with the disable (`design/Triggers.md`, "Decisions"). Enabling one that's
+with the disable. Enabling one that's
 enabled changes nothing, so enabling it twice enters it once.
 -}
 setTriggerEnabled : Bool -> Actor -> Actor

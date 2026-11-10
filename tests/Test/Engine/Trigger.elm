@@ -1,6 +1,6 @@
 module Test.Engine.Trigger exposing (suite)
 
-{-| Triggers (`design/Triggers.md`): a trigger's own state and the
+{-| Triggers: a trigger's own state and the
 crossings the selected actor makes (`Engine.Trigger`), the
 `Scene.disable_trigger`/`Scene.enable_trigger` natives, running a
 trigger's `trigger_enter`/`trigger_leave` (`Engine.Trigger.run`), and the

@@ -12,11 +12,13 @@ An object's `usepos2`/`usedir2`, where DeloresDev's photo verb shoots
 it from, becomes a Spot object of its own, `<name>PhotoSpot`
 (`photo_spot`), DeloresDev's other way to give one.
 
-Fields nothing in Engine.Scene decodes yet (loop/layer) are kept
-verbatim in the output JSON rather than stripped --
-matching this codebase's convention of leaving genuinely-undecoded
-fields in place rather than guessing what to do with them ahead of
-need.
+Fields nothing in Engine.Scene decodes yet (loop) are kept verbatim in
+the output JSON rather than stripped -- matching this codebase's
+convention of leaving genuinely-undecoded fields in place rather than
+guessing what to do with them ahead of need.
+
+The Vista's valley objects are moved where DeloresDev draws them
+(`LAYER_OBJECT_SHIFTS`).
 
 Usage: python3 convert_wimpy.py path/to/Room.wimpy path/to/Room.json
 """
@@ -26,6 +28,21 @@ import sys
 from collections import OrderedDict
 
 from wimpy_parser import parse_wimpy
+
+# How far DeloresDev draws the objects of a scene's layer from where its
+# .wimpy puts them, by (scene, layer zsort): the art and the hotspots move,
+# the use positions don't (a use position is relative, so it takes the
+# opposite shift), nor do the photo spots.
+#
+# The Vista's valley (parallax 0.75): measured against the real game, in
+# screenshots of DeloresDev 1.0.6 with the camera at x 68 and at x 462,
+# its props are drawn 59 px left of their .wimpy position at both (the
+# mansion pixel-exact at -59, the radio tower light and call letters at
+# -58), while the valley art is exactly where its parallax puts it. No
+# rule from the data explains it: MainStreet's stars, on its sky, are
+# drawn exactly at their position. DeloresDev's code most likely
+# corrects the Vista on its own.
+LAYER_OBJECT_SHIFTS = {("Vista", 2): -59}
 
 
 def color_to_hex(s):
@@ -145,9 +162,9 @@ def convert_animation(anim):
     return out
 
 
-def convert_object(obj, room_height):
+def convert_object(obj, room_height, room_name):
     out = OrderedDict()
-    # `layer` (object-level debug marker, e.g. astar_* objects) kept verbatim.
+    # The scene layer the object is drawn on, by its zsort (the sky's stars).
     if "layer" in obj:
         out["layer"] = obj["layer"]
     out["name"] = obj["name"]
@@ -184,6 +201,12 @@ def convert_object(obj, room_height):
         # needed.
         use_x, use_y = obj["usepos"]
         out["usePosition"] = vec2((use_x, -use_y))
+
+    shift = LAYER_OBJECT_SHIFTS.get((room_name, obj.get("layer")))
+    if shift is not None:
+        out["position"] = vec2((pos_x + shift, room_height - pos_y))
+        if "usePosition" in out:
+            out["usePosition"] = vec2((use_x - shift, -use_y))
     return out
 
 
@@ -336,7 +359,7 @@ def convert(source):
     out["objects"] = [
         converted
         for o in source["objects"]
-        for converted in [convert_object(o, room_height), photo_spot(o, room_height)]
+        for converted in [convert_object(o, room_height, source["name"]), photo_spot(o, room_height)]
         if converted is not None
     ]
     # room_bounds dropped: DeloresDev's camera stays inside it, which isn't

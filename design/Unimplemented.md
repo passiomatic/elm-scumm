@@ -42,16 +42,6 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** Resolving the time-based waits first, then checking every join against the threads that are left, until nothing changes within the tick. Nothing ported depends on it: DeloresDev's own `threadrunning` is only ever a check inside an `if`, never a wait.
 
-### Walking to a character with no use position
-
-**What it is.** TWP walks an actor to a character (`Object::walk`, `object.cpp:839-870`) and stops short of it, 30 px to the side or 15 px above or below, depending on where it comes from. DeloresDev's verbs walk to the noun itself (`execSentence`, `SystemHelpers.dinky:705-709`, `actorWalkTo(actor, noun1)`), so every verb on a character gets that distance.
-
-**Where Delores hits it.** The Sheriff, the only character Delores talks to who has no use position (DeloresDev never gives him one, `actorUsePos`). Talking to him, Delores walks onto his feet, behind his desk, and stands overlapping him.
-
-**What we do.** `Engine.Actor.approach` stops short as TWP does, but only when `Actor.walk_to` is given the character. `exec_sentence` (`SystemHelpers.zak`) walks to `Actor.use_position(place)` as a point, which for a character with no use position set is its own feet.
-
-**What it takes.** `exec_sentence` walking to the noun itself (`Actor.walk_to(actor, place)`), so the engine picks the use position or the approach, and checking that the verb still runs on arrival (`Game.on_actor_arrived`) and faces the use direction.
-
 ### An `exit` that waits ends silently
 
 **What it is.** A scene's `exit` and `Game.on_exited_scene` can't wait: the scene they belong to is going away.

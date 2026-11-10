@@ -303,7 +303,9 @@ them on every object, but only its `otNone` ones are ever touched
     moved by its offset (`absHotspot`). An object's comes from its scene
     file, a character's from `Actor.set_hotspot`.
   - `usePlace`: where another actor stands to use it, and which way it
-    faces there (`resolveUsePlace`).
+    faces there (`resolveUsePlace`). A character has none until
+    `Actor.set_use_position` gives it one: it's then walked up to instead
+    (`approach`).
   - `interactive`: whether it can be hovered and clicked (`findAt`),
     DeloresDev's `objectTouchable`, set by `Actor.set_interactive`, and
     off once an object's state is `"gone"` (`setState`).
@@ -347,7 +349,7 @@ type alias CharacterData =
     , offset : Vec2
     , motors : Motor.Motors
     , hotspot : Rect
-    , usePlace : UsePlace
+    , usePlace : Maybe UsePlace
     , interactive : Bool
     , direction : Direction
     , facingLock : Maybe Direction
@@ -415,8 +417,7 @@ type alias TriggerData =
 {-| Where an actor stands to use another, and which way it faces.
 
   - `Relative`: an offset from the actor, so it moves with it. An
-    object's comes from its scene file (`usePosition`/`useDirection`); a
-    character's is zero by default, its feet.
+    object's comes from its scene file (`usePosition`/`useDirection`).
   - `Fixed`: a place in the scene, copied from a spot or an object by
     `Actor.set_use_position` (DeloresDev's `actorUsePos(actor, spot)`).
     It stays put while the actor walks: Dave moves around behind the
@@ -428,8 +429,7 @@ type UsePlace
     | Fixed Place
 
 
-{-| Where a new clickable actor is used from: its own position, facing
-right.
+{-| Where a new object is used from: its own position, facing right.
 -}
 noUsePlace : UsePlace
 noUsePlace =
@@ -439,7 +439,7 @@ noUsePlace =
 {-| A character numbered `id`, named `name`, in no scene, with nothing
 set yet (`Actor.define`): no costume, standing, in front of the scene's
 objects, visible, lit by the scene's lights, not shifted, with no
-hotspot and used from its feet, facing right.
+hotspot and no use position.
 -}
 character : ActorId -> String -> Actor
 character id name =
@@ -454,7 +454,7 @@ character id name =
             , offset = Vector2.zero
             , motors = Motor.none
             , hotspot = Rect.zero
-            , usePlace = noUsePlace
+            , usePlace = Nothing
             , interactive = True
             , direction = Right
             , facingLock = Nothing
@@ -691,11 +691,11 @@ inspect actor =
             , ( "Lit", yesNo data.useLighting )
             ]
 
-        clickable : { a | interactive : Bool, hotspot : Rect, usePlace : UsePlace } -> List ( String, String )
-        clickable data =
+        clickable : { a | interactive : Bool, hotspot : Rect } -> String -> List ( String, String )
+        clickable data usedFrom =
             [ ( "Interactive", yesNo data.interactive )
             , ( "Hotspot", rect data.hotspot )
-            , ( "Use place", usePlace data.usePlace )
+            , ( "Use place", usedFrom )
             ]
     in
     case actor.kind of
@@ -706,13 +706,13 @@ inspect actor =
                    , ( "Talking", yesNo (isTalking actor) )
                    ]
                 ++ drawn data
-                ++ clickable data
+                ++ clickable data (data.usePlace |> Maybe.map usePlace |> Maybe.withDefault "none")
 
         Object data ->
             common "Object"
                 ++ ( "State", Maybe.withDefault "—" data.state )
                 :: drawn data
-                ++ clickable data
+                ++ clickable data (usePlace data.usePlace)
                 ++ [ ( "Temporary", yesNo data.temporary ) ]
 
         Prop data ->
@@ -974,11 +974,9 @@ setPosition position actor =
 -}
 setUsePlace : UsePlace -> Actor -> Actor
 setUsePlace value =
-    let
-        usedFrom clicked =
-            { clicked | usePlace = value }
-    in
-    mapClickable usedFrom usedFrom
+    mapClickable
+        (\character_ -> { character_ | usePlace = Just value })
+        (\object_ -> { object_ | usePlace = value })
 
 
 {-| Turns a character to `direction`; any other kind stays as it is.
@@ -2080,72 +2078,87 @@ walkRoute actor =
 and which way it then faces -- TWP's
 `Object::walk(actor, obj)` (`engines/twp/object.cpp`):
 
-  - an object or a spot: its use place (`resolveUsePlace`, what
-    `Actor.use_position` reads);
-  - a character: its feet, but stopped short of them on the side the
-    walker comes from -- 30 px sideways, 15 px above or below -- facing
-    it. The side comes from the angle between the two, in TWP's own
-    sectors (`angleToFacing`). Already on top of it (within 1 px), the
+  - an object, a spot, or a character with a use position (its talk
+    spot, `Actor.set_use_position`): its use place (`resolveUsePlace`,
+    what `Actor.use_position` reads);
+  - a character with none: its feet, but stopped short of them on the
+    side the walker comes from -- 30 px sideways, 15 px above or below --
+    facing it. The side comes from the angle between the two, in TWP's
+    own sectors (`angleToFacing`). Already on top of it (within 1 px), the
     walker goes to its feet and keeps its own facing.
 
-One deliberate difference: TWP stops short sideways but, by the sign of
-its y offset, goes 15 px _past_ the character when approaching from
-above or below. Here it stops short on both axes.
+Two deliberate differences from TWP:
+
+  - TWP stops short of a character's use position even when one is set.
+    Here the walker stands on it: DeloresDev's talk spots are where
+    Delores is meant to stand.
+  - TWP stops short sideways but, by the sign of its y offset, goes
+    15 px _past_ the character when approaching from above or below.
+    Here it stops short on both axes.
 
 `Nothing` for a prop or a trigger, which have no use place.
 
 -}
 approach : Vec2 -> Actor -> Maybe { position : Vec2, facing : Maybe Direction }
 approach walkerFeet target_ =
+    case resolveUsePlace target_ of
+        Just use ->
+            Just { position = use.position, facing = Just use.facing }
+
+        Nothing ->
+            if isCharacter target_ then
+                Just (stopShortOf walkerFeet (absAnchor target_))
+
+            else
+                Nothing
+
+
+{-| Where a walker whose feet are at `walkerFeet` stops when walking up to
+a character whose feet are at `feet`, and which way it then faces
+(`approach`).
+-}
+stopShortOf : Vec2 -> Vec2 -> { position : Vec2, facing : Maybe Direction }
+stopShortOf walkerFeet feet =
     let
-        feet =
-            absAnchor target_
+        dx =
+            feet.x - walkerFeet.x
+
+        -- TWP's y points up; ours points down.
+        dyUp =
+            walkerFeet.y - feet.y
     in
-    if isCharacter target_ then
+    if abs dx > 1 || abs dyUp > 1 then
         let
-            dx =
-                feet.x - walkerFeet.x
+            degrees =
+                atan2 dyUp dx * 180 / pi
 
-            -- TWP's y points up; ours points down.
-            dyUp =
-                walkerFeet.y - feet.y
+            side =
+                angleToFacing
+                    (if degrees < 0 then
+                        degrees + 360
+
+                     else
+                        degrees
+                    )
+
+            stopShort =
+                case side of
+                    Right ->
+                        vec2 -approachDistance.x 0
+
+                    Left ->
+                        vec2 approachDistance.x 0
+
+                    Back ->
+                        vec2 0 approachDistance.y
+
+                    Front ->
+                        vec2 0 -approachDistance.y
         in
-        if abs dx > 1 || abs dyUp > 1 then
-            let
-                degrees =
-                    atan2 dyUp dx * 180 / pi
-
-                side =
-                    angleToFacing
-                        (if degrees < 0 then
-                            degrees + 360
-
-                         else
-                            degrees
-                        )
-
-                stopShort =
-                    case side of
-                        Right ->
-                            vec2 -approachDistance.x 0
-
-                        Left ->
-                            vec2 approachDistance.x 0
-
-                        Back ->
-                            vec2 0 approachDistance.y
-
-                        Front ->
-                            vec2 0 -approachDistance.y
-            in
-            Just { position = Vector2.add feet stopShort, facing = Just side }
-
-        else
-            Just { position = feet, facing = Nothing }
+        { position = Vector2.add feet stopShort, facing = Just side }
 
     else
-        resolveUsePlace target_
-            |> Maybe.map (\use -> { position = use.position, facing = Just use.facing })
+        { position = feet, facing = Nothing }
 
 
 {-| Where an actor goes to use `target_`, and which way it then faces.
@@ -2157,7 +2170,7 @@ resolved into the scene:
   - `Fixed`: the place as it is, wherever `target_` has walked to.
 
 For a spot, the spot itself: its position, facing its `facing`. `Nothing`
-for a prop or a trigger.
+for a character with none set, a prop or a trigger.
 
 Where `walk_to` takes an actor to an object, where `place` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
@@ -2183,7 +2196,15 @@ resolveUsePlace target_ =
             Just { position = target_.position, facing = spot_.facing }
 
         _ ->
-            readClickable .usePlace .usePlace target_ |> Maybe.map resolve
+            usePlaceOf target_ |> Maybe.map resolve
+
+
+{-| A character's or an object's use place, if it has one: a character
+has none until `Actor.set_use_position` gives it one.
+-}
+usePlaceOf : Actor -> Maybe UsePlace
+usePlaceOf actor =
+    readClickable .usePlace (.usePlace >> Just) actor |> Maybe.andThen identity
 
 
 {-| TWP's `angleToFacing`: the direction of travel for an angle in degrees
@@ -2300,7 +2321,7 @@ save costumes actor =
     , state = state actor
     , costume = own |> Maybe.andThen (.costume >> costumeName)
     , hiddenLayers = own |> Maybe.map .hiddenLayers
-    , usePlace = readClickable .usePlace .usePlace actor |> Maybe.andThen fixed
+    , usePlace = usePlaceOf actor |> Maybe.andThen fixed
     , offset = readDrawn .offset .offset .offset actor
     , ignoresWalkboxes = own |> Maybe.map .ignoresWalkboxes
     , useLighting = readDrawn .useLighting .useLighting .useLighting actor
@@ -2339,10 +2360,10 @@ restore costumes saved actor =
             }
 
         clicked clickable =
-            { clickable
-                | interactive = Maybe.withDefault clickable.interactive saved.interactive
-                , usePlace = Maybe.withDefault clickable.usePlace (Maybe.map Fixed saved.usePlace)
-            }
+            { clickable | interactive = Maybe.withDefault clickable.interactive saved.interactive }
+
+        savedUsePlace =
+            Maybe.map Fixed saved.usePlace
 
         own character_ =
             { character_
@@ -2357,7 +2378,9 @@ restore costumes saved actor =
         |> updateCharacter own
         |> mapDrawn looks looks looks
         |> (saved.offset |> Maybe.map setOffset |> Maybe.withDefault identity)
-        |> mapClickable clicked clicked
+        |> mapClickable
+            (\character_ -> clicked { character_ | usePlace = Maybe.map Just savedUsePlace |> Maybe.withDefault character_.usePlace })
+            (\object_ -> clicked { object_ | usePlace = Maybe.withDefault object_.usePlace savedUsePlace })
         |> (saved.hotspot |> Maybe.map setHotspot |> Maybe.withDefault identity)
         |> (saved.triggerEnabled |> Maybe.map setTriggerEnabled |> Maybe.withDefault identity)
 

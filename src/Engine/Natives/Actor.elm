@@ -233,8 +233,8 @@ actOnCharacter native world value act =
 
 
 {-| Where an actor stands to use `actor`, and which way it faces there
-(`Actor.resolveUsePlace`). A prop or a trigger has no use position, so
-it's an error (`native`, for it).
+(`Actor.resolveUsePlace`). A character with none set, a prop or a trigger
+has no use position, so it's an error (`native`, for it).
 -}
 usePlaceOf : String -> World Game -> Actor -> Result Problem Place
 usePlaceOf native world actor =
@@ -873,9 +873,10 @@ select args world =
 walker's scene (`Actor.walkTo`, `Game.walkRegionsFor`):
 
   - `target` an object or another actor (any table with an `_id`, one the
-    game has): to the object's use position, or just short of the actor,
-    facing it (`Actor.approach`), as TWP's `Object::walk`. A prop or a
-    trigger has no use position, so it's an error.
+    game has): to its use position, facing its use direction, or, for a
+    character with none, just short of it, facing it (`Actor.approach`),
+    as TWP's `Object::walk`. A prop or a trigger has no use position, so
+    it's an error.
   - `target` a position (`{ x, y }`), with `direction` (`"Front"`/
     `"Right"`/`"Back"`/`"Left"`, as `Actor.face` takes) for the actor to
     turn to on arrival, if given.
@@ -995,8 +996,8 @@ enters it (`enterIfArriving`).
 
   - `target` an object, a spot or another actor (any table with an `_id`,
     one the game has): at its use position, facing its use direction
-    (`Actor.resolveUsePlace`); a prop or a trigger, with none, is an
-    error. A target that belongs to a scene
+    (`Actor.resolveUsePlace`); a character with none set, a prop or a
+    trigger is an error. A target that belongs to a scene
     (`_scene_id`, stamped by `define_scene`) must belong to `scene`.
   - `target` a position (`{ x, y }`): there, facing as it did.
 
@@ -1177,23 +1178,31 @@ facing actor =
 {-| `Actor.use_position(actor)`: where another actor stands to use it, and
 the direction it faces there, as a new `{ x, y, direction }` table
 (`Actor.resolveUsePlace`): the point the engine itself uses for `place`
-and doors, TWP's `objectUsePos` and `objectUseDir`. A prop or a trigger
-has none, so it's an error.
+and doors, TWP's `objectUsePos` and `objectUseDir`. `nil` for a character
+with none set (`Actor.set_use_position`), which is walked up to instead
+(`Actor.walk_to`). A prop or a trigger has none, so it's an error.
 -}
 usePosition : List Value -> World Game -> Result Problem ( Value, World Game )
 usePosition args world =
     case args of
         [ value ] ->
             Shared.gameActor world value
-                |> Result.andThen (usePlaceOf "Actor.use_position" world)
-                |> Result.map
-                    (\use ->
-                        Zak.newTable
-                            [ ( "x", Number use.position.x )
-                            , ( "y", Number use.position.y )
-                            , ( "direction", String (Direction.name use.facing) )
-                            ]
-                            world
+                |> Result.andThen
+                    (\actor ->
+                        if Actor.isCharacter actor && Actor.resolveUsePlace actor == Nothing then
+                            Ok ( Nil, world )
+
+                        else
+                            usePlaceOf "Actor.use_position" world actor
+                                |> Result.map
+                                    (\use ->
+                                        Zak.newTable
+                                            [ ( "x", Number use.position.x )
+                                            , ( "y", Number use.position.y )
+                                            , ( "direction", String (Direction.name use.facing) )
+                                            ]
+                                            world
+                                    )
                     )
 
         _ ->

@@ -512,6 +512,8 @@ systemHelpersSource =
 
     const MIN_USE_DIST = 5
 
+    const MIN_TALK_DIST = 60
+
     let _reach_for = function(actor, verb, target, noun2):
         if Array.contains(verb_no_reach, verb):
             return
@@ -575,8 +577,7 @@ systemHelpersSource =
             return
         end
         actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
-        let use = Actor.use_position(place)
-        Actor.walk_to(actor, point(use.x, use.y))
+        Actor.walk_to(actor, place)
     end
 
     let _scene_noun = function(noun1, noun2):
@@ -600,11 +601,21 @@ systemHelpersSource =
             return
         end
         let use = Actor.use_position(exec.walk_to)
-        if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), use) > MIN_USE_DIST:
+        let target = use
+        if use == nil:
+            target = Actor.position(exec.walk_to)
+        end
+        let min_dist = MIN_USE_DIST
+        if exec.verb == "verb_talk_to":
+            min_dist = MIN_TALK_DIST
+        end
+        if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), target) > min_dist:
             Actor.say_line(actor, "I can't reach that.")
             return
         end
-        Actor.face(actor, use.direction)
+        if use != nil:
+            Actor.face(actor, use.direction)
+        end
         _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
     end
 

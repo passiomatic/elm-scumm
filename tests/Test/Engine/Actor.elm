@@ -585,10 +585,15 @@ suite =
                         |> Expect.equal (Ok (Just ( vec2 10 20, Back )))
             , test "an object target: to its use position, turning to its use direction" <|
                 \_ ->
-                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place(rob, diner, { x = 30, y = 40 })\nActor.set_use_position(diner.radio, rob)\nActor.walk_to(taylor, diner.radio)"
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}), daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.set_use_position(diner.radio, diner.daveSpot1)\nActor.walk_to(taylor, diner.radio)"
                         |> Result.map Tuple.second
-                        |> Expect.equal (Ok (Just ( vec2 30 40, Right )))
-            , test "an actor target: just short of the actor, facing it" <|
+                        |> Expect.equal (Ok (Just ( vec2 0 0, Front )))
+            , test "an actor with a use position (its talk spot): onto it, turning to its use direction" <|
+                \_ ->
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place(rob, diner, { x = 100, y = 0 })\nActor.set_use_position(rob, diner.daveSpot1)\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 0 0, Front )))
+            , test "an actor target with no use position: just short of the actor, facing it" <|
                 \_ ->
                     walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.place(rob, diner, { x = 100, y = 0 })\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
                         |> Result.map Tuple.second
@@ -1288,6 +1293,18 @@ suite =
                     runWithState "return Actor.set_use_position({ _id = 1000 }, { x = 1, y = 2 }, \"Front\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
+        , describe "Actor.use_position(actor) -- DeloresDev's objectUsePos and objectUseDir" <|
+            [ test "a character with one: where it's used from, and the direction" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.set_use_position(taylor, { _id = 3002 })\nlet use = Actor.use_position(taylor)\nreturn String.format(\"%s %s %s\", [use.x, use.y, use.direction])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "0 0 Front"))
+            , test "a character with none set: nil, it's walked up to instead" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.use_position(taylor)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok Nil)
+            ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
             [ test "ends the walk where she is" <|
                 \_ ->
@@ -1637,9 +1654,13 @@ suite =
                         |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Front )))
             , test "another actor: at its use position too" <|
                 \_ ->
+                    placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nlet bob = define_actor(\"Bob\", {})\nActor.place(bob, diner, { x = 50, y = 60 })\nActor.set_use_position(bob, diner.daveSpot1)\nActor.place(taylor, diner, bob)\nreturn nil"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Front )))
+            , test "another actor with no use position is an error" <|
+                \_ ->
                     placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place(bob, diner, { x = 50, y = 60 })\nActor.place(taylor, diner, bob)\nreturn nil"
-                        |> Result.map (Tuple.second >> Maybe.map (\( scene, position, _ ) -> ( scene, position )))
-                        |> Expect.equal (Ok (Just ( Just 3, vec2 50 60 )))
+                        |> Expect.equal (Err (Problem "Actor.place: Bob has no use position"))
             , test "a spot of another scene is a TypeError" <|
                 \_ ->
                     placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { _id = 3002, _scene_id = 99 })\nreturn nil"

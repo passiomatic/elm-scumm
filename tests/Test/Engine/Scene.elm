@@ -1391,7 +1391,9 @@ suite =
                 \_ ->
                     runWithStateResult
                         """
+                        let bank = define_scene("Bank", { radio = define_object("radio", {}) })
                         let door = define_actor("MainStreetDoor", {})
+                        Actor.set_use_position(door, bank.radio)
                         let hero = define_actor("Delores", {})
                         Actor.select(hero)
                         return Scene.enter_from(door)

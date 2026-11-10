@@ -65,7 +65,7 @@ Characters and objects work alike, but they don't come from the same place, and 
 - A character starts in no scene: `Actor.place` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
 - The player's actor: `Actor.select`, and `Scene.enter_from`, which takes it into a scene at a door.
 - Entering the current scene: `Game.on_actor_entered`, where a game starts what each character does while it's there (blinking, idles).
-- Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character.
+- Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character. A character without one is walked up to instead.
 - Drawing order: characters by how low their feet are, objects by their `zOrder` in the scene's data.
 
 ## Walking
@@ -148,7 +148,7 @@ Actor.say_line(Actor.current(), "I don't think so.")
 Puts `actor` in `scene`, standing still, wherever it was before. `target` is where:
 
 - a position (`{ x, y }`): the actor's feet go there;
-- an object, a spot, or another actor: the actor goes to its use position, facing its use direction (see `Actor.use_position`). An object or spot must belong to `scene`.
+- an object, a spot, or another actor: the actor goes to its use position, facing its use direction (see `Actor.use_position`). An object or spot must belong to `scene`. A character with no use position is an error.
 
 The actor's direction is left as it was when `target` is a position.
 
@@ -181,7 +181,7 @@ Starts `actor` walking to `target`, along the scene's walkboxes:
 
 - a position (`{ x, y }`): its feet end there. With `direction`, the actor turns that way on arrival.
 - an object or a spot: the actor walks to its use position and faces its use direction (see `Actor.use_position`).
-- another actor: the actor stops a little short of it (30 pixels to the side, or 15 above or below), facing it.
+- another actor: to its use position, facing its use direction, if `Actor.set_use_position` gave it one. Without one, the actor stops a little short of it (30 pixels to the side, or 15 above or below), facing it.
 
 `direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. The actor walks at its table's `walk_speed`, in scene pixels per second, or at 86 without one; the speed is read when the walk starts. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives; a walk to where the actor already stands arrives on the next frame.
 
@@ -465,7 +465,7 @@ Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
 
 ### Actor.set_use_position(actor, target)
 
-Where another actor stands to use `actor` (to talk to it, for instance), and which way it faces there, taken from `target`'s own use position: a spot, an object, or another actor. It stays put while `actor` walks around. Set it again when `actor` moves to another scene.
+Where another actor stands to use `actor` (to talk to it, for instance), and which way it faces there, taken from `target`'s own use position: a spot, an object, or another actor that has one. It stays put while `actor` walks around. Set it again when `actor` moves to another scene.
 
 ```
 Actor.place(Cook, Kitchen, Kitchen.cookSpot)
@@ -474,7 +474,7 @@ Actor.set_use_position(Cook, Kitchen.counterSpot)
 
 ### Actor.use_position(actor)
 
-Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or its own feet until then.
+Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or none until then: `nil`.
 
 ```
 let use = Actor.use_position(Kitchen.stove)

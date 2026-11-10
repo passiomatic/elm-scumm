@@ -101,11 +101,13 @@ end
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
 #  two-object one is re-checked there). `verb_not_close`, `verb_no_reach`
 #  and `verb_no_walk_to` (Verbs.zak) *are* ported, along with the
-#  reach animation itself (`actor_quick_reach`, ActorHelpers.zak). One flat `MIN_USE_DIST`-style
-#  distance gate covers every verb still subject to it, not the real
-#  per-verb `min_use_dist`/`min_talk_dist` selection. A sentence about
-#  inventory items only (`InventoryHelpers.zak`) runs right away, no
-#  walking -- the real `execSentence`'s own inventory branch.
+#  reach animation itself (`actor_quick_reach`, ActorHelpers.zak). The
+#  distance gate is `MIN_TALK_DIST` for `verb_talk_to` and `MIN_USE_DIST`
+#  for the rest, as real `_actorArrived`; the real per-actor
+#  `min_use_dist`/`min_talk_dist` overrides aren't ported (no actor sets
+#  one). A sentence about inventory items only (`InventoryHelpers.zak`)
+#  runs right away, no walking -- the real `execSentence`'s own inventory
+#  branch.
 #
 # ----------------------------------------------------------------------------
 
@@ -131,10 +133,14 @@ end
 # genuinely needs `verb_not_close`'s exemption (e.g. a future `use`-able
 # object authored with a walkbox-unreachable `usePosition`) is a content
 # bug to fix in that scene's own data, not a reason to loosen this global
-# gate again. Real `MIN_TALK_DIST = 60` (a separate, larger threshold
-# specifically for `verb_talk_to`) is still not ported -- one flat
-# constant for every other verb, per this file's own header.
+# gate again.
 const MIN_USE_DIST = 5
+
+# Real `MIN_TALK_DIST` (`Defines.dinky:78`): how close `verb_talk_to` has
+# to get, larger than `MIN_USE_DIST`. A character with no use position is
+# walked up to and stopped short of, 30 px to the side or 15 px above or
+# below (`Actor.walk_to`), so the walk ends well within it.
+const MIN_TALK_DIST = 60
 
 # Real `_callVerb`'s reach (`SystemHelpers.dinky:777-793`): unless the verb
 # is in `verb_no_reach`, reach for the first noun that isn't an inventory
@@ -217,7 +223,8 @@ end
 # Real `execSentence` (`SystemHelpers.dinky:680-712`): `noun1` runs
 # `verb`, with `noun2` for a two-object verb. A sentence about inventory
 # items only runs right away; otherwise the actor walks to the noun in the
-# scene (`_scene_noun`) and the verb runs once it arrives
+# scene (`_scene_noun`) -- to its use position, or, for a character with
+# none, just short of it (`Actor.walk_to`) -- and the verb runs once it arrives
 # (`Game.on_actor_arrived`), the pending sentence stashed on the actor as
 # `_exec`, as the real `actor._exec <- {verb, noun1, noun2}`. A
 # `verb_no_walk_to` verb runs from where the actor stands, turned toward
@@ -244,8 +251,7 @@ let exec_sentence = function(verb, noun1, noun2):
         return
     end
     actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
-    let use = Actor.use_position(place)
-    Actor.walk_to(actor, point(use.x, use.y))
+    Actor.walk_to(actor, place)
 end
 
 # The noun of a sentence that's in the scene, where the actor walks to:
@@ -287,12 +293,24 @@ Game.on_actor_arrived = function(actor):
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
         return
     end
+    # A character with no use position was walked up to: the distance is
+    # to its feet, and the walk already turned the actor toward it.
     let use = Actor.use_position(exec.walk_to)
-    if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), use) > MIN_USE_DIST:
+    let target = use
+    if use == nil:
+        target = Actor.position(exec.walk_to)
+    end
+    let min_dist = MIN_USE_DIST
+    if exec.verb == "verb_talk_to":
+        min_dist = MIN_TALK_DIST
+    end
+    if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), target) > min_dist:
         Actor.say_line(actor, "I can't reach that.")
         return
     end
-    Actor.face(actor, use.direction)
+    if use != nil:
+        Actor.face(actor, use.direction)
+    end
     _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
 end
 

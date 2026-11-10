@@ -479,6 +479,38 @@ useWithSuite =
                 in
                 ( changes, directionOf 1000 arrived, lines arrived )
                     |> Expect.equal ( [], Just Left, [] )
+        , test "Game.on_actor_arrived, talking to a character with no use position: within MIN_TALK_DIST of its feet the verb runs, and the actor keeps the facing its walk gave it" <|
+            \_ ->
+                let
+                    ctx =
+                        useWith "taylor.verb_talk_to = function(self): Actor.say_line(self, \"Hi.\") end\nhero._exec = { verb = \"verb_talk_to\", noun1 = taylor, noun2 = nil, walk_to = taylor }"
+
+                    actors =
+                        ctx.actors
+                            |> Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 70 20) >> Actor.setDirection Right))
+                            |> Dict.insert 1001 (Actor.character 1001 "Taylor" |> Actor.setZakBehavior (ctx.value "taylor") |> Actor.setPosition (vec2 100 20))
+
+                    ( changes, arrived ) =
+                        callHandler (Callback.Game "on_actor_arrived") [ ctx.value "hero" ] (context ctx.world actors)
+                in
+                ( changes, directionOf 1000 arrived, lines arrived )
+                    |> Expect.equal ( [], Just Right, [ ( 1001, "Hi." ) ] )
+        , test "Game.on_actor_arrived, another verb on a character with no use position: from where talking would do, it's still out of reach (MIN_USE_DIST)" <|
+            \_ ->
+                let
+                    ctx =
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }"
+
+                    actors =
+                        ctx.actors
+                            |> Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 70 20)))
+                            |> Dict.insert 1001 (Actor.character 1001 "Taylor" |> Actor.setZakBehavior (ctx.value "taylor") |> Actor.setPosition (vec2 100 20))
+
+                    ( _, arrived ) =
+                        callHandler (Callback.Game "on_actor_arrived") [ ctx.value "hero" ] (context ctx.world actors)
+                in
+                lines arrived
+                    |> Expect.equal [ ( 1000, "I can't reach that." ) ]
         , test "face_toward: the larger distance picks the axis (TWP's getFacingToFaceTo), y pointing down" <|
             \_ ->
                 let
@@ -981,10 +1013,16 @@ approachSuite =
             \_ ->
                 Actor.resolveUsePlace (useOffset (vec2 5 2) Left door)
                     |> Expect.equal (Just { position = vec2 105 52, facing = Left })
-        , test "resolveUsePlace on a character with none set: its feet, facing right" <|
+        , test "resolveUsePlace on a character with none set: none, it's walked up to instead" <|
             \_ ->
                 Actor.resolveUsePlace character
-                    |> Expect.equal (Just { position = vec2 100 50, facing = Right })
+                    |> Expect.equal Nothing
+        , test "a character with a use position (its talk spot): onto it, facing its direction, not stopped short" <|
+            \_ ->
+                character
+                    |> Actor.setUsePlace (Actor.Fixed { position = vec2 130 60, facing = Left })
+                    |> Actor.approach (vec2 0 50)
+                    |> Expect.equal (Just { position = vec2 130 60, facing = Just Left })
         , test "resolveUsePlace on a Fixed use place: the place as it is, wherever the actor is and whatever its offset" <|
             \_ ->
                 character

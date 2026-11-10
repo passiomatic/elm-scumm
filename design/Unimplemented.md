@@ -254,7 +254,56 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What it takes.** The rest and hover alpha as button settings (`options_button_alpha` and `options_button_hover_alpha` in `Settings.toml`'s `[ui]`), and finding out what `n` does, from DeloresDev's docs or a recording of the gear.
 
+### Holding the button to walk (`hold_to_move`)
+
+**Priority: low.** Every walk takes a click: holding the button down doesn't steer.
+
+**What it is.** In DeloresDev, a press on the floor, or a double click's second press, turns on `hold_to_move` (`_clickedDownAt`, `SystemHelpers.dinky:982-1006`). While the button is down, `_clickedDragAt` (`:1033-1045`) cancels the sentence and walks the selected actor to the mouse every 0.25 s, if it's more than 5 px away, and keeps a fast walk fast. There's no hover text meanwhile (`:919`). Letting go ends it (`_clickedUpAt`).
+
+**What we do.** A press on the floor starts one walk, to that point. The double click's fast walk is there (`Actor.setFastWalking`).
+
+**What it takes.** In `Main`: a flag that a press on the floor sets and the release clears, and while it's set, a new walk to the mouse at most every 0.25 s and no hover text.
+
+### Checking a verb again on arrival (`okverb_*` in `_callVerb`)
+
+**Priority: low.** It only shows when something changes during the walk.
+
+**What it is.** DeloresDev's `_callVerb` (`SystemHelpers.dinky:796-815`) checks the verb's `okverb_*` again when the actor arrives, and runs nothing if it no longer passes: a door opened by someone else during the walk isn't opened twice.
+
+**What we do.** `default_verb` and the pop-up check `can_*` at the click. `_call_verb` (`Shared/SystemHelpers.zak`) checks it again only for a two-object verb.
+
+**What it takes.** `_call_verb` calling `can(noun1, verb, nil)` for a one-object verb too, and running nothing when it says no.
+
+### Translations (`TEXT`, `TR`)
+
+**Priority: low.** The game is in English only.
+
+**What it is.** DeloresDev's texts are `TEXT(id, "fallback")` and `SAY(id, "fallback")`, looked up when shown by `TR` (`TranslationHelpers.dinky:122-144`) in `Data/Translations_<lang>.tsv`. A leading `^` means "don't translate".
+
+**What we do.** Plain English strings, in the scripts, the yacks and `master_verb_names` (`delores/Verbs.zak`).
+
+**What it takes.** Loading a translation table, a lookup wherever text is shown (say lines, hover text, pop-up rows, scene texts, yack choices), and string ids in the content.
+
 ## Won't do
+
+### The verb hooks no content needs (`min_use_dist`, `cantReach`, `preverb_*`)
+
+**What it is.** In DeloresDev, an actor can set its own `min_use_dist` and `min_talk_dist` and its own `cantReach()` reply (`ActorHelpers.dinky:57-63`). A verb can have a `preverb_*` that runs first and can cancel it (`Defines.dinky:39`, `_callVerb`).
+
+**Why not.** No DeloresDev actor changes the distances or the reply, so `Shared/SystemHelpers.zak` has only `MIN_USE_DIST`, `MIN_TALK_DIST` and "I can't reach that.". The four preverbs (the camera, the Nickel's door, the Bathroom's two faucets) are ported into their verbs.
+
+### DeloresDev's verb bugs
+
+**What it is.** Things in DeloresDev's verb code that look like mistakes:
+
+- `door_trigger` is hard-coded to `quickiePalDoor.verb_open()`/`verb_close()` (`SystemHelpers.dinky:141, 144`), whatever door it's attached to.
+- `if ("min_use_dist" !in actor) min_use_dist <- MIN_USE_DIST` has no `actor.` prefix (`ActorHelpers.dinky:57-58`).
+- The distance check for `noun2` in `_actorArrived` ignores `verb_not_close` (`SystemHelpers.dinky:661-664`).
+- A left click on an inventory item skips the `okverb` check (`UIHelpers.dinky:159-162`) that a scene click makes (`SystemHelpers.dinky:997`).
+- The empty `verb_instant` label is truthy, so its hover text starts with a space (`SystemHelpers.dinky:849`).
+- The drawer's close sound checks `this.sound` but plays `this.door_sound.close` (`SystemHelpers.dinky:312-313`).
+
+**Why not.** None of them is behavior the game relies on.
 
 ### The start screen (`StartScreen`)
 

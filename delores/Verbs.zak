@@ -5,7 +5,7 @@
 #  not `verb_lookat`) -- every verb in pop-up order, their labels, the
 #  two-object verbs, and the ones that skip walking, reaching or the
 #  distance check. Game data: VerbHelpers.zak, the code that reads them,
-#  is the same in every game. See `design/Verb System.md`.
+#  is the same in every game.
 #
 # ----------------------------------------------------------------------------
 

@@ -15,8 +15,8 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels**. An icon's hit box is at least 16 px each way (ours: DeloresDev's 16 px is a minimum width in the row), so the 1×1 `speck_of_dust_1` can be pointed at |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `delores/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
-| Hover / click | Hover shows the same `Input.on_hover(object)` text as room objects. Left-click (on the release) runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
-| Drag-and-drop | `src/Engine/Ui/Drag.elm` (press, drag, release) and `Main` (the dragged icon, the label, the drop); `Inventory.on_drag`/`on_drop` in `Shared/InventoryHelpers.zak`, over `_drop_sentence`, in the same file. See "Two-object verbs" in `design/Verb System.md` |
+| Hover / click | Hover shows the same `Input.on_hover(object)` text as room objects. Left-click (on the release) runs the default verb, right-click opens the verb pop-up (shared with room objects). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
+| Drag-and-drop | `src/Engine/Ui/Drag.elm` (press, drag, release) and `Main` (the dragged icon, the label, the drop); `Inventory.on_drag`/`on_drop` in `Shared/InventoryHelpers.zak`, over `_drop_sentence`, in the same file |
 
 Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inventory`), `ActorPickUp`, `Hud.nextItemPosition`, and the `armedUseWith` click-to-arm "Use X with" path. The HUD-rect hit-test is also gone. It compared a screen-fixed rect against *room* coordinates, which silently blocked hover and clicks on room objects in a strip near the bottom of the screen.
 
@@ -60,7 +60,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
 2. ~~**Picking up room objects**~~ **Done:**
    - the MainStreet ↔ AStreet doors, and untouchable when gone (`Actor.set_state(obj, "gone")`);
    - the right-click verb pop-up: it's the only way to reach `verb_pick_up`, since the bottle's default verb is look at;
-   - the reach animation (`_reach_for` in `_call_verb`, see `design/Verb System.md`);
+   - the reach animation (`_reach_for` in `_call_verb`);
    - `Items.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Items.bottle)` plus `"gone"`).
    - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
 3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `can_*` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
@@ -75,7 +75,7 @@ Later: the `i` toggle and slide-in, with their open and close sounds. Pickups pl
 - Drag requires a `can_*`, while click dispatch doesn't (UI:231,240 vs SH:801).
 - Emptying the inventory leaves stale icons on screen (UI:95-99).
 - The wrap check uses the item just placed, not the next one (UI:137). `Engine.Ui.Inventory.layout` checks the next icon's width.
-- Inventory left-click skips the OK check that room clicks apply (UI:159-162); see `design/Verb System.md`.
+- Inventory left-click skips the OK check that room clicks apply (UI:159-162).
 
 ## Known issues found along the way
 

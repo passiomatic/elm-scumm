@@ -1,8 +1,7 @@
 module Engine.Ui.Drag exposing (Drag, Release(..), dragged, move, none, press, release, threshold)
 
 {-| A left press on an inventory item, and the drag it can turn into: the
-input side of a two-object verb ("Give bottle to Leonard",
-`design/Verb System.md`).
+input side of a two-object verb ("Give bottle to Leonard").
 
 As in DeloresDev, only an item waits for the release: a press on a scene
 object or the floor acts at once (`_clickedDownAt`), since only an item

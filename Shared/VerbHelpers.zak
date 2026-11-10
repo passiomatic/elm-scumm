@@ -8,7 +8,7 @@
 #  which ones it can run (`can`), the one a left click runs
 #  (`default_verb`), and the rows of the right-click pop-up
 #  (`Input.verb_menu`). The hover text and the sentence that runs a verb are in
-#  SystemHelpers.zak. See `design/Verb System.md`.
+#  SystemHelpers.zak.
 #
 # ----------------------------------------------------------------------------
 

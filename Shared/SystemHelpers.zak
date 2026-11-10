@@ -175,7 +175,7 @@ end
 # Divergences, all deliberate:
 #   - No "has no name" warning: this runs on every mouse move.
 #   - An empty label (`verb_instant`) gives just the name, not a leading
-#     space (a real-engine bug, see `design/Verb System.md`).
+#     space (a DeloresDev bug, `design/Unimplemented.md`).
 Input.on_hover = function(object):
     let name = get_value(object, Table.get_default(object, "name"))
     if name == nil:

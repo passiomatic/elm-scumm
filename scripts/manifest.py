@@ -30,7 +30,7 @@ every other category keys by bare filename without extension (matches
 SceneId/sheet name/costume name/yack name, all of which are
 extension-less already).
 
-.dinky/.wimpy (legacy SCUMM source, never fetched by the running game),
+.dinky (DeloresDev source still to port, never fetched by the running game),
 .DS_Store and __pycache__ are skipped. Anything else under the game
 folder that doesn't match one of the seven known patterns prints a
 warning instead of disappearing silently -- likely a new asset kind this
@@ -69,7 +69,7 @@ SETTINGS_OUT_PATH = REPO_ROOT / "src" / "Settings.elm"
 
 SKIPPED_NAMES = {".DS_Store"}
 SKIPPED_DIR_NAMES = {"__pycache__"}
-SKIPPED_SUFFIXES = {".dinky", ".wimpy"}
+SKIPPED_SUFFIXES = {".dinky"}
 
 # Every setting a game's Settings.toml sets: its table, its key, its Elm
 # type and its doc comment in src/Settings.elm.

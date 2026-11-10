@@ -290,7 +290,7 @@ type alias Scene =
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be _several_ frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `delores/AStreet.wimpy`'s own `background` is
+speculative: in DeloresDev's `AStreet.wimpy`, `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is

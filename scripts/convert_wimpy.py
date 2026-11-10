@@ -5,8 +5,9 @@ through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
 JSON array, lights normalized into Engine.Scene's `Light` shape
 (`convert_light`). Reproduces every committed delores/Scenes/*.json from
-its .wimpy byte-for-byte, but for the close-ups' hand-added `"closeUp":
-true` (Book, Newspaper).
+its .wimpy in DeloresDev's `Wimpy/` byte-for-byte, but for the close-ups'
+hand-added `"closeUp": true` (Book, Newspaper) and the hand-made
+Assignment.json, which has no .wimpy.
 
 An object's `usepos2`/`usedir2`, where DeloresDev's photo verb shoots
 it from, becomes a Spot object of its own, `<name>PhotoSpot`
@@ -20,7 +21,7 @@ guessing what to do with them ahead of need.
 The Vista's valley objects are moved where DeloresDev draws them
 (`LAYER_OBJECT_SHIFTS`).
 
-Usage: python3 convert_wimpy.py path/to/Room.wimpy path/to/Room.json
+Usage: python3 convert_wimpy.py ../DeloresDev/Wimpy/Room.wimpy delores/Scenes/Room.json
 """
 
 import json

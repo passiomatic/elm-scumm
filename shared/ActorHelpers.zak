@@ -23,7 +23,7 @@
 # ----------------------------------------------------------------------------
 
 let _base_actor = {
-    # Marks a table as an actor (`is_actor`), as `define_inventory` marks
+    # Marks a table as an actor (`is_actor`), as `Inventory.define` marks
     # an item with `is_inventory`.
     _is_actor = true,
     talk_color = "#ffffff",

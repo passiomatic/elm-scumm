@@ -11,7 +11,7 @@ The catalog itself is DeloresDev's own `actor_functions.html` (a Terrible Toybox
 A predicate is named after what it asks:
 
 - **`is_`, for a state the thing is in:** `Actor.is_walking`, `Actor.is_talking`, `Sound.is_playing`, `Array.is_empty`;
-- **`in_`, for whether it's inside something:** `Actor.in_scene(actor, scene)`, `Actor.in_trigger(actor, trigger)`, the game's `in_inventory(object)` (DeloresDev's `inInventory`). Zak's own `in` operator asks the same kind of question (`"key" in table`).
+- **`in_`, for whether it's inside something:** `Actor.in_scene(actor, scene)`, `Actor.in_trigger(actor, trigger)`. Zak's own `in` operator asks the same kind of question (`"key" in table`).
 
 An `in_` predicate takes the container as an argument, so it doesn't read as a getter ("the scene the actor is in").
 

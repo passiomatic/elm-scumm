@@ -59,8 +59,8 @@ let _create_dust = function(position):
             Scene.current().speck_of_dust_pos = nil
             Actor.hide(self)
             first_speck_of_dust = false
-            if not in_inventory(Items.specksOfDust):
-                pickup_object(Items.specksOfDust)
+            if not Inventory.contains(Items.specksOfDust):
+                Inventory.add(Items.specksOfDust)
             end
             Items.specksOfDust.add_dust(Items.specksOfDust)
         end

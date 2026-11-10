@@ -258,7 +258,7 @@ useWithSource extra =
         end,
         can_give_to = function(self, noun2): return noun2._key == "bottle" end
     })
-    let camera = define_inventory("camera", {
+    let camera = Inventory.define("camera", {
         icon = "camera",
         name = "camera",
         verb_take_photo = function(self, noun2):
@@ -267,7 +267,7 @@ useWithSource extra =
         end,
         can_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
     })
-    let bottle = define_inventory("bottle", {
+    let bottle = Inventory.define("bottle", {
         icon = "bottle",
         name = "bottle",
         verb_give_to = function(self, noun2):
@@ -279,12 +279,12 @@ useWithSource extra =
         can_toss = function(self, noun2): return noun2._key == "assignment" end,
         verb_drop_in = function(self, noun2): return nil end
     })
-    let assignment = define_inventory("assignment", { icon = "tasks", name = "my assignment" })
-    let marker = define_inventory("marker", { icon = "marker", name = "marker", no_photo = true })
-    pickup_object(camera, hero)
-    pickup_object(bottle, hero)
-    pickup_object(assignment, hero)
-    pickup_object(marker, hero)
+    let assignment = Inventory.define("assignment", { icon = "tasks", name = "my assignment" })
+    let marker = Inventory.define("marker", { icon = "marker", name = "marker", no_photo = true })
+    Inventory.add(camera, hero)
+    Inventory.add(bottle, hero)
+    Inventory.add(assignment, hero)
+    Inventory.add(marker, hero)
     """
         ++ extra
         ++ """
@@ -1645,7 +1645,7 @@ reachSuite =
                     |> Expect.equal ( [ "zap" ], [] )
         , test "an inventory item: no reach" <|
             \_ ->
-                reachAnimations "let target = define_inventory(\"key\", { icon = \"jail_key\", verb_use = function(self): return nil end })\npickup_object(target, hero)" "verb_use"
+                reachAnimations "let target = Inventory.define(\"key\", { icon = \"jail_key\", verb_use = function(self): return nil end })\nInventory.add(target, hero)" "verb_use"
                     |> Expect.equal ( [], [] )
         , test "picking up the AStreet bottle's way: the item goes into the inventory and the object is gone" <|
             \_ ->
@@ -1655,11 +1655,11 @@ reachSuite =
                             """
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
-                            let item = define_inventory("bottle", { icon = "bottle", name = "bottle" })
+                            let item = Inventory.define("bottle", { icon = "bottle", name = "bottle" })
                             let bottle = define_object("bottle", {
                                 reach = REACH_LOW,
                                 verb_pick_up = function(self):
-                                    pickup_object(item)
+                                    Inventory.add(item)
                                     Actor.set_state(self, GONE)
                                     return nil
                                 end
@@ -1686,9 +1686,10 @@ reachSuite =
                             |> Maybe.andThen Actor.state
                             |> Expect.equal (Just "gone")
                     , \_ ->
-                        Calls.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
-                            |> Result.map Tuple.first
-                            |> Expect.equal (Ok (Bool True))
+                        Zak.getGlobal "Inventory" pickedUp
+                            |> Maybe.andThen (\inventory -> Zak.getField "contains" inventory pickedUp)
+                            |> Maybe.map (\contains -> Zak.call contains [ field "item", field "hero" ] pickedUp |> Result.map Tuple.first)
+                            |> Expect.equal (Just (Ok (Bool True)))
                     ]
                     ()
         ]

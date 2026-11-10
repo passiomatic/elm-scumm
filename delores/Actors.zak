@@ -417,7 +417,7 @@ let define_all_actors = function():
                 Actor.say_line(self, Random.pick(["I don't want that!", "I want a toy!", "Kids don't want that!"]))
             else:
                 self.gave_toy = true
-                remove_inventory(noun2)
+                Inventory.remove(noun2)
                 Actor.say_line(self, "Thanks!")
                 Thread.wait_while_talking(self)
                 Actor.say_line(Actor.current(), "Don't let them rot your teeth like they did mine.")

@@ -276,7 +276,7 @@ let defineAStreet = function():
                 Actor.say_line(Delores, "I wish people would recycle.", once("AStreet.bottle.look_at", "I know any planet-wide ecological catastrophe is a hundred or more years away, but still."))
             end,
             verb_pick_up = function(self):
-                pickup_object(Items.bottle)
+                Inventory.add(Items.bottle)
                 Actor.set_state(self, GONE)
             end
         }),

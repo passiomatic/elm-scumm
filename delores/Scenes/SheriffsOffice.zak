@@ -156,7 +156,7 @@ let defineSheriffsOffice = function():
                 end
             end
 
-            if not in_inventory(Items.jailKey):
+            if not Inventory.contains(Items.jailKey):
                 let shown = Note.is_active_story("seeing_double")
                 Actor.set_visible(self.jailKey, shown)
                 Actor.set_interactive(self.jailKey, shown)
@@ -557,7 +557,7 @@ let defineSheriffsOffice = function():
                         Actor.walk_to(Actor.current(), SheriffsOffice.scoldSpot)
                     end)
                 else:
-                    pickup_object(Items.jailKey)
+                    Inventory.add(Items.jailKey)
                     Actor.set_state(self, GONE)
                 end
             end

@@ -141,7 +141,7 @@ let defineBank = function():
                 Actor.say_line(Delores, "I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
             end,
             verb_pick_up = function(self):
-                pickup_object(Items.strangeDevice)
+                Inventory.add(Items.strangeDevice)
                 Actor.set_state(self, GONE)
                 if not self.looked_at:
                     self.verb_look_at(self)

@@ -148,7 +148,7 @@ let defineAlleyway = function():
                 if self.stuck:
                     Actor.say_line(Delores, "It's glued on and I can't pull it off.")
                 else:
-                    pickup_object(Items.thimbleconPoster)
+                    Inventory.add(Items.thimbleconPoster)
                     Actor.set_interactive(Alleyway.coveredRansomePoster, false)
                     Actor.set_state(self, "off")
                     Actor.hide(self)
@@ -177,7 +177,7 @@ let defineAlleyway = function():
                 if noun2 == Items.screwdriver:
                     Actor.set_state(self, "off")
                     Actor.hide(self)
-                    pickup_object(Items.thimbleconPoster)
+                    Inventory.add(Items.thimbleconPoster)
                     Actor.say_line(Delores, "That worked! And without damaging either poster.", "Hi Ransome!")
                     Actor.set_interactive(Alleyway.coveredRansomePoster, false)
                     Alleyway.RansomePoster.name = "Ransome the Clown poster"

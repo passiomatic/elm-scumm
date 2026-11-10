@@ -41,7 +41,7 @@ Delores: "Did management forget, or did you forget to mail the payment?"
 Leonard: "I don't think this is the time to be pointing fingers!"
 Leonard: "Here is the payment, can you drop it in a mailbox for me... I mean management?"
 Delores: "Sure."
-{ pickup_object(Items.letter) }
+{ Inventory.add(Items.letter) }
 -> done
 
 === light_switch2 ===

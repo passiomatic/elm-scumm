@@ -150,10 +150,10 @@ let _reach_for = function(actor, verb, target, noun2):
         return
     end
     let noun = nil
-    if not in_inventory(target):
+    if not Inventory.contains(target):
         noun = target
     else:
-        if noun2 != nil and not in_inventory(noun2):
+        if noun2 != nil and not Inventory.contains(noun2):
             noun = noun2
         end
     end
@@ -258,10 +258,10 @@ end
 # `noun1` unless it's an inventory item, else `noun2` unless it is too,
 # else `nil`.
 let _scene_noun = function(noun1, noun2):
-    if not in_inventory(noun1):
+    if not Inventory.contains(noun1):
         return noun1
     end
-    if noun2 != nil and not in_inventory(noun2):
+    if noun2 != nil and not Inventory.contains(noun2):
         return noun2
     end
     return nil

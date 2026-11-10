@@ -2116,37 +2116,37 @@ suite =
                     """
                     let hero = define_actor("Hero", {})
                     let sidekick = define_actor("Sidekick", {})
-                    let key = define_inventory("key", { icon = "jail_key", name = "key" })
+                    let key = Inventory.define("key", { icon = "jail_key", name = "key" })
                     """
             in
-            [ test "pickup_object adds the item to that actor's inventory" <|
+            [ test "Inventory.add adds the item to that actor's inventory" <|
                 \_ ->
-                    run (setup ++ "pickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
+                    run (setup ++ "Inventory.add(key, hero)\nreturn Array.length(Inventory.of(hero))")
                         |> Expect.equal (Ok (Number 1))
             , test "picking up plays the pickup sound, unless silent" <|
                 \_ ->
-                    runWithState (setup ++ "pickup_object(key, hero)\npickup_object(key, sidekick, true)\nreturn nil")
+                    runWithState (setup ++ "Inventory.add(key, hero)\nInventory.add(key, sidekick, true)\nreturn nil")
                         |> Result.map (Tuple.second >> playing)
                         |> Expect.equal (Ok [ "objects/misc/pickup.mp3" ])
             , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
-                    run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
+                    run (setup ++ "Inventory.add(key, hero)\nInventory.add(key, hero)\nreturn Array.length(Inventory.of(hero))")
                         |> Expect.equal (Ok (Number 1))
             , test "inventories are per actor" <|
                 \_ ->
-                    run (setup ++ "pickup_object(key, hero)\nreturn String.format(\"%s %s\", [String.from(in_inventory(key, hero)), String.from(in_inventory(key, sidekick))])")
+                    run (setup ++ "Inventory.add(key, hero)\nreturn String.format(\"%s %s\", [String.from(Inventory.contains(key, hero)), String.from(Inventory.contains(key, sidekick))])")
                         |> Expect.equal (Ok (String "true false"))
-            , test "in_inventory defaults to the current actor" <|
+            , test "Inventory.contains defaults to the current actor" <|
                 \_ ->
-                    run (setup ++ "Actor.select(hero)\npickup_object(key)\nreturn in_inventory(key)")
+                    run (setup ++ "Actor.select(hero)\nInventory.add(key)\nreturn Inventory.contains(key)")
                         |> Expect.equal (Ok (Bool True))
-            , test "remove_inventory takes it out again" <|
+            , test "Inventory.remove takes it out again" <|
                 \_ ->
-                    run (setup ++ "pickup_object(key, hero)\nremove_inventory(key, hero)\nreturn String.format(\"%d %s\", [Array.length(get_inventory(hero)), String.from(in_inventory(key, hero))])")
+                    run (setup ++ "Inventory.add(key, hero)\nInventory.remove(key, hero)\nreturn String.format(\"%d %s\", [Array.length(Inventory.of(hero)), String.from(Inventory.contains(key, hero))])")
                         |> Expect.equal (Ok (String "0 false"))
-            , test "define_inventory without an icon is an error" <|
+            , test "Inventory.define without an icon is an error" <|
                 \_ ->
-                    case run "return define_inventory(\"thing\", { name = \"thing\" })" of
+                    case run "return Inventory.define(\"thing\", { name = \"thing\" })" of
                         Err (Problem _) ->
                             Expect.pass
 
@@ -2157,15 +2157,15 @@ suite =
                     run
                         (setup
                             ++ """
-                            let glass = define_inventory("glass", { name = "glass", filled = true,
+                            let glass = Inventory.define("glass", { name = "glass", filled = true,
                                 icon = function(self):
                                     if self.filled:
                                         return "glass_with_water"
                                     end
                                     return "glass"
                                 end })
-                            pickup_object(key, hero)
-                            pickup_object(glass, hero)
+                            Inventory.add(key, hero)
+                            Inventory.add(glass, hero)
                             let items = Inventory.items(hero)
                             return String.format("%s %s", [items[0].icon, items[1].icon])
                             """
@@ -2176,13 +2176,13 @@ suite =
                     runWithState
                         (setup
                             ++ """
-                            let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
+                            let camera = Inventory.define("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
                                 verb_check = function(self):
                                     Actor.say_line(Actor.current(), "Ten shots left.")
                                     return nil
                                 end })
                             Actor.select(hero)
-                            pickup_object(camera)
+                            Inventory.add(camera)
                             Input.on_click(camera)
                             return nil
                             """

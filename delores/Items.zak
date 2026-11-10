@@ -55,7 +55,7 @@ end
 
 const Items = {
     # Real `assignment` (`Inventory.dinky:291-306`).
-    assignment = define_inventory("assignment", {
+    assignment = Inventory.define("assignment", {
         icon = "tasks",
         name = "my assignment",
         # No `default_verb`, as in the real one: `default_verb` picks
@@ -76,7 +76,7 @@ const Items = {
 
     # Real `camera` (`Inventory.dinky:91-259`): `verb_check`, and taking a
     # photo by dragging the camera onto something (`verb_take_photo`).
-    camera = define_inventory("camera", {
+    camera = Inventory.define("camera", {
         icon = "polaroid_camera",
         name = "camera",
         shots_left = 10,
@@ -157,7 +157,7 @@ const Items = {
             photo.keep_photo = get_value(subject, Table.get_default(subject, "keep_photo", false))
 
             Thread.with_input_off(function():
-                if in_inventory(subject):
+                if Inventory.contains(subject):
                     Actor.face(actor, BACK)
                     Thread.wait_while_walking(actor)
                     Thread.wait_while_talking(actor)
@@ -204,7 +204,7 @@ const Items = {
                 Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
                 Thread.wait_while_animating(actor)
-                pickup_object(photo)
+                Inventory.add(photo)
                 Actor.play_animation(actor, "stand", true)
                 if is_function(Table.get_default(subject, "done_taking_photo")):
                     subject.done_taking_photo(subject, photo)
@@ -264,7 +264,7 @@ const Items = {
     # Real `photo` (`Inventory.dinky:261-288`): the template every shot
     # clones (`camera.verb_take_photo`), so each photo is its own item,
     # "of" its own subject. The fields below are filled in on the clone.
-    photo = define_inventory("photo", {
+    photo = Inventory.define("photo", {
         icon = "photo1",
         name = "photo",
         article = "a",
@@ -308,7 +308,7 @@ const Items = {
                     ]))
                 end
             else:
-                remove_inventory(self)
+                Inventory.remove(self)
                 Sound.play_at(Sounds.toss_trash, noun2)
             end
         end
@@ -318,7 +318,7 @@ const Items = {
     # empty, in her dialogue; Main Street's hydrant fills it with polluted
     # water (`verb_fill`), which dissolves the Alleyway poster's glue.
     # Not ported: `for_story`/`bad_story`'s use (no stories yet).
-    glass = define_inventory("glass", {
+    glass = Inventory.define("glass", {
         filled_with = nil,
         looked_at = false,
         drink_count = 0,
@@ -426,7 +426,7 @@ const Items = {
 
     # Real `thimbleconPoster` (`Inventory.dinky:607-616`): what pulling the
     # Alleyway poster down gives.
-    thimbleconPoster = define_inventory("thimbleconPoster", {
+    thimbleconPoster = Inventory.define("thimbleconPoster", {
         icon = "thimblecon_poster",
         name = "ThimbleCon poster",
         article = "a",
@@ -440,7 +440,7 @@ const Items = {
     # Real `letter` (`Inventory.dinky:310-333`): Leonard's electricity
     # bill, from his yack. With Natalie's stamps on it, mailing it turns
     # the Bathroom's power back on.
-    letter = define_inventory("letter", {
+    letter = Inventory.define("letter", {
         has_stamps = false,
         icon = function(self):
             if self.has_stamps:
@@ -474,7 +474,7 @@ const Items = {
             if self.has_stamps:
                 Actor.say_line(Actor.current(), "There! All mailed.")
                 Sound.play(Sounds.mailbox_drop)
-                remove_inventory(self)
+                Inventory.remove(self)
                 Bathroom.has_power = true
                 letter_mailed = true
             else:
@@ -485,7 +485,7 @@ const Items = {
 
     # Real `stamps` (`Inventory.dinky:336-356`): Natalie's, from her yack,
     # for Leonard's letter.
-    stamps = define_inventory("stamps", {
+    stamps = Inventory.define("stamps", {
         icon = "stamps",
         name = "stamps",
         article = "",
@@ -499,7 +499,7 @@ const Items = {
         verb_put_on = function(self, noun2):
             noun2.has_stamps = true
             Actor.say_line(Actor.current(), "It's stamped and ready to mail.")
-            remove_inventory(self)
+            Inventory.remove(self)
             Sound.play(Sounds.small_splat)
         end,
         verb_lick = function(self):
@@ -510,7 +510,7 @@ const Items = {
     # Real `bottle` (`Inventory.dinky:358-386`), from AStreet. Given to
     # Leonard, it's the nickel's deposit: a cutscene with no skip, as the
     # real one, while his ramble (`QuickiePal.start_ramble`) waits.
-    bottle = define_inventory("bottle", {
+    bottle = Inventory.define("bottle", {
         icon = "bottle",
         name = "bottle",
         article = "a",
@@ -532,8 +532,8 @@ const Items = {
                 actor_quick_reach(Leonard, REACH_MED)
                 Thread.wait_for(0.25)
                 actor_quick_reach(Delores, REACH_MED)
-                remove_inventory(Items.bottle)
-                pickup_object(Items.nickel)
+                Inventory.remove(Items.bottle)
+                Inventory.add(Items.nickel)
                 QuickiePal.start_ramble(QuickiePal)
             end)
         end
@@ -541,7 +541,7 @@ const Items = {
 
     # Real `nickel` (`Inventory.dinky:388-410`): the bottle's deposit, for
     # the jefferson story. Leonard won't take it back.
-    nickel = define_inventory("nickel", {
+    nickel = Inventory.define("nickel", {
         icon = "nickel",
         name = "nickel",
         article = "a",
@@ -567,7 +567,7 @@ const Items = {
     # Real `ransomeCandy` (`Inventory.dinky:619-648`): Leonard gives them
     # away at the Quickie Pal (`QuickiePal.ransomeCandyDisplay`), and
     # Chuckie takes one as his present (`Chuckie.verb_take_from`).
-    ransomeCandy = define_inventory("ransomeCandy", {
+    ransomeCandy = Inventory.define("ransomeCandy", {
         icon = "ransome_dispenser",
         name = "candy dispenser",
         article = "a",
@@ -604,7 +604,7 @@ const Items = {
     # Real `jailKey` (`Inventory.dinky:433-441`). Taken from the
     # SheriffsOffice wall while the Sheriff is away from it; it unlocks
     # the jail door.
-    jailKey = define_inventory("jailKey", {
+    jailKey = Inventory.define("jailKey", {
         icon = "jail_key",
         name = "key",
         article = "a",
@@ -620,7 +620,7 @@ const Items = {
     # strange device if she carries it. The radios' `verb_empty` (the
     # glass poured on one) calls `verb_jab_with` too, with no `noun2`,
     # whether she has the screwdriver or not, as the real ones do.
-    screwdriver = define_inventory("screwdriver", {
+    screwdriver = Inventory.define("screwdriver", {
         icon = "screwdriver",
         name = "screwdriver",
         article = "a",
@@ -648,7 +648,7 @@ const Items = {
                 Actor.play_animation(Delores, "electrocution_zap_back")
                 Thread.wait_while_animating(Delores)
                 Actor.play_animation(Delores, "stand")
-                if in_inventory(Items.strangeDevice) and not Items.strangeDevice.has_power:
+                if Inventory.contains(Items.strangeDevice) and not Items.strangeDevice.has_power:
                     Items.strangeDevice.has_power = true
                     Actor.say_line(Actor.current(), "Ouch! “Philipp's Dangerous Dövice” seems to have come alive.")
                     return
@@ -669,7 +669,7 @@ const Items = {
 
     # Real `fortranBook` (`Inventory.dinky:414-430`), from the BookStore's
     # top shelf.
-    fortranBook = define_inventory("fortranBook", {
+    fortranBook = Inventory.define("fortranBook", {
         icon = "fortran_book",
         name = "Fortran book",
         photo_name = "a Fortran book",
@@ -694,7 +694,7 @@ const Items = {
     # blows up the mansion, for the mansion story. Activating it anywhere
     # else, or without power, only clicks its buttons. Each is a cutscene
     # with no skip, as the real ones.
-    strangeDevice = define_inventory("strangeDevice", {
+    strangeDevice = Inventory.define("strangeDevice", {
         icon = "strange_device",
         name = "“Philipp's Dangerous Dövice”",
         article = "a",
@@ -808,7 +808,7 @@ const Items = {
     # and picks its icon, a bigger clump each time up to 10; past 10, one
     # of the last four at random, picked once here so the icon doesn't
     # change on every frame.
-    specksOfDust = define_inventory("specksOfDust", {
+    specksOfDust = Inventory.define("specksOfDust", {
         icon = "speck_of_dust_1",
         name = "speck of dust",
         photo_name = "a speck of dust",

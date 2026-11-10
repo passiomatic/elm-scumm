@@ -479,7 +479,7 @@ let defineBathroom = function():
             can_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_pick_up = function(self):
                 if Bathroom.lights_on:
-                    pickup_object(Items.screwdriver)
+                    Inventory.add(Items.screwdriver)
                     Actor.set_state(self, GONE)
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")

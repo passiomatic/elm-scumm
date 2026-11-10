@@ -38,7 +38,7 @@ Cook: "Coming right up."
 {
     Actor.walk_to(Cook, Kitchen.sink)
     Thread.wait_while_walking(Cook)
-    pickup_object(Items.glass)
+    Inventory.add(Items.glass)
 }
 if Kitchen.visits > 1:
     Cook: "Thirsty again?"
@@ -53,7 +53,7 @@ A line can end with conditions, each in `[ ]`. It's skipped unless they're all t
 
 ```
 Cook: "Back again?" [Kitchen.visits > 1]
-1 "Can I have the recipe?" -> recipe [in_inventory(Items.pen)] [not Cook.busy]
+1 "Can I have the recipe?" -> recipe [Inventory.contains(Items.pen)] [not Cook.busy]
 ```
 
 A condition is a Zak expression that gives `true` or `false`; anything else ends the conversation with an error, so write `[count != 0]`, not `[count]`.

@@ -176,7 +176,7 @@ let defineNickel = function():
             let actor = Actor.current()
             let good_count = 0
             let bad_count = 0
-            for photo in get_inventory(actor):
+            for photo in Inventory.of(actor):
                 if "is_photo" in photo:
                     Sound.play(Random.pick(Sounds.flip_photo))
                     Thread.wait_for(0.25)
@@ -209,7 +209,7 @@ let defineNickel = function():
                 Actor.say_line(Natalie, "There are some good shots in there!")
             end
             Thread.wait_while_talking(Natalie)
-            set_inventory(actor, Array.filter(get_inventory(actor), function(photo):
+            Inventory.set(actor, Array.filter(Inventory.of(actor), function(photo):
                 return not ("is_photo" in photo) or Note.is_active_story(photo.photo_for_story) or photo.keep_photo
             end))
             if bad_count > 0:
@@ -239,7 +239,7 @@ let defineNickel = function():
             to_door = function(): return AStreet.nickelDoor end,
             # Real `VERB_PRE(open)`: not without the camera.
             verb_open = function(self, noun2 = nil):
-                if not in_inventory(Items.camera):
+                if not Inventory.contains(Items.camera):
                     Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
                     return
                 end
@@ -308,16 +308,16 @@ let defineNickel = function():
             is_drawer = true,
             open_count = 0,
             verb_look_in = function(self):
-                if in_inventory(Items.camera):
+                if Inventory.contains(Items.camera):
                     Actor.say_line(Actor.current(), "It's empty.")
                 else:
                     Actor.say_line(Actor.current(), "There's the camera.")
-                    pickup_object(Items.camera, Delores)
+                    Inventory.add(Items.camera, Delores)
                     actor_quick_reach(Actor.current(), REACH_MED)
                 end
             end,
             verb_look_at = function(self):
-                if in_inventory(Items.camera):
+                if Inventory.contains(Items.camera):
                     Actor.say_line(Actor.current(), "This is where I found the camera. The cabinet is empty now.")
                 else:
                     Actor.say_line(Actor.current(), "This is where Natalie said the camera should be.", once("Nickel.fileDrawer.look_at", "Must be a treasure trove of old stories in there."))
@@ -327,7 +327,7 @@ let defineNickel = function():
                 base_drawer.verb_open(self, noun2)
                 let count = self.open_count
                 self.open_count = count + 1
-                if count % 4 == 0 and not in_inventory(Items.camera):
+                if count % 4 == 0 and not Inventory.contains(Items.camera):
                     Actor.say_line(Delores, "I should look in the drawer and see if the camera is here, like Natalie said.")
                 end
             end

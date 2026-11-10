@@ -278,7 +278,7 @@ let defineQuickiePal = function():
                 if self.taken_one:
                     Actor.say_line(Leonard, "It's one per customer. Corporate policy.")
                 else:
-                    pickup_object(Items.ransomeCandy)
+                    Inventory.add(Items.ransomeCandy)
                     Actor.set_state(QuickiePal.ransomeCandy, GONE)
                     self.taken_one = true
                 end

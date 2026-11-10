@@ -61,7 +61,7 @@ A `_` field is the table's own working state (`_blink_thread`,
 engine id (`_id`, `_scene_id`), which the boot stamps again and which
 shifts when a scene is added. A table that comes from the boot keeps its
 booted ones. `_key` is a name, which scripts set on tables of their own
-too (`define_inventory`) and `Table.clone` copies: a photo taken during
+too (`Inventory.define`) and `Table.clone` copies: a photo taken during
 play needs it.
 -}
 savedField : String -> Bool

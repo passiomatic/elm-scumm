@@ -1,10 +1,11 @@
 # ----------------------------------------------------------------------------
 #
 #  Inventory, ported from real DeloresDev's own
-#  `Scripts/Helpers/InventoryHelpers.dinky` -- same model, same names
-#  (underscored): an inventory item is a plain Zak table, defined with
-#  `define_inventory` and kept separate from any scene object (picking up a
-#  scene object means `pickup_object(Items.bottle)` *plus* the scene
+#  `Scripts/Helpers/InventoryHelpers.dinky` -- same model, with the
+#  functions on the `Inventory` table, named after `Array`'s (each one's
+#  comment names its original): an inventory item is a plain Zak table, defined with
+#  `Inventory.define` and kept separate from any scene object (picking up a
+#  scene object means `Inventory.add(Items.bottle)` *plus* the scene
 #  object hiding itself -- the caller's job, exactly as in the real game).
 #  Items live in each game's `Items.zak`, in its `Items` table.
 #
@@ -14,12 +15,12 @@
 #  there is no `refreshInventory()` to remember to call after a change.
 #
 #  Divergences, deliberate:
-#    - `pickup_object` skips an item the actor already has (the real one
+#    - `Inventory.add` skips an item the actor already has (the real one
 #      appends a duplicate).
 #    - No slide-in animation, and so no inventory open/close sounds: the
 #      inventory is always shown for now (`design/Inventory.md`).
 #    - No `pickup_sound`: no item sets one, so a pickup always plays
-#      `Sounds.pickup`.
+#      `Sounds.pickup` (unless silent).
 #    - Real `base_inventory` (`get_icon`, attached via `setdelegate`) has
 #      no counterpart: Zak has no delegates, and `get_value(item,
 #      item.icon)` (`Helpers.zak`) already does what `get_icon` did.
@@ -32,12 +33,18 @@
 # entries.
 const inventory = {}
 
-# Every name `define_inventory` has seen -- rejects a second definition
+# Every name `Inventory.define` has seen -- rejects a second definition
 # under the same name (real `master_inventory_list`).
 const _inventory_names = []
 
+# The functions the game calls, in the `Inventory` table the engine gives
+# it, next to the ones the engine calls (below). They're named after
+# `Array`'s: `contains`, `add` and `remove` work like `Array.contains`,
+# `Array.add` and `Array.remove` on the actor's items, the current actor's
+# unless another is given.
+
 # Real `_defineInventory` (`InventoryHelpers.dinky:26-38`).
-let define_inventory = function(name, table):
+Inventory.define = function(name, table):
     if not Table.contains(table, "icon"):
         error(String.format("Inventory %s has no 'icon' defined", [name]))
     end
@@ -51,7 +58,7 @@ let define_inventory = function(name, table):
 end
 
 # Real `getInventory` -- the actor's own array, created on first use.
-let get_inventory = function(actor):
+Inventory.of = function(actor):
     if not Table.contains(inventory, actor._key):
         Table.set(inventory, actor._key, [])
     end
@@ -60,41 +67,43 @@ end
 
 # Real `setInventory` -- replaces the actor's whole array (e.g. after
 # filtering it).
-let set_inventory = function(actor, items):
+Inventory.set = function(actor, items):
     Table.set(inventory, actor._key, items)
 end
 
-# Real `inInventory` -- identity membership, for the current actor unless
-# another is given.
-let in_inventory = function(object, actor = nil):
+# Real `inInventory` -- identity membership.
+Inventory.contains = function(item, actor = nil):
     if actor == nil:
         actor = Actor.current()
     end
-    return Array.contains(get_inventory(actor), object)
+    return Array.contains(Inventory.of(actor), item)
 end
 
 # Real `pickupObject` (`InventoryHelpers.dinky:123-157`), minus the
-# slide-in: plays the pickup sound unless `silent`.
-let pickup_object = function(object, actor = nil, silent = false):
+# slide-in: plays the pickup sound unless `silent`. Returns whether it
+# added `item`, as `Array.add` does: `false` when the actor already has
+# it (the real one appends a duplicate) or it isn't an inventory item.
+Inventory.add = function(item, actor = nil, silent = false):
     if actor == nil:
         actor = Actor.current()
     end
-    if not ("is_inventory" in object):
-        Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
-        return
+    if not ("is_inventory" in item):
+        Debug.log_warning("Inventory.add: %s is not an inventory item", Table.get_default(item, "_key", "?"))
+        return false
     end
-    Array.add(get_inventory(actor), object)
+    let added = Array.add(Inventory.of(actor), item)
     if not silent:
         Sound.play(Sounds.pickup)
     end
+    return added
 end
 
-# Real `removeInventory`.
-let remove_inventory = function(object, actor = nil):
+# Real `removeInventory`. Returns whether the actor had `item`.
+Inventory.remove = function(item, actor = nil):
     if actor == nil:
         actor = Actor.current()
     end
-    Array.remove(get_inventory(actor), object)
+    return Array.remove(Inventory.of(actor), item)
 end
 
 # ----------------------------------------------------------------------------
@@ -176,7 +185,7 @@ end
 # name (`icon` may be a function -- real `get_icon`). Read-only: the
 # engine keeps nothing of the state it changes but logs.
 Inventory.items = function(actor):
-    return Array.map(get_inventory(actor), function(item):
+    return Array.map(Inventory.of(actor), function(item):
         return { item = item, icon = get_value(item, item.icon) }
     end)
 end

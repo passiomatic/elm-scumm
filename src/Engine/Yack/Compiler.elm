@@ -24,7 +24,7 @@ code:
     -> main
 
     === water ===
-    { pickup_object(Inventory.glass, Delores, true)
+    { Inventory.add(Items.glass, Delores, true)
       has_glass = true }
     -> main
 

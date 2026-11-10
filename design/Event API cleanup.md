@@ -162,7 +162,7 @@ That suggests two separate designs instead of one handler table:
 - `Main` looks them up with `Engine.queryField` and `callHandler`, as for `Inventory`, so every one is optional and silent when missing: no hover text, a click does nothing, no menu opens. Before, a missing global was logged. `Main.callZak` went with them.
 - What the engine does is unchanged: an event stops the selected actor's current action and runs as its new one, and a query's changes are thrown away.
 - `guide/Input.md` was rewritten around the table, as `guide/Inventory.md` is.
-- `Inventory.view(actor)` became `Inventory.items(actor)`, which names what it returns, the actor's items with their icons. "Item" is the word everywhere else (`Items`, `define_inventory`, `Engine.Ui.Inventory`'s `Entry`), and "object" would mean a scene object.
+- `Inventory.view(actor)` became `Inventory.items(actor)`, which names what it returns, the actor's items with their icons. "Item" is the word everywhere else (`Items`, `Inventory.define`, `Engine.Ui.Inventory`'s `Entry`), and "object" would mean a scene object.
 
 ## Step 6: one way to call into the game, `Engine.Callback` (done, 2026-11-04)
 

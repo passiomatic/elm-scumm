@@ -313,7 +313,7 @@ The yack skeleton (labels, gotos, choice slots, fall-through) has no Zak equival
 
 * **78 expression conditions.** They only use comparisons, field reads, calls, string literals and logical operators. Lenore already mixes `and` with `&&`. `&&`, `||` and `!` become `and`, `or` and `not`.
 * **45 code blocks** (27 one-line, 18 multi-line). All of them are calls and assignments. The waits map to the Zak thread functions: `breaktime` becomes `Thread.wait_for`, `breakwhilewalking` becomes `Thread.wait_while_walking`, and so on.
-* **The names inside are already Zak in the port.** Examples: `in_inventory`, `Note.is_active_story`, `Scene.current()`, `Sheriff` (not `sheriff`), `true` (not `YES`). The yack text is rewritten either way, so the syntax can be fixed in the same pass.
+* **The names inside are already Zak in the port.** Examples: `Inventory.contains`, `Note.is_active_story`, `Scene.current()`, `Sheriff` (not `sheriff`), `true` (not `YES`). The yack text is rewritten either way, so the syntax can be fixed in the same pass.
 
 ### Where Dinky habits clash with Zak
 

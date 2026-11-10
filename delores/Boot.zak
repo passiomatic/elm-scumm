@@ -176,7 +176,7 @@ let start_debug_scenario = function(name):
         Actor.set_state(Bathroom.bathroomDoor, OPEN)
         # Sandy's dialogue gives the glass, empty; this one is full, ready
         # for the Alleyway poster.
-        pickup_object(Items.glass, Delores, true)
+        Inventory.add(Items.glass, Delores, true)
         Items.glass.fill_with(Items.glass, "water")
     else if name == "Bathroom Power On":
         Bathroom.has_power = true
@@ -195,7 +195,7 @@ let start_debug_scenario = function(name):
         Bank.open = true
         return Bank.frontDoor
     else if name == "Rotate Valve":
-        pickup_object(Items.screwdriver, Delores, true)
+        Inventory.add(Items.screwdriver, Delores, true)
         Diner.first_time = false
     else if name == "Read Note":
         Note.take_photo(Note.active_stories()[0])
@@ -248,7 +248,7 @@ let start_opening = function():
         Scene.show(AStreet)
         Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
         Thread.wait_while_yacking()
-        pickup_object(Items.assignment, Delores)
+        Inventory.add(Items.assignment, Delores)
     end, function():
         Scene.fade_in()
         # Real `objectState(Nickel.door, "closed")`: both sides here, as
@@ -257,7 +257,7 @@ let start_opening = function():
             Actor.set_state(door, CLOSED, true)
             door.default_verb = "verb_open"
         end
-        pickup_object(Items.assignment, Delores)
+        Inventory.add(Items.assignment, Delores)
         start_in_nickel(true)
     end)
 end
@@ -325,8 +325,8 @@ let new_game = function():
     end
     # A debug scenario, as real `DEBUG(skip_intro)`: the assignment and the
     # camera, and no lines.
-    pickup_object(Items.assignment, Delores, true)
-    pickup_object(Items.camera, Delores, true)
+    Inventory.add(Items.assignment, Delores, true)
+    Inventory.add(Items.camera, Delores, true)
     let start_door = start_debug_scenario(DEBUG_SCENARIO)
     if start_door == nil:
         start_in_nickel(false)

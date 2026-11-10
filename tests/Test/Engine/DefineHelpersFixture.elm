@@ -528,10 +528,10 @@ systemHelpersSource =
             return
         end
         let noun = nil
-        if not in_inventory(target):
+        if not Inventory.contains(target):
             noun = target
         else:
-            if noun2 != nil and not in_inventory(noun2):
+            if noun2 != nil and not Inventory.contains(noun2):
                 noun = noun2
             end
         end
@@ -590,10 +590,10 @@ systemHelpersSource =
     end
 
     let _scene_noun = function(noun1, noun2):
-        if not in_inventory(noun1):
+        if not Inventory.contains(noun1):
             return noun1
         end
-        if noun2 != nil and not in_inventory(noun2):
+        if noun2 != nil and not Inventory.contains(noun2):
             return noun2
         end
         return nil
@@ -1119,7 +1119,7 @@ inventorySource =
 
     const _inventory_names = []
 
-    let define_inventory = function(name, table):
+    Inventory.define = function(name, table):
         if not Table.contains(table, "icon"):
             error(String.format("Inventory %s has no 'icon' defined", [name]))
         end
@@ -1132,43 +1132,44 @@ inventorySource =
         return table
     end
 
-    let get_inventory = function(actor):
+    Inventory.of = function(actor):
         if not Table.contains(inventory, actor._key):
             Table.set(inventory, actor._key, [])
         end
         return Table.get(inventory, actor._key)
     end
 
-    let set_inventory = function(actor, items):
+    Inventory.set = function(actor, items):
         Table.set(inventory, actor._key, items)
     end
 
-    let in_inventory = function(object, actor = nil):
+    Inventory.contains = function(item, actor = nil):
         if actor == nil:
             actor = Actor.current()
         end
-        return Array.contains(get_inventory(actor), object)
+        return Array.contains(Inventory.of(actor), item)
     end
 
-    let pickup_object = function(object, actor = nil, silent = false):
+    Inventory.add = function(item, actor = nil, silent = false):
         if actor == nil:
             actor = Actor.current()
         end
-        if not ("is_inventory" in object):
-            Debug.log_warning("pickup_object: %s is not an inventory item", Table.get_default(object, "_key", "?"))
-            return
+        if not ("is_inventory" in item):
+            Debug.log_warning("Inventory.add: %s is not an inventory item", Table.get_default(item, "_key", "?"))
+            return false
         end
-        Array.add(get_inventory(actor), object)
+        let added = Array.add(Inventory.of(actor), item)
         if not silent:
             Sound.play(Sounds.pickup)
         end
+        return added
     end
 
-    let remove_inventory = function(object, actor = nil):
+    Inventory.remove = function(item, actor = nil):
         if actor == nil:
             actor = Actor.current()
         end
-        Array.remove(get_inventory(actor), object)
+        return Array.remove(Inventory.of(actor), item)
     end
 
     let _can_use_with = function(owner, verb, other):
@@ -1206,7 +1207,7 @@ inventorySource =
     end
 
     Inventory.items = function(actor):
-        return Array.map(get_inventory(actor), function(item):
+        return Array.map(Inventory.of(actor), function(item):
             return { item = item, icon = get_value(item, item.icon) }
         end)
     end

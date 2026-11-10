@@ -266,7 +266,7 @@ let defineBookStore = function():
                 end
             end,
             verb_pick_up = function(self):
-                pickup_object(Items.fortranBook)
+                Inventory.add(Items.fortranBook)
                 self.seen = true
                 Actor.set_state(self, GONE)
             end,

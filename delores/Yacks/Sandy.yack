@@ -96,7 +96,7 @@ Sandy: "Sure thing! Coming right up."
     Thread.wait_for(0.2)
     Actor.play_animation(Delores, "reach_med")
     Thread.wait_for(0.5)
-    pickup_object(Items.glass)
+    Inventory.add(Items.glass)
     Actor.play_animation(Sandy, "stand")
     Thread.wait_for(0.2)
     Actor.play_animation(Delores, "stand")

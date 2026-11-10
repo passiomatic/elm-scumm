@@ -96,22 +96,22 @@ Over an item, the item always comes first, even with a scene object beneath it. 
 
 ## A minimal inventory
 
-A whole inventory for a game with one player character: an array of what it carries, picking up, dropping, and the view.
+The engine has no functions for picking things up or checking what the player carries: those are the game's. Here's one way to write them, for a game with one player character: an array of what it carries, and functions named after `Array`'s, kept in the `Inventory` table next to the view.
 
 ```
 const carried = []
 
-let pick_up = function(item):
+Inventory.add = function(item):
     if not Array.contains(carried, item):
         Array.push(carried, item)
     end
 end
 
-let drop = function(item):
+Inventory.remove = function(item):
     Array.remove(carried, item)
 end
 
-let has = function(item):
+Inventory.contains = function(item):
     return Array.contains(carried, item)
 end
 
@@ -127,7 +127,7 @@ Picking something up from a scene is two separate things: the item goes into the
 ```
 verb_pick_up = function(self):
     Actor.set_visible(self, false)
-    pick_up(Items.key)
+    Inventory.add(Items.key)
 end
 ```
 

@@ -71,13 +71,13 @@ Delores: "I better find that camera, take a look at the list, and get cracking."
 === returning ===
 { natalie_seen_work = false }
 
-Delores: "Still working on those photos." [once] [not Note.is_done() and in_inventory(Items.camera)]
+Delores: "Still working on those photos." [once] [not Note.is_done() and Inventory.contains(Items.camera)]
 
 === main ===
-1 "Where did you say the camera was again?" -> where_is_camera [not in_inventory(Items.camera)]
+1 "Where did you say the camera was again?" -> where_is_camera [not Inventory.contains(Items.camera)]
 1 "I think I'm done with the assignment." -> assignment_done [Note.is_done()]
-1 "Can I get some more film?" -> film [not Note.is_done() and in_inventory(Items.camera)]
-2 "Want to see my work so far?" -> see_work [temponce] [not Note.is_done() and not natalie_seen_work and in_inventory(Items.camera)]
+1 "Can I get some more film?" -> film [not Note.is_done() and Inventory.contains(Items.camera)]
+2 "Want to see my work so far?" -> see_work [temponce] [not Note.is_done() and not natalie_seen_work and Inventory.contains(Items.camera)]
 3 "How long will this assignment last?" -> last [temponce] [not Note.is_done()]
 4 "Can I get some office supplies?" -> supplies
 5 "What can you tell me about my 401k?" -> retirement [once]
@@ -133,12 +133,12 @@ waitfor Delores
 6 "Sorry, I actually don't need anything right now." -> main
 
 === stamps ===
--> no_supplies [not in_inventory(Items.letter)]
+-> no_supplies [not Inventory.contains(Items.letter)]
 Delores: "I have a letter that needs mailing. Might be important to my assignment."
 Natalie: "Okay."
 {
     actor_quick_reach(Delores, REACH_MED)
-    pickup_object(Items.stamps)
+    Inventory.add(Items.stamps)
     received_stamps = true
 }
 -> done

@@ -494,8 +494,8 @@ the player is in (`Scene.sceneThreadsOwner`), and gives back its id, as
 room's, whoever starts them ("the thread will be killed when leaving the
 current room", `debug_functions.html`). So leaving the scene stops it,
 and the player's next click doesn't, even when a verb started it:
-`Thread.start` there would give it the verb's owner, the actor's action
-(`design/Cutscene.md`). An error before the first scene is entered.
+`Thread.start` there would give it the verb's owner, the actor's action.
+An error before the first scene is entered.
 
 Right after a `Scene.enter_from`, it's the scene just entered: the door
 autoclose (`exit_scene_from_door`) is the new scene's.

@@ -130,8 +130,7 @@ compileYacks yackTexts world =
 
 
 {-| Who a script thread belongs to (`Zak.ThreadOwner`), so it stops with
-its owner (`design/Cutscene.md`, "every thread has an owner"). A thread a
-script starts gets the owner of the code that starts it.
+its owner. A thread a script starts gets the owner of the code that starts it.
 
 The game owns `boot()`, `new_game()` and whatever lives for the whole
 game; it's also the owner of code run outside any thread, set once at

@@ -292,6 +292,12 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **Why not.** No DeloresDev actor changes the distances or the reply, so `Shared/SystemHelpers.zak` has only `MIN_USE_DIST`, `MIN_TALK_DIST` and "I can't reach that.". The four preverbs (the camera, the Nickel's door, the Bathroom's two faucets) are ported into their verbs.
 
+### What a cutscene doesn't do (`threadpauseglobal`, `cameraFollow`, `endYack`)
+
+**What it is.** DeloresDev's cutscene pauses the global threads while it runs (`_startCutscene`, `CutsceneHelpers.dinky:23-29`), and when it ends the camera follows the selected actor (`_endCutscene`, `:40-47`). A cutscene started during a conversation ends the conversation (`cutscenes.html`).
+
+**Why not.** Threads here belong to an owner and stop with it, instead of being global or local. DeloresDev's only global threads are the opening, the credits and the inventory's slide, and its idle loops already check `inCutscene()`, as ours check `Game.is_input_off()`. No cutscene body moves the camera off Delores: the Ending's `cameraAt` is a no-op on its one-screen scene. And no script starts a cutscene during a conversation, so `Cutscene.run` treats it as an error, as it does a cutscene inside another.
+
 ### DeloresDev's verb bugs
 
 **What it is.** Things in DeloresDev's verb code that look like mistakes:

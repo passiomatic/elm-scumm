@@ -2,8 +2,7 @@ module Engine.Natives.Cutscene exposing (natives)
 
 {-| The script side of cutscenes: `Cutscene.run`, `Cutscene.skip`,
 `Cutscene.set_skippable` and `Cutscene.is_running`, DeloresDev's
-`cutscene`, `cutsceneDoOverride`, `cutsceneCanOverride` and `inCutscene`. The cutscene itself is `Engine.Cutscene`
-(`design/Cutscene.md`).
+`cutscene`, `cutsceneDoOverride`, `cutsceneCanOverride` and `inCutscene`. The cutscene itself is `Engine.Cutscene`.
 -}
 
 import Engine.Cutscene as Cutscene

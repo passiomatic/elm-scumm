@@ -6,7 +6,7 @@ module Engine.Cutscene exposing
 
 {-| The game's cutscene (`Game.cutscene`), DeloresDev's `cutscene(body,
 override)`: a sequence the player watches, input off, that the player can
-skip with ESC when it has an `on_skip` (`design/Cutscene.md`).
+skip with ESC when it has an `on_skip`.
 `Engine.Natives.Cutscene` gives scripts `Cutscene.run`, `Cutscene.skip`,
 `Cutscene.set_skippable` and `Cutscene.is_running`; `Main` skips on ESC
 (`skipByPlayer`) and ends the cutscene once its thread has (`settle`),

@@ -2107,7 +2107,7 @@ suite =
                     rows "{ name = \"thing\", verb_look_at = \"not a function\", verb_use_desc = \"Enter Diner\" }"
                         |> Expect.equal (Ok (String ""))
             ]
-        , describe "Inventory (shared/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
+        , describe "Inventory (shared/Inventory.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
                 run body =
                     runWithState body |> Result.map Tuple.first

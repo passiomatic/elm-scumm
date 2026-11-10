@@ -1,9 +1,9 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventoryHelpersSource, loadHelpers, soundHelpersSource, soundLengths, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, doorHelpersSource, helpersSource, idleHelpersSource, inScene, inventorySource, loadHelpers, soundHelpersSource, soundLengths, soundsSource, systemHelpersSource, testGame, verbHelpersSource, verbsSource, yackHelpersSource)
 
 {-| Hand-synced mirrors of the Zak helpers every game shares -- `shared/Helpers.zak`,
 `SoundHelpers.zak`, `ActorHelpers.zak`, `VerbHelpers.zak`,
 `SystemHelpers.zak`, `DoorHelpers.zak`, `YackHelpers.zak`,
-`IdleHelpers.zak` and `InventoryHelpers.zak`, one source each: each file's code with its
+`IdleHelpers.zak` and `Inventory.zak`, one source each: each file's code with its
 comments left out. Same shape as `Test.Engine.BankFixture.json` (a real
 file's content, kept here as a plain string since `elm-test` can't
 fetch/read the real `.zak` files at test time the way `Main.elm`'s own
@@ -104,7 +104,7 @@ loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
         (Ok (Zak.setThreadOwner Boot.gameThreadsOwner world))
-        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbsSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventoryHelpersSource ]
+        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, verbsSource, verbHelpersSource, systemHelpersSource, doorHelpersSource, yackHelpersSource, idleHelpersSource, inventorySource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
                 case result of
@@ -1112,8 +1112,8 @@ idleHelpersSource =
     """
 
 
-inventoryHelpersSource : String
-inventoryHelpersSource =
+inventorySource : String
+inventorySource =
     """
     const inventory = {}
 

@@ -100,7 +100,7 @@ That suggests two separate designs instead of one handler table:
 - `on_drag` returns the text to show, or `nil`, like `_create_hover_name` (now `Input.on_hover`, step 5). It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
 - The engine calls `on_drop` only when `on_drag` gave text, as the selected actor's new action, as before.
 - A game with no `Inventory` table has nothing to drag, so no error. (Step 3 made every missing handler silent.)
-- Delores keeps the sentence building as its own helper, `_drop_sentence` (`InventoryHelpers.zak`); both handlers use it (`InventoryHelpers.zak`).
+- Delores keeps the sentence building as its own helper, `_drop_sentence` (`Inventory.zak`); both handlers use it (`Inventory.zak`).
 - The guide moved the two entries from `guide/Input.md` to `guide/Inventory.md`.
 
 ## Step 3: the world events in a `Game` table (done, 2026-10-23)

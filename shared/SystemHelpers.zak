@@ -105,7 +105,7 @@ end
 #  distance gate is `MIN_TALK_DIST` for `verb_talk_to` and `MIN_USE_DIST`
 #  for the rest, as real `_actorArrived`; the real per-actor
 #  `min_use_dist`/`min_talk_dist` overrides aren't ported (no actor sets
-#  one). A sentence about inventory items only (`InventoryHelpers.zak`)
+#  one). A sentence about inventory items only (`Inventory.zak`)
 #  runs right away, no walking -- the real `execSentence`'s own inventory
 #  branch.
 #

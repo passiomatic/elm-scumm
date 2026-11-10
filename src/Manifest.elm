@@ -59,7 +59,7 @@ sources =
     , ( "shared/DoorHelpers.zak", "shared/DoorHelpers.zak" )
     , ( "shared/Helpers.zak", "shared/Helpers.zak" )
     , ( "shared/IdleHelpers.zak", "shared/IdleHelpers.zak" )
-    , ( "shared/InventoryHelpers.zak", "shared/InventoryHelpers.zak" )
+    , ( "shared/Inventory.zak", "shared/Inventory.zak" )
     , ( "shared/SoundHelpers.zak", "shared/SoundHelpers.zak" )
     , ( "shared/SystemHelpers.zak", "shared/SystemHelpers.zak" )
     , ( "shared/VerbHelpers.zak", "shared/VerbHelpers.zak" )

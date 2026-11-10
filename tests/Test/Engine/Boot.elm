@@ -42,7 +42,7 @@ defineHelperFiles =
     , ( "shared/DoorHelpers.zak", DefineHelpersFixture.doorHelpersSource )
     , ( "shared/YackHelpers.zak", DefineHelpersFixture.yackHelpersSource )
     , ( "shared/IdleHelpers.zak", DefineHelpersFixture.idleHelpersSource )
-    , ( "shared/InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
+    , ( "shared/Inventory.zak", DefineHelpersFixture.inventorySource )
     ]
 
 
@@ -90,7 +90,7 @@ testSources =
             include("shared/DoorHelpers.zak")
             include("shared/YackHelpers.zak")
             include("shared/IdleHelpers.zak")
-            include("shared/InventoryHelpers.zak")
+            include("shared/Inventory.zak")
 
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
@@ -565,7 +565,7 @@ suite =
                                 include("shared/DoorHelpers.zak")
                                 include("shared/YackHelpers.zak")
                                 include("shared/IdleHelpers.zak")
-                                include("shared/InventoryHelpers.zak")
+                                include("shared/Inventory.zak")
 
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
@@ -785,7 +785,7 @@ suite =
                                 include("shared/DoorHelpers.zak")
                                 include("shared/YackHelpers.zak")
                                 include("shared/IdleHelpers.zak")
-                                include("shared/InventoryHelpers.zak")
+                                include("shared/Inventory.zak")
 
                                 let boot = function():
                                     let extra = define_actor("Extra", {})

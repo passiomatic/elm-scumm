@@ -78,7 +78,7 @@ include("shared/IdleHelpers.zak")
 
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).
-include("shared/InventoryHelpers.zak")
+include("shared/Inventory.zak")
 include("Items.zak")
 
 # The story system: the assignment's stories and which are photographed

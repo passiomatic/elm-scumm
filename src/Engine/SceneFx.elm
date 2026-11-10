@@ -332,10 +332,9 @@ overlayMesh width height =
     WebGL.triangles [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]
 
 
-{-| A sentinel comfortably above every real `Engine.Scene.layerZOrder`/
-`objectZOrder`/Delores sort key (foreground layers top out around
-`10000 + |zOrder|`) -- a scene fx must always draw last, being a
-full-screen effect over literally everything else in the scene.
+{-| The sort key of a scene fx's entities. They're sorted apart from the
+scene's own (`Main`'s `sceneView`) and drawn after them, being a
+full-screen effect over everything else in the scene.
 -}
 fxZOrder : Int
 fxZOrder =

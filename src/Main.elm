@@ -230,13 +230,15 @@ sheetAssetsFor sheet model =
         (Dict.get sheet model.textures)
 
 
-{-| Whether `actor` is to be shown: anything a script didn't hide
-(`Actor.hide`), spots and triggers included, which aren't drawn but the
-debug overlay shows.
+{-| Whether `actor` is to be shown in `scene`: anything a script didn't
+hide (`Actor.hide`), spots and triggers included, which aren't drawn but
+the debug overlay shows, unless it's on a layer a script has hidden
+(`Scene.isLayerShown`).
 -}
-notHidden : Actor -> Bool
-notHidden actor =
-    not (Actor.isDrawn actor) || Actor.isVisible actor
+shownIn : Scene -> Actor -> Bool
+shownIn scene actor =
+    (not (Actor.isDrawn actor) || Actor.isVisible actor)
+        && Scene.isLayerShown (Actor.sceneLayerOf actor) scene
 
 
 {-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
@@ -947,7 +949,7 @@ sceneTableAt event model =
         scenePoint =
             toScenePoint event.offsetPos (sceneScalingFor (sceneAssetsFor scene model)) (game model).camera
     in
-    Game.findActorAt scenePoint (game model)
+    Game.findActorUnderCursor scenePoint (game model)
         |> Maybe.andThen .zakBehavior
 
 
@@ -1379,7 +1381,13 @@ startPlaying time loading { sourceTexts, yackTexts } loadedScenes spriteSheetDat
                     |> Result.andThen (loadOrStart loading.storedSave)
             of
                 Ok ( startedWorld, warnings ) ->
-                    List.foldl (logMessage LogWarning) (drainZakLogs { modelWithActors | world = startedWorld }) warnings
+                    let
+                        -- An object on a layer its scene doesn't have is
+                        -- drawn on the background instead.
+                        layerWarnings =
+                            List.concatMap Scene.objectLayerWarnings (Zipper.toList (Zak.game startedWorld).scenes)
+                    in
+                    List.foldl (logMessage LogWarning) (drainZakLogs { modelWithActors | world = startedWorld }) (warnings ++ layerWarnings)
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1842,7 +1850,7 @@ clickedOutsideMenu rightClick event model =
             clickTable slot.item
 
         Nothing ->
-            case Game.findActorAt scenePoint (game model) of
+            case Game.findActorUnderCursor scenePoint (game model) of
                 Just target ->
                     case target.zakBehavior of
                         Just table ->
@@ -2154,9 +2162,12 @@ existing "recompute per frame, don't cache" convention -- `Engine.Actor.
 toEntity`'s own internal branch is what actually decides whether either
 value is used (only a real costumed actor's rig, never a static object).
 
+It's drawn with its own layer's camera offset (`Game.cameraOffsetFor`):
+the stars on the sky scroll with the sky, not with the background.
+
 -}
-actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
-actorEntities projectionMatrix camera model sceneAssets actor =
+actorEntities : Mat4 -> PlayingModel -> SceneAssets -> Actor -> List ( Scene.DrawOrder, WebGL.Entity )
+actorEntities projectionMatrix model sceneAssets actor =
     case Actor.sheet actor |> Maybe.andThen (\sheet -> sheetAssetsFor sheet model) of
         Just sheetAssets ->
             let
@@ -2176,7 +2187,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                     else
                         Color.white
             in
-            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime sheetAssets scale anchor actor
+            Actor.toEntity projectionMatrix (Game.cameraOffsetFor actor (game model)) tint (game model).lastFrameTime sheetAssets scale anchor actor
 
         Nothing ->
             []
@@ -2289,7 +2300,7 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture (Scene.shownLayerMeshes scene assets.layerMeshes)
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
+                                    ++ List.concatMap (actorEntities projectionMatrix model assets) (List.filter (shownIn scene) (Actor.actorsInScene (Just scene.id) (game model).actors))
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height (game model).fx)
@@ -2310,11 +2321,12 @@ sceneView model =
                 DebugOverlay.view
                     { scaling = scaling
                     , translation = Camera.translation (game model).camera
+                    , actorTranslation = \actor -> Game.cameraOffsetFor actor (game model)
                     , select = DebugActorSelected
                     , selected = model.selectedActor
                     }
                     scene
-                    (List.filter notHidden (Actor.actorsInScene (Just scene.id) (game model).actors))
+                    (List.filter (shownIn scene) (Actor.actorsInScene (Just scene.id) (game model).actors))
 
               else
                 []

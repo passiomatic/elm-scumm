@@ -15,7 +15,8 @@ engine is working with, so it can be checked by eye against the art.
     small blue cross, like the reference engine's own debug view.
 
 Everything uses the same scene-to-screen transform as the rendered scene,
-`(point - translation) * scaling`, so it lines up with what's drawn
+`(point - translation) * scaling`, a hotspot with its own layer's
+translation (an object on the sky scrolls with it), so it lines up with what's drawn
 underneath, and ignores the mouse (`pointer-events: none`), except the name
 tags, so the game plays on under it. The game shows or hides all of it at
 once (the `d` key, in `Main`).
@@ -36,12 +37,15 @@ import Svg.Attributes as SvgA
 
 
 {-| Every aid, over `scene` and its `actors`. `scaling` and `translation`
-place a scene point on screen, as the rendered scene does. `select` is what a
-click on a name tag sends, and `selected` the actor shown as selected.
+place a scene point on screen, as the rendered scene does;
+`actorTranslation` is the translation of an actor's own layer, for its
+hotspot. `select` is what a click on a name tag sends, and `selected` the
+actor shown as selected.
 -}
 view :
     { scaling : Float
     , translation : Vec2
+    , actorTranslation : Actor -> Vec2
     , select : ActorId -> msg
     , selected : Maybe ActorId
     }
@@ -56,8 +60,8 @@ view placement scene actors =
 triggers (`Actor.absHotspot`). One with no size (a new character's, a
 created object's) gets no box, so they don't each draw a stray 0x0 one.
 -}
-hotspots : { a | scaling : Float, translation : Vec2, select : ActorId -> msg, selected : Maybe ActorId } -> List Actor -> List (Html msg)
-hotspots { scaling, translation, select, selected } actors =
+hotspots : { a | scaling : Float, actorTranslation : Actor -> Vec2, select : ActorId -> msg, selected : Maybe ActorId } -> List Actor -> List (Html msg)
+hotspots { scaling, actorTranslation, select, selected } actors =
     actors
         |> List.filterMap
             (\actor ->
@@ -68,7 +72,7 @@ hotspots { scaling, translation, select, selected } actors =
                                 Nothing
 
                             else
-                                Just (hotspot scaling translation (select actor.id) (selected == Just actor.id) actor.name rect)
+                                Just (hotspot scaling (actorTranslation actor) (select actor.id) (selected == Just actor.id) actor.name rect)
                         )
             )
 

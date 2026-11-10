@@ -2162,7 +2162,7 @@ suite =
                         |> List.concatMap (.hiddenLayers >> Set.toList)
 
                 mesh zOrder =
-                    { zOrder = zOrder, sortKey = 0, parallax = Vec2 1 1, mesh = WebGL.triangles [] }
+                    { zOrder = zOrder, parallax = Vec2 1 1, mesh = WebGL.triangles [] }
              in
              [ test "hiding layers of one scene leaves the others alone, and showing one again unhides it" <|
                 \_ ->
@@ -2185,6 +2185,110 @@ suite =
                     Scene.shownLayerMeshes { lit | hiddenLayers = Set.fromList [ -1, -3 ] } [ mesh -3, mesh -2, mesh -1, mesh 0 ]
                         |> List.map .zOrder
                         |> Expect.equal [ -2, 0 ]
+             ]
+            )
+        , describe "objects on parallax layers (the sky's stars, the Vista's valley)"
+            (let
+                entry name position zOrder layer =
+                    { name = name
+                    , kind = Default
+                    , position = position
+                    , usePosition = Nothing
+                    , hotspot = Just { x = -10, y = -10, width = 20, height = 20 }
+                    , useDirection = Nothing
+                    , zOrder = Just zOrder
+                    , animations = []
+                    , layer = layer
+                    }
+
+                vista =
+                    Scene.make "Vista"
+
+                -- A tower on the valley, which scrolls at half the
+                -- background's speed sideways, and a fence on the
+                -- background, further back than the tower by its own zOrder.
+                valley =
+                    { vista
+                        | id = 2
+                        , size = vec2 900 180
+                        , layers = [ LayerEntry [ "sky" ] (vec2 0.25 1) 3, LayerEntry [ "valley" ] (vec2 0.5 1) 2 ]
+                        , objects = [ entry "tower" (vec2 300 50) 10 (Just 2), entry "fence" (vec2 420 50) 150 Nothing ]
+                    }
+
+                -- The camera's translation is (240, 0), so the valley has
+                -- moved 120 px: the tower is drawn 180 px from the screen's
+                -- left edge, where the background shows x = 420.
+                gameAt scene =
+                    Game.init (Zipper.singleton scene) (Camera.init { pixelScale = 4, size = vec2 900 180 } |> Camera.at (vec2 400 90)) Dict.empty
+
+                named name game =
+                    Dict.values game.actors |> List.filter (\actor -> actor.name == name) |> List.head
+             in
+             [ test "the layers' bands, back to front: the sky, the valley, the background, then the foregrounds" <|
+                \_ ->
+                    [ -2, 0, 3, -1, 2 ]
+                        |> List.sortBy Scene.layerBand
+                        |> Expect.equal [ 3, 2, 0, -1, -2 ]
+             , test "an object on a layer is drawn after that layer's art, and before the layer in front of it" <|
+                \_ ->
+                    let
+                        tower =
+                            gameAt valley |> named "tower"
+                    in
+                    ( Maybe.map EngineActor.sceneLayerOf tower
+                    , ( Scene.layerBand 2, Scene.layerArtOrder ) < ( Scene.layerBand 2, EngineActor.objectZOrder 10 )
+                    , ( Scene.layerBand 2, EngineActor.objectZOrder 10 ) < ( Scene.layerBand 0, Scene.layerArtOrder )
+                    )
+                        |> Expect.equal ( Just 2, True, True )
+             , test "a layer's parallax, per axis; the background and a layer the scene doesn't have move with the camera" <|
+                \_ ->
+                    [ Scene.layerParallax 2 valley, Scene.layerParallax 0 valley, Scene.layerParallax 7 valley ]
+                        |> Expect.equal [ vec2 0.5 1, vec2 1 1, vec2 1 1 ]
+             , test "an object is drawn with its layer's share of the camera's move" <|
+                \_ ->
+                    let
+                        game =
+                            gameAt valley
+                    in
+                    [ "tower", "fence" ]
+                        |> List.filterMap (\name -> named name game |> Maybe.map (\actor -> Game.cameraOffsetFor actor game))
+                        |> Expect.equal [ vec2 120 0, vec2 240 0 ]
+             , test "under the cursor: the tower where it's drawn; the fence, on the background, wins where both are" <|
+                \_ ->
+                    let
+                        game =
+                            gameAt valley
+
+                        nameAt point =
+                            Game.findActorUnderCursor point game |> Maybe.map .name
+                    in
+                    -- Background x 300 (screen x 60) is where the tower's
+                    -- data puts it, but nothing is drawn there; background
+                    -- x 420 (screen x 180) is both the tower's art and the
+                    -- fence.
+                    ( nameAt (vec2 300 50), nameAt (vec2 420 50) )
+                        |> Expect.equal ( Nothing, Just "fence" )
+             , test "with the fence gone, the cursor over the tower's art finds the tower" <|
+                \_ ->
+                    Game.findActorUnderCursor (vec2 420 50) (gameAt { valley | objects = List.take 1 valley.objects })
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "tower")
+             , test "Scene.actor_at's point is the background's for every layer, as TWP's findObjectAt ignores parallax" <|
+                \_ ->
+                    let
+                        game =
+                            gameAt { valley | objects = List.take 1 valley.objects }
+                    in
+                    ( Game.findActorAt (vec2 300 50) game |> Maybe.map .name, Game.findActorAt (vec2 420 50) game )
+                        |> Expect.equal ( Just "tower", Nothing )
+             , test "an object on a hidden layer can't be found" <|
+                \_ ->
+                    Game.findActorUnderCursor (vec2 420 50) (gameAt { valley | objects = List.take 1 valley.objects, hiddenLayers = Set.singleton 2 })
+                        |> Expect.equal Nothing
+             , test "a warning for an object on a layer the scene doesn't have" <|
+                \_ ->
+                    Scene.objectLayerWarnings { valley | objects = valley.objects ++ [ entry "moon" (vec2 0 0) 0 (Just 7) ] }
+                        |> Expect.equal [ "moon: Vista has no layer 7 (its layers: 0, 2, 3)" ]
              ]
             )
         , describe "Scene.set_walkbox_enabled(scene, name, enabled) -- enables or disables one of the scene's walkboxes in the game" <|

@@ -2,6 +2,7 @@ module Engine.Game exposing
     ( Game
     , Input(..)
     , applyOptions
+    , cameraOffsetFor
     , canLeaveCloseUp
     , canSave
     , closestReachablePoint
@@ -12,6 +13,7 @@ module Engine.Game exposing
     , enterSceneFrom
     , findActor
     , findActorAt
+    , findActorUnderCursor
     , hasInputOffThreads
     , init
     , input
@@ -38,7 +40,7 @@ assets.
 
 -}
 
-import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation exposing (Costume)
@@ -244,14 +246,62 @@ findActor id game =
     Dict.get id game.actors
 
 
-{-| The actor under `point` in the current scene, if any, as TWP's `objAt`:
+{-| The actor at `point` in the current scene, if any, as TWP's `objAt`:
 the selected actor left out, and the one in front when several hotspots
-hold the point (`Actor.findAt`). What the cursor points at, and what
-`Scene.actor_at` answers.
+hold the point (`Actor.findAt`). What `Scene.actor_at` answers: `point` is
+in the background's coordinates for every actor, whatever layer it's on,
+as TWP's `findObjectAt` ignores parallax.
 -}
 findActorAt : Vec2 -> Game -> Maybe Actor
 findActorAt point game =
-    Actor.findAt game.currentActorId point (Actor.actorsInScene (Just (Zipper.current game.scenes).id) game.actors)
+    Actor.findAt game.currentActorId (always point) (touchableActors game)
+
+
+{-| The actor under the cursor, at `point` in the background's coordinates
+(the camera's translation plus the screen point), as `findActorAt`, but
+tested where each actor is drawn: an object on a layer that scrolls slower
+than the background (the Vista's valley) is found under its art.
+-}
+findActorUnderCursor : Vec2 -> Game -> Maybe Actor
+findActorUnderCursor point game =
+    let
+        -- The cursor as the actor's layer sees it: the screen point plus
+        -- that layer's own camera offset.
+        pointFor actor =
+            Vector2.add (Vector2.sub point (Camera.translation game.camera)) (cameraOffsetFor actor game)
+    in
+    Actor.findAt game.currentActorId pointFor (touchableActors game)
+
+
+{-| The current scene's actors that can be found under a point: all of
+them but those on a hidden layer (`Scene.isLayerShown`), as hiding a TWP
+layer node hides the objects on it.
+-}
+touchableActors : Game -> List Actor
+touchableActors game =
+    let
+        scene =
+            Zipper.current game.scenes
+    in
+    Actor.actorsInScene (Just scene.id) game.actors
+        |> List.filter (\actor -> Scene.isLayerShown (Actor.sceneLayerOf actor) scene)
+
+
+{-| How far the camera has moved `actor`'s layer: its translation
+(`Camera.translation`), times that layer's parallax in the current scene
+(`Scene.layerParallax`), per axis. What its sprites are drawn with
+(`Actor.toEntity`), and where its hotspot is shown and clicked.
+-}
+cameraOffsetFor : Actor -> Game -> Vec2
+cameraOffsetFor actor game =
+    let
+        translation =
+            Camera.translation game.camera
+
+        parallax =
+            Scene.layerParallax (Actor.sceneLayerOf actor) (Zipper.current game.scenes)
+    in
+    vec2 (translation.x * parallax.x) (translation.y * parallax.y)
 
 
 {-| The game with `f` applied to the actor with this id, if it has it.

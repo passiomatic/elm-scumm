@@ -2193,18 +2193,18 @@ suite =
         , describe "Actor.findAt (the frontmost interactive actor under the cursor, like engines/twp's objsAt/GetByZOrder)"
             [ test "Diner: hotDog1 (zsort 61) is in front of fireballsObject (zsort 96)" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ dinerHotDog1, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "hotDog1")
             , test "Diner: hotDog1 (zsort 61) is in front of hotDog2 (zsort 62)" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 303.5 79.5) [ dinerHotDog1, dinerHotDog2 ]
+                    Actor.findAt Nothing (always (vec2 303.5 79.5)) [ dinerHotDog1, dinerHotDog2 ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "hotDog1")
             , test "Bank: bankKey (zsort 82) is in front of bankKeyHolder (zsort 85)" <|
                 \_ ->
                     Actor.findAt Nothing
-                        (vec2 486 62.5)
+                        (always (vec2 486 62.5))
                         [ sceneObject 13 "bankKey" ( 486, 68 ) { x = -4, y = -7, width = 8, height = 12 } 82
                         , sceneObject 18 "bankKeyHolder" ( 504, 95 ) { x = -28, y = -38, width = 22, height = 7 } 85
                         ]
@@ -2213,7 +2213,7 @@ suite =
             , test "MainStreet: wrench (zsort 83) is in front of toolbag (zsort 84)" <|
                 \_ ->
                     Actor.findAt Nothing
-                        (vec2 1304.5 142.5)
+                        (always (vec2 1304.5 142.5))
                         [ sceneObject 41 "wrench" ( 1308, 143 ) { x = -9, y = -6, width = 17, height = 11 } 83
                         , sceneObject 42 "toolbag" ( 1298, 148 ) { x = -14, y = -11, width = 26, height = 20 } 84
                         ]
@@ -2222,7 +2222,7 @@ suite =
             , test "Alleyway: box (zsort 74) is in front of boxStack (zsort 79), listed after it" <|
                 \_ ->
                     Actor.findAt Nothing
-                        (vec2 93.5 78.5)
+                        (always (vec2 93.5 78.5))
                         [ sceneObject 5 "boxStack" ( 107, 65 ) { x = -20, y = -14, width = 31, height = 31 } 79
                         , sceneObject 6 "box" ( 96, 86 ) { x = -14, y = -11, width = 18, height = 18 } 74
                         ]
@@ -2230,38 +2230,38 @@ suite =
                         |> Expect.equal (Just "box")
             , test "a character in front of an object wins over it" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ dinerCharacter 150, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ dinerCharacter 150, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "dave")
             , test "a character behind an object loses to it" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ dinerCharacter 40, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ dinerCharacter 40, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
             , test "the current actor is never picked; the object behind them is" <|
                 \_ ->
-                    Actor.findAt (Just (dinerCharacter 150).id) (vec2 299 75.5) [ dinerCharacter 150, dinerFireballs ]
+                    Actor.findAt (Just (dinerCharacter 150).id) (always (vec2 299 75.5)) [ dinerCharacter 150, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
             , test "a non-interactive actor is skipped" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ Actor.setInteractive False dinerHotDog1, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ Actor.setInteractive False dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
             , test "an actor that isn't visible is skipped" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ Actor.setVisible False dinerHotDog1, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ Actor.setVisible False dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
             , test "made visible again, it can be touched again: interactive was left alone" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 299 75.5) [ dinerHotDog1 |> Actor.setVisible False |> Actor.setVisible True, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 299 75.5)) [ dinerHotDog1 |> Actor.setVisible False |> Actor.setVisible True, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "hotDog1")
             , test "on an equal zOrder, the higher id (later in the scene JSON) wins" <|
                 \_ ->
                     Actor.findAt Nothing
-                        (vec2 0 0)
+                        (always (vec2 0 0))
                         [ sceneObject 1 "later" ( 0, 0 ) { x = -5, y = -5, width = 10, height = 10 } 50
                         , sceneObject 0 "earlier" ( 0, 0 ) { x = -5, y = -5, width = 10, height = 10 } 50
                         ]
@@ -2269,7 +2269,7 @@ suite =
                         |> Expect.equal (Just "later")
             , test "nothing under the point gives Nothing" <|
                 \_ ->
-                    Actor.findAt Nothing (vec2 0 0) [ dinerHotDog1, dinerFireballs ]
+                    Actor.findAt Nothing (always (vec2 0 0)) [ dinerHotDog1, dinerFireballs ]
                         |> Expect.equal Nothing
             ]
         ]

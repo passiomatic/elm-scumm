@@ -256,7 +256,7 @@ Scene.show_layer(Cellar, -1)
 
 ## Scene.hide_layer(scene, layer)
 
-Hides one of `scene`'s layers, by its number in the scene's data file.
+Hides one of `scene`'s layers, by its number in the scene's data file. The objects the data file puts on that layer are hidden with it, and can't be clicked until it's shown again.
 
 ```
 Scene.hide_layer(Cellar, -1)

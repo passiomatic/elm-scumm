@@ -1,5 +1,6 @@
 module Engine.Scene exposing
-    ( LayerEntry
+    ( DrawOrder
+    , LayerEntry
     , LayerMesh
     , ObjectEntry
     , ObjectKind(..)
@@ -16,10 +17,15 @@ module Engine.Scene exposing
     , firstId
     , idOf
     , inspect
+    , isLayerShown
     , isVoid
+    , layerArtOrder
+    , layerBand
     , layerMeshes
+    , layerParallax
     , layerWarning
     , make
+    , objectLayerWarnings
     , parseScaling
     , rebuildWalkRegions
     , restore
@@ -353,8 +359,9 @@ type alias ObjectEntry =
     , zOrder : Maybe Int
     , animations : List Animation
 
-    {- Kept only so saving a scene doesn't lose it; nothing reads it yet:
-       the parallax layer the object is drawn on (the sky's stars).
+    {- The layer the object is drawn on, by its `zOrder` (the sky's
+       stars, the Vista's distant buildings): it scrolls with that layer
+       and is drawn in its band (`DrawOrder`). None is the background, 0.
     -}
     , layer : Maybe Int
     }
@@ -955,21 +962,75 @@ allSceneLayers scene =
         |> List.sortBy .zOrder
 
 
-{-| Layers land in `-2..2` (real data never goes further); foreground
-layers (`zOrder < 0`) get a huge offset (`10000 - zOrder`) so they always
-win against every object; everything else is `-zOrder`. See
-`Tools/SceneStudio.elm`'s own `zIndexFor` doc for the live evidence this
-offset scheme is checked against. `entitiesWithZOrder` (the WebGL
-renderer) sorts by this, ascending, back-to-front -- WebGL has no
-`z-index` of its own, so this numeric key stands in for one.
--}
-layerZOrder : Int -> Int
-layerZOrder zOrder =
-    if zOrder < 0 then
-        10000 - zOrder
+{-| Where everything is drawn: a pair sorted ascending, back to front --
+WebGL has no `z-index` of its own, so this key stands in for one.
 
-    else
-        -zOrder
+  - First the band of the layer it's on (`layerBand`).
+  - Then its place within the band: the layer's own art first
+    (`layerArtOrder`), then the actors and objects on it, by their own
+    `zOrder` (`Engine.Actor.objectZOrder`, `Engine.Actor.actorZOrder`).
+
+That's TWP's scene graph: each layer is a node that draws its tiles,
+then its children, the objects on it, sorted by their own zsort
+(`ParallaxNode::drawCore`, `Node::onDrawChildren`).
+
+-}
+type alias DrawOrder =
+    ( Int, Int )
+
+
+{-| A layer's band in the draw order (`DrawOrder`), from its `zOrder`
+(DeloresDev's `zsort`): the higher the `zOrder`, the further back. The
+sky (2) is behind the hills (1), behind the background (0), behind the
+foregrounds (-1, -2), so the band is just `-zOrder`.
+-}
+layerBand : Int -> Int
+layerBand zOrder =
+    -zOrder
+
+
+{-| A layer's own art, drawn first in its band, before every actor or
+object on it.
+-}
+layerArtOrder : Int
+layerArtOrder =
+    -1000000
+
+
+{-| How fast the layer `zOrder` scrolls with the camera, per axis: the
+background (0) and a layer the scene doesn't have move with it, at 1.
+-}
+layerParallax : Int -> Scene -> Vec2
+layerParallax zOrder scene =
+    allSceneLayers scene
+        |> List.filter (\layer -> layer.zOrder == zOrder)
+        |> List.head
+        |> Maybe.map .parallax
+        |> Maybe.withDefault (Vector2.vec2 1 1)
+
+
+{-| Whether the layer `zOrder` is shown: not hidden by `Scene.hide_layer`
+(`setLayerVisible`). The objects on a hidden layer are hidden with it, as
+hiding a TWP layer node hides its children.
+-}
+isLayerShown : Int -> Scene -> Bool
+isLayerShown zOrder scene =
+    not (Set.member zOrder scene.hiddenLayers)
+
+
+{-| A warning for each of `scene`'s objects that names a layer the scene
+doesn't have (`ObjectEntry.layer`): it's drawn on the background instead
+(`layerParallax`).
+-}
+objectLayerWarnings : Scene -> List String
+objectLayerWarnings scene =
+    scene.objects
+        |> List.filterMap
+            (\entry ->
+                entry.layer
+                    |> Maybe.andThen (\layer -> layerWarning layer scene)
+                    |> Maybe.map (\warning -> entry.name ++ ": " ++ warning)
+            )
 
 
 
@@ -987,7 +1048,7 @@ layerZOrder zOrder =
 {-| Every one of this `Scene`'s own _layer_ entities (its own tiles
 batched into one mesh, since a layer's tiles never need to individually
 interleave in z-order with anything else) -- each tagged with its own
-sort key (`layerZOrder`), **unsorted**.
+draw order (`DrawOrder`: its band, art first), **unsorted**.
 
 **No longer renders `scene.objects` at all** -- that used to be this
 function's other half (`objectEntity`/`renderableFrame`, both deleted),
@@ -1021,7 +1082,7 @@ semantics exactly, just expressed as a sortable tag instead of a CSS
 property. Concretely, and why the tag can't just be list order or raw
 `zOrder`: Diner's `sky` (zOrder 2) and `hills` (zOrder 1) both sit
 alongside `background` (zOrder 0) in `scene.layers`/`background`, but
-`layerZOrder` maps those to -2/-1/0 respectively, so `sky` (furthest
+`layerBand` maps those to -2/-1/0 respectively, so `sky` (furthest
 back) must draw _first_ and `background` _last_ -- the reverse of
 sorting by raw `zOrder` ascending, which would draw `background` first
 and `sky` last, painting the sky gradient over the whole scene. Confirmed
@@ -1036,19 +1097,19 @@ frame, which is what `elm-explorations/webgl`'s own buffer cache keys on
 `view` misses it every frame and re-uploads its vertices to the GPU.
 
 -}
-entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> List LayerMesh -> List ( Int, Entity )
+entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> List LayerMesh -> List ( DrawOrder, Entity )
 entitiesWithZOrder projection camera atlas meshes =
     meshes
-        |> List.map (\layer -> ( layer.sortKey, layerEntity projection camera layer.parallax atlas layer.mesh ))
+        |> List.map (\layer -> ( ( layerBand layer.zOrder, layerArtOrder ), layerEntity projection camera layer.parallax atlas layer.mesh ))
 
 
 {-| One layer's static, GPU-ready geometry: its tiles batched into a
 single mesh, plus the two per-layer values `entitiesWithZOrder` still
-needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
+needs at draw time (its `zOrder`, for the draw order, and the parallax
+uniform).
 -}
 type alias LayerMesh =
     { zOrder : Int
-    , sortKey : Int
     , parallax : Vec2
     , mesh : Mesh Vertex
     }
@@ -1065,7 +1126,6 @@ layerMeshes atlas sheet scene =
         |> List.map
             (\layer ->
                 { zOrder = layer.zOrder
-                , sortKey = layerZOrder layer.zOrder
                 , parallax = layer.parallax
                 , mesh = tilesMesh atlas sheet layer.names
                 }

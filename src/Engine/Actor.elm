@@ -50,6 +50,7 @@ module Engine.Actor exposing
     , save
     , say
     , sayLine
+    , sceneLayerOf
     , sceneObject
     , setAnimation
     , setAnimationRemap
@@ -361,7 +362,8 @@ type alias CharacterData =
 
 
 {-| An object's own: the drawn and clicked fields, as a character's, its
-state (`state`), and whether a script made it (`temporaryObject`).
+state (`state`), whether a script made it (`temporaryObject`), and the
+scene layer it's on (`sceneLayer`, `sceneLayerOf`).
 -}
 type alias ObjectData =
     { costume : Costume
@@ -376,11 +378,12 @@ type alias ObjectData =
     , interactive : Bool
     , state : Maybe String
     , temporary : Bool
+    , sceneLayer : Int
     }
 
 
-{-| A prop's own: the drawn fields, as a character's, and its state
-(`state`).
+{-| A prop's own: the drawn fields, as a character's, its state
+(`state`), and the scene layer it's on (`sceneLayer`, `sceneLayerOf`).
 -}
 type alias PropData =
     { costume : Costume
@@ -391,6 +394,7 @@ type alias PropData =
     , offset : Vec2
     , motors : Motor.Motors
     , state : Maybe String
+    , sceneLayer : Int
     }
 
 
@@ -491,6 +495,7 @@ prop id name =
             , offset = Vector2.zero
             , motors = Motor.none
             , state = Nothing
+            , sceneLayer = 0
             }
         )
 
@@ -529,6 +534,7 @@ objectData temporary =
     , interactive = True
     , state = Nothing
     , temporary = temporary
+    , sceneLayer = 0
     }
 
 
@@ -754,6 +760,33 @@ size actor =
 zOrderOf : Actor -> Maybe Int
 zOrderOf =
     readDrawn .zOrder .zOrder .zOrder
+
+
+{-| The scene layer the actor is drawn on, by its `zOrder` (the scene
+file's `layer`, `Engine.Scene.ObjectEntry`): an object or a prop on the
+sky or the Vista's valley scrolls with it and is drawn in its band
+(`Engine.Scene.DrawOrder`). Everything else is on the background, 0.
+-}
+sceneLayerOf : Actor -> Int
+sceneLayerOf actor =
+    case actor.kind of
+        Object data ->
+            data.sceneLayer
+
+        Prop data ->
+            data.sceneLayer
+
+        _ ->
+            0
+
+
+{-| Where the actor is drawn among everything else in its scene
+(`Engine.Scene.DrawOrder`), if it's drawn: its layer's band, then its
+`zOrder`.
+-}
+drawOrderOf : Actor -> Maybe Scene.DrawOrder
+drawOrderOf actor =
+    zOrderOf actor |> Maybe.map (Tuple.pair (Scene.layerBand (sceneLayerOf actor)))
 
 
 {-| What only a character has, if the actor is one.
@@ -1320,24 +1353,16 @@ placeIntoScene position turn sceneId actor =
         |> setPosition (Vector2.sub position (anchorOffset actor))
 
 
-{-| A scene object's own draw-order key -- moved here from `Engine.Scene`
-(only ever consumed here and in `Main.elm`, never internally by that
-module -- unlike its own `layerZOrder`, which `entitiesWithZOrder` still
-needs). Objects negate their own `zOrder` (lower `zOrder` = closer to
-camera, same direction as `Engine.Scene.layerZOrder`), offset by a
-constant (`5000 - zOrder`) safely above every real object's own `zOrder`
-and safely below the foreground layers' huge offset (`10000 - zOrder`):
-any `zOrder` from -4999 to 4999 keys between the background and the
-foreground. The BookStore's top-shelf objects go up to `1555` (its upper
-ladder `1552`, the Fortran book `1555`); an offset of 1000 drew them
-behind the background. See
-`Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
-(`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
-Applied once, at promotion time, by `sceneObject` below (onto its own
-its appearance's `zOrder`) -- not read per-render-call the way it used to be in
-`Engine.Scene`, now that object rendering goes through `toEntity`
-alongside every other actor (see `Engine.Scene.entitiesWithZOrder`'s own
-doc).
+{-| A scene object's own draw-order key within its layer's band
+(`Engine.Scene.DrawOrder`). Objects negate their own `zOrder` (lower
+`zOrder` = closer to the camera, the same direction as the layers'), offset
+by a constant (`5000 - zOrder`) that keeps every real object's key
+positive, so actors (`actorZOrder`) interleave with them. The BookStore's
+top-shelf objects go up to `1555` (its upper ladder `1552`, the Fortran
+book `1555`). See `Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for
+the live evidence (`Diner`'s `hotDog*`/`kitchen` pair) this scheme is
+checked against. Applied once, at promotion time, by `sceneObject` below
+(onto its appearance's `zOrder`).
 -}
 objectZOrder : Int -> Int
 objectZOrder zOrder =
@@ -1430,8 +1455,20 @@ sceneObject id scene entry =
 
                 Scene.Trigger ->
                     trigger id entry.name (Maybe.withDefault Rect.zero entry.hotspot)
+
+        onLayer actor_ =
+            case ( actor_.kind, entry.layer ) of
+                ( Object data, Just layer ) ->
+                    { actor_ | kind = Object { data | sceneLayer = layer } }
+
+                ( Prop data, Just layer ) ->
+                    { actor_ | kind = Prop { data | sceneLayer = layer } }
+
+                _ ->
+                    actor_
     in
     made
+        |> onLayer
         |> setPosition entry.position
         |> setScene scene.id
 
@@ -1813,6 +1850,10 @@ renderScale scale actor =
 `[]` for an actor showing nothing (no appearance, or no animation), or
 when the name doesn't resolve to one of its animations.
 
+Each sprite's draw order is the actor's layer band, then its `zOrder`
+plus the layer's index (`Engine.Scene.DrawOrder`). `camera` is how far the
+camera has moved the actor's layer (`Engine.Game.cameraOffsetFor`).
+
 `scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
 `actorEntities`, `Engine.Scene.scaleAt`), and `anchor` the point it scales
 around: the actor's anchor in the scene (`absAnchor`, its feet), not
@@ -1820,15 +1861,15 @@ around: the actor's anchor in the scene (`absAnchor`, its feet), not
 visibly detach from the ground (see `Engine.Sprite.toEntity`).
 
 -}
-toEntity : Mat4 -> Vec2 -> Color -> Posix -> SheetAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
+toEntity : Mat4 -> Vec2 -> Color -> Posix -> SheetAssets -> Float -> Vec2 -> Actor -> List ( Scene.DrawOrder, Entity )
 toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor actor =
-    case Maybe.map3 (\costume zOrder current -> { costume = costume, zOrder = zOrder, current = current }) (costumeOf actor) (zOrderOf actor) (animation actor) of
+    case Maybe.map3 (\costume ( band, zOrder ) current -> { costume = costume, band = band, zOrder = zOrder, current = current }) (costumeOf actor) (drawOrderOf actor) (animation actor) of
         Nothing ->
             -- Nothing to show: a trigger, a spot, a hotspot-only object, or
             -- an object with no `default` art and no state yet.
             []
 
-        Just { costume, zOrder, current } ->
+        Just { costume, band, zOrder, current } ->
             let
                 direction =
                     shownDirection actor
@@ -1846,7 +1887,7 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
                     SpriteSheet.frame frameName sheetAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
-                                ( order
+                                ( ( band, order )
                                 , Sprite.toEntity projectionMatrix camera ambientColor sheetAssets.texture (Vector2.add position offset) (Vector2.add anchor offset) (renderScale scale actor) flipped geometry
                                 )
                             )
@@ -1867,14 +1908,22 @@ toEntity projectionMatrix camera ambientColor time sheetAssets scale anchor acto
 -- QUERY/GET
 
 
-{-| The frontmost interactive actor whose hotspot contains `point`, never
-`currentActorId` itself -- what the cursor hovers and a click targets.
-Only characters and objects are clicked (`isClickable`): a trigger's zone
-under the cursor isn't.
+{-| The frontmost interactive actor whose hotspot contains the point,
+never `currentActorId` itself -- what the cursor hovers and a click
+targets. Only characters and objects are clicked (`isClickable`): a
+trigger's zone under the cursor isn't.
+
+`pointFor` gives the point as each actor's layer sees it: the cursor,
+moved by how much less than the background that layer has scrolled
+(`Engine.Game.findActorAt`), so an object on the Vista's valley is
+clicked where it's drawn. TWP tests the cursor as it is, ignoring
+parallax (`Object::contains`), but its data never puts an object on a
+parallax layer.
 
 Ported from `engines/twp`'s `objsAt`/`GetByZOrder` (`twp.cpp`): skip the
 current actor, keep the hits, pick the one drawn in front. "In front" is
-the same key rendering sorts by (its `zOrder`, highest drawn last, see
+the same key rendering sorts by (its layer's band, then its `zOrder`,
+highest drawn last, see `Engine.Scene.DrawOrder`,
 `objectZOrder`/`actorZOrder`), so a character standing in front of an
 object wins over it, as with TWP's actor zsort being its y
 (`ActorNode::getZSort`, `scenegraph.cpp`). On an equal `zOrder` the
@@ -1886,17 +1935,17 @@ Hotspots genuinely overlap in real scenes (Diner's `hotDog1` over
 matters.
 
 -}
-findAt : Maybe ActorId -> Vec2 -> List Actor -> Maybe Actor
-findAt currentActorId point actors =
+findAt : Maybe ActorId -> (Actor -> Vec2) -> List Actor -> Maybe Actor
+findAt currentActorId pointFor actors =
     actors
         |> List.filter
             (\actor ->
                 (Just actor.id /= currentActorId)
                     && isInteractive actor
                     && isVisible actor
-                    && (absHotspot actor |> Maybe.map (Rect.isPointInside point) |> Maybe.withDefault False)
+                    && (absHotspot actor |> Maybe.map (Rect.isPointInside (pointFor actor)) |> Maybe.withDefault False)
             )
-        |> List.Extra.maximumBy (\actor -> ( zOrderOf actor |> Maybe.withDefault 0, actor.id ))
+        |> List.Extra.maximumBy (\actor -> ( drawOrderOf actor |> Maybe.withDefault ( 0, 0 ), actor.id ))
 
 
 get : ActorId -> Dict ActorId Actor -> Maybe Actor

@@ -74,7 +74,8 @@ unitQuad =
         ]
 
 
-{-| The camera (`projection`, `cameraOffset`, `parallax`), the atlas and
+{-| The camera (`projection`, `cameraOffset`: how far the camera has
+moved the sprite's layer, its parallax already applied), the atlas and
 the scene's ambient light, plus the per-sprite placement: `destRect` (left, top, width, height -- scene
 px, unscaled), `uvRect` (u/v at the top-left corner, then u/v at the
 bottom-right -- flip already applied), and the `scale` + `pivot` it
@@ -83,7 +84,6 @@ grows/shrinks around.
 type alias SpriteUniforms =
     { projection : Mat4
     , cameraOffset : V2.Vec2
-    , parallax : Float
     , atlas : Texture
     , ambientColor : Vec3
     , destRect : Vec4
@@ -100,7 +100,6 @@ spriteVertexShader =
 attribute vec2 corner;
 uniform mat4 projection;
 uniform vec2 cameraOffset;
-uniform float parallax;
 uniform vec4 destRect;
 uniform vec4 uvRect;
 uniform vec2 pivot;
@@ -110,7 +109,7 @@ varying vec2 vUv;
 void main () {
     vec2 local = destRect.xy + corner * destRect.zw;
     vec2 world = pivot + (local - pivot) * scale;
-    gl_Position = projection * vec4(world - cameraOffset * parallax, 0.0, 1.0);
+    gl_Position = projection * vec4(world - cameraOffset, 0.0, 1.0);
     vUv = mix(uvRect.xy, uvRect.zw, corner);
 }
 
@@ -172,7 +171,9 @@ spriteRects atlasWidth atlasHeight center flip geometry =
 
 
 {-| One entity for a single frame, its `sourceSize` box centered on
-`center` (the sprite's geometric center, `actor.position`).
+`center` (the sprite's geometric center, `actor.position`). `camera` is how
+far the camera has moved the layer the sprite is on: the camera's
+translation times the layer's parallax (`Engine.Game.cameraOffsetFor`).
 
 `scale` (1.0 = no change) grows/shrinks the sprite around `pivot`, not
 `center` -- for a real actor `pivot` is its anchor (`Engine.Actor.absAnchor`, the
@@ -200,7 +201,6 @@ toEntity projection camera ambientColor atlas center pivot scale flip geometry =
         unitQuad
         { projection = projection
         , cameraOffset = toGL camera
-        , parallax = 1
         , atlas = atlas
         , ambientColor = ambientVec3 ambientColor
         , destRect = rects.destRect

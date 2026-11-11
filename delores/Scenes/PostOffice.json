@@ -1,16 +1,12 @@
 {
     "ambientLight": "#9e9fb7ff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "PostOffice",
     "pixelScale": 4,
     "sheet": "PostOffice",
     "layers": [
         {
-            "names": [
-                "foreground"
-            ],
+            "name": "foreground",
             "parallax": 1,
             "zOrder": -2
         }

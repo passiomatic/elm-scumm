@@ -6,7 +6,7 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 
 | Piece | Status |
 |---|---|
-| Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. **Scripts can change it** (`Scene.set_ambient_light`, see "The fluorescent flicker"). |
+| Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). The layers' art, objects that aren't lit, and inventory icons stay pure white. **Scripts can change it** (`Scene.set_ambient_light`, see "The fluorescent flicker"). |
 | Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `delores/Scenes/` have been regenerated. |
 | Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
@@ -61,7 +61,7 @@ There are two kinds of flicker:
 A screenshot of DeloresDev's own engine (1.0.6, dev build) in MainStreet, with its "Room Lights" debug panel open and the light radii drawn over the room, shared during this work:
 
 - **The radii are drawn exactly where SceneStudio's overlay puts them.** The lamp light by the flower shop has its inner (23) and outer (100) circles centered on the foot of the lamp post, on the sidewalk. This confirms both that `pos` is floor-up and that the converter's flip is right.
-- **The lights don't brighten the background art** under the circles, which matches the "ambient doesn't tint background tiles" decision.
+- **The lights don't brighten the background art** under the circles, which matches the "ambient doesn't tint the layers" decision.
 - **The panel has 16 rows**: MainStreet's 9 lights, then 7 unused slots shown with outer 1, inner 0 and black colors. So the real engine apparently has a fixed **16-light table per room**. The most in any room surveyed is well under that.
 - **Its columns** are a checkbox (the on/off state `roomLightEnable` sets), Color1, Color2, Rate, Outer, Inner and Clip, plus an editable ambient swatch ("Click on color swatches or drag values to change them dynamically"), and a Save button. Lights are tuned live in the dev build, then saved back to the `.wimpy` file.
 - It doesn't settle the falloff curve: the circles are plain outlines there too.
@@ -195,7 +195,7 @@ type alias Flicker = { color : Color, rate : Float }
 - **Lighting follows DeloresDev's measured behavior, not TWP's shader.** One tint per actor, at the feet: the ambient, mixed toward each light in id order, `tint = mix(tint, lightᵢ, fᵢ)`, where `fᵢ` is 1 inside the light's inner radius, linear to 0 at its outer radius, and 0 when the feet are outside its clipping rect or the light is off. With one light that's the measured `mix(ambient, light, f)`; with two, the recording in "Overlapping lights". An earlier draft followed TWP's per-pixel additive shader with a 10-light limit; the screenshots ruled it out.
 - **Characters are lit, objects opt in** (`Actor.useLighting`).
 
-- **Ambient doesn't tint background tiles.** As in TWP, where only lit objects use the lighting shader, and as the DeloresDev screenshots show. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%.
+- **Ambient doesn't tint the layers.** As in TWP, where only lit objects use the lighting shader, and as the DeloresDev screenshots show. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%.
 
 ## Open questions
 

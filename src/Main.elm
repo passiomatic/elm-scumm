@@ -2308,7 +2308,7 @@ sceneView model =
                                 Nothing ->
                                     []
 
-                        -- Background tiles are never lit: their art is
+                        -- The layers are never lit: their art is
                         -- already painted with the scene's lighting (see
                         -- `design/Lighting.md`). Actors pick their own tint
                         -- (`actorEntities`, `Engine.Lighting`).

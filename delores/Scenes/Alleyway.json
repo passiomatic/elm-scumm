@@ -1,16 +1,12 @@
 {
     "ambientLight": "#575757ff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "Alleyway",
     "pixelScale": 4,
     "sheet": "Alleyway",
     "layers": [
         {
-            "names": [
-                "foreground"
-            ],
+            "name": "foreground",
             "parallax": 1,
             "zOrder": -2
         }

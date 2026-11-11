@@ -1,16 +1,12 @@
 {
     "ambientLight": "#91c1baff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "CoronersOffice",
     "pixelScale": 4,
     "sheet": "CoronersOffice",
     "layers": [
         {
-            "names": [
-                "webs"
-            ],
+            "name": "webs",
             "parallax": 1.25,
             "zOrder": -2
         }

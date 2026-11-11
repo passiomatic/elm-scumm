@@ -4,7 +4,7 @@ module Engine.Sprite exposing (alphaBlend, spriteRects, toEntity)
 (`toEntity`). The shared building block for everything drawn one frame
 at a time: actors and scene objects (`Engine.Actor`, in scene space),
 inventory icons (`Engine.Ui.Inventory`, in screen space), and later other
-UI buttons. A scene's own tile layers aren't sprites: `Engine.Scene`
+UI buttons. A scene's own layers aren't sprites: `Engine.Scene`
 draws those itself.
 
 Every sprite is the same `unitQuad` mesh, placed and cropped entirely by

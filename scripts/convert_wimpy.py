@@ -2,8 +2,8 @@
 (Engine.Scene.codec's own shape, see src/Engine/Scene.elm), applying
 the same field conversions Bank.json/AStreet.json already went
 through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
-explicit "kind", zsort -> zOrder, background/layer names always as a
-JSON array, lights normalized into Engine.Scene's `Light` shape
+explicit "kind", zsort -> zOrder, a background/layer as one sprite
+sheet frame name (`layer_name`), lights normalized into Engine.Scene's `Light` shape
 (`convert_light`). Reproduces every committed delores/Scenes/*.json from
 its .wimpy in DeloresDev's `Wimpy/` byte-for-byte, but for the close-ups'
 hand-added `"closeUp": true` (Book, Newspaper) and the hand-made
@@ -25,6 +25,7 @@ Usage: python3 convert_wimpy.py ../DeloresDev/Wimpy/Room.wimpy delores/Scenes/Ro
 """
 
 import json
+import re
 import sys
 from collections import OrderedDict
 
@@ -79,13 +80,21 @@ def strip_dir(s):
     return s.replace("DIR_", "").capitalize()
 
 
-def names_list(value):
-    """A .wimpy `name` field is either one bare string or a list of
-    strings -- always normalized to a JSON array (Engine.Scene's
-    background/layer name fields are List String unconditionally)."""
-    if isinstance(value, list):
-        return list(value)
-    return [value]
+def layer_name(value):
+    """A .wimpy background or layer `name`: one frame name, or a list of
+    frames DeloresDev places side by side, split only because its sheets
+    stay within about 2048 px. Here a layer is always one frame:
+    `stitch_layers.py` joins a list into the frame this returns, the
+    pieces' name without `_left`/`_right` (`["hills_left",
+    "hills_right"]` -> "hills")."""
+    if not isinstance(value, list):
+        return value
+    if len(value) == 1:
+        return value[0]
+    stems = {re.sub(r"_(left|right)$", "", name) for name in value}
+    if len(stems) != 1:
+        raise ValueError(f"can't name the joined layer {value}: its pieces aren't <name>_left and <name>_right")
+    return stems.pop()
 
 
 def parallax(value):
@@ -100,7 +109,7 @@ def parallax(value):
 def convert_layer(layer):
     return OrderedDict(
         [
-            ("names", names_list(layer["name"])),
+            ("name", layer_name(layer["name"])),
             ("parallax", parallax(layer["parallax"])),
             ("zOrder", layer["zsort"]),
         ]
@@ -350,7 +359,7 @@ def convert(source):
     # entry; the close-ups): white, which leaves the art as it is. Our
     # choice: DeloresDev's own default isn't known.
     out["ambientLight"] = color_to_hex(source["ambient_light"]) if "ambient_light" in source else "#ffffffff"
-    out["background"] = names_list(source["background"])
+    out["background"] = layer_name(source["background"])
     out["name"] = source["name"]
     out["pixelScale"] = source["room_scale"]
     out["sheet"] = source["sheet"]

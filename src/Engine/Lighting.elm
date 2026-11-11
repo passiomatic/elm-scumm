@@ -10,7 +10,7 @@ module Engine.Lighting exposing
 
 {-| A scene's lighting (`Lighting`): its ambient color and its authored
 lights (`Light`), which together tint the lit sprites drawn in it
-(`tintAt`; an actor's `useLighting`). Its tile layers are never lit:
+(`tintAt`; an actor's `useLighting`). Its layers are never lit:
 their art is already painted with the scene's light (`design/Lighting.md`).
 Read from the scene's file (`Engine.Scene`'s codec, through `lightCodec`);
 a scene's `lighting` field.

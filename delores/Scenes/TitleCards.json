@@ -1,8 +1,6 @@
 {
     "ambientLight": "#ffffffff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "TitleCards",
     "pixelScale": 2,
     "sheet": "TitleCards",

@@ -1,37 +1,27 @@
 {
     "ambientLight": "#cc9c7eff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "Diner",
     "pixelScale": 4,
     "sheet": "Diner",
     "layers": [
         {
-            "names": [
-                "near_foreground"
-            ],
+            "name": "near_foreground",
             "parallax": 1.3,
             "zOrder": -2
         },
         {
-            "names": [
-                "mid_foreground"
-            ],
+            "name": "mid_foreground",
             "parallax": 1.15,
             "zOrder": -1
         },
         {
-            "names": [
-                "sky"
-            ],
+            "name": "sky",
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "names": [
-                "hills"
-            ],
+            "name": "hills",
             "parallax": 0.75,
             "zOrder": 1
         }

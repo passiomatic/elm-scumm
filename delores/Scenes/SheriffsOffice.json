@@ -1,23 +1,17 @@
 {
     "ambientLight": "#978e8eff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "SheriffsOffice",
     "pixelScale": 4,
     "sheet": "SheriffsOffice",
     "layers": [
         {
-            "names": [
-                "sky_dark"
-            ],
+            "name": "sky_dark",
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "names": [
-                "foreground"
-            ],
+            "name": "foreground",
             "parallax": 1.25,
             "zOrder": -1
         }

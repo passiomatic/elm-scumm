@@ -1,16 +1,12 @@
 {
     "ambientLight": "#ccfae3ff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "QuickiePal",
     "pixelScale": 3,
     "sheet": "QuickiePal",
     "layers": [
         {
-            "names": [
-                "foreground_shelves"
-            ],
+            "name": "foreground_shelves",
             "parallax": 1,
             "zOrder": -1
         }

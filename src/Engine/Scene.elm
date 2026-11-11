@@ -242,7 +242,7 @@ type alias ScalingTrigger =
 type alias Scene =
     { id : SceneId
     , name : String
-    , background : List String
+    , background : String
     , sheet : String
     , pixelScale : Int
     , lighting : Lighting
@@ -287,22 +287,14 @@ type alias Scene =
     }
 
 
-{-| `background`/`name` are lists, not a single frame name, because a
-background or layer can genuinely be _several_ frame names tiled
-edge-to-edge into one wider image — confirmed against real data, not
-speculative: in DeloresDev's `AStreet.wimpy`, `background` is
-`["background_left", "background_right"]`, and its `foreground` layer
-is `["foreground_left", "foreground_right"]` too. Checked directly in
-`SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
-`2000`, `background_right`'s is `600` — summing to exactly `2600`,
-`AStreet.wimpy`'s own `room_size.x`. `Bank.json` never needed more than
-one frame per layer, so it was converted the same way (`"background"`
-→ `["background"]`, etc.) to keep one uniform `List String` shape
-rather than a codec that has to accept either a bare string or an
-array.
+{-| A layer of the scene's picture: one frame of the scene's sheet
+(`name`), how fast it scrolls with the camera (`parallax`), and its
+place among the layers (`zOrder`). DeloresDev splits a few layers too
+wide for its sheets into pieces: `scripts/stitch_layers.py` joins them
+back into one frame.
 -}
 type alias LayerEntry =
-    { names : List String
+    { name : String
     , parallax : Vec2
     , zOrder : Int
     }
@@ -443,7 +435,7 @@ codec =
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
-        |> Codec.field "background" .background (Codec.list Codec.string)
+        |> Codec.field "background" .background Codec.string
         |> Codec.field "name" .name Codec.string
         -- Optional: only a close-up has the key, so every other scene's
         -- file stays as it is.
@@ -473,7 +465,7 @@ codec =
 layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
-        |> Codec.field "names" .names (Codec.list Codec.string)
+        |> Codec.field "name" .name Codec.string
         |> Codec.field "parallax" .parallax parallaxCodec
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject
@@ -623,7 +615,7 @@ make : String -> Scene
 make name =
     { id = 0
     , name = name
-    , background = []
+    , background = ""
     , sheet = ""
     , pixelScale = 1
     , lighting = Lighting.default
@@ -970,7 +962,7 @@ WebGL has no `z-index` of its own, so this key stands in for one.
     (`layerArtOrder`), then the actors and objects on it, by their own
     `zOrder` (`Engine.Actor.objectZOrder`, `Engine.Actor.actorZOrder`).
 
-That's TWP's scene graph: each layer is a node that draws its tiles,
+That's TWP's scene graph: each layer is a node that draws its picture,
 then its children, the objects on it, sorted by their own zsort
 (`ParallaxNode::drawCore`, `Node::onDrawChildren`).
 
@@ -1045,9 +1037,8 @@ objectLayerWarnings scene =
 -- (`Engine.Sprite`).
 
 
-{-| Every one of this `Scene`'s own _layer_ entities (its own tiles
-batched into one mesh, since a layer's tiles never need to individually
-interleave in z-order with anything else) -- each tagged with its own
+{-| Every one of this `Scene`'s own _layer_ entities (each layer's
+picture as one mesh) -- each tagged with its own
 draw order (`DrawOrder`: its band, art first), **unsorted**.
 
 **No longer renders `scene.objects` at all** -- that used to be this
@@ -1103,8 +1094,7 @@ entitiesWithZOrder projection camera atlas meshes =
         |> List.map (\layer -> ( ( layerBand layer.zOrder, layerArtOrder ), layerEntity projection camera layer.parallax atlas layer.mesh ))
 
 
-{-| One layer's static, GPU-ready geometry: its tiles batched into a
-single mesh, plus the two per-layer values `entitiesWithZOrder` still
+{-| One layer's static, GPU-ready geometry: its picture as a mesh, plus the two per-layer values `entitiesWithZOrder` still
 needs at draw time (its `zOrder`, for the draw order, and the parallax
 uniform).
 -}
@@ -1127,7 +1117,7 @@ layerMeshes atlas sheet scene =
             (\layer ->
                 { zOrder = layer.zOrder
                 , parallax = layer.parallax
-                , mesh = tilesMesh atlas sheet layer.names
+                , mesh = layerMesh atlas sheet layer.name
                 }
             )
 
@@ -1140,29 +1130,22 @@ shownLayerMeshes scene meshes =
     List.filter (\mesh -> not (Set.member mesh.zOrder scene.hiddenLayers)) meshes
 
 
-{-| Lays out a layer's frame names left-to-right, into one combined mesh:
-tile _N_ starts at the sum of every earlier tile's own `sourceSize.x` --
-a name that doesn't resolve to a real frame is skipped rather than
-breaking the whole layer's layout.
+{-| A layer's picture as a mesh: one quad, at its frame's trim offset in
+the scene. A name the sheet doesn't have makes an empty mesh, as the
+void scene's background, `""`, does.
 -}
-tilesMesh : Texture -> SpriteSheet -> List String -> Mesh Vertex
-tilesMesh atlas sheet names =
+layerMesh : Texture -> SpriteSheet -> String -> Mesh Vertex
+layerMesh atlas sheet name =
     let
         ( atlasWidth, atlasHeight ) =
             atlasSize atlas
-
-        step : String -> ( Float, List ( Vertex, Vertex, Vertex ) ) -> ( Float, List ( Vertex, Vertex, Vertex ) )
-        step name ( tileX, triangles ) =
-            case SpriteSheet.frame name sheet of
-                Nothing ->
-                    ( tileX, triangles )
-
-                Just geometry ->
-                    ( tileX + geometry.sourceSize.x
-                    , triangles ++ quad atlasWidth atlasHeight tileX 0 geometry
-                    )
     in
-    List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
+    case SpriteSheet.frame name sheet of
+        Just geometry ->
+            WebGL.triangles (quad atlasWidth atlasHeight geometry)
+
+        Nothing ->
+            WebGL.triangles []
 
 
 {-| One vertex of a layer mesh: `position` is plain scene-space pixels (top-left origin,
@@ -1192,7 +1175,7 @@ builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
 `parallax` together compute `-camera * layer.parallax`, per axis, in the
 vertex shader. `atlas` is the loaded sprite-sheet texture every entity built
-here samples from. No lighting: tile art is never lit, it's already
+here samples from. No lighting: a layer's art is never lit, it's already
 painted with the scene's light (`Engine.Lighting`).
 -}
 type alias Uniforms =
@@ -1261,10 +1244,8 @@ layerEntity projection camera parallax atlas mesh =
 
 {-| Builds both triangles of one frame's quad, in scene-space pixels, with
 UV coordinates pointing at that frame's own packed rect in the atlas.
-`origin` is the quad's own top-left corner _before_ the frame's own
-`offset` (its trim position within its `sourceSize` canvas) -- its
-caller (`Engine.Scene.tilesMesh`) passes a tile's running X position; a
-frame is drawn at `offset` inside whatever local origin was passed.
+The frame is drawn at its `offset` (its trim position within its
+`sourceSize` canvas) from the scene's top-left corner.
 
 UV math: an atlas pixel `(px, py)` (top-left origin, Y-down, exactly
 what `frame.x`/`.y` already are) becomes `(px / atlasWidth, 1 - py /
@@ -1277,17 +1258,17 @@ Triangle winding isn't controlled for (no backface culling is enabled
 anywhere this is used), so it doesn't matter which diagonal splits the
 quad or which order each triangle's three corners come in.
 
-No mirroring here: tiles never flip.
+No mirroring here: a layer never flips.
 
 -}
-quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
-quad atlasWidth atlasHeight originX originY geometry =
+quad : Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
+quad atlasWidth atlasHeight geometry =
     let
         left =
-            originX + geometry.offset.x
+            geometry.offset.x
 
         top =
-            originY + geometry.offset.y
+            geometry.offset.y
 
         right =
             left + geometry.frame.width

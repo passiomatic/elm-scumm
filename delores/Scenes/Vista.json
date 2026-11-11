@@ -1,44 +1,32 @@
 {
     "ambientLight": "#8d5367ff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "Vista",
     "pixelScale": 3,
     "sheet": "Vista",
     "layers": [
         {
-            "names": [
-                "foreground"
-            ],
+            "name": "foreground",
             "parallax": 1.25,
             "zOrder": -1
         },
         {
-            "names": [
-                "background1"
-            ],
+            "name": "background1",
             "parallax": 1,
             "zOrder": 1
         },
         {
-            "names": [
-                "valley"
-            ],
+            "name": "valley",
             "parallax": 0.75,
             "zOrder": 2
         },
         {
-            "names": [
-                "distant_hills"
-            ],
+            "name": "distant_hills",
             "parallax": 0.5,
             "zOrder": 3
         },
         {
-            "names": [
-                "sky"
-            ],
+            "name": "sky",
             "parallax": 0.25,
             "zOrder": 4
         }

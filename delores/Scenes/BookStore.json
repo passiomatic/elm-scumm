@@ -1,16 +1,12 @@
 {
     "ambientLight": "#7f84a4ff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "BookStore",
     "pixelScale": 4,
     "sheet": "BookStore",
     "layers": [
         {
-            "names": [
-                "sky"
-            ],
+            "name": "sky",
             "parallax": {
                 "x": 0.25,
                 "y": 0.25
@@ -18,9 +14,7 @@
             "zOrder": 2
         },
         {
-            "names": [
-                "landscape"
-            ],
+            "name": "landscape",
             "parallax": {
                 "x": 0.75,
                 "y": 0.75
@@ -28,9 +22,7 @@
             "zOrder": 1
         },
         {
-            "names": [
-                "foreground"
-            ],
+            "name": "foreground",
             "parallax": {
                 "x": 1.2,
                 "y": 1.2

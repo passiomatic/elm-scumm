@@ -1,8 +1,6 @@
 {
     "ambientLight": "#ffffffff",
-    "background": [
-        "background"
-    ],
+    "background": "background",
     "name": "Assignment",
     "closeUp": true,
     "pixelScale": 2,

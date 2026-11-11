@@ -1,33 +1,22 @@
 {
     "ambientLight": "#6097b2ff",
-    "background": [
-        "background_left",
-        "background_right"
-    ],
+    "background": "background",
     "name": "AStreet",
     "pixelScale": 3,
     "sheet": "AStreet",
     "layers": [
         {
-            "names": [
-                "foreground_left",
-                "foreground_right"
-            ],
+            "name": "foreground",
             "parallax": 1.3,
             "zOrder": -2
         },
         {
-            "names": [
-                "sky"
-            ],
+            "name": "sky",
             "parallax": 0.25,
             "zOrder": 2
         },
         {
-            "names": [
-                "hills_left",
-                "hills_right"
-            ],
+            "name": "hills",
             "parallax": 0.75,
             "zOrder": 1
         }

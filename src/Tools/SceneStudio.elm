@@ -29,7 +29,7 @@ picks a free port each run, so there's no fixed URL to hardcode here).
 **Reuses `Engine.Scene`'s `Scene`/`codec` and `Engine.SpriteSheet`'s
 `SpriteSheet`/`frame`/`FrameGeometry` directly, the same way
 `AnimationStudio` reuses them for `Animation` playback** — a scene's
-`background` and each `layers[].names` are just more named frames in the
+`background` and each `layers[].name` are just more named frames in the
 scene's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
 `"foreground"`, `"near_foreground"` are all real frames in
 `SpriteSheets/Bank.json`, the same atlas the scene's 44 objects' own
@@ -72,23 +72,6 @@ against a 624px scene) simply overflows past the scene's own bounds at
 `cameraX = 0`, clipped by the scene stage's own `overflow: hidden`,
 exactly like it would in the real engine once `cameraX` starts moving
 and reveals the rest.
-
-**A `background`/layer `name` can be _several_ frame names, tiled
-left-to-right into one wider image — a real need, confirmed against
-`delores/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
-`background` is `["background_left", "background_right"]`, and its
-`foreground` layer is `["foreground_left", "foreground_right"]` too
-(`Bank.json` never needed more than one frame per layer, but
-`Engine.Scene.LayerEntry.names`/`Scene.background` are both `List
-String` regardless, so this module doesn't special-case the
-single-frame case at all). Each tile's _untrimmed_ canvas
-(`sourceSize`) sits edge-to-edge with the next one — confirmed by real
-numbers, not assumed: `background_left`'s `sourceSize.width` is `2000`,
-`background_right`'s is `600`, summing to exactly `2600`,
-`AStreet.wimpy`'s own `room_size.x`. So tile _N_'s canvas starts at the
-sum of every earlier tile's own `sourceSize.width`; the trimmed frame
-within each tile still sits at its own `offset`, exactly like the
-single-tile case already worked.
 
 `LayerEntry.parallax` is a 2D vector, as in TWP: CityHall's and
 BookStore's layers set a vertical rate too. The studio's camera never
@@ -1533,9 +1516,8 @@ viewLayerRow hiddenLayerZOrders index layer =
 
 
 {-| The synthetic background entry (see `allSceneLayers`) always has
-`zOrder = 0` and reuses the scene's own `background` frame names as
-its `name` -- labeled "Background" instead of joining those names,
-which would otherwise duplicate what the stage already shows.
+`zOrder = 0` and the scene's own `background` frame as its `name` --
+labeled "Background" instead.
 -}
 layerLabel : LayerEntry -> String
 layerLabel layer =
@@ -1543,7 +1525,7 @@ layerLabel layer =
         "Background"
 
     else
-        String.join ", " layer.names
+        layer.name
 
 
 {-| The currently-selected object's full data, looked up by name in
@@ -2141,9 +2123,8 @@ allSceneLayers scene =
         |> List.sortBy .zOrder
 
 
-{-| One layer (or the background, see `viewScene`) -- its (possibly
-several, see this module's own doc) tiles laid out left-to-right from
-the scene's origin, shifted as a whole by `-cameraX * parallax`.
+{-| One layer (or the background, see `viewScene`) -- its frame placed
+from the scene's origin, shifted by `-cameraX * parallax`.
 -}
 viewParallaxLayer : String -> SpriteSheet -> LayerEntry -> Html msg
 viewParallaxLayer imageUrl sheet layer =
@@ -2154,38 +2135,13 @@ viewParallaxLayer imageUrl sheet layer =
         , style "z-index" (zIndexFor layer.zOrder)
         , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax.x) ++ ")")
         ]
-        (viewTiles imageUrl sheet layer.names)
+        (case SpriteSheet.frame layer.name sheet of
+            Just geometry ->
+                [ viewFrame [] imageUrl geometry ]
 
-
-{-| Lays out a layer's frame names left-to-right: tile _N_'s canvas
-starts at the sum of every earlier tile's own `sourceSize.width` --
-see this module's own doc for why that's the right accumulation basis
-(not the possibly-trimmed `frame`'s own width). A name that doesn't
-resolve to a real frame is skipped rather than breaking the whole
-layer's layout.
--}
-viewTiles : String -> SpriteSheet -> List String -> List (Html msg)
-viewTiles imageUrl sheet names =
-    let
-        step : String -> ( Float, List (Html msg) ) -> ( Float, List (Html msg) )
-        step name ( tileX, tiles ) =
-            case SpriteSheet.frame name sheet of
-                Nothing ->
-                    ( tileX, tiles )
-
-                Just geometry ->
-                    ( tileX + geometry.sourceSize.x
-                    , tiles
-                        ++ [ div
-                                [ style "position" "absolute"
-                                , style "left" (px tileX)
-                                , style "top" "0"
-                                ]
-                                [ viewFrame [] imageUrl geometry ]
-                           ]
-                    )
-    in
-    List.foldl step ( 0, [] ) names |> Tuple.second
+            Nothing ->
+                []
+        )
 
 
 {-| One object, if it has anything to show -- see this module's own doc

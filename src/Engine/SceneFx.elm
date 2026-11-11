@@ -269,9 +269,8 @@ toGLColor color alpha =
     V4.vec4 red green blue alpha
 
 
-{-| One quad (two triangles) per blind row, batched into a single mesh --
-same batching idiom `Engine.Scene.tilesMesh` already uses for a layer's
-tiles: `blindCount` even rows, each drawn `amount` of its full height
+{-| One quad (two triangles) per blind row, batched into a single mesh:
+`blindCount` even rows, each drawn `amount` of its full height
 (0 open, 1 closed). Rebuilt every frame while a cover is on screen, which
 hasn't been worth fixing yet.
 -}

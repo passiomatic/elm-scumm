@@ -45,18 +45,13 @@ roundTripSample : String
 roundTripSample =
     """{
     "ambientLight": "#6097b2ff",
-    "background": [
-        "background_left",
-        "background_right"
-    ],
+    "background": "background",
     "name": "Sample",
     "pixelScale": 3,
     "sheet": "Sample",
     "layers": [
         {
-            "names": [
-                "sky"
-            ],
+            "name": "sky",
             "parallax": 0.5,
             "zOrder": 2
         }
@@ -445,12 +440,12 @@ suite =
                     """
                     {
                         "name": "Bank",
-                        "background": ["background"],
+                        "background": "background",
                         "sheet": "Bank",
                         "pixelScale": 4,
                         "ambientLight": "#a18993ff",
                         "layers": [
-                            { "names": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
+                            { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
                             { "name": "wallClock", "kind": "Default", "hotspot": {"x": -14, "y": -12, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
@@ -477,7 +472,7 @@ suite =
                         |> Expect.equal
                             (Ok
                                 { name = "Bank"
-                                , background = [ "background" ]
+                                , background = "background"
                                 , sheet = "Bank"
                                 , pixelScale = 4
                                 , ambientLight = Color.Extra.fromString "#a18993ff"
@@ -487,12 +482,12 @@ suite =
                 \_ ->
                     decode sample
                         |> Result.map .layers
-                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1) -2 ])
+                        |> Expect.equal (Ok [ LayerEntry "near_foreground" (Vec2 1.35 1) -2 ])
             , test "layers: an { x, y } parallax sets both axes (CityHall's, BookStore's)" <|
                 \_ ->
                     decode (String.replace "\"parallax\": 1.35" "\"parallax\": {\"x\": 1.35, \"y\": 1.2}" sample)
                         |> Result.map .layers
-                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1.2) -2 ])
+                        |> Expect.equal (Ok [ LayerEntry "near_foreground" (Vec2 1.35 1.2) -2 ])
             , test "layers: a parallax is written back as it was read, a number or { x, y }" <|
                 \_ ->
                     let
@@ -595,7 +590,7 @@ suite =
                     """
                     {
                         "name": "MainStreet",
-                        "background": [],
+                        "background": "",
                         "sheet": "MainStreet",
                         "pixelScale": 4,
                         "ambientLight": "#00000000",
@@ -652,7 +647,7 @@ suite =
                     decode """
                         {
                             "name": "Bank",
-                            "background": ["background"],
+                            "background": "background",
                             "sheet": "Bank",
                             "pixelScale": 4,
                             "ambientLight": "#00000000",
@@ -671,7 +666,7 @@ suite =
             let
                 withLights lightsJson =
                     """
-                    { "name": "Test", "background": [], "sheet": "Test", "pixelScale": 1,
+                    { "name": "Test", "background": "", "sheet": "Test", "pixelScale": 1,
                       "ambientLight": "#ffffffff", "layers": [], "objects": [],
                       "size": {"x": 320, "y": 180}, "scaling": [], "walkboxes": []
                     """
@@ -757,7 +752,7 @@ suite =
                 \_ ->
                     decode BankFixture.json
                         |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, pixelScale = s.pixelScale })
-                        |> Expect.equal (Ok { name = "Bank", background = [ "background" ], sheet = "Bank", pixelScale = 4 })
+                        |> Expect.equal (Ok { name = "Bank", background = "background", sheet = "Bank", pixelScale = 4 })
             , test "ambientLight decodes the real file's #rrggbbaa hex into a real Color" <|
                 \_ ->
                     decode BankFixture.json
@@ -769,10 +764,10 @@ suite =
                         |> Result.map .layers
                         |> Expect.equal
                             (Ok
-                                [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1) -2
-                                , LayerEntry [ "foreground" ] (Vec2 1.2 1) -1
-                                , LayerEntry [ "sky" ] (Vec2 0.25 1) 2
-                                , LayerEntry [ "hills" ] (Vec2 0.75 1) 1
+                                [ LayerEntry "near_foreground" (Vec2 1.35 1) -2
+                                , LayerEntry "foreground" (Vec2 1.2 1) -1
+                                , LayerEntry "sky" (Vec2 0.25 1) 2
+                                , LayerEntry "hills" (Vec2 0.75 1) 1
                                 ]
                             )
             , test "the trimmed fixture's 5 real objects, by kind -- one of each ObjectKind, plus a second Default" <|
@@ -2144,9 +2139,9 @@ suite =
                     { bathroom
                         | id = 4
                         , layers =
-                            [ LayerEntry [ "foreground_light" ] (Vec2 1 1) -1
-                            , LayerEntry [ "foreground_dim" ] (Vec2 1 1) -2
-                            , LayerEntry [ "foreground_dark" ] (Vec2 1 1) -3
+                            [ LayerEntry "foreground_light" (Vec2 1 1) -1
+                            , LayerEntry "foreground_dim" (Vec2 1 1) -2
+                            , LayerEntry "foreground_dark" (Vec2 1 1) -3
                             ]
                     }
 
@@ -2211,7 +2206,7 @@ suite =
                     { vista
                         | id = 2
                         , size = vec2 900 180
-                        , layers = [ LayerEntry [ "sky" ] (vec2 0.25 1) 3, LayerEntry [ "valley" ] (vec2 0.5 1) 2 ]
+                        , layers = [ LayerEntry "sky" (vec2 0.25 1) 3, LayerEntry "valley" (vec2 0.5 1) 2 ]
                         , objects = [ entry "tower" (vec2 300 50) 10 (Just 2), entry "fence" (vec2 420 50) 150 Nothing ]
                     }
 

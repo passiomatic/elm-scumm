@@ -12,18 +12,18 @@ How the game draws a scene today, from the files to the screen, and where the co
   - `sourceSize`: the original picture's size.
 - **`Engine.SpriteSheet`** decodes this into `FrameGeometry` (`frame`, `offset` from `spriteSourceSize`, `sourceSize`).
 - **One sheet per scene and one per costume.** A scene's sheet (`scene.sheet`, e.g. "Diner") holds both its layers' pictures and its objects' animation frames. A character's costume has its own sheet (`costume.sheet`, e.g. "Delores").
-- **`Main` loads every sheet and texture at start**, into `spriteSheets` and `textures`, keyed by sheet name. Every sheet is at most 2033 px on a side.
+- **`Main` loads every sheet and texture at start**, into `spriteSheets` and `textures`, keyed by sheet name. Every sheet is at most 2033 px on a side, but AStreet's (3258 × 1230) and MainStreet's (3319 × 1161), whose wide layers are joined (below).
 
 ## 2. A scene's picture: a stack of layers
 
-- **The scene file** (`delores/Scenes/<Name>.json`) has a `background` and a list of `layers`. Each layer lists sheet entry names, a `parallax` and a `zOrder` (`LayerEntry`).
+- **The scene file** (`delores/Scenes/<Name>.json`) has a `background` and a list of `layers`. Each layer names one sheet entry, and has a `parallax` and a `zOrder` (`LayerEntry`).
 - **The background is a layer** at zOrder 0 with parallax 1, but the data model stores it apart (`Scene.background`). `allSceneLayers` merges it back in for drawing.
-- **A layer can be more than one entry.** The entries are placed side by side, each starting where the previous one's `sourceSize` width ends. Only AStreet (2600 px wide) and MainStreet (3050 px) do this. MainStreet's background is `background_left` (2000 px) then `background_right` (1050 px), and its hills and foreground are split the same way. *(inferred)* They're split because one picture that wide wouldn't fit in one of DeloresDev's sheets, which all stay within about 2048 px. That's a limit of DeloresDev's art pipeline, not of WebGL 1: its textures can be at least 4096 px on 99.96% of devices (Web3DSurvey, `MAX_TEXTURE_SIZE`). We place the pieces side by side only because the files come split. These pieces are a cut-up picture, not tiles: nothing repeats.
+- **A layer is one entry.** DeloresDev splits AStreet's (2600 px wide) and MainStreet's (3050 px) background, hills and foreground into a `_left` and a `_right` entry it places side by side, since its sheets all stay within about 2048 px. That's a limit of DeloresDev's art pipeline, not of WebGL 1: its textures can be at least 4096 px on 99.96% of devices (Web3DSurvey, `MAX_TEXTURE_SIZE`). `scripts/stitch_layers.py` joins the pieces into one entry (`background`, `hills`, `foreground`) and packs those two sheets again; `scripts/convert_wimpy.py` names the joined layer the same way.
 
 ## 3. Building the layers' meshes, once per scene
 
 - **`Main.initPlaying`** calls `Scene.layerMeshes` for every scene.
-- **`Scene.tilesMesh`** turns a layer's entries into one WebGL mesh: two triangles per entry (`quad`), placed at the entry's trim offset, with texture coordinates into the sheet. The texture is loaded flipped (`Engine.Assets.fetchTexture`), so `quad` inverts V.
+- **`Scene.layerMesh`** turns a layer's entry into a WebGL mesh: two triangles (`quad`), placed at the entry's trim offset, with texture coordinates into the sheet. The texture is loaded flipped (`Engine.Assets.fetchTexture`), so `quad` inverts V.
 - **The meshes are kept** in `Main.sceneLayerMeshes`, keyed by scene name, so each mesh keeps its identity and its GPU buffers stay cached (elm-explorations/webgl caches buffers per mesh object).
 
 ## 4. Drawing a frame: two paths in the game
@@ -49,7 +49,6 @@ Scene Studio and Animation Studio don't use WebGL. They draw with HTML: each she
 
 ## The words that don't fit
 
-- **"Tile"** (`tilesMesh`, `quad`'s doc: "tiles never flip") names a piece of a cut-up layer picture. A tile normally means a small image repeated to fill a larger area.
 - **"Frame" means three things:**
   - an animation frame: `Animation.frameAt` returns `{ index, name }`;
   - a sheet entry: `SpriteSheet.frame` returns a `FrameGeometry`;
@@ -69,12 +68,12 @@ Scene Studio and Animation Studio don't use WebGL. They draw with HTML: each she
 | Zak glue | `SceneId`, `firstId`, `idOf`, `setZakBehavior`, `runEnter`, `runExit`, `sceneThreadsOwner` |
 | Saves | `Saved`, `save`, `restore` |
 | Layer queries | `isLayerShown`, `layerParallax` |
-| WebGL drawing of layers | `LayerMesh`, `layerMeshes`, `shownLayerMeshes`, `entitiesWithZOrder`, `DrawOrder`, `layerBand`, `layerArtOrder`; privately its shaders, `Vertex`, `Uniforms`, `quad`, `tilesMesh`, `atlasSize` |
+| WebGL drawing of layers | `LayerMesh`, `layerMeshes`, `shownLayerMeshes`, `entitiesWithZOrder`, `DrawOrder`, `layerBand`, `layerArtOrder`; privately its shaders, `Vertex`, `Uniforms`, `quad`, `layerMesh`, `atlasSize` |
 
 Its scene-editing functions take two shapes: some take a `Scene`, others a `SceneId` and the whole `Zipper Scene`.
 
 ## Next
 
-1. **Agree on the words**, one per concept: a piece of a layer's picture, a sheet entry, an animation frame, a scene layer and a rig layer.
+1. **Agree on the words**, one per concept: a sheet entry, an animation frame, a scene layer and a rig layer.
 2. **Then the boundaries**: which of `Engine.Scene`'s six jobs stay together, and where the layers' drawing goes.
 3. **Then the scene graph** (`design/Scene Graph.md`), redone with those words.

@@ -60,10 +60,6 @@ Math.distance = fn(p1, p2):
     return Math.sqrt(dx * dx + dy * dy)
 end
 
-let error = fn(message):
-    Debug.assert(false, message)
-end
-
 let print = fn(message):
     Debug.log(message)
 end

@@ -160,9 +160,7 @@ const Note = {
         # DeloresDev appends it even when it was dealt anyway, listing it
         # twice on the assignment; here a dealt one is left alone.
         if force_story != nil:
-            if not (force_story in _story_master_list):
-                error(String.format("FORCE_STORY: '%s' is not a valid story.", force_story))
-            end
+            Debug.assert(force_story in _story_master_list, "FORCE_STORY: '%s' is not a valid story.", force_story)
             if not (force_story in active_stories):
                 Array.push(active_stories, force_story)
             end

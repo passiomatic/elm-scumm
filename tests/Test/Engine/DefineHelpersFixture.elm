@@ -407,10 +407,6 @@ helpersSource =
         return Math.sqrt(dx * dx + dy * dy)
     end
 
-    let error = fn(message):
-        Debug.assert(false, message)
-    end
-
     let print = fn(message):
         Debug.log(message)
     end
@@ -1120,12 +1116,9 @@ inventorySource =
     const _inventory_names = []
 
     Inventory.define = fn(name, table):
-        if not Table.contains(table, "icon"):
-            error(String.format("Inventory %s has no 'icon' defined", name))
-        end
-        if not Array.add(_inventory_names, name):
-            error(String.format("Inventory %s already defined.", name))
-        end
+        Debug.assert(Table.contains(table, "icon"), "Inventory %s has no 'icon' defined", name)
+        let added = Array.add(_inventory_names, name)
+        Debug.assert(added, "Inventory %s already defined.", name)
         table._key = name
         table.is_inventory = true
         check_verbs(table, String.format("Items.%s", name))

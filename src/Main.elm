@@ -2029,7 +2029,7 @@ view model =
                 total =
                     loadingTotal loading
             in
-            H.main_ []
+            page
                 [ H.div [ A.class "loading" ]
                     [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt total)
                     , loadingBar loading.loaded total
@@ -2037,9 +2037,24 @@ view model =
                 ]
 
         BootFailed message ->
-            H.main_ []
+            page
                 [ H.div [ A.class "loading loading--error" ] [ H.text message ]
                 ]
+
+
+{-| The page, whatever the game is doing: the game's own font stylesheet
+(`Manifest.fontStylesheet`), if it has one, then `children`. The link is
+the first child of every page, so it stays put from the loading screen
+on, and the browser fetches the stylesheet once.
+-}
+page : List (Html msg) -> Html msg
+page children =
+    case Manifest.fontStylesheet of
+        Just href ->
+            H.main_ [] (H.node "link" [ A.rel "stylesheet", A.href href ] [] :: children)
+
+        Nothing ->
+            H.main_ [] children
 
 
 {-| The bar under the loading text: filled to `loaded` out of `total`.
@@ -2064,7 +2079,7 @@ loadingTotal _ =
 
 playingView : PlayingModel -> Html Msg
 playingView model =
-    H.main_ []
+    page
         [ H.div [ A.class "scene" ]
             [ sceneView model
             ]

@@ -200,7 +200,7 @@ Draws `text` over the scene on screen, until the player leaves it. `at` is an ac
 
 `options` sets the look, in scene pixels:
 
-- `font`: a font family the page has, required;
+- `font`: a font family, required: one the game declares in its `Fonts/fonts.css` (see [Fonts](Fonts.md)), or one every browser has;
 - `size`: the font size, required;
 - `color`: a `"#rrggbb"` color, black by default;
 - `align`: `"left"` (the default), `"center"` or `"right"`;

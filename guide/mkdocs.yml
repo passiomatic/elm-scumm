@@ -18,5 +18,6 @@ nav:
       - Cutscene: Cutscene.md
       - Inventory: Inventory.md
       - Input: Input.md
+      - Fonts: Fonts.md
 exclude_docs: |
   mkdocs.yml

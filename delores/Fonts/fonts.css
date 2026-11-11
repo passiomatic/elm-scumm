@@ -1,0 +1,41 @@
+/* Delores's fonts, which the engine loads before the game starts
+   (guide/Fonts.md). Their paths are relative to this file. */
+
+/* Which font each part of the interface uses. */
+:root {
+    /* The hover text, the verb menu and the options. */
+    --ui-font: Savior1, sans-serif;
+    /* The say lines and the conversation choices. */
+    --talk-font: NokiaSmallBold, sans-serif;
+}
+
+/* https://www.dafont.com/savior.font */
+@font-face {
+    font-family: "Savior1";
+    /* No local("Savior1"): ours has a ✓ glyph an installed one lacks. */
+    src:
+        local("Savior1"),
+        url("./savior1.woff2") format("woff2"),
+        url("./savior1.woff") format("woff");
+    font-display: swap;
+}
+
+/* https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=6182 */
+@font-face {
+    font-family: "NokiaSmallBold";
+    src:
+        local("NokiaSmallBold"),
+        url("./nokia-small-bold.woff2") format("woff2"),
+        url("./nokia-small-bold.woff") format("woff");
+    font-display: swap;
+}
+
+/* https://fonts.google.com/specimen/Special+Elite?preview.script=Latn */
+@font-face {
+    font-family: "SpecialElite";
+    src:
+        local("SpecialElite"),
+        url("./special-elite.woff2") format("woff2"),
+        url("./special-elite.woff") format("woff");
+    font-display: swap;
+}

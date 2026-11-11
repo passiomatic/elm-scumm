@@ -41,36 +41,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --base-font: -apple-system, sans-serif;
 }
 
-/* https://www.dafont.com/savior.font */
-@font-face {
-    font-family: "Savior1";
-    /* No local("Savior1"): ours has a ✓ glyph an installed one lacks. */
-    src:
-        url("./savior1.woff2") format("woff2"),
-        url("./savior1.woff") format("woff");
-    font-display: swap;        
-}
-
-/* https://www.pentacom.jp/pentacom/bitfontmaker2/gallery/?id=6182 */
-@font-face {
-    font-family: "NokiaSmallBold";
-    src:
-        local("NokiaSmallBold"),
-        url("./nokia-small-bold.woff2") format("woff2"),
-        url("./nokia-small-bold.woff") format("woff");
-    font-display: swap;
-}
-
-/* https://fonts.google.com/specimen/Special+Elite?preview.script=Latn */
-@font-face {
-    font-family: "SpecialElite";
-    src:
-        local("SpecialElite"),
-        url("./special-elite.woff2") format("woff2"),
-        url("./special-elite.woff") format("woff");
-    font-display: swap;        
-}
-
 html,
 body {
     height: 100%;
@@ -173,7 +143,7 @@ main {
         -3px -3px 0px black, /* Top left */ 
         -3px 3px 0px black; /* Bottom left */
     white-space: nowrap;
-    font-family: Savior1, sans-serif;
+    font-family: var(--ui-font, sans-serif);
     font-size: 3rem;
     color: white;
 }
@@ -227,7 +197,7 @@ main {
     line-height: 33px;
     text-align: center;
     white-space: nowrap;
-    font-family: Savior1, sans-serif;
+    font-family: var(--ui-font, sans-serif);
     font-size: 2rem;
     color: white;
 }
@@ -323,7 +293,7 @@ main {
         3px -3px 0px black, /* Top right */
         -3px -3px 0px black, /* Top left */ 
         -3px 3px 0px black; /* Bottom left */
-    font-family: NokiaSmallBold, sans-serif;
+    font-family: var(--talk-font, sans-serif);
     font-size: 3rem;
     line-height: .75;
     user-select: none;
@@ -341,7 +311,7 @@ main {
     padding: 3rem;
     background: var(--color-blue-dark);
     color: white;
-    font-family: Savior1, sans-serif;
+    font-family: var(--ui-font, sans-serif);
     font-size: 2rem;
 }
 
@@ -425,7 +395,7 @@ main {
         3px -3px 0px black, /* Top right */
         -3px -3px 0px black, /* Top left */ 
         -3px 3px 0px black; /* Bottom left */
-    font-family: NokiaSmallBold, sans-serif;
+    font-family: var(--talk-font, sans-serif);
     font-size: 2.75rem;
     line-height: 0.75;
     text-align: center;

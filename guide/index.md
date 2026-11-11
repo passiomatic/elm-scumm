@@ -16,3 +16,4 @@ The functions the engine gives game scripts, besides Zak's own standard library,
 - [Cutscene](Cutscene.md) — scripted moments the player watches, and can skip with ESC
 - [Inventory](Inventory.md) — what the engine needs from a game to show its items and drag them: `Inventory.items`, `on_drag` and `on_drop`
 - [Input](Input.md) — what the engine calls when the player points at or clicks a scene object, an actor, or an item: `Input.on_hover`, `on_click`, `verb_menu` and `on_verb_chosen`
+- [Fonts](Fonts.md) — the game's fonts, in `Fonts/fonts.css`, and which ones the interface uses

@@ -3,7 +3,7 @@
 -- adding/removing/renaming a file under delores/ or shared/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, sounds, sources, spriteSheetData, textures, totalFiles, yacks)
+module Manifest exposing (baseFolder, costumes, fontStylesheet, scenes, sounds, sources, spriteSheetData, textures, totalFiles, yacks)
 
 {-| Every real game asset under `delores/`, and the Zak helpers
 under `shared/`, as `( key, path )` pairs -- `path` relative to the site
@@ -18,6 +18,10 @@ asset by its name (`Tools.SceneStudio`, `Tools.AnimationStudio`).
 `sounds` are the game's MP3s, by their path under `Sounds/`, with their
 lengths in seconds: not loaded upfront, but by `Engine.Sound`'s rules.
 `totalFiles` doesn't count them.
+
+`fontStylesheet` is the game's `Fonts/fonts.css`, if it has one: the
+page links it, and the browser fetches the fonts it names. The loading
+screen doesn't wait for it, and `totalFiles` doesn't count it.
 -}
 
 
@@ -197,6 +201,11 @@ costumes =
     , ( "Sheriff", "delores/Costumes/Sheriff.json" )
     , ( "Willie", "delores/Costumes/Willie.json" )
     ]
+
+
+fontStylesheet : Maybe String
+fontStylesheet =
+    Just "delores/Fonts/fonts.css"
 
 
 sounds : List ( String, Float )

@@ -35,7 +35,7 @@ let check_verbs = fn(object, label):
     let verbs = []
     Table.each(object, fn(key, value):
         if String.starts_with(key, "can_"):
-            let verb = String.format("verb_%s", [String.slice(key, 4)])
+            let verb = String.format("verb_%s", String.slice(key, 4))
             if not (verb in master_verb_list):
                 Debug.log_warning("%s: %s guards %s, which isn't in master_verb_list", label, key, verb)
             end
@@ -79,7 +79,7 @@ end
 # `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
 # `nil`.
 let can_function = fn(object, verb):
-    return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
+    return Table.get_default(object, String.format("can_%s", String.slice(verb, 5)))
 end
 
 # The verb a left click on `object` runs, and the one its hover text
@@ -134,7 +134,7 @@ Input.verb_menu = fn(object):
     let rows = []
     for verb in master_verb_list:
         if not Array.contains(verb_use_with_list, verb) and can(object, verb):
-            let text = Table.get_default(object, String.format("%s_text", [verb]))
+            let text = Table.get_default(object, String.format("%s_text", verb))
             let label = Table.get_default(master_verb_names, verb, "")
             if text != nil:
                 label = get_value(object, text)

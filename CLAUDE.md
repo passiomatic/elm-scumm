@@ -83,7 +83,7 @@ end
   - PascalCase for tables that work as modules, whether the stdlib's, the engine's or the game's (`Array`, `Actor`, `Scene`, `Items`, `Note`, `Sounds`), and for characters and scenes (`Delores`, `MainStreet`).
   - UPPER_SNAKE_CASE for constant values: `SPECK_LIFETIME`, `FRONT`.
   - camelCase never. The Delores port still has camelCase names inherited from DeloresDev (`Items.specksOfDust`, `Diner.hotDog1`); they're due for a rename, so don't add new ones.
-- **Strings:** build them with `String.format(fmt, [args])`, not `++`. Not-equal is `!=`.
+- **Strings:** build them with `String.format(format, value, ...)`, not `++`. Not-equal is `!=`.
 - **Presence checks:** `"key" in table`, not `Table.get_default`, for flags and optional fields.
 - **Directions:** the `FRONT`, `BACK`, `LEFT`, `RIGHT` constants from `shared/Helpers.zak`, not string literals.
 - **Saves:** names starting with `_` aren't saved; public globals and scene fields are. State the game must remember goes in a public name.

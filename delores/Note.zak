@@ -161,7 +161,7 @@ const Note = {
         # twice on the assignment; here a dealt one is left alone.
         if force_story != nil:
             if not (force_story in _story_master_list):
-                error(String.format("FORCE_STORY: '%s' is not a valid story.", [force_story]))
+                error(String.format("FORCE_STORY: '%s' is not a valid story.", force_story))
             end
             if not (force_story in active_stories):
                 Array.push(active_stories, force_story)
@@ -182,13 +182,13 @@ const Note = {
             return Table.contains(_story_data, story)
         end)
         let lines = Array.map(stories, fn(story):
-            let line = String.format("  • %s.", [Table.get(_story_data, story)])
+            let line = String.format("  • %s.", Table.get(_story_data, story))
             if story in active_photos_taken:
-                line = String.format("#{008000}%s ✓#{}", [line])
+                line = String.format("#{008000}%s ✓#{}", line)
             end
-            return String.format("%s\n", [line])
+            return String.format("%s\n", line)
         end)
-        return String.format("%s%s%s", [_sheet_opening, String.join(lines, ""), _sheet_postscript])
+        return String.format("%s%s%s", _sheet_opening, String.join(lines, ""), _sheet_postscript)
     end,
 
     # Real `isActiveStory(story_list)`: whether any story in a

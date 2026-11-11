@@ -35,7 +35,7 @@ let define_scene = fn(name, table):
     Scene.define(name, table)
     Table.each(table, fn(_, value):
         if type(value) == "table" and "_key" in value:
-            check_verbs(value, String.format("%s.%s", [name, value._key]))
+            check_verbs(value, String.format("%s.%s", name, value._key))
         end
     end)
     return table
@@ -185,7 +185,7 @@ Input.on_hover = fn(object):
     if verb == nil:
         return nil
     end
-    let desc = Table.get_default(object, String.format("%s_desc", [verb]))
+    let desc = Table.get_default(object, String.format("%s_desc", verb))
     if desc != nil:
         return get_value(object, desc)
     end
@@ -193,7 +193,7 @@ Input.on_hover = fn(object):
     if label == "":
         return name
     end
-    return String.format("%s %s", [label, name])
+    return String.format("%s %s", label, name)
 end
 
 # ENGINE-CALLED -- a left click on a scene object, an actor or an

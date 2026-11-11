@@ -490,7 +490,7 @@ systemHelpersSource =
         Scene.define(name, table)
         Table.each(table, fn(_, value):
             if type(value) == "table" and "_key" in value:
-                check_verbs(value, String.format("%s.%s", [name, value._key]))
+                check_verbs(value, String.format("%s.%s", name, value._key))
             end
         end)
         return table
@@ -549,7 +549,7 @@ systemHelpersSource =
         if verb == nil:
             return nil
         end
-        let desc = Table.get_default(object, String.format("%s_desc", [verb]))
+        let desc = Table.get_default(object, String.format("%s_desc", verb))
         if desc != nil:
             return get_value(object, desc)
         end
@@ -557,7 +557,7 @@ systemHelpersSource =
         if label == "":
             return name
         end
-        return String.format("%s %s", [label, name])
+        return String.format("%s %s", label, name)
     end
 
     Input.on_click = fn(target):
@@ -793,7 +793,7 @@ verbHelpersSource =
         let verbs = []
         Table.each(object, fn(key, value):
             if String.starts_with(key, "can_"):
-                let verb = String.format("verb_%s", [String.slice(key, 4)])
+                let verb = String.format("verb_%s", String.slice(key, 4))
                 if not (verb in master_verb_list):
                     Debug.log_warning("%s: %s guards %s, which isn't in master_verb_list", label, key, verb)
                 end
@@ -830,7 +830,7 @@ verbHelpersSource =
     end
 
     let can_function = fn(object, verb):
-        return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
+        return Table.get_default(object, String.format("can_%s", String.slice(verb, 5)))
     end
 
     let default_verb = fn(object):
@@ -861,7 +861,7 @@ verbHelpersSource =
         let rows = []
         for verb in master_verb_list:
             if not Array.contains(verb_use_with_list, verb) and can(object, verb):
-                let text = Table.get_default(object, String.format("%s_text", [verb]))
+                let text = Table.get_default(object, String.format("%s_text", verb))
                 let label = Table.get_default(master_verb_names, verb, "")
                 if text != nil:
                     label = get_value(object, text)
@@ -1121,14 +1121,14 @@ inventorySource =
 
     Inventory.define = fn(name, table):
         if not Table.contains(table, "icon"):
-            error(String.format("Inventory %s has no 'icon' defined", [name]))
+            error(String.format("Inventory %s has no 'icon' defined", name))
         end
         if not Array.add(_inventory_names, name):
-            error(String.format("Inventory %s already defined.", [name]))
+            error(String.format("Inventory %s already defined.", name))
         end
         table._key = name
         table.is_inventory = true
-        check_verbs(table, String.format("Items.%s", [name]))
+        check_verbs(table, String.format("Items.%s", name))
         return table
     end
 

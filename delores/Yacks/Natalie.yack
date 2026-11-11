@@ -59,7 +59,7 @@ if Note.total_completed_count() == 0:
     Natalie: "Good luck on your first day as a photojournalist."
     Delores: "Photojournalist! That makes it sound important!"
 else:
-    Natalie: (String.format("You need to turn in %d more photos before returning to your game developer job at MMucasFlem.", [Note.total_left_to_turn_in()]))
+    Natalie: (String.format("You need to turn in %d more photos before returning to your game developer job at MMucasFlem.", Note.total_left_to_turn_in()))
     waitfor Natalie
 end
 
@@ -91,7 +91,7 @@ Natalie: "Look in the filing cabinet by the door."
 if Note.total_left_to_turn_in() == 1:
     Natalie: "You need to turn in 1 more original photo."
 else:
-    Natalie: (String.format("You need to turn in %d more original photos.", [Note.total_left_to_turn_in()]))
+    Natalie: (String.format("You need to turn in %d more original photos.", Note.total_left_to_turn_in()))
 end
 Delores: "Then it's back to making games at MMucasFlem for me." [once]
 -> main

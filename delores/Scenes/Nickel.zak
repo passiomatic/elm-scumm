@@ -74,7 +74,7 @@ let defineNickel = fn():
     # newspaper, which shows the Nickel again.
     let newspaper = fn(headline):
         let note = Array.get(headlines, headline - 1)
-        return define_object(String.format("newspaper%d", [headline]), {
+        return define_object(String.format("newspaper%d", headline), {
             name = String.upper(note[0]),
             note = note,
             photo_name = "a newspaper headline",
@@ -112,7 +112,7 @@ let defineNickel = fn():
             # The stars are drawn 30 px further right than their positions.
             # twinkleStar(...) -- not ported: no twinkling yet
             for i in Array.range(1, 4):
-                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 30, y = 0 })
+                Actor.set_offset(Table.get(self, String.format("star%d", i)), { x = 30, y = 0 })
             end
             Actor.set_offset(self.starB1, { x = 30, y = 0 })
         end,
@@ -134,13 +134,13 @@ let defineNickel = fn():
             self._typing_thread = Scene.start_thread(fn():
                 while true:
                     for frame in Array.range(1, 6):
-                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Actor.set_state(paper, String.format("paper%d", frame))
                         Thread.wait_for(Random.number(speed, speed * 2))
                         Sound.play(Sounds.typing_return)
                     end
                     Sound.play(Sounds.typing_roll)
                     for frame in [5, 4, 3, 2]:
-                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Actor.set_state(paper, String.format("paper%d", frame))
                         Thread.wait_for(0.05)
                     end
                 end

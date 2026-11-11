@@ -36,7 +36,7 @@ The player picked the row for `verb` in `object`'s verb menu. An event.
 
 ```
 Input.on_hover = fn(object):
-    return String.format("Look at %s", [object.name])
+    return String.format("Look at %s", object.name)
 end
 
 Input.on_click = fn(object):

@@ -618,7 +618,7 @@ suite =
                         """
                         let ended = { names = "" }
                         Game.on_yack_ended = fn(actor, other):
-                            ended.names = String.format("%s %s", [actor._key, other._key])
+                            ended.names = String.format("%s %s", actor._key, other._key)
                             return nil
                         end
                         Yack.start(Delores, Sandy, Yacks.Test)

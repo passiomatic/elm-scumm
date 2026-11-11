@@ -287,7 +287,7 @@ suite =
                             )
             , test "the table gets the object's id, its name (the frame's) and its scene's id" <|
                 \_ ->
-                    returns "let t = Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")\nreturn String.format(\"%d %s %d\", [t._id, t._key, t._scene_id])"
+                    returns "let t = Scene.create_object({}, \"Inventory\", \"speck_of_dust_room\")\nreturn String.format(\"%d %s %d\", t._id, t._key, t._scene_id)"
                         |> Expect.equal (Ok (String "3204 speck_of_dust_room 5"))
             , test "a define_object table keeps its own name" <|
                 \_ ->
@@ -399,7 +399,7 @@ suite =
                         |> Expect.equal (Ok (Just (vec2 1005 1005)))
             , test "the native gives the point as an { x, y } table" <|
                 \_ ->
-                    returns (taylor ++ "let p = Actor.closest_reachable_point(taylor, { x = 30, y = 40 })\nreturn String.format(\"%d %d\", [p.x, p.y])")
+                    returns (taylor ++ "let p = Actor.closest_reachable_point(taylor, { x = 30, y = 40 })\nreturn String.format(\"%d %d\", p.x, p.y)")
                         |> Expect.equal (Ok (String "30 40"))
             , test "nil for an actor that isn't a character" <|
                 \_ ->
@@ -995,11 +995,11 @@ suite =
             in
             [ test "a door starts closed, opened by default, and closes behind itself" <|
                 \_ ->
-                    returns "return String.format(\"%s %s %s\", [doors.street.initial_state, doors.street.default_verb, String.from(doors.street.autoclose)])"
+                    returns "return String.format(\"%s %s %s\", doors.street.initial_state, doors.street.default_verb, String.from(doors.street.autoclose))"
                         |> Expect.equal (Ok (String "closed verb_open true"))
             , test "what a door sets itself wins over the base, verbs included" <|
                 \_ ->
-                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = fn(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", [String.from(d.autoclose), d.verb_open(d)])"
+                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = fn(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", String.from(d.autoclose), d.verb_open(d))"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "false mine"))
             , test "an object that isn't a door is left as it was" <|
@@ -1009,7 +1009,7 @@ suite =
                         |> Expect.equal (Ok (Bool False))
             , test "opening a closed door opens its pair too, plays the door sound, and both default to use" <|
                 \_ ->
-                    case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
+                    case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", doors.street.default_verb, doors.diner.default_verb)" of
                         Ok ( value, state ) ->
                             ( value, ( stateOf 3010 state, stateOf 3011 state ), doorEffects state )
                                 |> Expect.equal
@@ -1030,7 +1030,7 @@ suite =
                         |> Expect.equal (Ok (String "closed"))
             , test "a no_animation door starts in its default state, defaults to use, and can't be opened or closed" <|
                 \_ ->
-                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nd._id = 3002\nreturn String.format(\"%s %s %s %s\", [d.initial_state, d.default_verb, String.from(d.can_open(d)), String.from(d.can_use(d))])"
+                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nd._id = 3002\nreturn String.format(\"%s %s %s %s\", d.initial_state, d.default_verb, String.from(d.can_open(d)), String.from(d.can_use(d)))"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "default verb_use false true"))
             , test "opening an already open door changes nothing" <|
@@ -1040,7 +1040,7 @@ suite =
                         |> Expect.equal (Ok ( Nothing, [] ))
             , test "closing an open door closes its pair too, plays the door sound, and both default to open" <|
                 \_ ->
-                    case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
+                    case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", doors.street.default_verb, doors.diner.default_verb)" of
                         Ok ( value, state ) ->
                             ( value, ( stateOf 3010 state, stateOf 3011 state ), doorEffects state )
                                 |> Expect.equal
@@ -1058,7 +1058,7 @@ suite =
                         |> Expect.equal (Ok [ "sliding_open.mp3", "sliding_close.mp3" ])
             , test "the can_* checks follow the door's state" <|
                 \_ ->
-                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d))])"
+                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d)))\nActor.set_state(d, \"open\", true)\nreturn String.format(\"%s / %s %s %s\", closed, String.from(d.can_open(d)), String.from(d.can_close(d)), String.from(d.can_use(d)))"
                         |> Expect.equal (Ok (String "true false false / false true true"))
             , test "using a closed door does nothing" <|
                 \_ ->
@@ -1091,7 +1091,7 @@ suite =
                         |> Expect.equal (Ok (String "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
-                    returns "let closed = Input.on_hover(doors.street)\ndoors.street.default_verb = \"verb_use\"\nActor.set_state(doors.street, \"open\", true)\nreturn String.format(\"%s / %s\", [closed, Input.on_hover(doors.street)])"
+                    returns "let closed = Input.on_hover(doors.street)\ndoors.street.default_verb = \"verb_use\"\nActor.set_state(doors.street, \"open\", true)\nreturn String.format(\"%s / %s\", closed, Input.on_hover(doors.street))"
                         |> Expect.equal (Ok (String "Open door / Leave the Diner"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
@@ -1296,7 +1296,7 @@ suite =
         , describe "Actor.use_position(actor) -- DeloresDev's objectUsePos and objectUseDir" <|
             [ test "a character with one: where it's used from, and the direction" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.set_use_position(taylor, { _id = 3002 })\nlet use = Actor.use_position(taylor)\nreturn String.format(\"%s %s %s\", [use.x, use.y, use.direction])"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.set_use_position(taylor, { _id = 3002 })\nlet use = Actor.use_position(taylor)\nreturn String.format(\"%s %s %s\", use.x, use.y, use.direction)"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "0 0 Front"))
             , test "a character with none set: nil, it's walked up to instead" <|
@@ -1602,7 +1602,7 @@ suite =
         , describe "Actor.place(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
             [ test "a position: she's in the scene there at once, facing as she did, and stops walking" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", [p.x, p.y, Actor.is_walking(taylor)])"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", p.x, p.y, Actor.is_walking(taylor))"
                         |> Expect.equal (Ok ( String "10 20 false", Just ( Just 3, vec2 10 20, Left ) ))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
@@ -1673,7 +1673,7 @@ suite =
         , describe "Actor.remove(actor) -- DeloresDev's actorAt(actor, Void, ...)" <|
             [ test "she's in no scene, no longer in_scene, and stops walking" <|
                 \_ ->
-                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", [Actor.in_scene(taylor, diner), Actor.is_walking(taylor)])"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place(taylor, diner, { x = 10, y = 20 })\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.remove(taylor)\nreturn String.format(\"%s %s\", Actor.in_scene(taylor, diner), Actor.is_walking(taylor))"
                         |> Result.map (Tuple.mapSecond (Maybe.map (\( scene, _, _ ) -> scene)))
                         |> Expect.equal (Ok ( String "false false", Just Nothing ))
             , test "place puts her back" <|
@@ -1909,7 +1909,7 @@ suite =
                         seen.c = Actor.is_animating(fireball)
                         Actor.play_animation(fireball, "stand")
                         seen.d = Actor.is_animating(fireball)
-                        return String.format("%s %s %s %s", [String.from(seen.a), String.from(seen.b), String.from(seen.c), String.from(seen.d)])
+                        return String.format("%s %s %s %s", String.from(seen.a), String.from(seen.b), String.from(seen.c), String.from(seen.d))
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "true false true false"))
@@ -2079,7 +2079,7 @@ suite =
                     runWithState
                         ("let text = \"\"\nfor row in Input.verb_menu("
                             ++ fields
-                            ++ "):\n    text = String.format(\"%s|%s=%s\", [text, row.verb, row.label])\nend\nreturn text"
+                            ++ "):\n    text = String.format(\"%s|%s=%s\", text, row.verb, row.label)\nend\nreturn text"
                         )
                         |> Result.map Tuple.first
 
@@ -2134,7 +2134,7 @@ suite =
                         |> Expect.equal (Ok (Number 1))
             , test "inventories are per actor" <|
                 \_ ->
-                    run (setup ++ "Inventory.add(key, hero)\nreturn String.format(\"%s %s\", [String.from(Inventory.contains(key, hero)), String.from(Inventory.contains(key, sidekick))])")
+                    run (setup ++ "Inventory.add(key, hero)\nreturn String.format(\"%s %s\", String.from(Inventory.contains(key, hero)), String.from(Inventory.contains(key, sidekick)))")
                         |> Expect.equal (Ok (String "true false"))
             , test "Inventory.contains defaults to the current actor" <|
                 \_ ->
@@ -2142,7 +2142,7 @@ suite =
                         |> Expect.equal (Ok (Bool True))
             , test "Inventory.remove takes it out again" <|
                 \_ ->
-                    run (setup ++ "Inventory.add(key, hero)\nInventory.remove(key, hero)\nreturn String.format(\"%d %s\", [Array.length(Inventory.of(hero)), String.from(Inventory.contains(key, hero))])")
+                    run (setup ++ "Inventory.add(key, hero)\nInventory.remove(key, hero)\nreturn String.format(\"%d %s\", Array.length(Inventory.of(hero)), String.from(Inventory.contains(key, hero)))")
                         |> Expect.equal (Ok (String "0 false"))
             , test "Inventory.define without an icon is an error" <|
                 \_ ->
@@ -2167,7 +2167,7 @@ suite =
                             Inventory.add(key, hero)
                             Inventory.add(glass, hero)
                             let items = Inventory.items(hero)
-                            return String.format("%s %s", [items[0].icon, items[1].icon])
+                            return String.format("%s %s", items[0].icon, items[1].icon)
                             """
                         )
                         |> Expect.equal (Ok (String "jail_key glass_with_water"))

@@ -46,14 +46,14 @@ const _inventory_names = []
 # Real `_defineInventory` (`InventoryHelpers.dinky:26-38`).
 Inventory.define = fn(name, table):
     if not Table.contains(table, "icon"):
-        error(String.format("Inventory %s has no 'icon' defined", [name]))
+        error(String.format("Inventory %s has no 'icon' defined", name))
     end
     if not Array.add(_inventory_names, name):
-        error(String.format("Inventory %s already defined.", [name]))
+        error(String.format("Inventory %s already defined.", name))
     end
     table._key = name
     table.is_inventory = true
-    check_verbs(table, String.format("Items.%s", [name]))
+    check_verbs(table, String.format("Items.%s", name))
     return table
 end
 

@@ -65,7 +65,7 @@ suite =
         [ describe "define_actor" <|
             [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
-                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn String.format(\"%d %s\", [a._id, a._key])"
+                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn String.format(\"%d %s\", a._id, a._key)"
                         |> Expect.equal (Ok (String "1000 Taylor"))
             , test "each character gets the next id, in definition order" <|
                 \_ ->
@@ -277,11 +277,11 @@ suite =
                         |> Expect.equal (Ok (Number 2))
             , test "stamps each nested object's id and its scene's id, keeping its name as _key" <|
                 \_ ->
-                    run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._scene_id, d.radio._key])"
+                    run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", d.radio._id, d.radio._scene_id, d.radio._key)"
                         |> Expect.equal (Ok (String "3001 3 radio"))
             , test "the same object name in two scenes gets each scene's own id" <|
                 \_ ->
-                    run "let a = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet b = define_scene(\"Bank\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d\", [a.radio._id, b.radio._id])"
+                    run "let a = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet b = define_scene(\"Bank\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d\", a.radio._id, b.radio._id)"
                         |> Expect.equal (Ok (String "3001 3100"))
             , test "an object the scene data doesn't have gets no id (and a warning)" <|
                 \_ ->
@@ -371,7 +371,7 @@ suite =
         , describe "once(key, thing, default), the real ONCE" <|
             [ test "the first call gives thing, every later one nil" <|
                 \_ ->
-                    run "return String.format(\"%s %s %s\", [once(\"a\", \"B\"), once(\"a\", \"B\"), once(\"a\", \"B\")])"
+                    run "return String.format(\"%s %s %s\", once(\"a\", \"B\"), once(\"a\", \"B\"), once(\"a\", \"B\"))"
                         |> Expect.equal (Ok (String "B nil nil"))
             , test "after the first call, the default if there is one" <|
                 \_ ->

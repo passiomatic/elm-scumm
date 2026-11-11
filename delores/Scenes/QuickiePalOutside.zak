@@ -36,10 +36,10 @@ let defineQuickiePalOutside = fn():
             # The stars are drawn 159 px further right than their positions.
             # twinkleStar(...) -- not ported: no twinkling yet
             for i in Array.range(1, 22):
-                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 159, y = 0 })
+                Actor.set_offset(Table.get(self, String.format("star%d", i)), { x = 159, y = 0 })
             end
             for i in Array.range(1, 6):
-                Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 159, y = 0 })
+                Actor.set_offset(Table.get(self, String.format("starB%d", i)), { x = 159, y = 0 })
             end
         end,
         exit = fn(self): end,
@@ -54,7 +54,7 @@ let defineQuickiePalOutside = fn():
                 Thread.wait_for(1.0)
                 while true:
                     for x in Array.range(1, 8):
-                        Actor.set_state(sign, String.format("sign%d", [x]))
+                        Actor.set_state(sign, String.format("sign%d", x))
                         Sound.play_at(Sounds.neon_light_zap, sign)
                         Thread.wait_for(1.0)
                     end

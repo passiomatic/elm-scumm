@@ -1226,7 +1226,7 @@ suite =
              in
              [ test "is the whole scene's width and height, as { x, y }" <|
                 \_ ->
-                    runPrepared wideDiner "let size = Scene.size(define_scene(\"Diner\", {}))\nreturn String.format(\"%d %d\", [size.x, size.y])"
+                    runPrepared wideDiner "let size = Scene.size(define_scene(\"Diner\", {}))\nreturn String.format(\"%d %d\", size.x, size.y)"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "480 180"))
              , test "anything but a scene is an error" <|
@@ -1246,7 +1246,7 @@ suite =
                             return nil
                         end
                         setup()
-                        return String.format("%d %s %d %d", [Diner._id, Diner._key, Diner.radio._id, Diner.radio._scene_id])
+                        return String.format("%d %s %d %d", Diner._id, Diner._key, Diner.radio._id, Diner.radio._scene_id)
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "3 Diner 3001 3"))
@@ -1255,7 +1255,7 @@ suite =
                     runWithStateResult
                         """
                         let diner = Scene.define("Diner", {})
-                        return String.format("%s %d %d", [diner.hotDog1._key, diner.hotDog1._id, diner.hotDog1._scene_id])
+                        return String.format("%s %d %d", diner.hotDog1._key, diner.hotDog1._id, diner.hotDog1._scene_id)
                         """
                         |> Result.map
                             (\( value, state ) ->
@@ -1351,7 +1351,7 @@ suite =
                         let before = "_blink_thread" in willie
                         Actor.select(hero)
                         Scene.enter_from(bank.radio)
-                        return String.format("%s %s %s %s", [String.from(before), String.from("_blink_thread" in hero), String.from("_blink_thread" in willie), String.from("_blink_thread" in sandy)])
+                        return String.format("%s %s %s %s", String.from(before), String.from("_blink_thread" in hero), String.from("_blink_thread" in willie), String.from("_blink_thread" in sandy))
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "false true true false"))

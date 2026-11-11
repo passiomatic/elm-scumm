@@ -191,12 +191,12 @@ suite =
                         |> Expect.equal (Ok 28)
             , test "a say's text and a choice's are any Zak expression" <|
                 \_ ->
-                    commands "=== start ===\nLenore: Random.pick([\"Nada!\", \"Zip squat!\"])\n1 String.format(\"%d left\", [n]) -> start\n"
+                    commands "=== start ===\nLenore: Random.pick([\"Nada!\", \"Zip squat!\"])\n1 String.format(\"%d left\", n) -> start\n"
                         |> Expect.equal
                             (Ok
                                 [ Label "start"
                                 , Say { actor = "Lenore", text = "Random.pick([\"Nada!\", \"Zip squat!\"])" }
-                                , Choice { slot = 1, text = "String.format(\"%d left\", [n])", target = "start" }
+                                , Choice { slot = 1, text = "String.format(\"%d left\", n)", target = "start" }
                                 ]
                             )
             , test "a `->` inside a choice's string is part of the text" <|
@@ -400,7 +400,7 @@ suite =
                         |> Expect.equal (Ok 28)
             , test "a say's speaker and text are functions giving each" <|
                 \_ ->
-                    statementAt 1 "=== start ===\nSandy: String.format(\"Hi %s\", [\"Delores\"])\n"
+                    statementAt 1 "=== start ===\nSandy: String.format(\"Hi %s\", \"Delores\")\n"
                         |> Result.map
                             (\( statement, world ) ->
                                 case statement.command of

@@ -131,7 +131,7 @@ let defineAStreet = fn():
         # `enter` runs, so the notes are named in time either way.
         enter = fn(self, from_door):
             for i in Array.range(1, 12):
-                self.assign_headline(self, Table.get(self, String.format("nickelNote%d", [i])), i)
+                self.assign_headline(self, Table.get(self, String.format("nickelNote%d", i)), i)
             end
 
             self.sale_sign(self)
@@ -175,10 +175,10 @@ let defineAStreet = fn():
             # The stars are drawn 815 px further right than their positions.
             # twinkleStar(...) -- not ported: no twinkling yet
             for i in Array.range(1, 43):
-                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 815, y = 0 })
+                Actor.set_offset(Table.get(self, String.format("star%d", i)), { x = 815, y = 0 })
             end
             for i in Array.range(1, 10):
-                Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 815, y = 0 })
+                Actor.set_offset(Table.get(self, String.format("starB%d", i)), { x = 815, y = 0 })
             end
 
             Actor.set_state(self.willie, GONE)

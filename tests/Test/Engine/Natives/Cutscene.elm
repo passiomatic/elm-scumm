@@ -286,7 +286,7 @@ suite =
                             Thread.wait_for(1)
                             log.value = "cleanup"
                         end)
-                        log.value = String.format("after %d", [log.skips])
+                        log.value = String.format("after %d", log.skips)
                         """
                         |> Expect.equal [ ( "cutscene", "" ), ( "cutscene", "" ), ( "cutscene", "cleanup" ), ( "on", "after 1" ) ]
             , test "an on_skip that fails before its first wait ends the cutscene" <|

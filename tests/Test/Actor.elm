@@ -1298,7 +1298,7 @@ queryStateSuite =
                             |> Actor.setScene 3
                             |> Actor.setDirection Back
                 in
-                askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d %s %s %s %s %s %s\", [p.x, p.y, Actor.in_scene(Taylor, { _id = 3 }), Actor.in_scene(Taylor, { _id = 4 }), Actor.facing(Taylor), Actor.is_walking(Taylor), Actor.is_talking(Taylor), Actor.is_animating(Taylor)])" state
+                askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d %s %s %s %s %s %s\", p.x, p.y, Actor.in_scene(Taylor, { _id = 3 }), Actor.in_scene(Taylor, { _id = 4 }), Actor.facing(Taylor), Actor.is_walking(Taylor), Actor.is_talking(Taylor), Actor.is_animating(Taylor))" state
                     |> Expect.equal (Ok (String "10 20 true false Back true true true"))
         , test "Actor.position is the actor's feet: its position anchor-adjusted for its costume's size, not the sprite's center (every proximity check would be off by about half a costume's height otherwise)" <|
             \_ ->
@@ -1315,7 +1315,7 @@ queryStateSuite =
                             |> Actor.setCostume { sheet = "taylor", animations = [], size = vec2 0 100 }
                 in
                 state
-                    |> askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", [p.x, p.y])"
+                    |> askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", p.x, p.y)"
                     |> Expect.equal (Ok (String "10 65"))
         , test "Actor.state reads the object's state label, nil when it has none" <|
             \_ ->
@@ -1364,7 +1364,7 @@ queryStateSuite =
                     |> withActors [ taylor ]
                     |> Zak.run "let kept = Actor.position(Taylor)\nreturn nil"
                     |> Result.mapError Zak.errorProblem
-                    |> Result.andThen (Tuple.second >> askAbout [ Actor.setPosition (vec2 99 88) taylor ] "return String.format(\"%d %d\", [kept.x, Actor.position(Taylor).x])")
+                    |> Result.andThen (Tuple.second >> askAbout [ Actor.setPosition (vec2 99 88) taylor ] "return String.format(\"%d %d\", kept.x, Actor.position(Taylor).x)")
                     |> Expect.equal (Ok (String "10 99"))
         , test "Actor.use_position reads the resolved use place: a Relative one from the actor's position, a Fixed one as it is" <|
             \_ ->
@@ -1373,7 +1373,7 @@ queryStateSuite =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
                     useOf actor =
-                        askAbout [ actor ] "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", [use.x, use.y, use.direction])" state0
+                        askAbout [ actor ] "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", use.x, use.y, use.direction)" state0
 
                     taylor =
                         Actor.character 1000 "Taylor"
@@ -1415,7 +1415,7 @@ queryStateSuite =
                                     let talking = Actor.is_talking(self)
                                     let pos = Actor.position(self)
                                     Actor.say_line(self, "Hi")
-                                    self.seen = String.format("%s %s %s %s %d,%d", [walking, talking, Actor.is_talking(self), Actor.facing(self), pos.x, pos.y])
+                                    self.seen = String.format("%s %s %s %s %d,%d", walking, talking, Actor.is_talking(self), Actor.facing(self), pos.x, pos.y)
                                     return nil
                                 end
                             })

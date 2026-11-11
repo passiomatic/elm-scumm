@@ -1,6 +1,6 @@
 # Scene
 
-A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table given to `Scene.define`, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](Actor.md) functions.
+A scene is one place in the game: its background art and layers, its walkboxes, its lights, and its objects. Its art and geometry come from the scene's data file; its behavior comes from the table given to `Scene.define`, which the `Scene` functions take wherever they need a scene (`Kitchen`). The scene's objects are fields of that same table (`Kitchen.backDoor`), and take the [`Actor`](ActorReference.md) functions.
 
 Like the `Actor` functions, most functions here make a change and return `nil` right away: the change is made at once, and the function never waits for what follows from it. A screen effect plays on its own while the script carries on; wait out its duration with `Thread.wait_for` when the script should wait for it.
 

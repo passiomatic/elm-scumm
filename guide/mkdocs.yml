@@ -11,7 +11,9 @@ nav:
   - Zak language reference: https://passiomatic.github.io/elm-zak/
   - Engine API:
       - Game: Game.md
-      - Actor: Actor.md
+      - Actor:
+          - Defining and using actors: Actor.md
+          - Actor function reference: ActorReference.md
       - Scene: Scene.md
       - Thread: Thread.md
       - Yack: Yack.md

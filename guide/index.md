@@ -9,7 +9,9 @@ This guide is for writing a game on top of the engine. It assumes you know Zak i
 The functions the engine gives game scripts, besides Zak's own standard library, and what it expects from the scripts in return:
 
 - [Game](Game.md) — the game's time, and the handlers the engine calls when something happens: a scene entered or left, an actor arriving, an animation frame, a conversation starting or ending
-- [Actor](Actor.md) — characters and scene objects: placing, walking, talking, animating, and what the player can click
+- Actor — characters and scene objects:
+    - [Defining and using actors](Actor.md): characters and objects, costumes, animation, facing, placing, walking, talking, and what the player can click
+    - [Actor function reference](ActorReference.md): every `Actor` function
 - [Scene](Scene.md) — entering scenes, screen effects, lights, layers, walkboxes, and the threads a scene owns
 - [Thread](Thread.md) — the waits the engine adds to Zak's `Thread`: until an actor stops walking, talking, or animating, or a conversation ends; and turning the player's input off
 - [Yack](Yack.md) — conversations: `.yack` files, and starting and stopping them

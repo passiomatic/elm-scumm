@@ -131,8 +131,8 @@ frame `i`, TWP's `Anim::trigSound` (`scenegraph.cpp`) fires
 `triggers[i]` unless it's `null`, and DeloresDev's engine hands the name
 to the script callback `_triggerSound` (`SystemHelpers.dinky`): footstep
 and foley sounds timed to a frame (`"step"`, `"kick_can"`). The engine
-gives the names no meaning of its own; `Main` passes them to the Zak
-callback `_on_animation_trigger`.
+gives the names no meaning of its own; `Main` passes them to the game's
+`Game.on_animation_triggered`.
 
 **What `flags` actually means, for later study — traced through the real
 `engines/twp` source, not yet acted on here:**

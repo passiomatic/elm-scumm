@@ -14,33 +14,150 @@ Characters and objects work alike, but they don't come from the same place, and 
 
 ## Characters and objects
 
-*To write.*
+A **character** is made by a script, with `Actor.define`. The table it's given is the character's own, its name becomes a global (`Cook`), and it starts in no scene, until `Actor.place` puts it in one.
 
-- The two kinds of actor: characters, which scripts define (`Actor.define`), and a scene's objects, which come from the scene's data file and get their tables from `Scene.define`, or which a script makes while the scene is on (`Scene.create_object`).
-- What tells them apart: where their costume comes from (a costume file, or their own animations in the scene's data file), and what only characters do: walk, talk, follow the scene's scale curve, take its lights by default.
-- Names and ids: `_id` and `_key` on the table; a character is a global by its name, an object is a field of its scene's table (`Kitchen.radio`).
-- What the engine reads from an actor's table: `talk_color`, `walk_speed`, the verbs.
-- The kinds of scene object: clickable objects, props, trigger zones and spots (see [Scene](Scene.md#triggers) for triggers).
+A scene's **objects** come from the scene's data file, which gives each one its position, hotspot, use position and animations. They're in the game before any script runs. `Scene.define` gives each one a table, a field of the scene's table (`Kitchen.radio`). An object the scene's table leaves out gets an empty table, so scripts can still reach it, but the player can't click it. A script can also make an object while its scene is on, with `Scene.create_object`; that one is gone when the scene is left.
+
+The engine writes an actor's id, `_id`, and its name, `_key`, on its table. An object's table also gets its scene's id, `_scene_id`.
+
+Besides walking and talking, characters and objects differ in how they look:
+
+- **Costume**: a character wears a costume file, and can change it (see [Costumes](#costumes)). An object's animations are its own, in the scene's data file, drawn from the scene's sprite sheet.
+- **Size**: a character grows or shrinks along the scene's scale curve, by how low its feet are. An object is always drawn at its own size.
+- **Light**: a character is lit by the scene's lights and ambient color. An object is drawn as it's painted.
+
+The engine reads a few fields of an actor's table itself:
+
+| Field | Of | What it is |
+|---|---|---|
+| `talk_color` | a character | The color of its lines, a `"#rrggbb"` or `"#rrggbbaa"` string. White without one. |
+| `walk_speed` | a character | How fast it walks, in scene pixels per second. 86 without one. |
+| `initial_state` | an object | The state it starts in (see [Scene](Scene.md#scenedefinename-table)). |
+| `trigger_enter`, `trigger_leave` | a trigger | Called when the player's actor walks in or out (see [Scene](Scene.md#triggers)). |
+
+Everything else on the table, the verb handlers included, is the game's own: its scripts read it, and decide what a click does (see [Input](Input.md)).
+
+A scene's data file gives each object one of four kinds:
+
+- **Objects**, the default: drawn and clicked, with a hotspot, a use position and a state.
+- **Props**: scenery, drawn and with a state, but never clicked.
+- **Spots**: places to stand, facing a given way. Not drawn: they're where `Actor.place` and `Actor.walk_to` send a character.
+- **Triggers**: areas, not drawn, that react when the player's actor walks into or out of them.
 
 ## Costumes
 
-*To write.*
+A costume is everything a character can look like. Each one is a file, `Costumes/<Name>.json`, and its name is the file's: `Costumes/Cook.json` is the costume `"Cook"`. Run `make manifest` after adding one: the game only loads the costumes the manifest lists.
 
-- A costume file, `Costumes/<Name>.json`: its sprite sheet, and its animations, each made of layers (body, heads, eyes, hats) with their frames, offsets and triggers.
-- The costume `Actor.define` dresses a character in, and changing it with `Actor.set_costume`.
-- Layers: every layer is drawn unless hidden; hiding a costume's extras (a hat, the spare heads) is the game's job, as Delores's `define_actor` does.
-- Where a character stands in its frame: its feet at 95% of the frame's height, which is what its position names; its hotspot is relative to the frame's center.
+The file names a sprite sheet, and lists the animations, each cut from that sheet:
+
+```json
+{
+    "sheet": "Cook",
+    "animations": [
+        {
+            "name": "stand_front",
+            "layers": [
+                { "name": "body", "frames": ["fstand_body1"] },
+                { "name": "head1", "frames": ["fstand_head1"] },
+                { "name": "hat", "frames": ["fstand_hat"] }
+            ]
+        },
+        {
+            "name": "walk_right",
+            "layers": [
+                {
+                    "name": "body",
+                    "fps": 12,
+                    "frames": ["rwalk_body1", "rwalk_body2", "rwalk_body3", "rwalk_body4"],
+                    "triggers": [null, "step", null, "step"]
+                },
+                {
+                    "name": "head1",
+                    "fps": 12,
+                    "frames": ["rstand_head1", "rstand_head1", "rstand_head1", "rstand_head1"],
+                    "offsets": [{ "x": 0, "y": -1 }, { "x": 0, "y": 0 }, { "x": 0, "y": -1 }, { "x": 0, "y": 0 }]
+                }
+            ]
+        }
+    ]
+}
+```
+
+An animation is a stack of **layers**, drawn in order, the first at the back: a body, then the heads, the eyes, a hat. Each layer has its own frames, by their names in the sheet, and plays them all at once with the others. Next to its frames, a layer can have:
+
+- `fps`: how many frames it shows a second, 10 without one. Each layer keeps its own pace: to play a whole animation faster, give every layer the same `fps`.
+- `offsets`: how far each frame is shifted, in pixels, `y` growing downward. A head bobs with the walk this way, without art of its own for each step.
+- `triggers`: a name for each frame, or `null`. When the frame is reached, the engine calls `Game.on_animation_triggered` (see [Animation](#animation)).
+
+An animation can also be a plain list of `frames`, with no layers, when there's nothing to stack. It then has its own `fps`, and its own `triggers`.
+
+`Actor.define` dresses a character in its first costume, and `Actor.set_costume` changes it. Every frame of a costume's sheet is the same size, and the character's position is its feet: halfway across the frame, and 95% of the way down. A character's hotspot is measured from the frame's center instead (see `Actor.set_hotspot`).
+
+Every layer is drawn unless a script hides it. A costume often holds more than shows at once: a hat that's worn later, the spare heads a talking character switches between (see [Animation](#animation)), eyes that look left or right. Hiding those when the character is defined is the game's job, with `Actor.hide_layer`:
+
+```
+Actor.define("Cook", { talk_color = "#c69c6dff" }, "Cook")
+Actor.hide_layer(Cook, "hat")
+for head in ["head2", "head3", "head4", "head5", "head6"]:
+    Actor.hide_layer(Cook, head)
+end
+```
+
+A layer stays hidden in every animation, until `Actor.show_layer`.
 
 ## Animation
 
-*To write.*
+An actor shows one animation at a time, by name. The engine looks a name up in the actor's costume in three steps:
 
-- How a name is found: through the actor's remap first (`Actor.remap_animations`), then the exact name, then `<name>_front`, `_back` or `_right` for the way the actor faces. Facing left draws the `_right` animation mirrored: no costume has `_left` art.
-- What the engine plays by itself: `stand` at rest, `walk` while walking. Everything else is the scripts': `Actor.play_animation`, once or looping, a one-off staying on its last frame, and `Actor.is_animating`.
-- Objects: one animation per state (`Actor.set_state`), starting on `default`, and `instant` for the last frame at once.
-- Talking heads: `head1` is the closed mouth; while an actor talks, the engine shows one of `head1` to `head5` at random, about every 0.11 s. `head6` never shows.
-- Frame triggers: a frame can carry a name, and the engine calls `Game.on_animation_triggered(actor, name)` when it's reached.
-- What a game adds on top, in scripts: blinking (the `blink` layer), idles (`shared/IdleHelpers.zak`), reaching before a verb (`shared/ActorHelpers.zak`).
+1. Through the actor's remaps, if `Actor.remap_animations` gave it some: on a ladder, `"walk"` is looked up as `"climb_walk"`.
+2. The name exactly: `"kick_back"`.
+3. The name with the suffix for the way the actor is shown facing: `"kick"` facing back is `"kick_back"`. The suffixes are `_front`, `_back` and `_right`. Facing left uses the `_right` animation, drawn mirrored, so a costume needs no art for the left.
+
+It looks the name up again on every frame, so an actor that turns while playing `"kick"` goes on with the `"kick"` for its new direction.
+
+The engine plays two animations by itself: `"walk"`, looping, while a character walks, and `"stand"` once it stops. A walk replaces whatever the character was playing. Every other animation is the scripts' to play, with `Actor.play_animation`, once or looping. A one-off animation stays on its last frame once it's over, and doesn't go back to `"stand"` by itself: to show the actor at rest again, play `"stand"`.
+
+```
+Actor.play_animation(Cook, "kick")
+Thread.wait_while_animating(Cook)
+Actor.play_animation(Cook, "stand")
+```
+
+An object doesn't face any way. Its animations are its states, one each, by name, in the scene's data file. It starts on `"default"`, or on its `initial_state` (see [Scene](Scene.md#scenedefinename-table)). `Actor.set_state` puts it in another state, and plays that state's animation: once, or looping when the data file marks it `"loop": 1`, like a fire. Its third argument, `instant`, is `false` when left out. With `true`, the object shows the animation's last frame at once, without playing it: a door that's already open when the scene is entered.
+
+```
+Actor.set_state(Lobby.frontDoor, "open")         # the door swings open
+Actor.set_state(Lobby.frontDoor, "open", true)   # the door is open already
+```
+
+### Talking heads
+
+A character's costume can have up to six heads, the layers `head1` to `head6`, one mouth shape each, `head1` the closed mouth. While the character talks, the engine moves its mouth: it shows one of `head1` to `head5`, picked at random about every 0.11 seconds, and hides the others. `head6` never shows. Once the character stops talking, its heads are shown or hidden as the scripts left them, which is why a game hides every head but `head1` when it defines the character (see [Costumes](#costumes)).
+
+A character whose scripts hide `head1` too keeps the heads the scripts chose, talking or not: one that rests on another set of heads.
+
+### Frame triggers
+
+A frame can carry a name, in its layer's `triggers` (see [Costumes](#costumes)). When an actor in the current scene reaches that frame, the engine calls the game's [`Game.on_animation_triggered(actor, name)`](Game.md#gameon_animation_triggeredactor-name), even when the layer is hidden. The names mean nothing to the engine: the game decides what each one does, most often a sound timed to the frame (see [Footsteps](#footsteps)).
+
+### What a game adds
+
+A character can look more alive than the engine makes it, with a few threads of the game's own. Blinking, for one, is a `blink` layer shown for a moment every few seconds:
+
+```
+let start_blinking = fn(actor):
+    Thread.start(fn():
+        while true:
+            Thread.wait_for(Random.number(3.0, 4.0))
+            Actor.show_layer(actor, "blink")
+            Thread.wait_for(0.25)
+            Actor.hide_layer(actor, "blink")
+        end
+    end)
+end
+```
+
+The same way, Delores's port glances around and plays idle animations while a character stands still, and plays a short reach before a verb that reaches for something. Each one is a game helper built on `Actor.play_animation` and the layer functions, not part of the engine.
 
 ## Footsteps
 

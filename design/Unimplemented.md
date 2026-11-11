@@ -60,6 +60,23 @@ Once work on an entry starts, its design goes in its own design doc.
 
 **What it takes.** Arming them from where she stands, on the way back only, so a trigger she's in starts out as inside. Undecided. A plain call from inside `Scene.enter_from` would need to give `exit`'s threads their owner and then give the caller's back, which the host can't read, so the threads the calling script starts after `enter_from` would get the wrong owner. Rejected: a new elm-zak `Zak.callAs owner fn args`, too much thread machinery for this.
 
+### A layered animation's own `fps`
+
+**Priority: low.** Eight animations may play at the wrong speed, if DeloresDev reads the value at all.
+
+**What it is.** A costume animation made of layers can carry an `fps` of its own, next to its `layers`, besides each layer's. TWP ignores it: `Anim::setAnim` (`engines/twp/scenegraph.cpp:336-357`) gives each layer its own `fps`, or the play call's, never its parent animation's. Whether DeloresDev does the same is unknown; its engine source isn't public.
+
+**Where Delores hits it.** Nine animations have an `fps` on the animation and none on any layer, so they play at 10. For eight of them that's a different speed:
+
+- slower than their own `fps` of 12: Delores's `drinking_start_back`, `drinking_loop_back`, `drinking_end_back` and `shift_bag_front`;
+- faster than their own: Delores's `shift_weight_front` (5) and `kick_back` (6), and Natalie's `typing_front` and `typing_return_front` (8).
+
+Delores's `full_cry_front` asks for 10, so it's right either way.
+
+**What we do.** As TWP does: a layer plays at its own `fps`, or 10 without one (`Engine.Animation.stepAt`, `defaultFps`). The animation's `fps` counts only for a plain list of frames. The guide says so ([Costumes](../guide/Actor.md#costumes)).
+
+**What it takes.** First, checking DeloresDev: play one of those animations side by side with ours and compare their speed. If DeloresDev uses the animation's `fps`, a layer without its own takes the animation's (in `stepAt`, and in `playDurationMs`), with a test, and the guide's Costumes section changes to match.
+
 ## Unimplemented
 
 ### The ending (`startEnding`)

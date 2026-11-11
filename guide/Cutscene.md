@@ -15,13 +15,13 @@ Only one cutscene runs at a time: starting another one, or starting one during a
 While a cutscene runs, `Cutscene.is_running()` and `Game.is_input_off()` are true, from the first line of `body`.
 
 ```
-Cutscene.run(function():
+Cutscene.run(fn():
     Actor.walk_to(Hero, Kitchen.stove)
     Thread.wait_while_walking(Hero)
     Actor.play_animation(Hero, "cook")
     Thread.wait_while_animating(Hero)
     Actor.set_state(Kitchen.pan, "full")
-end, function():
+end, fn():
     Actor.place(Hero, Kitchen, Kitchen.stove)
     Actor.set_state(Kitchen.pan, "full")
 end)
@@ -34,12 +34,12 @@ Skips the cutscene that's running, as ESC does: stops it, makes everyone stop ta
 Called as the last line of `body`, it runs `on_skip` whether or not the player skipped, so the cleanup that both need is written once:
 
 ```
-Cutscene.run(function():
+Cutscene.run(fn():
     Actor.set_costume(Hero, "HeroDancing")
     Actor.play_animation(Hero, "dance")
     Thread.wait_while_animating(Hero)
     Cutscene.skip()
-end, function():
+end, fn():
     Actor.set_costume(Hero, "Hero")
 end)
 ```
@@ -51,13 +51,13 @@ Whether ESC skips the cutscene that's running. A cutscene starts skippable when 
 Turn it off partway through when `on_skip` would only repeat what's already on screen:
 
 ```
-Cutscene.run(function():
+Cutscene.run(fn():
     Actor.walk_to(Hero, Office.desk)
     Thread.wait_while_walking(Hero)
     Cutscene.set_skippable(false)
     Actor.say_line(Boss, "You're late.")
     Thread.wait_while_talking(Boss)
-end, function():
+end, fn():
     Actor.place(Hero, Office, Office.desk)
     Actor.say_line(Boss, "You're late.")
 end)

@@ -211,23 +211,23 @@ checkVerbsSuite =
     describe "check_verbs (shared/VerbHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
-                checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
+                checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = fn(self): return nil end }"
                     |> Expect.equal [ "Thing: verb verb_lookat isn't in master_verb_list" ]
         , test "a can_* guarding a verb missing from master_verb_list is flagged" <|
             \_ ->
-                checkVerbs "{ verb_look_at = function(self): return nil end, can_pickup = function(self, noun2 = nil): return true end }"
+                checkVerbs "{ verb_look_at = fn(self): return nil end, can_pickup = fn(self, noun2 = nil): return true end }"
                     |> Expect.equal [ "Thing: can_pickup guards verb_pickup, which isn't in master_verb_list" ]
         , test "verbs, but no default_verb and none of default_verb_chain" <|
             \_ ->
-                checkVerbs "{ verb_kick = function(self): return nil end }"
+                checkVerbs "{ verb_kick = fn(self): return nil end }"
                     |> Expect.equal [ "Thing has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read." ]
         , test "a default_verb the object doesn't define" <|
             \_ ->
-                checkVerbs "{ default_verb = \"verb_talk_to\", verb_look_at = function(self): return nil end }"
+                checkVerbs "{ default_verb = \"verb_talk_to\", verb_look_at = fn(self): return nil end }"
                     |> Expect.equal [ "Default verb for Thing must be a defined verb." ]
         , test "a well-formed object gives none: its guard, `_text`/`_desc` labels and other fields aren't verbs" <|
             \_ ->
-                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, can_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
+                checkVerbs "{ name = \"door\", verb_open = fn(self): return nil end, can_open = fn(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = fn(self): return nil end }"
                     |> Expect.equal []
         , test "no verbs at all: its default_verb isn't checked, as in the real one" <|
             \_ ->
@@ -252,32 +252,32 @@ useWithSource extra =
     Actor.select(hero)
     let taylor = define_actor("Taylor", {
         name = "Taylor",
-        verb_give_to = function(self, noun2):
+        verb_give_to = fn(self, noun2):
             Actor.say_line(self, "For me?")
             return nil
         end,
-        can_give_to = function(self, noun2): return noun2._key == "bottle" end
+        can_give_to = fn(self, noun2): return noun2._key == "bottle" end
     })
     let camera = Inventory.define("camera", {
         icon = "camera",
         name = "camera",
-        verb_take_photo = function(self, noun2):
+        verb_take_photo = fn(self, noun2):
             Actor.say_line(Actor.current(), "Click.")
             return nil
         end,
-        can_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
+        can_take_photo = fn(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
     })
     let bottle = Inventory.define("bottle", {
         icon = "bottle",
         name = "bottle",
-        verb_give_to = function(self, noun2):
+        verb_give_to = fn(self, noun2):
             Actor.say_line(Actor.current(), "Here.")
             return nil
         end,
-        can_give_to = function(self, noun2): return noun2 == taylor end,
-        verb_toss = function(self, noun2): return nil end,
-        can_toss = function(self, noun2): return noun2._key == "assignment" end,
-        verb_drop_in = function(self, noun2): return nil end
+        can_give_to = fn(self, noun2): return noun2 == taylor end,
+        verb_toss = fn(self, noun2): return nil end,
+        can_toss = fn(self, noun2): return noun2._key == "assignment" end,
+        verb_drop_in = fn(self, noun2): return nil end
     })
     let assignment = Inventory.define("assignment", { icon = "tasks", name = "my assignment" })
     let marker = Inventory.define("marker", { icon = "marker", name = "marker", no_photo = true })
@@ -413,7 +413,7 @@ useWithSuite =
                     -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
                     -- the bottle's, but Taylor has a give_to, so his runs.
                     ( _, world, ctx ) =
-                        drop "taylor.can_give_to = function(self, noun2): return false end" "bottle" "taylor"
+                        drop "taylor.can_give_to = fn(self, noun2): return false end" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
@@ -424,7 +424,7 @@ useWithSuite =
             \_ ->
                 let
                     ( changes, world, _ ) =
-                        drop "taylor.verb_take_photo = function(self, noun2):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
+                        drop "taylor.verb_take_photo = fn(self, noun2):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
                 in
                 ( changes, directionOf 1000 world, lines world )
                     |> Expect.equal ( [], Just Right, [ ( 1001, "No pictures!" ) ] )
@@ -440,7 +440,7 @@ useWithSuite =
             \_ ->
                 let
                     ( changes, world, _ ) =
-                        drop "bottle.verb_toss = function(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
+                        drop "bottle.verb_toss = fn(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
                 in
                 ( changes, lines world ) |> Expect.equal ( [], [ ( 1000, "Gone." ) ] )
         , test "Inventory.on_drop with no sentence does nothing" <|
@@ -469,7 +469,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.can_give_to = function(self, noun2): return false end"
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.can_give_to = fn(self, noun2): return false end"
 
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
@@ -483,7 +483,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "taylor.verb_talk_to = function(self): Actor.say_line(self, \"Hi.\") end\nhero._exec = { verb = \"verb_talk_to\", noun1 = taylor, noun2 = nil, walk_to = taylor }"
+                        useWith "taylor.verb_talk_to = fn(self): Actor.say_line(self, \"Hi.\") end\nhero._exec = { verb = \"verb_talk_to\", noun1 = taylor, noun2 = nil, walk_to = taylor }"
 
                     actors =
                         ctx.actors
@@ -541,7 +541,7 @@ runScriptSuite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", {
-                                verb_talk_to = function(self):
+                                verb_talk_to = fn(self):
                                     Actor.say_line(self, "Hello!")
                                     return nil
                                 end
@@ -562,7 +562,7 @@ runScriptSuite =
                             Actor.select(hero)
                             let taylor = define_actor("Taylor", {
                                 default_verb = "verb_talk_to",
-                                verb_talk_to = function(self): return nil end
+                                verb_talk_to = fn(self): return nil end
                             })
                             _call_verb(hero, taylor, "verb_look_at", nil)
                             return nil
@@ -577,7 +577,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talk_to = function(self): return this_name_is_undefined end
+                                verb_talk_to = fn(self): return this_name_is_undefined end
                             })
                             """
 
@@ -625,7 +625,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talk_to = function(self):
+                                verb_talk_to = fn(self):
                                     Thread.wait_for(1.0)
                                     return nil
                                 end
@@ -693,7 +693,7 @@ runScriptSuite =
             \_ ->
                 let
                     ( heroValue, changes, world ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end }" "on_click" []
+                        clickTarget "{ verb_look_at = fn(self): return nil end }" "on_click" []
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_look_at"))
@@ -715,7 +715,7 @@ runScriptSuite =
             \_ ->
                 let
                     ( heroValue, changes, world ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "on_verb_chosen" [ String "verb_pick_up" ]
+                        clickTarget "{ verb_look_at = fn(self): return nil end, verb_pick_up = fn(self): return nil end }" "on_verb_chosen" [ String "verb_pick_up" ]
                 in
                 Expect.all
                     [ \_ -> pendingVerb world heroValue |> Expect.equal (Just (String "verb_pick_up"))
@@ -730,7 +730,7 @@ runScriptSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
-                                verb_look_at = function(self):
+                                verb_look_at = fn(self):
                                     Actor.say_line(self, "A friendly face.")
                                     return nil
                                 end
@@ -778,7 +778,7 @@ runScriptSuite =
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
                                 default_verb = "verb_use",
-                                verb_use = function(self): return nil end
+                                verb_use = fn(self): return nil end
                             })
                             hero._exec = { verb = "verb_use", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
@@ -821,7 +821,7 @@ runScriptSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
-                                verb_look_at = function(self):
+                                verb_look_at = fn(self):
                                     Actor.say_line(self, "Too far to tell, but it's something.")
                                     return nil
                                 end
@@ -868,7 +868,7 @@ runScriptSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
-                                verb_look_at = function(self): return nil end
+                                verb_look_at = fn(self): return nil end
                             })
                             hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
@@ -1408,7 +1408,7 @@ queryStateSuite =
                             """
                             return define_actor("Taylor", {
                                 default_verb = "verb_talk_to",
-                                verb_talk_to = function(self):
+                                verb_talk_to = fn(self):
                                     # Read before saying anything: say_line
                                     # makes it talk at once.
                                     let walking = Actor.is_walking(self)
@@ -1442,7 +1442,7 @@ queryStateSuite =
                             let coroner = define_actor("Coroner", { health = 100 })
                             let taylor = define_actor("Taylor", {
                                 default_verb = "verb_talk_to",
-                                verb_talk_to = function(self):
+                                verb_talk_to = fn(self):
                                     if Actor.is_walking(coroner):
                                         Actor.say_line(self, "coroner walking")
                                     else:
@@ -1620,32 +1620,32 @@ reachSuite =
     describe "The reach before a verb (shared/SystemHelpers.zak / ActorHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
-                reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"
+                reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = fn(self): return nil end }") "verb_pick_up"
                     |> Expect.equal ( [ "reach_low" ], [ "stand" ] )
         , test "an object with no reach field gets REACH_MED" <|
             \_ ->
-                reachAnimations (object "{ verb_open = function(self): return nil end }") "verb_open"
+                reachAnimations (object "{ verb_open = fn(self): return nil end }") "verb_open"
                     |> Expect.equal ( [ "reach_med" ], [ "stand" ] )
         , test "REACH_HIGH plays reach_high" <|
             \_ ->
-                reachAnimations (object "{ reach = REACH_HIGH, verb_pull_down = function(self): return nil end }") "verb_pull_down"
+                reachAnimations (object "{ reach = REACH_HIGH, verb_pull_down = fn(self): return nil end }") "verb_pull_down"
                     |> Tuple.first
                     |> Expect.equal [ "reach_high" ]
         , test "REACH_NONE: no reach at all" <|
             \_ ->
-                reachAnimations (object "{ reach = REACH_NONE, verb_open = function(self): return nil end }") "verb_open"
+                reachAnimations (object "{ reach = REACH_NONE, verb_open = fn(self): return nil end }") "verb_open"
                     |> Expect.equal ( [], [] )
         , test "a verb in verb_no_reach (verb_look_at): no reach" <|
             \_ ->
-                reachAnimations (object "{ reach = REACH_LOW, verb_look_at = function(self): return nil end }") "verb_look_at"
+                reachAnimations (object "{ reach = REACH_LOW, verb_look_at = fn(self): return nil end }") "verb_look_at"
                     |> Expect.equal ( [], [] )
         , test "actor_stop_reach cuts the reach short: what the verb plays next isn't replaced by stand" <|
             \_ ->
-                reachAnimations (object "{ verb_open = function(self):\n    actor_stop_reach(Actor.current())\n    Actor.play_animation(Actor.current(), \"zap\")\n    return nil\nend }") "verb_open"
+                reachAnimations (object "{ verb_open = fn(self):\n    actor_stop_reach(Actor.current())\n    Actor.play_animation(Actor.current(), \"zap\")\n    return nil\nend }") "verb_open"
                     |> Expect.equal ( [ "zap" ], [] )
         , test "an inventory item: no reach" <|
             \_ ->
-                reachAnimations "let target = Inventory.define(\"key\", { icon = \"jail_key\", verb_use = function(self): return nil end })\nInventory.add(target, hero)" "verb_use"
+                reachAnimations "let target = Inventory.define(\"key\", { icon = \"jail_key\", verb_use = fn(self): return nil end })\nInventory.add(target, hero)" "verb_use"
                     |> Expect.equal ( [], [] )
         , test "picking up the AStreet bottle's way: the item goes into the inventory and the object is gone" <|
             \_ ->
@@ -1658,7 +1658,7 @@ reachSuite =
                             let item = Inventory.define("bottle", { icon = "bottle", name = "bottle" })
                             let bottle = define_object("bottle", {
                                 reach = REACH_LOW,
-                                verb_pick_up = function(self):
+                                verb_pick_up = fn(self):
                                     Inventory.add(item)
                                     Actor.set_state(self, GONE)
                                     return nil
@@ -1717,8 +1717,8 @@ actorWaitsSuite =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
-                            let start_waiting = function(self):
-                                Thread.start(function():
+                            let start_waiting = fn(self):
+                                Thread.start(fn():
                                     Thread.wait_while_walking(self)
                                     self.done = true
                                 end)
@@ -1769,8 +1769,8 @@ actorWaitsSuite =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
-                            let start_waiting = function(self):
-                                Thread.start(function():
+                            let start_waiting = fn(self):
+                                Thread.start(fn():
                                     Thread.wait_while_walking(self)
                                     self.done = true
                                 end)
@@ -1803,8 +1803,8 @@ actorWaitsSuite =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
-                            let walk_and_wait = function(self):
-                                Thread.start(function():
+                            let walk_and_wait = fn(self):
+                                Thread.start(fn():
                                     Actor.walk_to(self, { x = 10, y = 20 })
                                     Thread.wait_while_walking(self)
                                     self.done = true
@@ -1844,8 +1844,8 @@ actorWaitsSuite =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
-                            let say_and_wait = function(self):
-                                Thread.start(function():
+                            let say_and_wait = fn(self):
+                                Thread.start(fn():
                                     Actor.say_line(self, "Hi.")
                                     Thread.wait_while_talking(self)
                                     self.done = true
@@ -1876,8 +1876,8 @@ actorWaitsSuite =
                             """
                             let fireball = define_object("fireball", {})
                             fireball._id = 3005
-                            let flare_and_wait = function(self):
-                                Thread.start(function():
+                            let flare_and_wait = fn(self):
+                                Thread.start(fn():
                                     Actor.set_state(self, "flare_up_down")
                                     Thread.wait_while_animating(self)
                                     self.done = true
@@ -1925,7 +1925,7 @@ actorWaitsSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let other = define_actor("Sandy", {})
-                            let probe = function(self, other):
+                            let probe = fn(self, other):
                                 Actor.walk_to(self, { x = 1, y = 2 })
                                 self.a = Actor.is_walking(self)
                                 Actor.stop_walking(self)
@@ -1984,7 +1984,7 @@ idleAfter seconds setup prepare =
                     ++ "let hero = define_actor(\"Delores\", { idle_time = 2, idle_animations = [\"wave\"] })\n"
                     ++ "Actor.face(hero, FRONT)\n"
                     ++ setup
-                    ++ "\nreturn { hero = hero, hold = function(): Thread.wait_for(100) end }"
+                    ++ "\nreturn { hero = hero, hold = fn(): Thread.wait_for(100) end }"
                 )
 
         field name =

@@ -24,7 +24,7 @@
 # Real `actorEyesLook(actor, dir)`: the actor's eyes turn `direction`
 # (`LEFT`, `RIGHT` or `FRONT`), by showing its `eyes_left` or `eyes_right`
 # layer, or neither.
-let actor_eyes_look = function(actor, direction):
+let actor_eyes_look = fn(actor, direction):
     if direction == RIGHT:
         Actor.hide_layer(actor, "eyes_left")
         Actor.show_layer(actor, "eyes_right")
@@ -39,7 +39,7 @@ let actor_eyes_look = function(actor, direction):
     end
 end
 
-let stop_actor_idle = function(actor):
+let stop_actor_idle = fn(actor):
     if "_idle_thread" in actor:
         Thread.stop(actor._idle_thread)
         Table.remove(actor, "_idle_thread")
@@ -57,13 +57,13 @@ end
 # talks, while input is off (a conversation, a `Thread.with_input_off`
 # block), and for half `idle_time` after the actor arrived somewhere
 # (`_arrived_time`).
-let start_actor_idle = function(actor):
+let start_actor_idle = fn(actor):
     stop_actor_idle(actor)
     if not ("idle_animations" in actor) or not Actor.in_scene(actor, Scene.current()):
         return
     end
     let time = actor.idle_time / 2
-    actor._idle_thread = Thread.start(function():
+    actor._idle_thread = Thread.start(fn():
         while true:
             Thread.wait_for(Random.number(time * 0.75, time * 1.25))
             if _can_idle(actor, time):
@@ -82,7 +82,7 @@ end
 
 # Whether this turn of `actor`'s idles goes ahead: not right after it
 # arrived somewhere, nor while it talks or input is off.
-let _can_idle = function(actor, time):
+let _can_idle = fn(actor, time):
     if Game.time() < Table.get_default(actor, "_arrived_time", 0) + time:
         return false
     end

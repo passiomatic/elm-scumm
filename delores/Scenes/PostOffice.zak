@@ -26,24 +26,24 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `PostOffice` as a
 # global itself.
-let definePostOffice = function():
+let definePostOffice = fn():
     let PostOffice = define_scene("PostOffice", {
         # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_inside,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             self.postal_worker_working(self)
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # Real `postalWorkerWorking`: George goes from one sorting slot to
         # another, putting mail in at the slot's height. Its thread
         # belongs to the scene, so it stops when Delores leaves; DeloresDev
         # stops the previous one by hand (`_workingTID`) instead.
-        postal_worker_working = function(self):
+        postal_worker_working = fn(self):
             let spots = [self.slotSpot1, self.slotSpot2, self.slotSpot3, self.slotSpot4, self.slotSpot5]
-            Thread.start(function():
+            Thread.start(fn():
                 while true:
                     Actor.walk_to(PostalWorker, Random.pick(spots))
                     Thread.wait_while_walking(PostalWorker)
@@ -66,14 +66,14 @@ let definePostOffice = function():
             is_door = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave the Post Office",
-            to_door = function(): return AStreet.postOfficeDoor end
+            to_door = fn(): return AStreet.postOfficeDoor end
         }),
 
         tape = define_object("tape", {
             name = "tape",
             photo_name = "tape",
             article = "",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Probably the solution to a puzzle in another game.")
             end
         }),
@@ -81,7 +81,7 @@ let definePostOffice = function():
         scale = define_object("scale", {
             name = "scale",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's for weighing mail.")
             end
         }),
@@ -91,7 +91,7 @@ let definePostOffice = function():
             name = "mail drop",
             article = "a",
             accepts_mail = true,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Inventory.contains(Items.letter):
                     Actor.say_line(Delores, "This is where I could mail Leonard's electricity bill.")
                 else:
@@ -105,7 +105,7 @@ let definePostOffice = function():
             article = "a",
             for_story = "patriotic",
             bad_story = ["jefferson", "An actual image of Jefferson would be much better."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's showing the month of July... That was a long time ago.")
             end
         }),
@@ -116,7 +116,7 @@ let definePostOffice = function():
             photo_reach = REACH_HIGH,
             bad_story = ["vandalism", "Looks like government property vandalism really is a problem. I need to photograph an example of it."],
             default_verb = "verb_read",
-            verb_read = function(self):
+            verb_read = fn(self):
                 Actor.say_line(Delores, "“Please stop trying to break into the mailboxes.”")
             end
         }),
@@ -126,17 +126,17 @@ let definePostOffice = function():
             name = "mailboxes",
             photo_name = "mailboxes",
             tried_to_open = false,
-            verb_open = function(self):
+            verb_open = fn(self):
                 Actor.say_line(Delores, "They are locked.")
                 self.tried_to_open = true
             end,
-            can_unlock = function(self, noun2 = nil):
+            can_unlock = fn(self, noun2 = nil):
                 return self.tried_to_open
             end,
-            verb_unlock = function(self):
+            verb_unlock = fn(self):
                 Actor.say_line(Delores, "I don't have the combination.")
             end,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "That's a lot of private mailboxes.")
             end
         }),
@@ -144,7 +144,7 @@ let definePostOffice = function():
         # Scuffed up until Delores vandalizes it with the screwdriver;
         # only then is it a photo for `vandalism`.
         brokenMailbox = define_object("brokenMailbox", {
-            name = function(self):
+            name = fn(self):
                 if self.broken:
                     return "destroyed mailbox"
                 end
@@ -152,7 +152,7 @@ let definePostOffice = function():
             end,
             article = "a",
             broken = false,
-            for_story = function(self):
+            for_story = fn(self):
                 if self.broken:
                     return "vandalism"
                 end
@@ -162,14 +162,14 @@ let definePostOffice = function():
             bad_story = ["vandalism", "The mailbox damage is really minor. Not good enough for the photo."],
             photo_reach = REACH_HIGH,
 
-            can_look_in = function(self, noun2 = nil):
+            can_look_in = fn(self, noun2 = nil):
                 return self.broken
             end,
-            verb_look_in = function(self):
+            verb_look_in = fn(self):
                 Actor.say_line(Delores, "It's dark in there!")
             end,
 
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if self.broken:
                     Actor.say_line(Delores, "I'm going to get in so much trouble for this.")
                 else:
@@ -177,12 +177,12 @@ let definePostOffice = function():
                 end
             end,
 
-            can_vandalize_with = function(self, noun2 = nil):
+            can_vandalize_with = fn(self, noun2 = nil):
                 return not self.broken and noun2 == Items.screwdriver
             end,
-            verb_vandalize_with = function(self, noun2):
+            verb_vandalize_with = fn(self, noun2):
                 self.broken = true
-                Thread.with_input_off(function():
+                Thread.with_input_off(fn():
                     let actor = Actor.current()
                     let sid = Sound.play(Sounds.break_mailbox)
                     self.bad_story = nil
@@ -204,7 +204,7 @@ let definePostOffice = function():
             name = "boxes",
             photo_name = "boxes",
             bad_story = ["pillow_bears", "No one cares about a bunch of boxes."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a bunch of PillowBears™, waiting to be mailed out.", once("PostOffice.boxes.look_at", "That was Dad's idea!"))
             end
         })

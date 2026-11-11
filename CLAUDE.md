@@ -44,7 +44,7 @@ When an operation is common and belongs to a stdlib table, add it to that table 
 # `Math.distance`, tried here before it goes in the stdlib too: the
 # straight-line distance between two points, `{x, y}` tables.
 Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
-Math.distance = function(p1, p2):
+Math.distance = fn(p1, p2):
     let dx = p1.x - p2.x
     let dy = p1.y - p2.y
     return Math.sqrt(dx * dx + dy * dy)
@@ -59,19 +59,19 @@ A function that reaches its `end` gives back `nil`, so a trailing `return nil` i
 
 ```
 # No
-verb_look_at = function(self):
+verb_look_at = fn(self):
     Actor.say_line(Actor.current(), "It's a speck of dust.")
     return nil
 end
 
 # Yes
-verb_look_at = function(self):
+verb_look_at = fn(self):
     Actor.say_line(Actor.current(), "It's a speck of dust.")
 end
 ```
 
 - An early exit is a bare `return`: `if exec == nil: return end`.
-- An empty handler is a one-liner: `exit = function(self): end,`.
+- An empty handler is a one-liner: `exit = fn(self): end,`.
 - Keep `return nil` only where `nil` is a real result of a function that returns values on other paths: a search that found nothing, a `for_story` with no story.
 
 ### Other rules

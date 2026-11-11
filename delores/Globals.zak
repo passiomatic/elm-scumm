@@ -71,7 +71,7 @@ let see_loop = 0
 # first time Delores comes across a clue, the screen flashes and the clue
 # music plays. `force` flashes it again every time: the flashbacks do.
 # Every real call passes `state = YES`, so it's dropped.
-let heard_about = function(subject, force = false):
+let heard_about = fn(subject, force = false):
     if force or not subject in heard_about_subjects:
         heard_about_count = heard_about_count + 1
         Scene.flash("#ffffff80", 0.5)
@@ -82,6 +82,6 @@ end
 
 # Real `hasHeardAbout(subject)` (`Globals.dinky:21-23`). The Sheriff's and
 # the Coroner's yacks check it.
-let has_heard_about = function(subject):
+let has_heard_about = fn(subject):
     return subject in heard_about_subjects
 end

@@ -53,12 +53,12 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `SheriffsOffice`
 # as a global itself.
-let defineSheriffsOffice = function():
+let defineSheriffsOffice = fn():
     # Real `addPoliceDrawerVerbs`: the drawer verbs (`is_drawer`), with the
     # police look-at and look-in in place of the generic ones. Looks in any
     # of the six count together, on the scene: the fourth new one finds the
     # circus report.
-    let police_drawer = function(name, reach, photo_reach = nil):
+    let police_drawer = fn(name, reach, photo_reach = nil):
         let drawer = {
             name = "drawer",
             article = "a",
@@ -66,10 +66,10 @@ let defineSheriffsOffice = function():
             is_drawer = true,
             circus_drawer = false,
             empty_drawer = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Just a drawer.")
             end,
-            verb_look_in = function(self):
+            verb_look_in = fn(self):
                 if Actor.state(self) != OPEN:
                     self.verb_look_at(self)
                 else if self.circus_drawer:
@@ -97,12 +97,12 @@ let defineSheriffsOffice = function():
 
     # Real `fussyTriggerLeft`/`Right`/`Radio`: whether Delores stands by
     # something the Sheriff fusses over (DeloresDev's `in_trigger`).
-    let fussy_trigger = function(name):
+    let fussy_trigger = fn(name):
         return define_object(name, {
-            trigger_enter = function(self, actor):
+            trigger_enter = fn(self, actor):
                 SheriffsOffice.delores_in_trigger = true
             end,
-            trigger_leave = function(self, actor):
+            trigger_leave = fn(self, actor):
                 SheriffsOffice.delores_in_trigger = false
             end
         })
@@ -120,7 +120,7 @@ let defineSheriffsOffice = function():
         # left; only this one reads it.
         exit_at_time = 0,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             # DeloresDev enters each object before the room.
             self.jailDoor.enter(self.jailDoor)
             Actor.set_interactive(Sheriff, true)
@@ -167,7 +167,7 @@ let defineSheriffsOffice = function():
             Actor.set_offset(self.star1, { x = 105, y = 0 })
             Actor.set_offset(self.star2, { x = 105, y = 0 })
         end,
-        exit = function(self):
+        exit = fn(self):
             if self.jailDoor.open and Actor.in_scene(Sheriff, self) and Actor.in_scene(Coroner, self):
                 self.reset_sheriff_coroner_puzzle(self)
             else if self.jailDoor.open and Actor.in_scene(Sheriff, self) and not Actor.in_scene(Coroner, self):
@@ -177,21 +177,21 @@ let defineSheriffsOffice = function():
             leave_radio(self.radio)
         end,
 
-        # One of the Sheriff's routines below, `fn(self)`, in a thread of its
+        # One of the Sheriff's routines below, `routine(self)`, in a thread of its
         # own. Started from the scene's `enter` or another routine, so the
         # scene owns it.
-        start_routine = function(self, fn):
-            return Thread.start(function():
-                fn(SheriffsOffice)
+        start_routine = fn(self, routine):
+            return Thread.start(fn():
+                routine(SheriffsOffice)
             end)
         end,
 
-        drawers = function(self):
+        drawers = fn(self):
             return [self.cabinet1D1, self.cabinet1D2, self.cabinet1D3, self.cabinet2D1, self.cabinet2D2, self.cabinet2D3]
         end,
 
         # Real `isSheriffInJail`.
-        is_sheriff_in_jail = function(self):
+        is_sheriff_in_jail = fn(self):
             if not Actor.in_scene(Sheriff, self):
                 return false
             end
@@ -200,13 +200,13 @@ let defineSheriffsOffice = function():
 
         # Real `breakwhiletalking()`, with no actor: until no one is
         # talking (the header's divergence).
-        wait_while_anyone_talks = function(self):
-            Thread.wait_while(function(): return Actor.is_talking(Delores) or Actor.is_talking(Sheriff) or Actor.is_talking(Coroner) end)
+        wait_while_anyone_talks = fn(self):
+            Thread.wait_while(fn(): return Actor.is_talking(Delores) or Actor.is_talking(Sheriff) or Actor.is_talking(Coroner) end)
         end,
 
         # The Sheriff rattling the locked jail door, as its `verb_open`
         # does for Delores (the header's divergence).
-        sheriff_rattles_door = function(self):
+        sheriff_rattles_door = fn(self):
             Sound.play(Sounds.jiggle_jail)
             self.jailDoor.rattle(self.jailDoor)
         end,
@@ -214,7 +214,7 @@ let defineSheriffsOffice = function():
         # Real `sheriffLockedInJail`: while the door is shut on him, the
         # Sheriff pleads every second or two, now and then tries the
         # door; once it's open, he walks back to his spot and fusses again.
-        sheriff_locked_in_jail = function(self):
+        sheriff_locked_in_jail = fn(self):
             if Actor.in_scene(Coroner, self):
                 return
             end
@@ -268,8 +268,8 @@ let defineSheriffsOffice = function():
 
         # Real `coronerWaiting`: the Coroner came over and found no Sheriff,
         # so he goes back to his office.
-        coroner_waiting = function(self):
-            Thread.with_input_off(function():
+        coroner_waiting = fn(self):
+            Thread.with_input_off(fn():
                 Thread.wait_for(0.5)
                 Actor.walk_to(Delores, self.coronerSpot2)
                 Thread.wait_for(1.0)
@@ -291,7 +291,7 @@ let defineSheriffsOffice = function():
         # Real `sheriffCoronerChat`: the Coroner came over while the Sheriff
         # was locked in; they argue through the bars, the two of them the
         # seeing double photo (`sheriffCoroner`).
-        sheriff_coroner_chat = function(self):
+        sheriff_coroner_chat = fn(self):
             Actor.place(Coroner, self, self.coronerJailSpot)
             Actor.face(Coroner, RIGHT)
             Actor.place(Sheriff, self, self.jailSpot1)
@@ -321,7 +321,7 @@ let defineSheriffsOffice = function():
         # turns the radio off, scolding Delores, unless she's standing by
         # them. The radio is in the jail: if he's in there with the door
         # open, closing it on him locks him in.
-        sheriff_fussing = function(self):
+        sheriff_fussing = fn(self):
             if Actor.in_scene(Coroner, self) or not Actor.in_scene(Sheriff, self):
                 return
             end
@@ -432,7 +432,7 @@ let defineSheriffsOffice = function():
         # Real `resetSheriffCoronerPuzzle`: both men back in their offices,
         # free and talkable. MainStreet's `enter` runs it, so leaving City
         # Hall lets the Sheriff out of his jail.
-        reset_sheriff_coroner_puzzle = function(self):
+        reset_sheriff_coroner_puzzle = fn(self):
             Actor.place(Coroner, CoronersOffice, CoronersOffice.coronerSpot)
             Actor.place(Sheriff, self, self.sheriffSpot)
             told_coroner_time = 0
@@ -450,7 +450,7 @@ let defineSheriffsOffice = function():
         arrestTron = define_object("arrestTron", {
             name = "ArrestTron 3000™",
             photo_name = "the ArrestTron 3000™",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "These things were creepy. I'm glad they were deactivated.")
             end
         }),
@@ -461,13 +461,13 @@ let defineSheriffsOffice = function():
             is_door = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave the Sheriff's Office",
-            to_door = function(): return CityHall.sheriffDoor end
+            to_door = fn(): return CityHall.sheriffDoor end
         }),
 
         poster1 = define_object("poster1", {
             name = "poster",
             article = "a",
-            verb_read = function(self):
+            verb_read = fn(self):
                 Actor.say_line(Delores, "It's a wanted poster.")
             end
         }),
@@ -478,7 +478,7 @@ let defineSheriffsOffice = function():
             initial_state = "state0",
             name = "poster",
             article = "a",
-            verb_read = function(self):
+            verb_read = fn(self):
                 Actor.say_line(Delores, "I think that one came in the box.")
             end
         }),
@@ -486,7 +486,7 @@ let defineSheriffsOffice = function():
         poster3 = define_object("poster3", {
             name = "poster",
             article = "a",
-            verb_read = function(self):
+            verb_read = fn(self):
                 Actor.say_line(Delores, "Wanted: One wanted poster. No reward.")
             end
         }),
@@ -497,10 +497,10 @@ let defineSheriffsOffice = function():
             default_verb = "verb_dial",
             for_story = "history_of_phone",
             sheriff_scolded = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's an official police phone.")
             end,
-            verb_dial = function(self):
+            verb_dial = fn(self):
                 if Actor.in_scene(Sheriff, SheriffsOffice):
                     self.sheriff_scolded = true
                     Actor.say_line(Sheriff, "Hey! That's an official police-a-reno phone. Someone might call in with an emergency-a-reno.")
@@ -515,7 +515,7 @@ let defineSheriffsOffice = function():
         cabinet1 = define_object("cabinet1", {
             name = "cabinet",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a cabinet!")
             end
         }),
@@ -523,7 +523,7 @@ let defineSheriffsOffice = function():
         cabinet2 = define_object("cabinet2", {
             name = "cabinet",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a cabinet!")
             end
         }),
@@ -543,12 +543,12 @@ let defineSheriffsOffice = function():
             photo_reach = REACH_HIGH,
             default_verb = "verb_take",
             initial_state = HERE,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a large key.")
             end,
-            verb_take = function(self):
+            verb_take = fn(self):
                 if Actor.in_scene(Sheriff, SheriffsOffice) and not Actor.in_trigger(Sheriff, SheriffsOffice.fussyTriggerLeft):
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         # Real `actorEyesLook(sheriff, DIR_RIGHT)`.
                         Actor.hide_layer(Sheriff, "eyes_left")
                         Actor.show_layer(Sheriff, "eyes_right")
@@ -573,20 +573,20 @@ let defineSheriffsOffice = function():
             default_verb = "verb_turn_on",
             # When the Sheriff next minds it being on; `nil` for at once.
             _check_again_at = nil,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Actor.state(self) == ON:
                     Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
                 else:
                     Actor.say_line(Delores, "Needs more KSCUM!")
                 end
             end,
-            can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
-            verb_turn_on = function(self):
+            can_turn_on = fn(self, noun2 = nil): return Actor.state(self) == OFF end,
+            verb_turn_on = fn(self):
                 Actor.set_state(self, ON)
                 self.state_change(self)
             end,
-            can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
-            verb_turn_off = function(self):
+            can_turn_off = fn(self, noun2 = nil): return Actor.state(self) == ON end,
+            verb_turn_off = fn(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
             end,
@@ -594,10 +594,10 @@ let defineSheriffsOffice = function():
             # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
             # the radio turns it off and shocks Delores (the screwdriver's
             # `verb_jab_with`).
-            can_empty = function(self, noun2 = nil):
+            can_empty = fn(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with != nil
             end,
-            verb_empty = function(self, noun2):
+            verb_empty = fn(self, noun2):
                 if noun2 == Items.glass:
                     Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
@@ -608,15 +608,15 @@ let defineSheriffsOffice = function():
 
             # Real `VERB_OK(dance)`/`VERB(dance)`: dancing to KSCUM, as to
             # the Diner's radio (`Diner.delores_dance`).
-            can_dance = function(self, noun2 = nil): return Actor.state(self) == ON end,
-            verb_dance = function(self):
+            can_dance = fn(self, noun2 = nil): return Actor.state(self) == ON end,
+            verb_dance = fn(self):
                 Diner.delores_dance()
             end,
 
             # Real `stateChange`, called by the verbs above: the end of
             # Delores's dance, if she's dancing to it, KSCUM (`play_radio`),
             # the art, and the Sheriff minding it at once.
-            state_change = function(self):
+            state_change = fn(self):
                 if "_dancing" in Delores:
                     Cutscene.skip()
                 end
@@ -644,7 +644,7 @@ let defineSheriffsOffice = function():
 
             # Real `enter()`, which DeloresDev runs on entering the scene;
             # here the scene's `enter` calls it.
-            enter = function(self):
+            enter = fn(self):
                 Scene.set_walkbox_enabled(SheriffsOffice, "jail_door", self.open)
                 Actor.set_interactive(self, true)
                 if self.open:
@@ -657,7 +657,7 @@ let defineSheriffsOffice = function():
             end,
 
             # Real `openJailDoor`.
-            open_jail_door = function(self):
+            open_jail_door = fn(self):
                 if self.open:
                     return
                 end
@@ -672,7 +672,7 @@ let defineSheriffsOffice = function():
             end,
 
             # Real `closeJailDoor`.
-            close_jail_door = function(self):
+            close_jail_door = fn(self):
                 if not self.open:
                     return
                 end
@@ -687,7 +687,7 @@ let defineSheriffsOffice = function():
             end,
 
             # The locked door jiggling in its frame.
-            rattle = function(self):
+            rattle = fn(self):
                 Actor.set_offset(self, { x = -1, y = 0 })
                 Thread.wait_for(0.25)
                 Actor.set_offset(self, { x = 0, y = 0 })
@@ -697,17 +697,17 @@ let defineSheriffsOffice = function():
                 Actor.set_offset(self, { x = 0, y = 0 })
             end,
 
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "I'd hate to get locked up in here.")
             end,
 
-            can_open = function(self, noun2 = nil): return not self.open end,
-            verb_open = function(self):
+            can_open = fn(self, noun2 = nil): return not self.open end,
+            verb_open = fn(self):
                 if not self.open:
                     Sound.play(Sounds.jiggle_jail)
                     Actor.say_line(Actor.current(), "It's locked.")
                     let door = self
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         door.rattle(door)
                     end)
                 end
@@ -715,23 +715,23 @@ let defineSheriffsOffice = function():
 
             # The scene runs the slides (`Scene.start_thread`), so a click
             # during one doesn't stop it halfway.
-            can_close = function(self, noun2 = nil): return self.open end,
-            verb_close = function(self):
+            can_close = fn(self, noun2 = nil): return self.open end,
+            verb_close = fn(self):
                 if self.open:
                     let door = self
-                    Scene.start_thread(function():
+                    Scene.start_thread(fn():
                         door.close_jail_door(door)
                     end)
                 end
             end,
 
-            can_unlock_with = function(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
-            verb_unlock_with = function(self, noun2):
+            can_unlock_with = fn(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
+            verb_unlock_with = fn(self, noun2):
                 if Actor.is_interactive(SheriffsOffice.sheriffCoroner):
                     Actor.say_line(Delores, "I don't want to let him out while they are so upset.")
                 else:
                     let door = self
-                    Scene.start_thread(function():
+                    Scene.start_thread(fn():
                         door.open_jail_door(door)
                     end)
                 end
@@ -749,7 +749,7 @@ let defineSheriffsOffice = function():
             name = "Sheriff and Coroner",
             article = "the",
             for_story = "seeing_double",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "They look upset.")
             end
         }),

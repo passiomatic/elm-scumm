@@ -20,12 +20,12 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Assignment` as a
 # global itself.
-let defineAssignment = function():
+let defineAssignment = fn():
     define_scene("Assignment", {
         # Real `buildText`: `imageAt(point(290,580))`, `ALIGN_LEFT|800`
         # and the 48px `NOTE_FONT`, on DeloresDev's 1280x720 screen with y
         # up, are this 640x360 scene's (145, 70), 400 and 24.
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             Scene.draw_text({ x = 145, y = 70 }, Note.sheet_text(), {
                 font = "Savior1",
                 size = 24,

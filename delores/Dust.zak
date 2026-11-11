@@ -40,7 +40,7 @@ let first_speck_of_dust = true
 
 # Real `_create_dust` (`DustHelpers.dinky:9-44`): the speck at `position`
 # in the current scene.
-let _create_dust = function(position):
+let _create_dust = fn(position):
     let first_verb = "verb_pick_up"
     if first_speck_of_dust:
         first_verb = "verb_look_at"
@@ -52,10 +52,10 @@ let _create_dust = function(position):
         photo_reach = REACH_LOW,
         bad_story = ["cleaning_up", "I don't think this is enough dust for Natalie."],
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's a speck of dust.")
         end,
-        verb_pick_up = function(self):
+        verb_pick_up = fn(self):
             Scene.current().speck_of_dust_pos = nil
             Actor.hide(self)
             first_speck_of_dust = false
@@ -82,7 +82,7 @@ end
 #
 # Nothing when Delores isn't in the scene: a close-up, or a scene shown
 # without her.
-let create_speck_of_dust = function(scene):
+let create_speck_of_dust = fn(scene):
     if not Actor.in_scene(Actor.current(), scene) or ("no_speck_of_dust" in scene):
         return
     end

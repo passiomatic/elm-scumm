@@ -7,8 +7,8 @@
 # overwriting the ones it has, and returns `table`. A shallow copy, like
 # `Table.clone`. The assert fires once the stdlib has its own.
 Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove this one")
-Table.merge = function(table, other):
-    Table.each(other, function(key, value):
+Table.merge = fn(table, other):
+    Table.each(other, fn(key, value):
         Table.set(table, key, value)
     end)
     return table
@@ -19,7 +19,7 @@ end
 # returns the first such element, or `nil`. Both stop at the first
 # match. The asserts fire once the stdlib has its own.
 Debug.assert(not ("any" in Array), "Array.any is in the stdlib now: remove this one")
-Array.any = function(array, predicate):
+Array.any = fn(array, predicate):
     for element in array:
         if predicate(element):
             return true
@@ -29,7 +29,7 @@ Array.any = function(array, predicate):
 end
 
 Debug.assert(not ("find" in Array), "Array.find is in the stdlib now: remove this one")
-Array.find = function(array, predicate):
+Array.find = fn(array, predicate):
     for element in array:
         if predicate(element):
             return element
@@ -43,7 +43,7 @@ end
 # one, for an array used as a set. Returns whether it added it, as
 # `Array.remove` returns whether it removed one.
 Debug.assert(not ("add" in Array), "Array.add is in the stdlib now: remove this one")
-Array.add = function(array, value):
+Array.add = fn(array, value):
     if value in array:
         return false
     end
@@ -54,21 +54,21 @@ end
 # `Math.distance`, tried here before it goes in the stdlib too: the
 # straight-line distance between two points, `{x, y}` tables.
 Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
-Math.distance = function(p1, p2):
+Math.distance = fn(p1, p2):
     let dx = p1.x - p2.x
     let dy = p1.y - p2.y
     return Math.sqrt(dx * dx + dy * dy)
 end
 
-let error = function(message):
+let error = fn(message):
     Debug.assert(false, message)
 end
 
-let print = function(message):
+let print = fn(message):
     Debug.log(message)
 end
 
-let point = function(x, y):
+let point = fn(x, y):
     return { x=x, y=y }
 end
 
@@ -77,7 +77,7 @@ end
 # on what it's filled with). Takes the owning table explicitly -- a
 # function in a Zak table gets `self` as a parameter, where Dinky closures
 # had `this`.
-let get_value = function(owner, value):
+let get_value = fn(owner, value):
     if is_function(value):
         return value(owner)
     end
@@ -106,7 +106,7 @@ end
 # Every key `once` has seen. Public, not `_`, so a saved game keeps it.
 let once_checks = {}
 
-let once = function(key, thing, default = nil):
+let once = fn(key, thing, default = nil):
     if key in once_checks:
         return default
     end

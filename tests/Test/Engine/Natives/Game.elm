@@ -80,7 +80,7 @@ suite =
                     run """
                         let a = define_actor("Taylor", {
                             health = 100,
-                            talk_to = function(self):
+                            talk_to = fn(self):
                                 return self.health
                             end
                         })
@@ -92,7 +92,7 @@ suite =
                     run """
                         let clock = define_actor("wall_clock", {
                             name = "clock",
-                            verb_lookat = function(self):
+                            verb_lookat = fn(self):
                                 return self.name
                             end
                         })
@@ -143,7 +143,7 @@ suite =
             , test "the caller's own field of the same name as a _base_actor field wins -- Table.each runs after the clone, overwriting the template's copy" <|
                 \_ ->
                     run """
-                        let a = define_actor("Taylor", { enter = function(self): return "mine" end })
+                        let a = define_actor("Taylor", { enter = fn(self): return "mine" end })
                         return a.enter(a)
                         """
                         |> Expect.equal (Ok (String "mine"))
@@ -206,7 +206,7 @@ suite =
                     runWithState
                         """
                         let a = define_actor("Taylor", {
-                            hide_default_layers = function(self):
+                            hide_default_layers = fn(self):
                                 Actor.hide_layer(self, "only_this_one")
                                 return nil
                             end
@@ -220,7 +220,7 @@ suite =
                     run """
                         let a = define_actor("Taylor", {
                             health = 100,
-                            init = function(self):
+                            init = fn(self):
                                 self.health = self.health + 1
                                 return nil
                             end
@@ -241,7 +241,7 @@ suite =
                     runWithState
                         """
                         let a = define_actor("Taylor", {
-                            init = function(self):
+                            init = fn(self):
                                 Actor.say_line(self, "Hello!")
                                 return nil
                             end
@@ -254,7 +254,7 @@ suite =
                 \_ ->
                     run """
                         return define_actor("Taylor", {
-                            init = function(self):
+                            init = fn(self):
                                 return 1 + "nope"
                             end
                         })
@@ -291,11 +291,11 @@ suite =
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.music_pool"
                         |> Expect.equal (Ok (String "town"))
-            , test "enter/exit hooks are preserved and callable, matching design/Bank.zak's own define_room(\"Bank\", { enter = function(self, from_door): ... end }) shape" <|
+            , test "enter/exit hooks are preserved and callable, matching design/Bank.zak's own define_room(\"Bank\", { enter = fn(self, from_door): ... end }) shape" <|
                 \_ ->
                     run """
                         let bank = define_scene("Bank", {
-                            enter = function(self, from_door):
+                            enter = fn(self, from_door):
                                 return self.music_pool
                             end,
                             music_pool = "town"
@@ -309,7 +309,7 @@ suite =
                         let bank = define_scene("Bank", {
                             wall_clock = {
                                 name = "clock",
-                                verb_lookat = function(self):
+                                verb_lookat = fn(self):
                                     return self.name
                                 end
                             }
@@ -344,7 +344,7 @@ suite =
                 \_ ->
                     run """
                         let o = define_object("hotDog1", {
-                            verb_lookat = function(self):
+                            verb_lookat = fn(self):
                                 return "It's a hot dog."
                             end
                         })
@@ -385,7 +385,7 @@ suite =
                 \_ ->
                     let
                         saidAfter looks =
-                            runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
+                            runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = fn(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
                                 |> Result.map (\( _, state ) -> Game.findActor 1000 (Zak.game state) |> Maybe.map spoken)
                     in
                     ( saidAfter 1, saidAfter 2 )
@@ -465,7 +465,7 @@ suite =
                         |> Expect.equal False
             , test "none is taken while a Thread.with_input_off block runs" <|
                 \_ ->
-                    Zak.run "return function(): Thread.wait_for(1) end" worldWithDefineHelpers
+                    Zak.run "return fn(): Thread.wait_for(1) end" worldWithDefineHelpers
                         |> Result.andThen (\( block, world ) -> Zak.startThread Game.inputOffThreadsOwner block [] world)
                         |> Result.map (\( _, world ) -> Game.canSave world)
                         |> Expect.equal (Ok False)

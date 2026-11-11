@@ -18,26 +18,26 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `CityHall` as a
 # global itself.
-let defineCityHall = function():
+let defineCityHall = fn():
     let CityHall = define_scene("CityHall", {
         # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "cityhall",
         ambient_sound = Sounds.ambient_cityhall,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             # Within 10 seconds of the Coroner leaving for the Sheriff's
             # office (`Yacks/Coroner.yack`), Delores sees its door closing
             # behind him.
             if asked_for_coroner_time != 0 and Game.time() < told_coroner_time + 10:
                 let door = self.sheriffDoor
                 set_door_state(door, OPEN, true)
-                Scene.start_thread(function():
+                Scene.start_thread(fn():
                     Thread.wait_for(0.5)
                     door.verb_close(door)
                 end)
             end
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -48,19 +48,19 @@ let defineCityHall = function():
             is_door = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave City Hall",
-            to_door = function(): return MainStreet.cityHallDoor end
+            to_door = fn(): return MainStreet.cityHallDoor end
         }),
 
         waterFountain = define_object("waterFountain", {
             name = "drinking fountain",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's been shut off.", once("CityHall.waterFountain.look_at", "Even if it was working, I wouldn't drink from it."))
             end,
-            can_fill = function(self, noun2 = nil):
+            can_fill = fn(self, noun2 = nil):
                 return noun2 == Items.glass
             end,
-            verb_fill = function(self, noun2):
+            verb_fill = fn(self, noun2):
                 if noun2 == Items.glass:
                     self.verb_look_at(self)
                 end
@@ -71,7 +71,7 @@ let defineCityHall = function():
             name = "seal",
             article = "a",
             for_story = "thimbleweed_county",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's the Thimbleweed tri-county seal!", once("CityHall.seal.look_at", "It's majestic!"))
             end
         }),
@@ -82,7 +82,7 @@ let defineCityHall = function():
             is_door = true,
             verb_use_text = "Enter",
             verb_use_desc = "Enter the Sheriff's Office",
-            to_door = function(): return SheriffsOffice.cityHallDoor end
+            to_door = fn(): return SheriffsOffice.cityHallDoor end
         }),
 
         coronerDoor = define_object("coronerDoor", {
@@ -91,14 +91,14 @@ let defineCityHall = function():
             is_door = true,
             verb_use_text = "Enter",
             verb_use_desc = "Enter the Coroner's Office",
-            to_door = function(): return CoronersOffice.door end
+            to_door = fn(): return CoronersOffice.door end
         }),
 
         pictureLeft = define_object("pictureLeft", {
             name = "painting",
             article = "a",
             bad_story = ["jefferson", "He's definitely not an ex-president."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "That's some old dude who I'm pretty sure is dead. ")
             end
         }),
@@ -107,7 +107,7 @@ let defineCityHall = function():
             name = "painting",
             article = "a",
             bad_story = ["jefferson", "I don't know who he is, but he doesn't look very presidential."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Pretty sure that came with the frame.")
             end
         })

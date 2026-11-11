@@ -23,13 +23,13 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers
 # `QuickiePalOutside` as a global itself.
-let defineQuickiePalOutside = function():
+let defineQuickiePalOutside = fn():
     let QuickiePalOutside = define_scene("QuickiePalOutside", {
         # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_county,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             self.flash_quickie_pal(self)
             self.flash_open_sign(self)
 
@@ -42,14 +42,14 @@ let defineQuickiePalOutside = function():
                 Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 159, y = 0 })
             end
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # Real `flashQuickiePal`: the big sign lights up letter by letter,
         # blinks twice, goes dark, and starts over. Its thread belongs to
         # the scene, so it stops when Delores leaves.
-        flash_quickie_pal = function(self):
+        flash_quickie_pal = fn(self):
             let sign = self.quickiePalOutsideMainSign
-            Thread.start(function():
+            Thread.start(fn():
                 Actor.set_state(sign, "sign0")
                 Thread.wait_for(1.0)
                 while true:
@@ -72,11 +72,11 @@ let defineQuickiePalOutside = function():
         end,
 
         # Real `flashOpenSign`: the "open" sign blinks on and off.
-        flash_open_sign = function(self):
+        flash_open_sign = fn(self):
             let sign = self.openSign
             let sound_spot = self.openSignSound
             Actor.set_state(sign, OFF)
-            Thread.start(function():
+            Thread.start(fn():
                 while true:
                     Thread.wait_for(0.3)
                     Actor.set_state(sign, ON)
@@ -96,7 +96,7 @@ let defineQuickiePalOutside = function():
         openSign = define_object("openSign", {}),
 
         # The real door's `door_trigger = @doorTrigger`.
-        doorTrigger = door_trigger("doorTrigger", function(): return QuickiePalOutside.quickiePalDoor end),
+        doorTrigger = door_trigger("doorTrigger", fn(): return QuickiePalOutside.quickiePalDoor end),
 
         quickiePalDoor = define_object("quickiePalDoor", {
             name = "Quickie Pal door",
@@ -105,14 +105,14 @@ let defineQuickiePalOutside = function():
             is_door = true,
             verb_use_text = "Enter",
             verb_use_desc = "Enter the Quickie Pal",
-            to_door = function(): return QuickiePal.quickiePalDoor end
+            to_door = fn(): return QuickiePal.quickiePalDoor end
         }),
 
         mainStreetDoor = define_object("mainStreetDoor", {
             name = "Main Street",
             no_photo = true,
             default_verb = "verb_walk_to",
-            verb_walk_to = function(self):
+            verb_walk_to = fn(self):
                 exit_scene_from_door(self, MainStreet.quickiePalDoor)
             end
         }),
@@ -123,14 +123,14 @@ let defineQuickiePalOutside = function():
             is_door = true,
             verb_use_text = "Enter",
             verb_use_desc = "Enter bathroom",
-            to_door = function(): return Bathroom.bathroomDoor end
+            to_door = fn(): return Bathroom.bathroomDoor end
         }),
 
         vistaDoor = define_object("vistaDoor", {
             name = "vista",
             no_photo = true,
             default_verb = "verb_walk_to",
-            verb_walk_to = function(self):
+            verb_walk_to = fn(self):
                 exit_scene_from_door(self, Vista.quickiePalDoor1)
             end
         }),
@@ -138,7 +138,7 @@ let defineQuickiePalOutside = function():
         quickiePalMovietron = define_object("quickiePalMovietron", {
             name = "MovieTron 3000™",
             photo_name = "the MovieTron 3000™",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "These things were creepy. I'm glad they were deactivated.", once("QuickiePalOutside.quickiePalMovietron.look_at", "I heard they actually tracked your movie rentals and shared the information with unknown companies. **SHIVER**"))
             end
         })

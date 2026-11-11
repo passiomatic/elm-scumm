@@ -410,7 +410,7 @@ compileStatement : Statement String -> Compiling game -> ( Statement Value, Comp
 compileStatement statement state =
     let
         expression =
-            compilePiece (\source -> "return function(): return (" ++ source ++ ") end") statement.line
+            compilePiece (\source -> "return fn(): return (" ++ source ++ ") end") statement.line
 
         ( conditions, conditionsState ) =
             List.foldr
@@ -438,7 +438,7 @@ compileStatement statement state =
                     -- `end` goes on a line of its own, in case the code's
                     -- last line ends in a comment.
                     Tuple.mapFirst Code
-                        (compilePiece (\source -> "return function():" ++ source ++ "\nend") statement.line code conditionsState)
+                        (compilePiece (\source -> "return fn():" ++ source ++ "\nend") statement.line code conditionsState)
 
                 WaitFor actor ->
                     Tuple.mapFirst WaitFor (expression actor conditionsState)

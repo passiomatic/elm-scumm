@@ -10,7 +10,7 @@ To the engine, an inventory is a view: a function that, given an actor, says whi
 2. **The functions `Inventory.items`, `Inventory.on_drag` and `Inventory.on_drop`** (below). The engine gives the game an empty `Inventory` table, and the game sets these functions in it:
 
 ```
-Inventory.items = function(actor):
+Inventory.items = fn(actor):
     ...
 end
 ```
@@ -29,8 +29,8 @@ Set by the game, called by the engine with the current actor's table (see `Actor
 - `icon` is the name of the item's frame in the `Inventory` sprite sheet, as a string.
 
 ```
-Inventory.items = function(actor):
-    return Array.map(carried, function(item):
+Inventory.items = fn(actor):
+    return Array.map(carried, fn(item):
         return { item = item, icon = item.icon }
     end)
 end
@@ -51,14 +51,14 @@ Like `items`, it's a query: whatever it changes is thrown away once it returns, 
 The player dropped `item` on `target`. Only called when `on_drag(item, target)` gave some text. It runs as the player's new action: whatever the player's actor was doing stops, as for a click.
 
 ```
-Inventory.on_drag = function(item, target):
+Inventory.on_drag = fn(item, target):
     if item == key and target == door:
         return "Use key with door"
     end
     return nil
 end
 
-Inventory.on_drop = function(item, target):
+Inventory.on_drop = fn(item, target):
     Actor.walk_to(Actor.current(), target)
     Thread.wait_while_walking(Actor.current())
     Actor.set_state(target, "open")
@@ -77,7 +77,7 @@ const Items = {
         _key = "key",
         name = "brass key",
         icon = "key",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It opens something, somewhere.")
         end
     }
@@ -101,22 +101,22 @@ The engine has no functions for picking things up or checking what the player ca
 ```
 const carried = []
 
-Inventory.add = function(item):
+Inventory.add = fn(item):
     if not Array.contains(carried, item):
         Array.push(carried, item)
     end
 end
 
-Inventory.remove = function(item):
+Inventory.remove = fn(item):
     Array.remove(carried, item)
 end
 
-Inventory.contains = function(item):
+Inventory.contains = fn(item):
     return Array.contains(carried, item)
 end
 
-Inventory.items = function(actor):
-    return Array.map(carried, function(item):
+Inventory.items = fn(actor):
+    return Array.map(carried, fn(item):
         return { item = item, icon = item.icon }
     end)
 end
@@ -125,7 +125,7 @@ end
 Picking something up from a scene is two separate things: the item goes into the inventory, and the scene object it stands for goes away. They're two different tables: the item lives in the inventory, the object in its scene.
 
 ```
-verb_pick_up = function(self):
+verb_pick_up = fn(self):
     Actor.set_visible(self, false)
     Inventory.add(Items.key)
 end

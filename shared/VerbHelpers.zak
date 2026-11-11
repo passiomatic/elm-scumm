@@ -31,9 +31,9 @@
 # Like the real one, an object with no verbs at all is never warned
 # about its default. Its "defined twice" warning has no counterpart: a
 # Zak table can't hold a key twice.
-let check_verbs = function(object, label):
+let check_verbs = fn(object, label):
     let verbs = []
-    Table.each(object, function(key, value):
+    Table.each(object, fn(key, value):
         if String.starts_with(key, "can_"):
             let verb = String.format("verb_%s", [String.slice(key, 4)])
             if not (verb in master_verb_list):
@@ -54,7 +54,7 @@ let check_verbs = function(object, label):
     end
     let default_verb = Table.get_default(object, "default_verb")
     if default_verb == nil:
-        if not Array.any(default_verb_chain, function(verb): return verb in verbs end):
+        if not Array.any(default_verb_chain, fn(verb): return verb in verbs end):
             Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
         end
     end
@@ -68,7 +68,7 @@ end
 # given `other`. The check real `_clickedDownAt` (`SystemHelpers.dinky:963`)
 # applies before a left click's `execSentence`, and `_checkVerbValid`
 # (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
-let can = function(object, verb, other = nil):
+let can = fn(object, verb, other = nil):
     if not is_function(Table.get_default(object, verb)):
         return false
     end
@@ -78,7 +78,7 @@ end
 
 # `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
 # `nil`.
-let can_function = function(object, verb):
+let can_function = fn(object, verb):
     return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
 end
 
@@ -90,10 +90,10 @@ end
 # Divergence, deliberate: resolved on every call, not stamped onto the
 # object at definition time as `registerVerbs` does -- so nothing has to
 # re-run it after verbs are added or removed.
-let default_verb = function(object):
+let default_verb = fn(object):
     let verb = Table.get_default(object, "default_verb")
     if verb == nil:
-        verb = Array.find(default_verb_chain, function(candidate):
+        verb = Array.find(default_verb_chain, fn(candidate):
             return is_function(Table.get_default(object, candidate))
         end)
     end
@@ -105,7 +105,7 @@ end
 
 # Real `_replaceObjectItem` (`VerbHelpers.dinky:281-286`): fills a two-noun
 # label template with each noun's (possibly computed) `name`.
-let replace_object_item = function(template, noun1, noun2):
+let replace_object_item = fn(template, noun1, noun2):
     let text = template
     if noun1 != nil:
         text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
@@ -130,7 +130,7 @@ end
 # Divergence, deliberate: real `_known_verbs` also lists `verb_*` fields
 # that aren't functions; one of those would only fail once chosen, so
 # it's left out here.
-Input.verb_menu = function(object):
+Input.verb_menu = fn(object):
     let rows = []
     for verb in master_verb_list:
         if not Array.contains(verb_use_with_list, verb) and can(object, verb):

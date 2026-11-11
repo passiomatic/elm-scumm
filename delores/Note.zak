@@ -124,7 +124,7 @@ const Note = {
     # `Boot.zak`'s `new_game()`: deals the assignment's stories. `force_story`
     # is DeloresDev's `DEBUG(force_story)`, an extra sixth story to test
     # with (`Boot.zak`'s `FORCE_STORY`).
-    create_stories = function(force_story = nil):
+    create_stories = fn(force_story = nil):
         # Ripple shuffle: each neighboring pair swaps on a coin flip, so
         # a story moves at most one place earlier and the deal keeps
         # roughly to the difficulty order.
@@ -143,7 +143,7 @@ const Note = {
             completed_stories = []
         end
 
-        active_stories = Array.filter(possible, function(story):
+        active_stories = Array.filter(possible, fn(story):
             return not (story in completed_stories)
         end)
 
@@ -170,18 +170,18 @@ const Note = {
     end,
 
     # This session's stories, in assignment order (a copy).
-    active_stories = function():
+    active_stories = fn():
         return Array.clone(active_stories)
     end,
 
     # Real `buildText`'s text and `add_story` (`Note.dinky:162-182`): the
     # assignment sheet, one line per story, a photographed one green with
     # a check mark, in `Scene.draw_text`'s markup.
-    sheet_text = function():
-        let stories = Array.filter(active_stories, function(story):
+    sheet_text = fn():
+        let stories = Array.filter(active_stories, fn(story):
             return Table.contains(_story_data, story)
         end)
-        let lines = Array.map(stories, function(story):
+        let lines = Array.map(stories, fn(story):
             let line = String.format("  • %s.", [Table.get(_story_data, story)])
             if story in active_photos_taken:
                 line = String.format("#{008000}%s ✓#{}", [line])
@@ -194,23 +194,23 @@ const Note = {
     # Real `isActiveStory(story_list)`: whether any story in a
     # comma-separated list (a `for_story`) is on this session's
     # assignment. `nil`, a subject without a story, is never active.
-    is_active_story = function(story_list):
+    is_active_story = fn(story_list):
         if story_list == nil:
             return false
         end
-        return Array.any(String.split(story_list, ","), function(story):
+        return Array.any(String.split(story_list, ","), fn(story):
             return story in active_stories
         end)
     end,
 
     # Real `isStoryPhotographed`.
-    is_story_photographed = function(story):
+    is_story_photographed = fn(story):
         return story in active_photos_taken
     end,
 
     # Real `isStoryIn(story, story_list)`: whether a comma-separated list
     # names `story`.
-    is_story_in = function(story, story_list):
+    is_story_in = fn(story, story_list):
         return story in String.split(story_list, ",")
     end,
 
@@ -219,7 +219,7 @@ const Note = {
     # says whether it was active. The real one moves it to the end if it
     # was already there; nothing reads the order, so `Array.add` keeps it
     # where it was.
-    take_photo = function(for_story):
+    take_photo = fn(for_story):
         if for_story in active_stories:
             Array.add(active_photos_taken, for_story)
             return true
@@ -229,23 +229,23 @@ const Note = {
 
     # Real `isDone`: the assignment is complete once 5 of its stories are
     # photographed. It counts stories, not the photos Delores holds.
-    is_done = function():
+    is_done = fn():
         return Array.length(active_photos_taken) >= _stories_per_session
     end,
 
     # Real `totalCompletedCount`: stories completed over every session.
-    total_completed_count = function():
+    total_completed_count = fn():
         return Array.length(completed_stories)
     end,
 
     # Real `totalTasksCount`.
-    total_tasks_count = function():
+    total_tasks_count = fn():
         return Array.length(_story_master_list)
     end,
 
     # Real `totalLeftToTurnin`: none left means the next turn-in is the
     # ending.
-    total_left_to_turn_in = function():
+    total_left_to_turn_in = fn():
         return Math.max(0, Array.length(_story_master_list) - Array.length(completed_stories))
     end,
 
@@ -253,7 +253,7 @@ const Note = {
     # Natalie": the photographed stories become completed. The real one
     # also writes them as a private pref; here a saved game keeps them
     # with the rest. Not called yet: Natalie's turn-in isn't ported.
-    save_game = function():
+    save_game = fn():
         for story in active_photos_taken:
             Array.add(completed_stories, story)
         end

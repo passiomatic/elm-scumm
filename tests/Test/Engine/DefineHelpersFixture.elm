@@ -136,7 +136,7 @@ actorHelpersSource =
     let _base_actor = {
         _is_actor = true,
         talk_color = "#ffffff",
-        hide_default_layers = function(self):
+        hide_default_layers = fn(self):
             Actor.hide_layer(self, "foil_hat")
             Actor.hide_layer(self, "pirate_hat")
             Actor.hide_layer(self, "splash")
@@ -152,14 +152,14 @@ actorHelpersSource =
         end
     }
 
-    let is_actor = function(value):
+    let is_actor = fn(value):
         if not is_table(value):
             return false
         end
         return "_is_actor" in value
     end
 
-    let define_actor = function(name, table):
+    let define_actor = fn(name, table):
         let actor = Table.merge(Table.clone(_base_actor), table)
         check_verbs(actor, name)
         Actor.define(name, actor, Table.get_default(actor, "default_costume"))
@@ -171,16 +171,16 @@ actorHelpersSource =
         return actor
     end
 
-    let stop_blinking = function(actor):
+    let stop_blinking = fn(actor):
         if "_blink_thread" in actor:
             Thread.stop(actor._blink_thread)
             Table.remove(actor, "_blink_thread")
         end
     end
 
-    let start_blinking = function(actor):
+    let start_blinking = fn(actor):
         stop_blinking(actor)
-        actor._blink_thread = Thread.start(function():
+        actor._blink_thread = Thread.start(fn():
             Actor.hide_layer(actor, "blink")
             while true:
                 Thread.wait_for(Random.number(3.0, 4.0))
@@ -191,7 +191,7 @@ actorHelpersSource =
         end)
     end
 
-    let actor_quick_reach = function(actor, reach):
+    let actor_quick_reach = fn(actor, reach):
         if Actor.is_walking(actor):
             return
         end
@@ -209,7 +209,7 @@ actorHelpersSource =
             return
         end
         let current = {}
-        current.thread = Thread.start(function():
+        current.thread = Thread.start(fn():
             Actor.play_animation(actor, animation)
             Thread.wait_for(REACH_TIME)
             if not Actor.is_walking(actor):
@@ -222,7 +222,7 @@ actorHelpersSource =
         actor._reach = current
     end
 
-    let actor_stop_reach = function(actor):
+    let actor_stop_reach = fn(actor):
         let current = Table.get_default(actor, "_reach")
         if current != nil:
             Thread.stop(current.thread)
@@ -231,7 +231,7 @@ actorHelpersSource =
         end
     end
 
-    let face_toward = function(actor, object):
+    let face_toward = fn(actor, object):
         let from = Actor.position(actor)
         let to = Actor.position(object)
         let dx = to.x - from.x
@@ -289,7 +289,7 @@ soundHelpersSource =
     let _ambient_sid = nil
     let _ambient_sound = nil
 
-    let start_music_pool = function(pool):
+    let start_music_pool = fn(pool):
         if pool == _playing_pool:
             return
         end
@@ -305,18 +305,18 @@ soundHelpersSource =
 
     let _room_music_sid = nil
 
-    let play_room_music = function(music):
+    let play_room_music = fn(music):
         _music_sid = Sound.stop(_music_sid)
         _room_music_sid = Sound.stop(_room_music_sid)
         _room_music_sid = Sound.loop_music(music)
     end
 
-    let stop_room_music = function():
+    let stop_room_music = fn():
         _room_music_sid = Sound.stop(_room_music_sid)
         _resume_music_pool()
     end
 
-    let _resume_music_pool = function():
+    let _resume_music_pool = fn():
         if _music_sid == nil and _playing_pool != nil:
             let pool = _playing_pool
             _playing_pool = nil
@@ -324,7 +324,7 @@ soundHelpersSource =
         end
     end
 
-    let play_radio = function(radio):
+    let play_radio = fn(radio):
         radio._radio_sid = Sound.stop(Table.get_default(radio, "_radio_sid"))
         if Actor.state(radio) == ON:
             _music_sid = Sound.stop(_music_sid)
@@ -334,13 +334,13 @@ soundHelpersSource =
         end
     end
 
-    let leave_radio = function(radio):
+    let leave_radio = fn(radio):
         if Actor.state(radio) == ON:
             _resume_music_pool()
         end
     end
 
-    let start_ambient = function(sound):
+    let start_ambient = fn(sound):
         if sound == _ambient_sound:
             return
         end
@@ -349,13 +349,13 @@ soundHelpersSource =
         _ambient_sid = Sound.loop_global(sound)
     end
 
-    let stop_ambient = function():
+    let stop_ambient = fn():
         _ambient_sid = Sound.stop(_ambient_sid)
         _ambient_sound = nil
     end
 
-    Thread.wait_while_sound = function(sound):
-        Thread.wait_while(function(): return Sound.is_playing(sound) end)
+    Thread.wait_while_sound = fn(sound):
+        Thread.wait_while(fn(): return Sound.is_playing(sound) end)
     end
     """
 
@@ -364,15 +364,15 @@ helpersSource : String
 helpersSource =
     """
     Debug.assert(not ("merge" in Table), "Table.merge is in the stdlib now: remove this one")
-    Table.merge = function(table, other):
-        Table.each(other, function(key, value):
+    Table.merge = fn(table, other):
+        Table.each(other, fn(key, value):
             Table.set(table, key, value)
         end)
         return table
     end
 
     Debug.assert(not ("any" in Array), "Array.any is in the stdlib now: remove this one")
-    Array.any = function(array, predicate):
+    Array.any = fn(array, predicate):
         for element in array:
             if predicate(element):
                 return true
@@ -382,7 +382,7 @@ helpersSource =
     end
 
     Debug.assert(not ("find" in Array), "Array.find is in the stdlib now: remove this one")
-    Array.find = function(array, predicate):
+    Array.find = fn(array, predicate):
         for element in array:
             if predicate(element):
                 return element
@@ -392,7 +392,7 @@ helpersSource =
     end
 
     Debug.assert(not ("add" in Array), "Array.add is in the stdlib now: remove this one")
-    Array.add = function(array, value):
+    Array.add = fn(array, value):
         if value in array:
             return false
         end
@@ -401,25 +401,25 @@ helpersSource =
     end
 
     Debug.assert(not ("distance" in Math), "Math.distance is in the stdlib now: remove this one")
-    Math.distance = function(p1, p2):
+    Math.distance = fn(p1, p2):
         let dx = p1.x - p2.x
         let dy = p1.y - p2.y
         return Math.sqrt(dx * dx + dy * dy)
     end
 
-    let error = function(message):
+    let error = fn(message):
         Debug.assert(false, message)
     end
 
-    let print = function(message):
+    let print = fn(message):
         Debug.log(message)
     end
 
-    let point = function(x, y):
+    let point = fn(x, y):
         return { x=x, y=y }
     end
 
-    let get_value = function(owner, value):
+    let get_value = fn(owner, value):
         if is_function(value):
             return value(owner)
         end
@@ -428,7 +428,7 @@ helpersSource =
 
     let once_checks = {}
 
-    let once = function(key, thing, default = nil):
+    let once = fn(key, thing, default = nil):
         if key in once_checks:
             return default
         end
@@ -486,9 +486,9 @@ helpersSource =
 systemHelpersSource : String
 systemHelpersSource =
     """
-    let define_scene = function(name, table):
+    let define_scene = fn(name, table):
         Scene.define(name, table)
-        Table.each(table, function(_, value):
+        Table.each(table, fn(_, value):
             if type(value) == "table" and "_key" in value:
                 check_verbs(value, String.format("%s.%s", [name, value._key]))
             end
@@ -496,7 +496,7 @@ systemHelpersSource =
         return table
     end
 
-    let define_object = function(name, table):
+    let define_object = fn(name, table):
         if "is_door" in table:
             let door = Table.merge(Table.clone(base_door), table)
             if "no_animation" in table:
@@ -523,7 +523,7 @@ systemHelpersSource =
 
     const MIN_TALK_DIST = 60
 
-    let _reach_for = function(actor, verb, target, noun2):
+    let _reach_for = fn(actor, verb, target, noun2):
         if Array.contains(verb_no_reach, verb):
             return
         end
@@ -540,7 +540,7 @@ systemHelpersSource =
         end
     end
 
-    Input.on_hover = function(object):
+    Input.on_hover = fn(object):
         let name = get_value(object, Table.get_default(object, "name"))
         if name == nil:
             return nil
@@ -560,18 +560,18 @@ systemHelpersSource =
         return String.format("%s %s", [label, name])
     end
 
-    Input.on_click = function(target):
+    Input.on_click = fn(target):
         let verb = default_verb(target)
         if verb != nil:
             exec_sentence(verb, target, nil)
         end
     end
 
-    Input.on_verb_chosen = function(target, verb):
+    Input.on_verb_chosen = fn(target, verb):
         exec_sentence(verb, target, nil)
     end
 
-    let exec_sentence = function(verb, noun1, noun2):
+    let exec_sentence = fn(verb, noun1, noun2):
         let actor = Actor.current()
         let place = _scene_noun(noun1, noun2)
         if place == nil:
@@ -589,7 +589,7 @@ systemHelpersSource =
         Actor.walk_to(actor, place)
     end
 
-    let _scene_noun = function(noun1, noun2):
+    let _scene_noun = fn(noun1, noun2):
         if not Inventory.contains(noun1):
             return noun1
         end
@@ -599,7 +599,7 @@ systemHelpersSource =
         return nil
     end
 
-    Game.on_actor_arrived = function(actor):
+    Game.on_actor_arrived = fn(actor):
         actor._arrived_time = Game.time()
         let exec = Table.get_default(actor, "_exec")
         if exec == nil:
@@ -628,7 +628,7 @@ systemHelpersSource =
         _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
     end
 
-    Game.on_entered_scene = function(scene):
+    Game.on_entered_scene = fn(scene):
         let pool = Table.get_default(scene, "music_pool")
         if pool != nil:
             start_music_pool(pool)
@@ -642,13 +642,13 @@ systemHelpersSource =
         Game.save()
     end
 
-    Game.on_actor_entered = function(actor):
+    Game.on_actor_entered = fn(actor):
         actor._arrived_time = Game.time()
         start_blinking(actor)
         start_actor_idle(actor)
     end
 
-    Game.on_animation_triggered = function(actor, name):
+    Game.on_animation_triggered = fn(actor, name):
         if name == "step":
             let sound = Table.get_default(actor, "footstep_sound")
             if sound != nil:
@@ -662,20 +662,20 @@ systemHelpersSource =
         end
     end
 
-    let _call_verb = function(actor, noun1, verb, noun2):
+    let _call_verb = fn(actor, noun1, verb, noun2):
         if noun2 != nil and not can(noun1, verb, noun2):
             return
         end
         _reach_for(actor, verb, noun1, noun2)
-        let fn = Table.get_default(noun1, verb)
-        if fn == nil:
+        let verb_function = Table.get_default(noun1, verb)
+        if verb_function == nil:
             Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
             return
         end
         if noun2 == nil:
-            fn(noun1)
+            verb_function(noun1)
         else:
-            fn(noun1, noun2)
+            verb_function(noun1, noun2)
         end
     end
     """
@@ -789,9 +789,9 @@ verbsSource =
 verbHelpersSource : String
 verbHelpersSource =
     """
-    let check_verbs = function(object, label):
+    let check_verbs = fn(object, label):
         let verbs = []
-        Table.each(object, function(key, value):
+        Table.each(object, fn(key, value):
             if String.starts_with(key, "can_"):
                 let verb = String.format("verb_%s", [String.slice(key, 4)])
                 if not (verb in master_verb_list):
@@ -812,7 +812,7 @@ verbHelpersSource =
         end
         let default_verb = Table.get_default(object, "default_verb")
         if default_verb == nil:
-            if not Array.any(default_verb_chain, function(verb): return verb in verbs end):
+            if not Array.any(default_verb_chain, fn(verb): return verb in verbs end):
                 Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
             end
         end
@@ -821,7 +821,7 @@ verbHelpersSource =
         end
     end
 
-    let can = function(object, verb, other = nil):
+    let can = fn(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb)):
             return false
         end
@@ -829,14 +829,14 @@ verbHelpersSource =
         return ok == nil or ok(object, other)
     end
 
-    let can_function = function(object, verb):
+    let can_function = fn(object, verb):
         return Table.get_default(object, String.format("can_%s", [String.slice(verb, 5)]))
     end
 
-    let default_verb = function(object):
+    let default_verb = fn(object):
         let verb = Table.get_default(object, "default_verb")
         if verb == nil:
-            verb = Array.find(default_verb_chain, function(candidate):
+            verb = Array.find(default_verb_chain, fn(candidate):
                 return is_function(Table.get_default(object, candidate))
             end)
         end
@@ -846,7 +846,7 @@ verbHelpersSource =
         return verb
     end
 
-    let replace_object_item = function(template, noun1, noun2):
+    let replace_object_item = fn(template, noun1, noun2):
         let text = template
         if noun1 != nil:
             text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
@@ -857,7 +857,7 @@ verbHelpersSource =
         return text
     end
 
-    Input.verb_menu = function(object):
+    Input.verb_menu = fn(object):
         let rows = []
         for verb in master_verb_list:
             if not Array.contains(verb_use_with_list, verb) and can(object, verb):
@@ -881,7 +881,7 @@ doorHelpersSource =
         initial_state = CLOSED,
         default_verb = "verb_open",
         autoclose = true,
-        verb_open = function(self, noun2 = nil):
+        verb_open = fn(self, noun2 = nil):
             if Actor.state(self) != OPEN:
                 if not ("no_animation" in self):
                     set_door_state(self, OPEN)
@@ -897,7 +897,7 @@ doorHelpersSource =
             end
             self.default_verb = "verb_use"
         end,
-        verb_close = function(self, noun2 = nil):
+        verb_close = fn(self, noun2 = nil):
             if Actor.state(self) != CLOSED:
                 if not ("no_animation" in self):
                     set_door_state(self, CLOSED)
@@ -919,25 +919,25 @@ doorHelpersSource =
                 self.default_verb = "verb_open"
             end
         end,
-        verb_use = function(self, noun2 = nil):
+        verb_use = fn(self, noun2 = nil):
             let to = _to_door(self)
             if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
                 exit_scene_from_door(self, to)
             end
         end,
-        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-        can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+        can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        can_use = fn(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
 
-    let set_door_state = function(door, state, instant = false):
+    let set_door_state = fn(door, state, instant = false):
         Actor.set_state(door, state, instant)
         if "state_change" in door:
             door.state_change(door)
         end
     end
 
-    let _door_sound = function(door, which, default):
+    let _door_sound = fn(door, which, default):
         let sounds = Table.get_default(door, "door_sound")
         if sounds == nil:
             return default
@@ -945,7 +945,7 @@ doorHelpersSource =
         return Table.get_default(sounds, which, default)
     end
 
-    let _to_door = function(door):
+    let _to_door = fn(door):
         let to = Table.get_default(door, "to_door")
         if is_function(to):
             return to()
@@ -953,20 +953,20 @@ doorHelpersSource =
         return to
     end
 
-    let door_trigger = function(name, door):
+    let door_trigger = fn(name, door):
         return define_object(name, {
-            trigger_enter = function(self, actor):
+            trigger_enter = fn(self, actor):
                 let opened = door()
                 opened.verb_open(opened)
             end,
-            trigger_leave = function(self, actor):
+            trigger_leave = fn(self, actor):
                 let closed = door()
                 closed.verb_close(closed)
             end
         })
     end
 
-    let exit_scene_from_door = function(from, to):
+    let exit_scene_from_door = fn(from, to):
         let no_animation = "no_animation" in to
         if "verb_open" in to and not no_animation:
             set_door_state(to, OPEN, true)
@@ -984,7 +984,7 @@ doorHelpersSource =
             else:
                 to.default_verb = "verb_open"
             end
-            Scene.start_thread(function():
+            Scene.start_thread(fn():
                 Thread.wait_for(0.1)
                 to.verb_close(to)
             end)
@@ -995,30 +995,30 @@ doorHelpersSource =
         name = "drawer",
         initial_state = CLOSED,
         default_verb = "verb_open",
-        verb_open = function(self, noun2 = nil):
+        verb_open = fn(self, noun2 = nil):
             if Actor.state(self) != OPEN:
                 Actor.set_state(self, OPEN)
                 Sound.play(Sounds.drawer_open)
             end
             _drawer_default_verb(self, "verb_close")
         end,
-        verb_close = function(self, noun2 = nil):
+        verb_close = fn(self, noun2 = nil):
             if Actor.state(self) != CLOSED:
                 Actor.set_state(self, CLOSED)
                 Sound.play(Sounds.drawer_close)
             end
             _drawer_default_verb(self, "verb_open")
         end,
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's just a drawer.")
         end,
-        can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+        can_look_in = fn(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        can_look_at = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN end
     }
 
-    let _drawer_default_verb = function(drawer, verb):
+    let _drawer_default_verb = fn(drawer, verb):
         if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
             drawer.default_verb = verb
         end
@@ -1029,11 +1029,11 @@ doorHelpersSource =
 yackHelpersSource : String
 yackHelpersSource =
     """
-    let _no_yack_face = function(actor):
+    let _no_yack_face = fn(actor):
         return "no_yack_face" in actor and get_value(actor, actor.no_yack_face)
     end
 
-    Game.on_yack_started = function(actor, other):
+    Game.on_yack_started = fn(actor, other):
         let scene = Scene.current()
         if Actor.in_scene(actor, scene) and Actor.in_scene(other, scene):
             if not _no_yack_face(actor):
@@ -1045,7 +1045,7 @@ yackHelpersSource =
         end
     end
 
-    Game.on_yack_ended = function(actor, other):
+    Game.on_yack_ended = fn(actor, other):
         for who in [actor, other]:
             if "end_yack" in who:
                 who.end_yack(who)
@@ -1058,7 +1058,7 @@ yackHelpersSource =
 idleHelpersSource : String
 idleHelpersSource =
     """
-    let actor_eyes_look = function(actor, direction):
+    let actor_eyes_look = fn(actor, direction):
         if direction == RIGHT:
             Actor.hide_layer(actor, "eyes_left")
             Actor.show_layer(actor, "eyes_right")
@@ -1073,20 +1073,20 @@ idleHelpersSource =
         end
     end
 
-    let stop_actor_idle = function(actor):
+    let stop_actor_idle = fn(actor):
         if "_idle_thread" in actor:
             Thread.stop(actor._idle_thread)
             Table.remove(actor, "_idle_thread")
         end
     end
 
-    let start_actor_idle = function(actor):
+    let start_actor_idle = fn(actor):
         stop_actor_idle(actor)
         if not ("idle_animations" in actor) or not Actor.in_scene(actor, Scene.current()):
             return
         end
         let time = actor.idle_time / 2
-        actor._idle_thread = Thread.start(function():
+        actor._idle_thread = Thread.start(fn():
             while true:
                 Thread.wait_for(Random.number(time * 0.75, time * 1.25))
                 if _can_idle(actor, time):
@@ -1103,7 +1103,7 @@ idleHelpersSource =
         end)
     end
 
-    let _can_idle = function(actor, time):
+    let _can_idle = fn(actor, time):
         if Game.time() < Table.get_default(actor, "_arrived_time", 0) + time:
             return false
         end
@@ -1119,7 +1119,7 @@ inventorySource =
 
     const _inventory_names = []
 
-    Inventory.define = function(name, table):
+    Inventory.define = fn(name, table):
         if not Table.contains(table, "icon"):
             error(String.format("Inventory %s has no 'icon' defined", [name]))
         end
@@ -1132,25 +1132,25 @@ inventorySource =
         return table
     end
 
-    Inventory.of = function(actor):
+    Inventory.of = fn(actor):
         if not Table.contains(inventory, actor._key):
             Table.set(inventory, actor._key, [])
         end
         return Table.get(inventory, actor._key)
     end
 
-    Inventory.set = function(actor, items):
+    Inventory.set = fn(actor, items):
         Table.set(inventory, actor._key, items)
     end
 
-    Inventory.contains = function(item, actor = nil):
+    Inventory.contains = fn(item, actor = nil):
         if actor == nil:
             actor = Actor.current()
         end
         return Array.contains(Inventory.of(actor), item)
     end
 
-    Inventory.add = function(item, actor = nil, silent = false):
+    Inventory.add = fn(item, actor = nil, silent = false):
         if actor == nil:
             actor = Actor.current()
         end
@@ -1165,14 +1165,14 @@ inventorySource =
         return added
     end
 
-    Inventory.remove = function(item, actor = nil):
+    Inventory.remove = fn(item, actor = nil):
         if actor == nil:
             actor = Actor.current()
         end
         return Array.remove(Inventory.of(actor), item)
     end
 
-    let _can_use_with = function(owner, verb, other):
+    let _can_use_with = fn(owner, verb, other):
         if not is_function(Table.get_default(owner, verb)):
             return false
         end
@@ -1180,12 +1180,12 @@ inventorySource =
         return ok != nil and ok(owner, other)
     end
 
-    let _use_with_sentence = function(verb, noun1, noun2):
+    let _use_with_sentence = fn(verb, noun1, noun2):
         let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
         return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
     end
 
-    let _drop_sentence = function(item, target):
+    let _drop_sentence = fn(item, target):
         for verb in verb_use_with_list:
             let sentence = nil
             if _can_use_with(target, verb, item):
@@ -1206,13 +1206,13 @@ inventorySource =
         return nil
     end
 
-    Inventory.items = function(actor):
-        return Array.map(Inventory.of(actor), function(item):
+    Inventory.items = fn(actor):
+        return Array.map(Inventory.of(actor), fn(item):
             return { item = item, icon = get_value(item, item.icon) }
         end)
     end
 
-    Inventory.on_drag = function(item, target):
+    Inventory.on_drag = fn(item, target):
         let sentence = _drop_sentence(item, target)
         if sentence == nil:
             return nil
@@ -1220,7 +1220,7 @@ inventorySource =
         return sentence.label
     end
 
-    Inventory.on_drop = function(item, target):
+    Inventory.on_drop = fn(item, target):
         let sentence = _drop_sentence(item, target)
         if sentence != nil:
             exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)

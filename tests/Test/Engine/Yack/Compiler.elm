@@ -70,7 +70,7 @@ Coroner: "Really? Me-a-who? That's exciting."
 waitfor Coroner
 {
     asked_for_coroner_time = Game.time()   # when Delores told him
-    Thread.with_input_off(function():
+    Thread.with_input_off(fn():
         Actor.walk_to(Coroner, CoronersOffice.door)
         Thread.wait_for(0.5)
         Thread.wait_while_walking(Coroner)

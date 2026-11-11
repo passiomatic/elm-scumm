@@ -38,10 +38,10 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Bathroom` as a
 # global itself.
-let defineBathroom = function():
+let defineBathroom = fn():
     # What every object's name is while the lights are off.
-    let lit_name = function(name):
-        return function(self):
+    let lit_name = fn(name):
+        return fn(self):
             if Bathroom.lights_on:
                 return name
             end
@@ -55,11 +55,11 @@ let defineBathroom = function():
         tried_switch = false,
         lights_on = false,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             self.adjust_lights(self)
             # twinkleStar(star1, 0.01, 0.1, random(0,0.3), random(0.6, 1)) -- not ported: no twinkling yet
         end,
-        exit = function(self):
+        exit = fn(self):
             stop_room_music()
             self.toilet.in_use = false
         end,
@@ -70,7 +70,7 @@ let defineBathroom = function():
         # it names its own scene rather than the current one. The real one
         # never sets `light` back off, so its art stays lit once the
         # lights have been on.
-        adjust_lights = function(self):
+        adjust_lights = fn(self):
             Scene.hide_layer(self, -1)
             Scene.hide_layer(self, -2)
             Scene.hide_layer(self, -3)
@@ -107,14 +107,14 @@ let defineBathroom = function():
         # flushes; the toilet is busy until the flush has played. The scene
         # runs it (`Scene.start_thread`), so a click during the flush
         # doesn't leave the toilet busy for good.
-        use_toilet = function(self):
+        use_toilet = fn(self):
             let toilet = self.toilet
             if toilet.in_use:
                 Actor.say_line(Actor.current(), "It's in use.")
                 return
             end
             toilet.in_use = true
-            Thread.with_input_off(function():
+            Thread.with_input_off(fn():
                 Actor.walk_to(Actor.current(), Bathroom.toiletHandle)
                 Thread.wait_while_walking(Actor.current())
             end)
@@ -144,8 +144,8 @@ let defineBathroom = function():
             autoclose = false,
             verb_use_text = "Leave",
             verb_use_desc = "Leave bathroom",
-            to_door = function(): return QuickiePalOutside.bathroomDoor end,
-            state_change = function(self):
+            to_door = fn(): return QuickiePalOutside.bathroomDoor end,
+            state_change = fn(self):
                 Bathroom.adjust_lights(Bathroom)
             end
         }),
@@ -155,7 +155,7 @@ let defineBathroom = function():
             article = "a",
             initial_state = OFF,
             default_verb = "verb_flip",
-            verb_flip = function(self):
+            verb_flip = fn(self):
                 Sound.play(Sounds.light_switch)
                 if not Bathroom.has_power:
                     Actor.say_line(Actor.current(), "I don't think the power is on.")
@@ -178,7 +178,7 @@ let defineBathroom = function():
             for_story = "disgusting",
             photo_reach = REACH_LOW,
             in_use = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     self.looked_at = true
                     Actor.say_line(Actor.current(), "It's a gross toilet!")
@@ -186,9 +186,9 @@ let defineBathroom = function():
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_flush = function(self):
-                Scene.start_thread(function():
+            can_flush = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_flush = fn(self):
+                Scene.start_thread(fn():
                     Bathroom.use_toilet(Bathroom)
                 end)
             end
@@ -200,7 +200,7 @@ let defineBathroom = function():
             for_story = "disgusting",
             photo_reach = REACH_LOW,
             default_verb = "verb_flush",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     self.looked_at = true
                     Actor.say_line(Actor.current(), "It's a gross toilet handle!")
@@ -208,9 +208,9 @@ let defineBathroom = function():
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_flush = function(self):
-                Scene.start_thread(function():
+            can_flush = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_flush = fn(self):
+                Scene.start_thread(fn():
                     Bathroom.use_toilet(Bathroom)
                 end)
             end
@@ -225,7 +225,7 @@ let defineBathroom = function():
             isEmptyLiquid = true,
             default_verb = "verb_turn_on",
             bad_story = nil,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     self.looked_at = true
                     Actor.say_line(Actor.current(), "It's a gross sink!")
@@ -233,42 +233,42 @@ let defineBathroom = function():
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_turn_on = function(self, noun2 = nil):
+            can_turn_on = fn(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == OFF and Bathroom.lights_on
             end,
             # The real `VERB_PRE(turn_on)` says the broken line instead of
             # turning it on; here the verb does.
-            verb_turn_on = function(self):
+            verb_turn_on = fn(self):
                 if Bathroom.sinkFaucet.broken:
                     Actor.say_line(Actor.current(), "This has been broken for as long as I can remember.")
                     return
                 end
                 Bathroom.sinkFaucet.verb_turn_on(Bathroom.sinkFaucet)
             end,
-            can_turn_off = function(self, noun2 = nil):
+            can_turn_off = fn(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on
             end,
-            verb_turn_off = function(self):
+            verb_turn_off = fn(self):
                 Bathroom.sinkFaucet.verb_turn_off(Bathroom.sinkFaucet)
             end,
-            can_repair = function(self, noun2 = nil):
+            can_repair = fn(self, noun2 = nil):
                 return Bathroom.sinkFaucet.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
-            verb_repair = function(self, noun2):
+            verb_repair = fn(self, noun2):
                 Bathroom.sinkFaucet.verb_repair(Bathroom.sinkFaucet, noun2)
             end,
-            can_fill = function(self, noun2 = nil):
+            can_fill = fn(self, noun2 = nil):
                 return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
-            verb_fill = function(self, noun2):
+            verb_fill = fn(self, noun2):
                 if noun2 == Items.glass:
                     Bathroom.sinkFaucet.verb_fill(Bathroom.sinkFaucet, Items.glass)
                 end
             end,
-            can_empty = function(self, noun2 = nil):
+            can_empty = fn(self, noun2 = nil):
                 return Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with != nil
             end,
-            verb_empty = function(self, noun2):
+            verb_empty = fn(self, noun2):
                 if noun2 == Items.glass:
                     Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
@@ -289,7 +289,7 @@ let defineBathroom = function():
             _water_sid = nil,
             broken = true,
             bad_story = nil,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     self.looked_at = true
                     Actor.say_line(Actor.current(), "It's a gross faucet!")
@@ -297,9 +297,9 @@ let defineBathroom = function():
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF and Bathroom.lights_on end,
+            can_turn_on = fn(self, noun2 = nil): return Actor.state(self) == OFF and Bathroom.lights_on end,
             # The real `VERB_PRE(turn_on)` says the broken line instead.
-            verb_turn_on = function(self):
+            verb_turn_on = fn(self):
                 if self.broken:
                     Actor.say_line(Actor.current(), "This has been broken for as long as I can remember.")
                     return
@@ -307,8 +307,8 @@ let defineBathroom = function():
                 Actor.set_state(self, ON)
                 self.state_change(self)
             end,
-            can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON and Bathroom.lights_on end,
-            verb_turn_off = function(self):
+            can_turn_off = fn(self, noun2 = nil): return Actor.state(self) == ON and Bathroom.lights_on end,
+            verb_turn_off = fn(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
             end,
@@ -316,7 +316,7 @@ let defineBathroom = function():
             # Real `stateChange`, called by the verbs above: the running water,
             # and the sink and faucet becoming a water source (and a bad photo
             # for the "bad_water" story).
-            state_change = function(self):
+            state_change = fn(self):
                 let sink = Bathroom.sink
                 if Actor.state(self) == ON:
                     self.default_verb = "verb_turn_off"
@@ -349,13 +349,13 @@ let defineBathroom = function():
                 end
             end,
 
-            can_repair = function(self, noun2 = nil):
+            can_repair = fn(self, noun2 = nil):
                 return self.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
-            verb_repair = function(self, noun2):
+            verb_repair = fn(self, noun2):
                 self.broken = false
                 let faucet = self
-                Cutscene.run(function():
+                Cutscene.run(fn():
                     for i in [1, 2, 3, 4, 5]:
                         Sound.play(Random.pick(Sounds.drop_coin))
                         actor_quick_reach(Delores, REACH_MED)
@@ -366,13 +366,13 @@ let defineBathroom = function():
                 end)
             end,
 
-            can_fill = function(self, noun2 = nil):
+            can_fill = fn(self, noun2 = nil):
                 return Actor.state(self) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
-            verb_fill = function(self, noun2):
+            verb_fill = fn(self, noun2):
                 if noun2 == Items.glass:
                     let faucet = self
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         Actor.play_animation(Delores, "reach_med")
                         Thread.wait_for(0.25)
                         Sound.play_at(Sounds.water_fill_glass, faucet)
@@ -392,7 +392,7 @@ let defineBathroom = function():
             reach = REACH_NONE,
             photo_reach = REACH_LOW,
             first_time_flipped = true,
-            for_story = function(self):
+            for_story = fn(self):
                 let state = Actor.state(self)
                 if state == nil or state == "default":
                     return nil
@@ -401,7 +401,7 @@ let defineBathroom = function():
             end,
 
             # Real `stateChange`: "over" makes the mirror smile.
-            state_change = function(self):
+            state_change = fn(self):
                 if Actor.state(self) == "over":
                     Actor.set_state(Bathroom.mirror, "smile")
                 else:
@@ -409,7 +409,7 @@ let defineBathroom = function():
                 end
             end,
 
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     self.looked_at = true
                     if Actor.state(self) == "under":
@@ -423,10 +423,10 @@ let defineBathroom = function():
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_flip = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_flip = function(self):
+            can_flip = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_flip = fn(self):
                 let paper = self
-                Thread.with_input_off(function():
+                Thread.with_input_off(fn():
                     Actor.play_animation(Delores, "toilet_paper1")
                     Thread.wait_while_animating(Delores)
                     Sound.play_at(Sounds.flip_toilet_paper, paper)
@@ -444,10 +444,10 @@ let defineBathroom = function():
                     end
                 end)
             end,
-            can_spin = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_spin = function(self):
+            can_spin = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_spin = fn(self):
                 let paper = self
-                Thread.with_input_off(function():
+                Thread.with_input_off(fn():
                     Actor.play_animation(Delores, "toilet_paper1")
                     Thread.wait_while_animating(Delores)
                     Sound.play_at(Sounds.spin_toilet_paper, paper)
@@ -469,15 +469,15 @@ let defineBathroom = function():
             initial_state = HERE,
             reach = REACH_LOW,
             photo_reach = REACH_LOW,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     Actor.say_line(Actor.current(), "It's a screwdriver!")
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")
                 end
             end,
-            can_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_pick_up = function(self):
+            can_pick_up = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_pick_up = fn(self):
                 if Bathroom.lights_on:
                     Inventory.add(Items.screwdriver)
                     Actor.set_state(self, GONE)
@@ -493,15 +493,15 @@ let defineBathroom = function():
             name = lit_name("mirror"),
             for_story = "selfie",
             photo_name = "me",
-            can_look_at = function(self, noun2 = nil): return not Bathroom.lights_on end,
-            verb_look_at = function(self):
+            can_look_at = fn(self, noun2 = nil): return not Bathroom.lights_on end,
+            verb_look_at = fn(self):
                 Actor.say_line(Actor.current(), "It's too dark to see.")
             end,
-            can_look_in = function(self, noun2 = nil): return Bathroom.lights_on end,
-            verb_look_in = function(self):
+            can_look_in = fn(self, noun2 = nil): return Bathroom.lights_on end,
+            verb_look_in = fn(self):
                 Actor.say_line(Actor.current(), "I can see myself through the grime.")
             end,
-            start_taking_photo = function(self, photo):
+            start_taking_photo = fn(self, photo):
                 Actor.say_line(Actor.current(), "Smile!")
             end
         }),
@@ -512,9 +512,9 @@ let defineBathroom = function():
             reach = REACH_MED,
             for_story = "trash",
             photo_reach = REACH_LOW,
-            is_trash = function(self): return Bathroom.lights_on end,
+            is_trash = fn(self): return Bathroom.lights_on end,
             bad_story = ["disgusting", "I don't think this is disgusting enough for Natalie."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Bathroom.lights_on:
                     Actor.say_line(Actor.current(), "No way am I going to look in there, I can smell it from here!")
                 else:

@@ -24,7 +24,7 @@ suite =
                 \_ ->
                     steps [ Tick 1, Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             log.value = "body"
                             Thread.wait_for(1)
                             log.value = "body done"
@@ -34,27 +34,27 @@ suite =
                         |> Expect.equal [ ( "cutscene", "body" ), ( "cutscene", "body done" ), ( "on", "after" ) ]
             , test "no save is taken while it runs (Engine.Game.canSave)" <|
                 \_ ->
-                    Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
+                    Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(fn(): Thread.wait_for(1) end)")
                         |> Game.canSave
                         |> Expect.equal False
             , test "the body runs as a thread of the cutscene owner, not the caller's" <|
                 \_ ->
                     let
                         started =
-                            Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(function(): Thread.wait_for(1) end)")
+                            Calls.startGlobal callerOwner "caller" [] (cutsceneWorld "Cutscene.run(fn(): Thread.wait_for(1) end)")
                     in
                     ( Zak.hasThreads Cutscene.cutsceneThreadsOwner started, Zak.threadCount started )
                         |> Expect.equal ( True, 2 )
             , test "a body that never waits ends the cutscene on the next frame" <|
                 \_ ->
-                    steps [ Tick 0 ] "Cutscene.run(function(): log.value = \"body\" end)\nlog.value = \"after\""
+                    steps [ Tick 0 ] "Cutscene.run(fn(): log.value = \"body\" end)\nlog.value = \"after\""
                         |> Expect.equal [ ( "cutscene", "body" ), ( "on", "after" ) ]
             , test "ending it stops the threads the body started" <|
                 \_ ->
                     steps [ Tick 1, Tick 0, Tick 10 ]
                         """
-                        Cutscene.run(function():
-                            Thread.start(function():
+                        Cutscene.run(fn():
+                            Thread.start(fn():
                                 Thread.wait_for(5)
                                 log.value = "leftover"
                             end)
@@ -67,7 +67,7 @@ suite =
                 \_ ->
                     steps [ Tick 1, Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             log.value = "body"
                             Thread.wait_for(1)
                             return missing
@@ -79,7 +79,7 @@ suite =
                 \_ ->
                     steps [ Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             if Cutscene.is_running() and Game.is_input_off():
                                 log.value = "running"
                             end
@@ -93,8 +93,8 @@ suite =
                 \_ ->
                     steps [ Tick 1, Tick 0, Tick 0 ]
                         """
-                        Cutscene.run(function():
-                            Thread.with_input_off(function(): Thread.wait_for(1) end)
+                        Cutscene.run(fn():
+                            Thread.with_input_off(fn(): Thread.wait_for(1) end)
                         end)
                         log.value = "after"
                         """
@@ -103,19 +103,19 @@ suite =
                 \_ ->
                     steps [ Tick 1, Tick 1 ]
                         """
-                        Thread.start(function(): Cutscene.run(function(): Thread.wait_for(5) end) end)
+                        Thread.start(fn(): Cutscene.run(fn(): Thread.wait_for(5) end) end)
                         Thread.wait_for(1)
-                        Cutscene.run(function(): log.value = "second" end)
+                        Cutscene.run(fn(): log.value = "second" end)
                         log.value = "after"
                         """
                         |> Expect.equal [ ( "cutscene", "" ), ( "cutscene", "" ), ( "cutscene", "" ) ]
             , test "an on_skip that isn't a function is an error" <|
                 \_ ->
-                    steps [] "Cutscene.run(function(): Thread.wait_for(1) end, 1)\nlog.value = \"after\""
+                    steps [] "Cutscene.run(fn(): Thread.wait_for(1) end, 1)\nlog.value = \"after\""
                         |> Expect.equal [ ( "on", "" ) ]
             , test "outside a thread it's an error: the caller has to wait" <|
                 \_ ->
-                    Zak.run "Cutscene.run(function(): return nil end)" (cutsceneWorld "return nil")
+                    Zak.run "Cutscene.run(fn(): return nil end)" (cutsceneWorld "return nil")
                         |> Expect.err
             ]
         , describe "Cutscene.set_skippable(skippable)"
@@ -128,12 +128,12 @@ suite =
                     let
                         unskippable =
                             """
-                            Cutscene.run(function():
+                            Cutscene.run(fn():
                                 Cutscene.set_skippable(false)
                                 log.value = "body"
                                 Thread.wait_for(5)
                                 log.value = "not skipped"
-                            end, function():
+                            end, fn():
                                 log.value = "skipped"
                             end)
                             """
@@ -148,13 +148,13 @@ suite =
                     let
                         partway =
                             """
-                            Cutscene.run(function():
+                            Cutscene.run(fn():
                                 log.value = "skippable"
                                 Thread.wait_for(1)
                                 Cutscene.set_skippable(false)
                                 log.value = "unskippable"
                                 Thread.wait_for(5)
-                            end, function():
+                            end, fn():
                                 log.value = "skipped"
                             end)
                             """
@@ -168,12 +168,12 @@ suite =
                 \_ ->
                     steps [ Escape ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             Cutscene.set_skippable(false)
                             Cutscene.set_skippable(true)
                             log.value = "body"
                             Thread.wait_for(5)
-                        end, function():
+                        end, fn():
                             log.value = "skipped"
                         end)
                         """
@@ -182,11 +182,11 @@ suite =
                 \_ ->
                     steps [ Tick 0, Escape ]
                         """
-                        Cutscene.run(function(): Cutscene.set_skippable(false) end)
-                        Cutscene.run(function():
+                        Cutscene.run(fn(): Cutscene.set_skippable(false) end)
+                        Cutscene.run(fn():
                             log.value = "second"
                             Thread.wait_for(5)
-                        end, function():
+                        end, fn():
                             log.value = "skipped"
                         end)
                         """
@@ -221,11 +221,11 @@ suite =
                         world =
                             cutsceneWorld
                                 """
-                                Cutscene.run(function():
+                                Cutscene.run(fn():
                                     Actor.say_line(Hero, "A long line.")
                                     Actor.say_line(Cook, "Another one.")
                                     Thread.wait_for(5)
-                                end, function():
+                                end, fn():
                                     Actor.say_line(Hero, "Skipped.")
                                 end)
                                 """
@@ -250,7 +250,7 @@ suite =
                 \_ ->
                     steps [ Skip, Tick 1, Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             log.value = "body"
                             Thread.wait_for(1)
                             log.value = "body done"
@@ -262,11 +262,11 @@ suite =
                 \_ ->
                     steps [ Tick 1, Tick 1, Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             Thread.wait_for(1)
                             log.value = "body"
                             Cutscene.skip()
-                        end, function():
+                        end, fn():
                             Thread.wait_for(1)
                             log.value = "cleanup"
                         end)
@@ -277,11 +277,11 @@ suite =
                 \_ ->
                     steps [ Skip, Tick 1, Tick 0 ]
                         """
-                        Cutscene.run(function():
+                        Cutscene.run(fn():
                             Cutscene.skip()
                             Thread.wait_for(5)
                             log.value = "body done"
-                        end, function():
+                        end, fn():
                             log.skips = log.skips + 1
                             Thread.wait_for(1)
                             log.value = "cleanup"
@@ -293,7 +293,7 @@ suite =
                 \_ ->
                     steps [ Skip, Tick 0 ]
                         """
-                        Cutscene.run(function(): Thread.wait_for(5) end, function(): return missing end)
+                        Cutscene.run(fn(): Thread.wait_for(5) end, fn(): return missing end)
                         log.value = "after"
                         """
                         |> Expect.equal [ ( "cutscene", "" ), ( "on", "" ), ( "on", "after" ) ]
@@ -310,11 +310,11 @@ suite =
 skippable : String
 skippable =
     """
-    Cutscene.run(function():
+    Cutscene.run(fn():
         log.value = "body"
         Thread.wait_for(5)
         log.value = "not skipped"
-    end, function():
+    end, fn():
         log.value = "skipped"
         Thread.wait_for(1)
         log.value = "cleanup done"
@@ -343,7 +343,7 @@ cutsceneWorld callerBody =
                 |> DefineHelpersFixture.loadHelpers
 
         source =
-            "let log = { value = \"\", skips = 0 }\nlet caller = function():\n" ++ reindent callerBody ++ "\n    return nil\nend"
+            "let log = { value = \"\", skips = 0 }\nlet caller = fn():\n" ++ reindent callerBody ++ "\n    return nil\nend"
 
         reindent body =
             let

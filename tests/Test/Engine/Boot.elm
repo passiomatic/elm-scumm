@@ -92,12 +92,12 @@ testSources =
             include("shared/IdleHelpers.zak")
             include("shared/Inventory.zak")
 
-            let defineActors = function():
+            let defineActors = fn():
                 let Hero = define_actor("$Hero", {})
 
                 let Sheriff = define_actor("Sheriff", {
-                    verb_talkto = function(self):
-                        Thread.start(function():
+                    verb_talkto = fn(self):
+                        Thread.start(fn():
                             Actor.say_line(Hero, "Busy day, uh?")
                             Thread.wait_for(1.4)
                             Actor.say_line(self, "Get lost. We don't like strangers here.")
@@ -110,7 +110,7 @@ testSources =
 
             include("Scenes/Diner.zak")
 
-            let boot = function():
+            let boot = fn():
                 defineActors()
                 defineDiner()
                 return nil
@@ -119,17 +119,17 @@ testSources =
                  )
                , ( "Scenes/Diner.zak"
                  , """
-            let defineDiner = function():
+            let defineDiner = fn():
                 let Diner = define_scene("Diner", {
-                    enter = function(self, from_door):
+                    enter = fn(self, from_door):
                         Actor.say_line(Sheriff, "Something smells delicious.")
                         return nil
                     end,
-                    exit = function(self):
+                    exit = fn(self):
                         return nil
                     end,
                     hotDog1 = define_object("hotDog1", {
-                        verb_lookat = function(self):
+                        verb_lookat = fn(self):
                             Actor.say_line(Hero, "It's a hot dog.")
                             return nil
                         end
@@ -510,7 +510,7 @@ suite =
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
                             """
-                            let defineDiner = function():
+                            let defineDiner = fn():
                                 let Diner = define_scene("Diner", {
                                     hotDog1 = define_object("hotDog1", { initial_state = "state0" }),
                                     radio = define_object("radio", { initial_state = "on" }),
@@ -567,19 +567,19 @@ suite =
                                 include("shared/IdleHelpers.zak")
                                 include("shared/Inventory.zak")
 
-                                let defineCoroner = function():
+                                let defineCoroner = fn():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
                                     return nil
                                 end
 
-                                let defineDiner = function():
+                                let defineDiner = fn():
                                     let Diner = define_scene("Diner", {})
                                     return nil
                                 end
 
                                 include("Extra.zak")
 
-                                let boot = function():
+                                let boot = fn():
                                     defineCoroner()
                                     defineDiner()
                                     placeCoroner()
@@ -589,7 +589,7 @@ suite =
                                      )
                                    , ( "Extra.zak"
                                      , """
-                                let placeCoroner = function():
+                                let placeCoroner = fn():
                                     Actor.place(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
                                 end
@@ -687,7 +687,7 @@ suite =
                             Dict.singleton "Boot.zak"
                                 """
                                 include("Nonexistent.zak")
-                                let boot = function(): return nil end
+                                let boot = fn(): return nil end
                                 """
 
                         state =
@@ -708,7 +708,7 @@ suite =
                         sources =
                             Dict.singleton "Boot.zak"
                                 """
-                                let boot = function():
+                                let boot = fn():
                                     Debug.log("before")
                                     Thread.wait_for(1)
                                     Debug.log("after")
@@ -732,11 +732,11 @@ suite =
                         sources =
                             Dict.singleton "Boot.zak"
                                 """
-                                let boot = function():
+                                let boot = fn():
                                     Debug.log("boot")
                                     return nil
                                 end
-                                let new_game = function():
+                                let new_game = fn():
                                     Debug.log("new game")
                                     Thread.wait_for(1)
                                     Debug.log("later")
@@ -758,7 +758,7 @@ suite =
                 \_ ->
                     let
                         sources =
-                            Dict.singleton "Boot.zak" "let boot = function(): return nil end"
+                            Dict.singleton "Boot.zak" "let boot = fn(): return nil end"
 
                         state =
                             Zak.init DefineHelpersFixture.testGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ Boot.natives sources)
@@ -787,7 +787,7 @@ suite =
                                 include("shared/IdleHelpers.zak")
                                 include("shared/Inventory.zak")
 
-                                let boot = function():
+                                let boot = fn():
                                     let extra = define_actor("Extra", {})
                                     return nil
                                 end

@@ -67,7 +67,7 @@ waitfor Coroner
 {
     # He leaves through his door into CityHall and on into the
     # SheriffsOffice, where its `enter` picks him up.
-    Thread.with_input_off(function():
+    Thread.with_input_off(fn():
         Actor.walk_to(Coroner, CoronersOffice.door)
         Thread.wait_for(0.5)
         Actor.face(Delores, LEFT)

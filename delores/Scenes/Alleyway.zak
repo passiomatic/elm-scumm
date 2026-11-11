@@ -16,23 +16,23 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Alleyway` as a
 # global itself.
-let defineAlleyway = function():
+let defineAlleyway = fn():
     let Alleyway = define_scene("Alleyway", {
         # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
         ambient_sound = Sounds.ambient_town,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             self.flicker_light(self)
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # Real `flickerLight`: the blue neon sign blinks at random. Its
         # thread belongs to the scene, so it stops when Delores leaves it.
-        flicker_light = function(self):
+        flicker_light = fn(self):
             let neon = self.blueNeon
             Actor.set_state(neon, OFF)
-            Thread.start(function():
+            Thread.start(fn():
                 while true:
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
@@ -53,7 +53,7 @@ let defineAlleyway = function():
             article = "a",
             for_story = "ransome",
             photo_reach = REACH_HIGH,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's an old Ransome the Clown poster.", once("Alleyway.RansomePoster.look_at", "I think I miss his brilliant performance satire most of all."))
                 self.name = "Ransome the Clown poster"
             end
@@ -63,7 +63,7 @@ let defineAlleyway = function():
             name = "poster edge",
             article = "a",
             bad_story = ["ransome", "Kind of artsy, but I don't think Natalie will want this one."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a Ransome the Clown poster!")
                 self.name = "Ransome the Clown poster"
                 self.bad_story = ["ransome", "That's a pretty crappy photo. No one's going to know it's Ransome."]
@@ -82,11 +82,11 @@ let defineAlleyway = function():
                 ["round", "I don't think this is round enough."],
                 ["disgusting", "It's actually pretty clean for a trash can. Not disgusting at all."]
             ],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 self.looked_at = true
                 Actor.say_line(Delores, "This is the second cleanest trash can I've ever seen.")
             end,
-            verb_open = function(self):
+            verb_open = fn(self):
                 if self.looked_at:
                     Actor.say_line(Delores, "It may be clean, but I'm not interested in looking inside.")
                 else:
@@ -100,7 +100,7 @@ let defineAlleyway = function():
             article = "a",
             photo_reach = REACH_LOW,
             bad_story = ["cats", "Nothing funny about a cat in a box. Or no cat in a box."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's still just an empty box.")
             end
         }),
@@ -110,7 +110,7 @@ let defineAlleyway = function():
             name = "Main Street",
             no_photo = true,
             default_verb = "verb_walk_to",
-            verb_walk_to = function(self):
+            verb_walk_to = fn(self):
                 exit_scene_from_door(self, MainStreet.alleywayDoor)
             end
         }),
@@ -119,10 +119,10 @@ let defineAlleyway = function():
         dinerBackDoor = define_object("dinerBackDoor", {
             name = "door",
             photo_name = "the Diner back door",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's the back door to the Diner. It's always locked.")
             end,
-            verb_open = function(self):
+            verb_open = fn(self):
                 Actor.say_line(Delores, "It's locked.")
             end
         }),
@@ -140,11 +140,11 @@ let defineAlleyway = function():
             for_story = "thimblecon",
             reach = REACH_HIGH,
             stuck = true,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Ooh, a ThimbleCon 88 poster!", "This would look great in my MMucasFlem office, if Jay Bane will let me put it up.")
                 self.name = "ThimbleCon poster"
             end,
-            verb_pull_down = function(self):
+            verb_pull_down = fn(self):
                 if self.stuck:
                     Actor.say_line(Delores, "It's glued on and I can't pull it off.")
                 else:
@@ -158,10 +158,10 @@ let defineAlleyway = function():
             end,
             # Real `VERB_OK(dissolve)`/`VERB(dissolve)`: the polluted water
             # from Main Street's hydrant loosens the glue.
-            can_dissolve = function(self, noun2 = nil):
+            can_dissolve = fn(self, noun2 = nil):
                 return noun2 == Items.glass and Items.glass.filled_with != nil
             end,
-            verb_dissolve = function(self, noun2):
+            verb_dissolve = fn(self, noun2):
                 if noun2 == Items.glass:
                     Items.glass.fill_with(Items.glass, nil)
                     Actor.say_line(Delores, "Maybe the water will dissolve the glue.")
@@ -170,10 +170,10 @@ let defineAlleyway = function():
             end,
             # Real `VERB_OK(scrape)`/`VERB(scrape)`: the screwdriver gets
             # the poster off without the water.
-            can_scrape = function(self, noun2 = nil):
+            can_scrape = fn(self, noun2 = nil):
                 return noun2 == Items.screwdriver
             end,
-            verb_scrape = function(self, noun2):
+            verb_scrape = fn(self, noun2):
                 if noun2 == Items.screwdriver:
                     Actor.set_state(self, "off")
                     Actor.hide(self)
@@ -192,7 +192,7 @@ let defineAlleyway = function():
             position = "normal",
             delores_tightened = false,
             default_verb = "verb_turn",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if self.moved and self.position == "normal":
                     # The real second line is `""` when Delores tightened it
                     # herself; `nil` here, which `say_line` skips.
@@ -210,8 +210,8 @@ let defineAlleyway = function():
                     end
                 end
             end,
-            verb_turn = function(self):
-                Thread.with_input_off(function():
+            verb_turn = fn(self):
+                Thread.with_input_off(fn():
                     Actor.play_animation(Delores, "reach_med")
                     Thread.wait_while_sound(Sound.play_at(Random.pick(Sounds.groan), Delores))
                     Thread.wait_for(1.5)
@@ -226,13 +226,13 @@ let defineAlleyway = function():
             # Real `VERB_OK(loosen)`/`VERB(loosen)`: cranked, the gas sends
             # the Diner's fireballs wild (`Diner.animate_fireball`) until
             # Delores leaves MainStreet's `gasOffTrigger`.
-            can_loosen = function(self, noun2 = nil):
+            can_loosen = fn(self, noun2 = nil):
                 return self.position == "normal" and noun2 == Items.screwdriver
             end,
-            verb_loosen = function(self, noun2):
+            verb_loosen = fn(self, noun2):
                 self.position = "cranked"
                 self.delores_tightened = false
-                Thread.with_input_off(function():
+                Thread.with_input_off(fn():
                     let actor = Actor.current()
                     # Reaches for as long as the scrape sound plays.
                     let sid = Sound.play(Sounds.rusty_metal_scrape)
@@ -249,13 +249,13 @@ let defineAlleyway = function():
                     end
                 end)
             end,
-            can_tighten = function(self, noun2 = nil):
+            can_tighten = fn(self, noun2 = nil):
                 return self.position == "cranked" and noun2 == Items.screwdriver
             end,
-            verb_tighten = function(self, noun2):
+            verb_tighten = fn(self, noun2):
                 self.position = "normal"
                 self.delores_tightened = true
-                Thread.with_input_off(function():
+                Thread.with_input_off(fn():
                     let actor = Actor.current()
                     let sid = Sound.play(Sounds.rusty_metal_scrape)
                     while Sound.is_playing(sid):

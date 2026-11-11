@@ -29,7 +29,7 @@ suite =
             \_ ->
                 inputOffSteps [ 1, 0 ]
                     """
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         log.value = "body"
                         Thread.wait_for(1)
                         log.value = "body done"
@@ -41,21 +41,21 @@ suite =
             \_ ->
                 let
                     started =
-                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
+                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(fn(): Thread.wait_for(1) end)")
                 in
                 ( Zak.hasThreads Game.inputOffThreadsOwner started, Zak.threadCount started )
                     |> Expect.equal ( True, 2 )
         , test "a body that never waits never turns input off, and the caller carries on" <|
             \_ ->
-                inputOffSteps [ 0 ] "Thread.with_input_off(function(): log.value = \"body done\" end)\nlog.value = \"after\""
+                inputOffSteps [ 0 ] "Thread.with_input_off(fn(): log.value = \"body done\" end)\nlog.value = \"after\""
                     |> Expect.equal [ ( False, "body done" ), ( False, "after" ) ]
         , test "nested blocks don't wait for each other: input stays off until the outer one ends" <|
             \_ ->
                 inputOffSteps [ 1, 0, 0 ]
                     """
                     log.value = "start"
-                    Thread.with_input_off(function():
-                        Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
+                        Thread.with_input_off(fn():
                             Thread.wait_for(1)
                             log.value = "inner done"
                         end)
@@ -68,7 +68,7 @@ suite =
             \_ ->
                 inputOffSteps [ 1, 0 ]
                     """
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         log.value = "body"
                         Thread.wait_for(1)
                         return missing
@@ -80,8 +80,8 @@ suite =
             \_ ->
                 inputOffSteps [ 0, 1, 1 ]
                     """
-                    Thread.with_input_off(function():
-                        Thread.start(function(): Thread.wait_for(2) end)
+                    Thread.with_input_off(fn():
+                        Thread.start(fn(): Thread.wait_for(2) end)
                     end)
                     log.value = "after"
                     """
@@ -90,7 +90,7 @@ suite =
             \_ ->
                 inputOffSteps [ 1, 0 ]
                     """
-                    Thread.with_input_off(function():
+                    Thread.with_input_off(fn():
                         if Game.is_input_off():
                             log.value = "off inside"
                         end
@@ -105,13 +105,13 @@ suite =
             \_ ->
                 let
                     started =
-                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
+                        Calls.startGlobal callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(fn(): Thread.wait_for(1) end)")
                 in
                 ( Game.input started, Game.input (Zak.tick 1 started |> Tuple.second) )
                     |> Expect.equal ( Game.InputOff, Game.InputOn )
         , test "outside a thread it's an error: the caller has to wait" <|
             \_ ->
-                Zak.run "Thread.with_input_off(function(): return nil end)" (inputOffWorld "return nil")
+                Zak.run "Thread.with_input_off(fn(): return nil end)" (inputOffWorld "return nil")
                     |> Expect.err
         ]
 
@@ -132,7 +132,7 @@ inputOffWorld : String -> World Game
 inputOffWorld callerBody =
     let
         source =
-            "let log = { value = \"\" }\nlet caller = function():\n" ++ reindent callerBody ++ "\n    return nil\nend"
+            "let log = { value = \"\" }\nlet caller = fn():\n" ++ reindent callerBody ++ "\n    return nil\nend"
 
         reindent body =
             let

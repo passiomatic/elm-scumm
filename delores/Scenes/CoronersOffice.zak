@@ -27,21 +27,21 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `CoronersOffice`
 # as a global itself.
-let defineCoronersOffice = function():
+let defineCoronersOffice = fn():
     # Real `addCoronerDrawerVerbs`: the drawer verbs (`is_drawer`), with
     # the Coroner's own look-at and look-in in place of the generic ones.
     # Looks in any of the three count together, on the scene.
-    let coroner_drawer = function(name, reach):
+    let coroner_drawer = fn(name, reach):
         return define_object(name, {
             name = "drawer",
             article = "a",
             reach = reach,
             is_drawer = true,
             boris_drawer = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Just a drawer.")
             end,
-            verb_look_in = function(self):
+            verb_look_in = fn(self):
                 if Actor.state(self) != OPEN:
                     self.verb_look_at(self)
                 else if self.boris_drawer:
@@ -68,12 +68,12 @@ let defineCoronersOffice = function():
         looked_at_trons = 0,
         lookin_drawers = 0,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             self.flicker_light(self)
             # Reset each time.
             self.looked_at_trons = 0
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # Real `flickerLight`: the office light is on for 1 to 8 seconds,
         # then out for a moment. The gurney's lit art follows it, which the
@@ -82,12 +82,12 @@ let defineCoronersOffice = function():
         # drawn until the first flicker); here it starts `OFF`, as the
         # light does. Its thread belongs to the scene, so it stops when
         # Delores leaves it.
-        flicker_light = function(self):
+        flicker_light = fn(self):
             let light = self.officeLight
             let gurney = self.coronersGurney
             Actor.set_state(light, OFF)
             Actor.set_state(gurney, OFF)
-            Thread.start(function():
+            Thread.start(fn():
                 while true:
                     Thread.wait_for(Random.number(0.05, 0.1))
                     Actor.set_state(light, ON)
@@ -103,7 +103,7 @@ let defineCoronersOffice = function():
         end,
 
         # Real `lookAtTrons`: each look at a Tron says the next line.
-        look_at_trons = function(self, tron):
+        look_at_trons = fn(self, tron):
             self.looked_at_trons = self.looked_at_trons + 1
             let count = self.looked_at_trons
             if count == 1:
@@ -141,8 +141,8 @@ let defineCoronersOffice = function():
             no_animation = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave the Coroner's Office",
-            to_door = function(): return CityHall.coronerDoor end,
-            entered_using = function(self):
+            to_door = fn(): return CityHall.coronerDoor end,
+            entered_using = fn(self):
                 Actor.walk_to(Actor.current(), CoronersOffice.doorWalkToSpot)
             end
         }),
@@ -150,7 +150,7 @@ let defineCoronersOffice = function():
         fingerTron = define_object("fingerTron", {
             name = "FingerTron 3000™",
             photo_name = "the FingerTron 3000™",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
             end
         }),
@@ -158,7 +158,7 @@ let defineCoronersOffice = function():
         bloodTron = define_object("bloodTron", {
             name = "BloodTron 3000™",
             photo_name = "the BloodTron 3000™",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
             end
         }),
@@ -166,7 +166,7 @@ let defineCoronersOffice = function():
         faceTron = define_object("faceTron", {
             name = "FaceTron 3000™",
             photo_name = "the FaceTron 3000™",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 CoronersOffice.look_at_trons(CoronersOffice, self)
             end
         }),
@@ -175,7 +175,7 @@ let defineCoronersOffice = function():
             name = "skeleton",
             article = "a",
             for_story = "bones",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a skeleton!")
             end
         }),
@@ -183,7 +183,7 @@ let defineCoronersOffice = function():
         chart = define_object("chart", {
             name = "chart",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Chewy Caramel Center.")
             end
         }),
@@ -191,7 +191,7 @@ let defineCoronersOffice = function():
         certificate = define_object("certificate", {
             name = "certificate",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Odd? I didn't know you could mail order for coroner degrees.")
             end
         }),

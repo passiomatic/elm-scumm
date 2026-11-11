@@ -50,7 +50,7 @@ Thread.wait_while_yacking()
 Runs `body` with the player's input off, and waits until it's done: for a short moment the player mustn't interrupt, such as turning a valve. The engine ignores the player's clicks on the scene and the inventory, but leaves the inventory on screen, and the player can't skip it. Input stays off while any thread `body` started is still running. For a longer scripted moment the player can skip, see [Cutscene](Cutscene.md).
 
 ```
-Thread.with_input_off(function():
+Thread.with_input_off(fn():
     Actor.play_animation(Hero, "turn_valve")
     Thread.wait_while_animating(Hero)
     Actor.say_line(Hero, "That should do it.")

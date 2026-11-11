@@ -31,9 +31,9 @@
 # and the scene's name as a global, so whatever the script does to them
 # next acts on the game. Then each object's verbs are checked
 # (`check_verbs`, VerbHelpers.zak).
-let define_scene = function(name, table):
+let define_scene = fn(name, table):
     Scene.define(name, table)
-    Table.each(table, function(_, value):
+    Table.each(table, fn(_, value):
         if type(value) == "table" and "_key" in value:
             check_verbs(value, String.format("%s.%s", [name, value._key]))
         end
@@ -45,7 +45,7 @@ end
 # (`define_scene`); here it only gets its name. A door or a drawer is a
 # clone of its base with every field of `table` set over it: what the
 # definition sets itself wins, like the real `!in object` checks.
-let define_object = function(name, table):
+let define_object = fn(name, table):
     if "is_door" in table:
         let door = Table.merge(Table.clone(base_door), table)
         # Real `_initObject`: a door with no open/closed art stays in its
@@ -145,7 +145,7 @@ const MIN_TALK_DIST = 60
 # Real `_callVerb`'s reach (`SystemHelpers.dinky:777-793`): unless the verb
 # is in `verb_no_reach`, reach for the first noun that isn't an inventory
 # item, as high as its `reach` says (`REACH_MED` when it has none).
-let _reach_for = function(actor, verb, target, noun2):
+let _reach_for = fn(actor, verb, target, noun2):
     if Array.contains(verb_no_reach, verb):
         return
     end
@@ -176,7 +176,7 @@ end
 #   - No "has no name" warning: this runs on every mouse move.
 #   - An empty label (`verb_instant`) gives just the name, not a leading
 #     space (a DeloresDev bug, `design/Unimplemented.md`).
-Input.on_hover = function(object):
+Input.on_hover = fn(object):
     let name = get_value(object, Table.get_default(object, "name"))
     if name == nil:
         return nil
@@ -206,7 +206,7 @@ end
 # usable one -- no walk, no line, matching the empty hover text. A right
 # click opens the verb pop-up instead (`Input.verb_menu`,
 # `Input.on_verb_chosen`). `Main.elm` owns only the hit-testing.
-Input.on_click = function(target):
+Input.on_click = fn(target):
     let verb = default_verb(target)
     if verb != nil:
         exec_sentence(verb, target, nil)
@@ -216,7 +216,7 @@ end
 # ENGINE-CALLED -- a row of the verb pop-up clicked, as the selected
 # actor's new action. Real `openVerbsFor`'s button handler:
 # `execSentence(null, user.verb, user.object)`.
-Input.on_verb_chosen = function(target, verb):
+Input.on_verb_chosen = fn(target, verb):
     exec_sentence(verb, target, nil)
 end
 
@@ -236,7 +236,7 @@ end
 # actor walks to `noun1` and only `noun1`'s distance is checked (real
 # `_actorArrived` checks both). Drags start from the inventory, so no
 # sentence has two yet.
-let exec_sentence = function(verb, noun1, noun2):
+let exec_sentence = fn(verb, noun1, noun2):
     let actor = Actor.current()
     let place = _scene_noun(noun1, noun2)
     if place == nil:
@@ -257,7 +257,7 @@ end
 # The noun of a sentence that's in the scene, where the actor walks to:
 # `noun1` unless it's an inventory item, else `noun2` unless it is too,
 # else `nil`.
-let _scene_noun = function(noun1, noun2):
+let _scene_noun = fn(noun1, noun2):
     if not Inventory.contains(noun1):
         return noun1
     end
@@ -276,7 +276,7 @@ end
 # (`self._exec`), not the caller's. It first notes when the actor
 # arrived (`_arrived_time`), which holds its idles off for a while
 # (IdleHelpers.zak).
-Game.on_actor_arrived = function(actor):
+Game.on_actor_arrived = fn(actor):
     actor._arrived_time = Game.time()
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
     # never had a verb queued (an ordinary walk, no click on
@@ -320,7 +320,7 @@ end
 # (`SystemHelpers.dinky:467-474`), minus its `enter()`: the actor notes
 # when it arrived (`_arrived_time`), starts blinking (`start_blinking`,
 # ActorHelpers.zak) and idling (`start_actor_idle`, IdleHelpers.zak).
-Game.on_actor_entered = function(actor):
+Game.on_actor_entered = fn(actor):
     actor._arrived_time = Game.time()
     start_blinking(actor)
     start_actor_idle(actor)
@@ -334,7 +334,7 @@ end
 # actor (`nil` for none), any other name
 # goes to its `trigger_sound`, which ignores the ones it doesn't know
 # (`@1`, `@soundEyeDrop`: no script handles those either).
-Game.on_animation_triggered = function(actor, name):
+Game.on_animation_triggered = fn(actor, name):
     if name == "step":
         let sound = Table.get_default(actor, "footstep_sound")
         if sound != nil:
@@ -362,7 +362,7 @@ end
 # every caller checks the verb first, so it's a script's mistake.
 # `self` in every verb body is the object, never the acting actor --
 # matches this project's own already-shipped convention
-# (`verb_look_at = function(self): ...`, `self` = the clicked object),
+# (`verb_look_at = fn(self): ...`, `self` = the clicked object),
 # itself a deliberate divergence from real Squirrel's own
 # `noun1[verb](actor, noun2)` (which passes the *actor* as the explicit
 # first arg) -- already settled before this, not changed by it.
@@ -370,19 +370,19 @@ end
 # dynamic-by-name dispatch here -- no bracket-indexing or native needed
 # (confirmed directly against `Zak.Interpreter`'s own `Call` handling,
 # which evaluates its callee as any expression, not just a bare name).
-let _call_verb = function(actor, noun1, verb, noun2):
+let _call_verb = fn(actor, noun1, verb, noun2):
     if noun2 != nil and not can(noun1, verb, noun2):
         return
     end
     _reach_for(actor, verb, noun1, noun2)
-    let fn = Table.get_default(noun1, verb)
-    if fn == nil:
+    let verb_function = Table.get_default(noun1, verb)
+    if verb_function == nil:
         Debug.log_warning("_call_verb: %s has no %s", Table.get_default(noun1, "_key", "?"), verb)
         return
     end
     if noun2 == nil:
-        fn(noun1)
+        verb_function(noun1)
     else:
-        fn(noun1, noun2)
+        verb_function(noun1, noun2)
     end
 end

@@ -203,11 +203,11 @@ atMenuInCutscene =
     worldWith willie
         """
         let log = { value = "" }
-        let opening = function():
-            Cutscene.run(function():
+        let opening = fn():
+            Cutscene.run(fn():
                 Yack.start(Delores, Sandy, Yacks.Test)
                 Thread.wait_while_yacking()
-            end, function():
+            end, fn():
                 log.value = "skipped"
             end)
             return nil
@@ -380,7 +380,7 @@ suite =
             , test "a cutscene can't start during it" <|
                 \_ ->
                     atMenu
-                        |> run "let opening = function():\n    Cutscene.run(function(): return nil end)\n    return nil\nend"
+                        |> run "let opening = fn():\n    Cutscene.run(fn(): return nil end)\n    return nil\nend"
                         |> Calls.startGlobal Boot.gameThreadsOwner "opening" []
                         |> (\world -> ( Cutscene.isRunning (Zak.game world).cutscene, List.length (errors world) ))
                         |> Expect.equal ( False, 1 )
@@ -389,7 +389,7 @@ suite =
                     let
                         blocked =
                             atMenu
-                                |> run "let hold = function(): Thread.wait_for(10) end"
+                                |> run "let hold = fn(): Thread.wait_for(10) end"
                                 |> Calls.startGlobal Game.inputOffThreadsOwner "hold" []
                     in
                     ( inputName blocked, inputName (run "Yack.stop()" blocked) )
@@ -602,7 +602,7 @@ suite =
                         world =
                             worldWith willie
                                 """
-                                Game.on_yack_started = function(actor, other):
+                                Game.on_yack_started = fn(actor, other):
                                     Thread.wait_for(1)
                                     return nil
                                 end
@@ -617,7 +617,7 @@ suite =
                     worldWith willie
                         """
                         let ended = { names = "" }
-                        Game.on_yack_ended = function(actor, other):
+                        Game.on_yack_ended = fn(actor, other):
                             ended.names = String.format("%s %s", [actor._key, other._key])
                             return nil
                         end
@@ -635,7 +635,7 @@ suite =
                             worldWith willie
                                 """
                                 let log = { value = "waiting" }
-                                let waiter = function():
+                                let waiter = fn():
                                     Thread.wait_while_yacking()
                                     log.value = "done"
                                     return nil

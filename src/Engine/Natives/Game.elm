@@ -12,7 +12,7 @@ the functions the engine calls when something happens:
     and the verb pop-up (`Input.on_hover`, `Input.on_click`,
     `Input.verb_menu`, `Input.on_verb_chosen`), empty.
 
-The game adds its handlers as fields (`Game.on_entered_scene = function(scene): ... end`).
+The game adds its handlers as fields (`Game.on_entered_scene = fn(scene): ... end`).
 A handler it doesn't set isn't called (`Engine.Callback`).
 
 Defining a character or a scene is `Actor.define` and `Scene.define`

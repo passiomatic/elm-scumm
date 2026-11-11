@@ -19,7 +19,7 @@ A scene with no data file, or an object the scene doesn't have, is warned about.
 ```
 Scene.define("Kitchen", {
     radio = { _key = "radio", initial_state = "off" },
-    enter = function(self, from_door):
+    enter = fn(self, from_door):
         Actor.say_line(Cook, "Welcome back.")
     end
 })
@@ -91,7 +91,7 @@ It's gone when the scene is left, and a saved game doesn't keep it: to have it t
 ```
 let crumb = Scene.create_object({
     name = "crumb",
-    verb_look_at = function(self):
+    verb_look_at = fn(self):
         Actor.say_line(Hero, "Someone had toast.")
     end
 }, "Kitchen", "crumb")
@@ -124,9 +124,9 @@ A thread started with `Thread.start` belongs to whatever started it instead. Ins
 Right after `Scene.enter_from`, the current scene is already the new one, so a thread started then belongs to the scene just entered.
 
 ```
-verb_use = function(self):
+verb_use = fn(self):
     Actor.set_state(self, "on")
-    self.hum_thread = Scene.start_thread(function():
+    self.hum_thread = Scene.start_thread(fn():
         while true:
             Actor.play_animation(Kitchen.fridge, "shake")
             Thread.wait_for(Random.number(4, 8))
@@ -309,7 +309,7 @@ A trigger with neither hook is just an area (see `Actor.in_trigger`). Whenever i
 Scene.define("Lobby", {
     doormat = {
         _key = "doormat",
-        trigger_enter = function(self, actor):
+        trigger_enter = fn(self, actor):
             Scene.disable_trigger(self)
             Actor.say_line(actor, "Something squeaked.")
         end

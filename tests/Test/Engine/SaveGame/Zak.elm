@@ -38,30 +38,30 @@ scripts =
 mainScript : String
 mainScript =
     String.join "\n"
-        [ "let Delores = { mood = \"calm\", hat = \"red\", pocket = nil, greet = function(): return \"booted\" end }"
+        [ "let Delores = { mood = \"calm\", hat = \"red\", pocket = nil, greet = fn(): return \"booted\" end }"
         , "let Dave = {}"
         , "let _events = []"
         , "let Diner = {"
-        , "    door = { opened = false, look = function(): return \"a door\" end },"
-        , "    burnt_look = function(): return \"burnt\" end,"
-        , "    enter = function(self, door):"
+        , "    door = { opened = false, look = fn(): return \"a door\" end },"
+        , "    burnt_look = fn(): return \"burnt\" end,"
+        , "    enter = fn(self, door):"
         , "        Array.push(_events, \"Diner.enter\")"
         , "        return nil"
         , "    end,"
-        , "    exit = function(self):"
+        , "    exit = fn(self):"
         , "        Array.push(_events, \"Diner.exit\")"
         , "        return nil"
         , "    end"
         , "}"
         , "let Notebook = {"
-        , "    enter = function(self, door):"
+        , "    enter = fn(self, door):"
         , "        Array.push(_events, \"Notebook.enter\")"
         , "        return nil"
         , "    end"
         , "}"
         , "let Items = {"
         , "    glass = { name = \"glass\", _key = \"glass\" },"
-        , "    photo = { photo_of = \"nothing\", look = function(): return \"booted look\" end }"
+        , "    photo = { photo_of = \"nothing\", look = fn(): return \"booted look\" end }"
         , "}"
         , "let score = 0"
         , "let _secret = 1"
@@ -70,9 +70,9 @@ mainScript =
         , "let a = {}"
         , "let b = a"
         , "let numbers = [1, 2]"
-        , "let keep_numbers = function():"
+        , "let keep_numbers = fn():"
         , "    let held = numbers"
-        , "    return function(): return held end"
+        , "    return fn(): return held end"
         , "end"
         , "let held_numbers = keep_numbers()"
         , "let handlers = []"
@@ -88,12 +88,12 @@ inventoryScript =
     String.join "\n"
         [ "let inventory = { Delores = [] }"
         , "let _picked = 0"
-        , "let pick_up = function(item):"
+        , "let pick_up = fn(item):"
         , "    Array.push(inventory.Delores, item)"
         , "    _picked = _picked + 1"
         , "end"
-        , "let holds = function(item): return Array.contains(inventory.Delores, item) end"
-        , "let picked = function(): return _picked end"
+        , "let holds = fn(item): return Array.contains(inventory.Delores, item) end"
+        , "let picked = fn(): return _picked end"
         ]
 
 
@@ -338,7 +338,7 @@ scriptsData =
                 |> Expect.equal (Ok ( [ Bool True ], [] ))
     , test "a function a script set comes back as the one the boot gave" <|
         \_ ->
-            answers "Delores.greet = function(): return \"played\" end" [ "Delores.greet()" ]
+            answers "Delores.greet = fn(): return \"played\" end" [ "Delores.greet()" ]
                 |> Expect.equal (Ok ( [ String "booted" ], [] ))
     , test "the engine's tables are filled in place, even when a global that sorts first holds one" <|
         \_ ->
@@ -380,7 +380,7 @@ scriptsData =
                 |> Expect.equal (Ok ( [ Nil, Bool True ], [] ))
     , test "a function in an array comes back as nil, with a warning" <|
         \_ ->
-            answers "handlers = [function(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
+            answers "handlers = [fn(): return 1 end, 2]" [ "handlers[0]", "handlers[1]" ]
                 |> Expect.equal (Ok ( [ Nil, Number 2 ], [ "globals.handlers[0] is a function, which a save can't keep: it comes back as nil" ] ))
     , test "a function in an array that a field holds too comes back as the boot's" <|
         \_ ->

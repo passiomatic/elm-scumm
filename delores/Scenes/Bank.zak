@@ -24,7 +24,7 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Bank` as a
 # global itself.
-let defineBank = function():
+let defineBank = fn():
     let Bank = define_scene("Bank", {
         # Started on entry (`Game.on_entered_scene`, Boot.zak).
         music_pool = "town",
@@ -33,7 +33,7 @@ let defineBank = function():
         # Whether MainStreet's bank door lets Delores in.
         open = false,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             if hired_lenore_state >= 1:
                 hired_lenore_state = 2
                 Actor.place(Lenore, self, self.bankTellerSpot)
@@ -67,7 +67,7 @@ let defineBank = function():
             Actor.set_offset(self.star2, { x = 114, y = 0 })
             Actor.set_offset(self.starB1, { x = 114, y = 0 })
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # --------------------------------------------------------------
         # Objects
@@ -80,7 +80,7 @@ let defineBank = function():
             article = "a",
             photo_reach = REACH_HIGH,
             bad_story = ["tiny_clock", "I don't think that clock is tiny enough."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's just after five o'clock.")
             end
         }),
@@ -89,7 +89,7 @@ let defineBank = function():
             name = "painting",
             article = "a",
             photo_reach = REACH_HIGH,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "I think I've seen this painting somewhere before.")
             end
         }),
@@ -98,7 +98,7 @@ let defineBank = function():
             name = "sign",
             article = "a",
             photo_reach = REACH_HIGH,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "Impressive!")
             end
         }),
@@ -109,7 +109,7 @@ let defineBank = function():
             is_door = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave the bank",
-            to_door = function(): return MainStreet.bankDoor end
+            to_door = fn(): return MainStreet.bankDoor end
         }),
 
         # Starts `full`, its first animation, as the wall clock. Nothing
@@ -119,7 +119,7 @@ let defineBank = function():
             name = "bank flyers",
             photo_name = "bank flyers",
             photo_reach = REACH_HIGH,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 if Actor.state(self) == "full":
                     Actor.say_line(Delores, "It's a promotional bank flyer.")
                 else:
@@ -134,13 +134,13 @@ let defineBank = function():
             article = "a",
             looked_at = false,
             bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 self.looked_at = true
                 Actor.say_line(Delores, "It's Uncle Chuck's “Philipp's Dangerous Dövice.”")
                 Thread.wait_while_talking(Delores)
                 Actor.say_line(Delores, "I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
             end,
-            verb_pick_up = function(self):
+            verb_pick_up = fn(self):
                 Inventory.add(Items.strangeDevice)
                 Actor.set_state(self, GONE)
                 if not self.looked_at:
@@ -160,10 +160,10 @@ let defineBank = function():
             article = "a",
             for_story = "history_of_phone",
             default_verb = "verb_dial",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's an official bank phone.")
             end,
-            verb_dial = function(self):
+            verb_dial = fn(self):
                 Actor.say_line(Delores, "I probably shouldn't, someone with important bank business might call.")
             end
         }),
@@ -178,7 +178,7 @@ let defineBank = function():
 
             # Real `stateChange`, called by `enter`: the fire's sound and
             # its light (light 4).
-            state_change = function(self):
+            state_change = fn(self):
                 if Actor.state(self) == "fire":
                     self._soundid = Sound.stop(self._soundid)
                     self._soundid = Sound.loop_at(Sounds.trash_fire, self)
@@ -189,17 +189,17 @@ let defineBank = function():
                 end
             end,
 
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's a burning trash can!", once("Bank.trashcan.look_at", "In a bank!"))
             end,
-            verb_kick = function(self):
-                Thread.with_input_off(function():
+            verb_kick = fn(self):
+                Thread.with_input_off(fn():
                     Actor.play_animation(Delores, "kick")
                     Thread.wait_for(0.5)
                     Actor.say_line(Delores, "Ouch! My toe!")
                 end)
             end,
-            verb_pick_up = function(self):
+            verb_pick_up = fn(self):
                 Actor.say_line(Delores, "That's too hot to put in my inventory-hole.")
             end
         }),

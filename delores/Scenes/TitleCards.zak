@@ -21,10 +21,10 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `TitleCards` as a
 # global itself.
-let defineTitleCards = function():
+let defineTitleCards = fn():
     let TitleCards = define_scene("TitleCards", {
-        enter = function(self, from_door): end,
-        exit = function(self): end,
+        enter = fn(self, from_door): end,
+        exit = fn(self): end,
 
         # Real `showTitles`: shows the scene and plays the cards, in 19
         # seconds. The screen is uncovered when it returns, on the
@@ -32,7 +32,7 @@ let defineTitleCards = function():
         # scene owns and gives it back for the opening to wait on; called
         # by the opening's cutscene instead, they stop with it when it's
         # skipped.
-        show_titles = function():
+        show_titles = fn():
             Scene.show(TitleCards)
             let hum = Sound.loop(Sounds.title_hum, 1.0)
             Thread.wait_for(2)

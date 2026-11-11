@@ -27,7 +27,7 @@ let _base_actor = {
     # an item with `is_inventory`.
     _is_actor = true,
     talk_color = "#ffffff",
-    hide_default_layers = function(self):
+    hide_default_layers = fn(self):
         Actor.hide_layer(self, "foil_hat")
         Actor.hide_layer(self, "pirate_hat")
         Actor.hide_layer(self, "splash")
@@ -45,14 +45,14 @@ let _base_actor = {
 
 # Real `isActor(value)`: whether `value` is a character's table (not an
 # object's, an item's or anything else).
-let is_actor = function(value):
+let is_actor = fn(value):
     if not is_table(value):
         return false
     end
     return "_is_actor" in value
 end
 
-let define_actor = function(name, table):
+let define_actor = fn(name, table):
     let actor = Table.merge(Table.clone(_base_actor), table)
     check_verbs(actor, name)
     Actor.define(name, actor, Table.get_default(actor, "default_costume"))
@@ -94,16 +94,16 @@ end
 #
 # Started again on every scene entry (`Game.on_actor_entered`), so the previous
 # loop stops first: one loop per actor.
-let stop_blinking = function(actor):
+let stop_blinking = fn(actor):
     if "_blink_thread" in actor:
         Thread.stop(actor._blink_thread)
         Table.remove(actor, "_blink_thread")
     end
 end
 
-let start_blinking = function(actor):
+let start_blinking = fn(actor):
     stop_blinking(actor)
-    actor._blink_thread = Thread.start(function():
+    actor._blink_thread = Thread.start(fn():
         Actor.hide_layer(actor, "blink")
         while true:
             Thread.wait_for(Random.number(3.0, 4.0))
@@ -121,7 +121,7 @@ end
 # walk replaces the reach animation, and the thread doesn't play `stand`
 # over one. The reach under way is the actor's `_reach`, which
 # `actor_stop_reach` cuts short (DeloresDev's `reach_tid`).
-let actor_quick_reach = function(actor, reach):
+let actor_quick_reach = fn(actor, reach):
     if Actor.is_walking(actor):
         return
     end
@@ -139,7 +139,7 @@ let actor_quick_reach = function(actor, reach):
         return
     end
     let current = {}
-    current.thread = Thread.start(function():
+    current.thread = Thread.start(fn():
         Actor.play_animation(actor, animation)
         Thread.wait_for(REACH_TIME)
         if not Actor.is_walking(actor):
@@ -155,7 +155,7 @@ end
 # Real `actorStopReach` (`ActorHelpers.dinky:74-81`): the actor's reach
 # under way (`actor_quick_reach`) stops, and the actor stands. Nothing
 # when it isn't reaching.
-let actor_stop_reach = function(actor):
+let actor_stop_reach = fn(actor):
     let current = Table.get_default(actor, "_reach")
     if current != nil:
         Thread.stop(current.thread)
@@ -168,7 +168,7 @@ end
 # `engines/twp/util.cpp`): the axis with the larger distance picks the
 # direction. It reads the positions in the game, so it doesn't see an
 # object's `Actor.set_offset`, nor a move queued in the same call.
-let face_toward = function(actor, object):
+let face_toward = fn(actor, object):
     let from = Actor.position(actor)
     let to = Actor.position(object)
     let dx = to.x - from.x

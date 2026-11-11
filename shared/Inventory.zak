@@ -44,7 +44,7 @@ const _inventory_names = []
 # unless another is given.
 
 # Real `_defineInventory` (`InventoryHelpers.dinky:26-38`).
-Inventory.define = function(name, table):
+Inventory.define = fn(name, table):
     if not Table.contains(table, "icon"):
         error(String.format("Inventory %s has no 'icon' defined", [name]))
     end
@@ -58,7 +58,7 @@ Inventory.define = function(name, table):
 end
 
 # Real `getInventory` -- the actor's own array, created on first use.
-Inventory.of = function(actor):
+Inventory.of = fn(actor):
     if not Table.contains(inventory, actor._key):
         Table.set(inventory, actor._key, [])
     end
@@ -67,12 +67,12 @@ end
 
 # Real `setInventory` -- replaces the actor's whole array (e.g. after
 # filtering it).
-Inventory.set = function(actor, items):
+Inventory.set = fn(actor, items):
     Table.set(inventory, actor._key, items)
 end
 
 # Real `inInventory` -- identity membership.
-Inventory.contains = function(item, actor = nil):
+Inventory.contains = fn(item, actor = nil):
     if actor == nil:
         actor = Actor.current()
     end
@@ -83,7 +83,7 @@ end
 # slide-in: plays the pickup sound unless `silent`. Returns whether it
 # added `item`, as `Array.add` does: `false` when the actor already has
 # it (the real one appends a duplicate) or it isn't an inventory item.
-Inventory.add = function(item, actor = nil, silent = false):
+Inventory.add = fn(item, actor = nil, silent = false):
     if actor == nil:
         actor = Actor.current()
     end
@@ -99,7 +99,7 @@ Inventory.add = function(item, actor = nil, silent = false):
 end
 
 # Real `removeInventory`. Returns whether the actor had `item`.
-Inventory.remove = function(item, actor = nil):
+Inventory.remove = fn(item, actor = nil):
     if actor == nil:
         actor = Actor.current()
     end
@@ -128,7 +128,7 @@ end
 # no, as in the real drag (`UIHelpers.dinky:231,240`): a two-object verb
 # has to say which partners it takes, or an item with `verb_give_to`
 # would fit every target.
-let _can_use_with = function(owner, verb, other):
+let _can_use_with = fn(owner, verb, other):
     if not is_function(Table.get_default(owner, verb)):
         return false
     end
@@ -139,7 +139,7 @@ end
 # The sentence for `verb` run by `noun1` (its owner) with `noun2`, and its
 # label: the verb's `master_verb_names` template, `$NOUN1$` being the
 # owner ("Give to $NOUN2$").
-let _use_with_sentence = function(verb, noun1, noun2):
+let _use_with_sentence = fn(verb, noun1, noun2):
     let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
@@ -156,7 +156,7 @@ end
 # whenever it has one: the camera on Chuckie reads "Take photo of
 # Chuckie" (the camera's `can_take_photo`), and runs Chuckie's own
 # `verb_take_photo`, which refuses until he gets a present.
-let _drop_sentence = function(item, target):
+let _drop_sentence = fn(item, target):
     for verb in verb_use_with_list:
         let sentence = nil
         if _can_use_with(target, verb, item):
@@ -184,8 +184,8 @@ end
 # actor's items, in pickup order, each paired with its resolved icon frame
 # name (`icon` may be a function -- real `get_icon`). Read-only: the
 # engine keeps nothing of the state it changes but logs.
-Inventory.items = function(actor):
-    return Array.map(Inventory.of(actor), function(item):
+Inventory.items = fn(actor):
+    return Array.map(Inventory.of(actor), fn(item):
         return { item = item, icon = get_value(item, item.icon) }
     end)
 end
@@ -193,7 +193,7 @@ end
 # Asked on every mouse move while `item` is dragged over `target`: what
 # dropping it there would do, shown as the hover text ("Give dime to
 # Dave"), or `nil` for nothing. Read-only, like `items`.
-Inventory.on_drag = function(item, target):
+Inventory.on_drag = fn(item, target):
     let sentence = _drop_sentence(item, target)
     if sentence == nil:
         return nil
@@ -204,7 +204,7 @@ end
 # `item` dropped on `target`, when `on_drag` said that does something:
 # its sentence runs like any other (`exec_sentence`), as the selected
 # actor's new action.
-Inventory.on_drop = function(item, target):
+Inventory.on_drop = fn(item, target):
     let sentence = _drop_sentence(item, target)
     if sentence != nil:
         exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)

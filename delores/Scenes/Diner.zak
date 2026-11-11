@@ -37,7 +37,7 @@
 # original indentation (not re-indented one level deeper) -- a purely
 # mechanical wrap, to avoid hand-reindenting ~100 lines of nested verb/
 # thread blocks and risking a real mistake for no functional benefit.
-let defineDiner = function():
+let defineDiner = fn():
 let Diner = define_scene("Diner", {
     # Started on entry (`Game.on_entered_scene`, Boot.zak).
     music_pool = "town",
@@ -45,9 +45,9 @@ let Diner = define_scene("Diner", {
     # Until Delores's first visit, when Sandy greets her (`enter`).
     first_time = true,
 
-    enter = function(self, from_door):
-        Thread.start(function(): self.dave_cooking(self) end)
-        Thread.start(function(): self.animate_fireball(self) end)
+    enter = fn(self, from_door):
+        Thread.start(fn(): self.dave_cooking(self) end)
+        Thread.start(fn(): self.animate_fireball(self) end)
         # The grill's and the hot dog machine's loops, until Delores
         # leaves.
         Sound.loop_at(Sounds.sizzle_loop, self.daveSpot2)
@@ -59,7 +59,7 @@ let Diner = define_scene("Diner", {
             Yack.start(Delores, Sandy, Yacks.Sandy, "start_first_time")
         end
     end,
-    exit = function(self):
+    exit = fn(self):
         leave_radio(self.radio)
     end,
 
@@ -70,7 +70,7 @@ let Diner = define_scene("Diner", {
     # DeloresDev's `daveCooking`: Dave, always shown facing front, goes
     # back and forth between the flame and one of his three spots, cooking
     # for a while at each.
-    dave_cooking = function(self):
+    dave_cooking = fn(self):
         let spots = [self.daveSpot1, self.daveSpot2, self.daveSpot3]
         Actor.lock_facing(Dave, FRONT)
         Actor.walk_to(Dave, self.daveSpot1)
@@ -95,7 +95,7 @@ let Diner = define_scene("Diner", {
     # goes there to cook (`dave_cooking`). With it cranked, every fireball
     # flares on its own (`crazy_fireballs`), Dave shouts, and he and the
     # fireballs are the "danger_job" story's subject.
-    animate_fireball = function(self):
+    animate_fireball = fn(self):
         let fireballs = [self.fireball, self.fireball1, self.fireball2, self.fireball3,
                          self.fireball4, self.fireball5, self.fireball6]
         for fireball in fireballs:
@@ -125,7 +125,7 @@ let Diner = define_scene("Diner", {
             Actor.set_hotspot(Dave, { x = -10, y = -18 }, { x = 10, y = 7 })
             Thread.wait_for(0.1)
             for fireball in fireballs:
-                Thread.start(function(): self.crazy_fireballs(self, fireball) end)
+                Thread.start(fn(): self.crazy_fireballs(self, fireball) end)
             end
             while true:
                 Thread.wait_for(Random.number(3, 4))
@@ -145,7 +145,7 @@ let Diner = define_scene("Diner", {
 
     # DeloresDev's `crazyFireballs`: with the gas cranked, `fire` flares
     # again and again, each time somewhere new, a moment apart.
-    crazy_fireballs = function(self, fire):
+    crazy_fireballs = fn(self, fire):
         while true:
             Thread.wait_for(Random.number(0.1, 1.0))
             self.move_flame(self)
@@ -154,7 +154,7 @@ let Diner = define_scene("Diner", {
     end,
 
     # A new `flame_spot`, somewhere along the grill.
-    move_flame = function(self):
+    move_flame = fn(self):
         let min = Actor.position(self.flameMinSpot).x
         let max = Actor.position(self.flameMaxSpot).x
         self.flame_spot.x = Math.round(Random.number(min, max))
@@ -165,7 +165,7 @@ let Diner = define_scene("Diner", {
     # flare up and down at once. Every fireball is drawn at its own
     # position plus its offset, measured from `fireball`'s, as in
     # DeloresDev; the positions themselves never move.
-    flare = function(self, fire, firetype):
+    flare = fn(self, fire, firetype):
         Actor.set_offset(fire, { x = self.flame_spot.x - Actor.position(self.fireball).x, y = 0 })
         if firetype == 2:
             Actor.set_state(fire, "flare_up")
@@ -192,9 +192,9 @@ let Diner = define_scene("Diner", {
     # Divergence, deliberate: `on_skip` puts the dancing costume on before
     # the airpunch. DeloresDev's doesn't, so a skip during the walk plays
     # `airpunch` in her own costume, which doesn't have it.
-    delores_dance = function():
+    delores_dance = fn():
         Delores._dancing = true
-        Cutscene.run(function():
+        Cutscene.run(fn():
             Actor.walk_to(Delores, Scene.current().dance_spot)
             Thread.wait_while_walking(Delores)
             Actor.set_costume(Delores, "DeloresDancing")
@@ -209,7 +209,7 @@ let Diner = define_scene("Diner", {
             end
             Actor.play_animation(Delores, "swirl_left_short")
             Cutscene.skip()
-        end, function():
+        end, fn():
             Thread.wait_while_animating(Delores)
             Actor.set_costume(Delores, "DeloresDancing")
             Actor.play_animation(Delores, "airpunch")
@@ -230,7 +230,7 @@ let Diner = define_scene("Diner", {
         initial_state = "state0",
         name = "hot dog",
         article = "a",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "It's a Kobe beef hot dog.")
         end
     }),
@@ -239,7 +239,7 @@ let Diner = define_scene("Diner", {
         initial_state = "state0",
         name = "hot dog",
         article = "a",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "It's a Swiss pork hot dog.")
         end
     }),
@@ -248,7 +248,7 @@ let Diner = define_scene("Diner", {
         initial_state = "state0",
         name = "hot dog",
         article = "a",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "It's a herb and chicken hot dog.")
         end
     }),
@@ -257,7 +257,7 @@ let Diner = define_scene("Diner", {
         initial_state = "state0",
         name = "hot dog",
         article = "a",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "It's a French mustard and kale veggie dog.")
         end
     }),
@@ -271,7 +271,7 @@ let Diner = define_scene("Diner", {
         is_door = true,
         verb_use_text = "Leave",
         verb_use_desc = "Leave the Diner",
-        to_door = function(): return MainStreet.dinerDoor end
+        to_door = fn(): return MainStreet.dinerDoor end
     }),
 
     # Real `on_off_verbs`: the generic turn on/off verbs, and the default
@@ -281,20 +281,20 @@ let Diner = define_scene("Diner", {
         article = "a",
         initial_state = OFF,
         default_verb = "verb_turn_on",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             if Actor.state(self) == ON:
                 Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
             else:
                 Actor.say_line(Delores, "Needs more KSCUM!")
             end
         end,
-        can_turn_on = function(self, noun2 = nil): return Actor.state(self) == OFF end,
-        verb_turn_on = function(self):
+        can_turn_on = fn(self, noun2 = nil): return Actor.state(self) == OFF end,
+        verb_turn_on = fn(self):
             Actor.set_state(self, ON)
             self.state_change(self)
         end,
-        can_turn_off = function(self, noun2 = nil): return Actor.state(self) == ON end,
-        verb_turn_off = function(self):
+        can_turn_off = fn(self, noun2 = nil): return Actor.state(self) == ON end,
+        verb_turn_off = fn(self):
             Actor.set_state(self, OFF)
             self.state_change(self)
         end,
@@ -302,10 +302,10 @@ let Diner = define_scene("Diner", {
         # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
         # the radio turns it off and shocks Delores (the screwdriver's
         # `verb_jab_with`).
-        can_empty = function(self, noun2 = nil):
+        can_empty = fn(self, noun2 = nil):
             return noun2 == Items.glass and Items.glass.filled_with != nil
         end,
-        verb_empty = function(self, noun2):
+        verb_empty = fn(self, noun2):
             if noun2 == Items.glass:
                 Items.glass.fill_with(Items.glass, nil)
                 Sound.play_at(Sounds.water_pour, self)
@@ -316,18 +316,18 @@ let Diner = define_scene("Diner", {
 
         # Real `VERB_OK(dance) {return state == "on" }` (Diner.dinky:292):
         # dancing only while the radio plays.
-        can_dance = function(self, noun2):
+        can_dance = fn(self, noun2):
             return Actor.state(self) == ON
         end,
 
         # Real `VERB(dance) { startthread(deloresDance) }`.
-        verb_dance = function(self):
+        verb_dance = fn(self):
             Diner.delores_dance()
         end,
 
         # Real `stateChange`, called by the verbs above: KSCUM instead of
         # the music while it's on (`play_radio`).
-        state_change = function(self):
+        state_change = fn(self):
             if Actor.state(self) == ON:
                 self.default_verb = "verb_turn_off"
             else:
@@ -340,7 +340,7 @@ let Diner = define_scene("Diner", {
     menu = define_object("menu", {
         name = "menu",
         photo_name = "the Diner menu",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", once("Diner.menu.look_at", "Quality sure has gone up since Dave and Sandy won all those awards."))
         end
     }),
@@ -349,7 +349,7 @@ let Diner = define_scene("Diner", {
         name = "fireballs",
         photo_name = "Dave and the fireballs",
         for_story = "danger_job",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Delores, "That's a lot of fire!", once("Diner.fireballsObject.look_at", "Looks dangerous! Anything for a story."))
         end
     })

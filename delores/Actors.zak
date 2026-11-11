@@ -33,7 +33,7 @@
 #
 # ----------------------------------------------------------------------------
 
-let define_all_actors = function():
+let define_all_actors = fn():
     define_actor("Delores", {
         name = "Delores",
         talk_color = "#bd8cbfff",
@@ -45,7 +45,7 @@ let define_all_actors = function():
         # Each of these triggers is named after its sound, which isn't
         # positional (`playSound`): one sound, or a list of variants to
         # pick from (the dances).
-        trigger_sound = function(self, name):
+        trigger_sound = fn(self, name):
             if Array.contains(["low_boom", "liquid_spill", "kick_can", "dance_swish", "dance_cabbage_step1", "dance_cabbage_step2", "dance_cabbage_arms", "dance_egyptian"], name):
                 let sound = Table.get_default(Sounds, name)
                 if is_array(sound):
@@ -63,7 +63,7 @@ let define_all_actors = function():
         article = "",
 
         # DeloresDev's `VERB(lookat) {}`: looking at him says nothing.
-        verb_look_at = function(self): end
+        verb_look_at = fn(self): end
     })
 
     define_actor("Natalie", {
@@ -77,12 +77,12 @@ let define_all_actors = function():
         typing = false,
         # She keeps typing when Delores talks to her
         # (`Game.on_yack_started`).
-        no_yack_face = function(self):
+        no_yack_face = fn(self):
             return self.typing
         end,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Natalie, "returning")
         end,
 
@@ -90,10 +90,10 @@ let define_all_actors = function():
         # yack's `assignment_done` is a stand-in that only exits: the
         # turn-in isn't ported (`Yacks/Natalie.yack`), so this doesn't
         # start it.
-        can_take_from = function(self, noun2 = nil):
+        can_take_from = fn(self, noun2 = nil):
             return noun2 == Items.assignment or (noun2 != nil and "is_photo" in noun2)
         end,
-        verb_take_from = function(self, noun2):
+        verb_take_from = fn(self, noun2):
             if Note.is_done():
                 Actor.say_line(Actor.current(), "I think I'm done with the assignment.")
             else:
@@ -109,7 +109,7 @@ let define_all_actors = function():
         default_costume = "Ransome",
         footstep_sound = Sounds.footstep_ransome,
 
-        init = function(self):
+        init = fn(self):
             Actor.ignore_walkboxes(self)
             Actor.hide_layer(self, "head_nm")
             Actor.hide_layer(self, "head_nm1")
@@ -133,12 +133,12 @@ let define_all_actors = function():
         no_yack_face = true,
 
         # DeloresDev: `actorHotspot(leonard, point(-14,28), point(14,68))`.
-        init = function(self):
+        init = fn(self):
             Actor.set_hotspot(self, { x = -14, y = -23 }, { x = 14, y = 17 })
         end,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Leonard)
         end
     })
@@ -163,21 +163,21 @@ let define_all_actors = function():
         # His place is the SheriffsOffice's `sheriffSpot`, where that scene
         # puts him (his real `init()`).
 
-        can_talk_to = function(self, noun2 = nil):
+        can_talk_to = fn(self, noun2 = nil):
             return not Actor.is_walking(self) and not self.busy
         end,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Sheriff)
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
-        end_yack = function(self):
+        end_yack = fn(self):
             Actor.face(self, FRONT)
         end,
 
-        trigger_sound = function(self, name):
+        trigger_sound = fn(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
@@ -197,16 +197,16 @@ let define_all_actors = function():
         no_yack_face = true,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Coroner)
         end,
 
         # Real `endYack()` (`Game.on_yack_ended`).
-        end_yack = function(self):
+        end_yack = fn(self):
             Actor.face(self, FRONT)
         end,
 
-        trigger_sound = function(self, name):
+        trigger_sound = fn(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)
             end
@@ -226,7 +226,7 @@ let define_all_actors = function():
         # which only move his eyes (`actorEyesLook`). He doesn't turn to
         # Delores, as in DeloresDev, since his cooking locks his facing
         # (`Diner.dave_cooking`).
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Dave)
         end
     })
@@ -239,7 +239,7 @@ let define_all_actors = function():
         article = "",
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Sandy, "returning")
         end
     })
@@ -254,7 +254,7 @@ let define_all_actors = function():
         article = "",
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Morena)
         end
     })
@@ -270,15 +270,15 @@ let define_all_actors = function():
         # DeloresDev: `actorHotspot(postalworker, point(-15,25), point(15,55))`.
         # The rest of his `init()`, his spot and use position, is in
         # `PostOffice.zak`, once the scene exists.
-        init = function(self):
+        init = fn(self):
             Actor.set_hotspot(self, { x = -15, y = -10 }, { x = 15, y = 20 })
         end,
 
         # Real `VERB(takefrom)`: handing him the letter or the stamps.
-        can_take_from = function(self, noun2 = nil):
+        can_take_from = fn(self, noun2 = nil):
             return noun2 == Items.letter or noun2 == Items.stamps
         end,
-        verb_take_from = function(self, noun2):
+        verb_take_from = fn(self, noun2):
             if noun2 == Items.letter:
                 if Items.letter.has_stamps:
                     Actor.say_line(self, "I'm too busy to take your letter. Just use the mail drop.")
@@ -290,7 +290,7 @@ let define_all_actors = function():
             end
         end,
 
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Actor.say_line(self, Random.pick([
                 "Sorry, too busy now. I'm behind on my sorting.",
                 "Too busy to stop, it's all these PillowBear™ orders!",
@@ -301,7 +301,7 @@ let define_all_actors = function():
         end,
 
         # Putting mail in a sorting slot (`PostOffice.zak`).
-        trigger_sound = function(self, name):
+        trigger_sound = fn(self, name):
             if name == "package":
                 Sound.play_at(Random.pick(Sounds.mail_package), self)
             end
@@ -319,25 +319,25 @@ let define_all_actors = function():
         # She doesn't turn to whoever talks to her (`Game.on_yack_started`).
         no_yack_face = true,
         # At work in the Bank, she's the bankteller story.
-        photo_name = function(self):
+        photo_name = fn(self):
             if Scene.current() == Bank and hired_lenore_state != 0:
                 return "Lenore working"
             end
             return "Lenore"
         end,
-        for_story = function(self):
+        for_story = fn(self):
             if Scene.current() == Bank and hired_lenore_state != 0:
                 return "bankteller"
             end
             return nil
         end,
 
-        init = function(self):
+        init = fn(self):
             Actor.ignore_walkboxes(self)
         end,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Lenore)
         end,
 
@@ -345,10 +345,10 @@ let define_all_actors = function():
         # (`MainStreet.bankDoorSign`) until she works at the Bank. Not
         # ported: her `VERB(takefrom)`, for the nickel, which isn't an
         # item yet.
-        can_show = function(self, noun2 = nil):
+        can_show = fn(self, noun2 = nil):
             return noun2 != nil and "bank_sign_photo" in noun2 and hired_lenore_state <= 1
         end,
-        verb_show = function(self, noun2):
+        verb_show = fn(self, noun2):
             Yack.start(Actor.current(), self, Yacks.Lenore, "show_photo")
         end
     })
@@ -362,7 +362,7 @@ let define_all_actors = function():
         tried_to_talk = false,
 
         # DeloresDev: `actorHotspot(peter, point(-20,0), point(13,70))`.
-        init = function(self):
+        init = fn(self):
             Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
         end,
@@ -370,7 +370,7 @@ let define_all_actors = function():
         # Lenore answers for him. DeloresDev first turns Delores towards
         # Lenore (`actorTurnTo(delores, lenore)`); `Actor.face` takes only
         # a direction so far.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             if self.tried_to_talk:
                 Actor.say_line(Lenore, "I told you to talk to me, not what's-his-face.")
             else:
@@ -395,22 +395,22 @@ let define_all_actors = function():
         no_yack_face = true,
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
-        init = function(self):
+        init = fn(self):
             Actor.ignore_walkboxes(self)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
         end,
 
         # Real `VERB(talkto)`.
-        verb_talk_to = function(self):
+        verb_talk_to = fn(self):
             Yack.start(Actor.current(), self, Yacks.Chuckie)
         end,
 
         # Real `VERB(takefrom)`: he takes anything until he has his
         # present, and only the Ransome candy is one.
-        can_take_from = function(self, noun2 = nil):
+        can_take_from = fn(self, noun2 = nil):
             return not self.gave_toy
         end,
-        verb_take_from = function(self, noun2):
+        verb_take_from = fn(self, noun2):
             if noun2 == Items.nickel:
                 Actor.say_line(self, "A nickel won't buy a good toy. I want a toy!")
             else if noun2 != Items.ransomeCandy:
@@ -427,7 +427,7 @@ let define_all_actors = function():
         # Real `VERB(takephoto)`: no photo before he gets a present
         # (`gave_toy`, the Ransome candy). The camera dropped on him runs
         # this one, not the camera's (`_drop_sentence`).
-        verb_take_photo = function(self, noun2):
+        verb_take_photo = fn(self, noun2):
             if not self.gave_toy:
                 Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")
                 return

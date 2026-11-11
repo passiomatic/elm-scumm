@@ -3,7 +3,7 @@
 When the player points at or clicks something, the engine asks the game's scripts what it means. The engine gives the game an empty `Input` table, and the game sets these functions in it:
 
 ```
-Input.on_click = function(object):
+Input.on_click = fn(object):
     ...
 end
 ```
@@ -35,21 +35,21 @@ The rows of the verb menu that opens when the player right-clicks `object`, as a
 The player picked the row for `verb` in `object`'s verb menu. An event.
 
 ```
-Input.on_hover = function(object):
+Input.on_hover = fn(object):
     return String.format("Look at %s", [object.name])
 end
 
-Input.on_click = function(object):
+Input.on_click = fn(object):
     Actor.walk_to(Actor.current(), object)
     Thread.wait_while_walking(Actor.current())
     Actor.say_line(Actor.current(), "Nice.")
 end
 
-Input.verb_menu = function(object):
+Input.verb_menu = fn(object):
     return [{ verb = "look", label = "Look at" }, { verb = "push", label = "Push" }]
 end
 
-Input.on_verb_chosen = function(object, verb):
+Input.on_verb_chosen = fn(object, verb):
     if verb == "push":
         Actor.say_line(Actor.current(), "It won't move.")
     end

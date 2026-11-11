@@ -19,14 +19,14 @@
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Newspaper` as a
 # global itself.
-let defineNewspaper = function():
+let defineNewspaper = fn():
     define_scene("Newspaper", {
         # Real `genericNewspaper(text)`: shows the scene with `text`, an
         # article, centered below the masthead. DeloresDev's 16px
         # `NEWSPAPER_FONT` scaled 3 times is 24 scene pixels, and its wrap
         # width, the margins' distance / 1.5 in font pixels, scaled the
         # same, is the margins' distance.
-        show_article = function(text):
+        show_article = fn(text):
             Scene.show(Newspaper)
             let width = Actor.position(Newspaper.marginRight).x - Actor.position(Newspaper.marginLeft).x
             Scene.draw_text(Newspaper.textSpot, text, {

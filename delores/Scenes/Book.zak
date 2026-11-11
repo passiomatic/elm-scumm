@@ -31,11 +31,11 @@ const _book_page_look = {
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `Book` as a
 # global itself.
-let defineBook = function():
+let defineBook = fn():
     define_scene("Book", {
         # Real `buildText`: the pages at `point(80,540)` and
         # `point(670,580)`, y up, are this scene's (40, 90) and (335, 70).
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             Scene.draw_text({ x = 40, y = 90 }, _book_page1, _book_page_look)
             Scene.draw_text({ x = 335, y = 70 }, _book_page2, _book_page_look)
         end

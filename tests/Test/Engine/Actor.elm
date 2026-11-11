@@ -508,7 +508,7 @@ suite =
                         let taylor = define_actor("Taylor", {})
                         Actor.place(taylor, { _id = 5 }, { x = 10, y = 10 })
                         let log = { value = "waiting" }
-                        Thread.start(function():
+                        Thread.start(fn():
                             Actor.say_line(taylor, "A", "B")
                             Thread.wait_while_talking(taylor)
                             log.value = "done"
@@ -537,7 +537,7 @@ suite =
                                     Actor.place(taylor, { _id = 5 }, { x = 10, y = 10 })
                                     Actor.place(rob, { _id = 5 }, { x = 20, y = 10 })
                                     let log = { value = "waiting" }
-                                    Thread.start(function():
+                                    Thread.start(fn():
                                         Actor.say_line(taylor, "A")
                                         Actor.say_line(rob, "B", "C")
                                         """ ++ call ++ """
@@ -972,8 +972,8 @@ suite =
                     let delores = define_actor("Delores", {})
                     Actor.select(delores)
                     let doors = {}
-                    doors.street = define_object("street_door", { name = "door", is_door = true, verb_use_desc = "Leave the Diner", to_door = function(): return doors.diner end })
-                    doors.diner = define_object("diner_door", { name = "door", is_door = true, to_door = function(): return doors.street end })
+                    doors.street = define_object("street_door", { name = "door", is_door = true, verb_use_desc = "Leave the Diner", to_door = fn(): return doors.diner end })
+                    doors.diner = define_object("diner_door", { name = "door", is_door = true, to_door = fn(): return doors.street end })
                     doors.street._id = 3010
                     doors.diner._id = 3011
                     """
@@ -999,7 +999,7 @@ suite =
                         |> Expect.equal (Ok (String "closed verb_open true"))
             , test "what a door sets itself wins over the base, verbs included" <|
                 \_ ->
-                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = function(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", [String.from(d.autoclose), d.verb_open(d)])"
+                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = fn(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", [String.from(d.autoclose), d.verb_open(d)])"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "false mine"))
             , test "an object that isn't a door is left as it was" <|
@@ -1022,11 +1022,11 @@ suite =
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "a door's own state_change runs when its pair opens it from the other side, and sees the new state" <|
                 \_ ->
-                    returns "let seen = []\ndoors.diner.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_open(doors.street)\nreturn String.join(seen, \",\")"
+                    returns "let seen = []\ndoors.diner.state_change = fn(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_open(doors.street)\nreturn String.join(seen, \",\")"
                         |> Expect.equal (Ok (String "open"))
             , test "a door's own state_change runs when it closes itself too" <|
                 \_ ->
-                    returns "let seen = []\nActor.set_state(doors.street, \"open\", true)\ndoors.street.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_close(doors.street)\nreturn String.join(seen, \",\")"
+                    returns "let seen = []\nActor.set_state(doors.street, \"open\", true)\ndoors.street.state_change = fn(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_close(doors.street)\nreturn String.join(seen, \",\")"
                         |> Expect.equal (Ok (String "closed"))
             , test "a no_animation door starts in its default state, defaults to use, and can't be opened or closed" <|
                 \_ ->
@@ -1082,12 +1082,12 @@ suite =
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "a street exit arrives at the other exit with no state to open, and steps into the scene" <|
                 \_ ->
-                    run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
+                    run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = fn(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
                         |> Result.map (\( _, state ) -> ( sceneOf 1000 state, walkTarget 1000 state ))
                         |> Expect.equal (Ok ( Just 4, Just (vec2 -4 0) ))
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
-                    returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn Input.on_hover(exit)"
+                    returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = fn(self): return nil end })\nreturn Input.on_hover(exit)"
                         |> Expect.equal (Ok (String "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
@@ -1960,28 +1960,28 @@ suite =
             [ test "label + name, default_verb unset -> falls back to verb_look_at" <|
                 \_ ->
                     hover """
-                        let hotDog = { name = "hot dog", verb_look_at = function(self): return nil end }
+                        let hotDog = { name = "hot dog", verb_look_at = fn(self): return nil end }
                         return Input.on_hover(hotDog)
                         """
                         |> Expect.equal (Ok (String "Look at hot dog"))
             , test "an explicit default_verb picks its own label" <|
                 \_ ->
                     hover """
-                        let radio = { name = "radio", default_verb = "verb_use", verb_use = function(self): return nil end }
+                        let radio = { name = "radio", default_verb = "verb_use", verb_use = fn(self): return nil end }
                         return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok (String "Use radio"))
             , test "<verb>_desc replaces the whole sentence" <|
                 \_ ->
                     hover """
-                        let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = function(self): return nil end }
+                        let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = fn(self): return nil end }
                         return Input.on_hover(door)
                         """
                         |> Expect.equal (Ok (String "Enter Diner"))
             , test "no name -> nil (nothing shown)" <|
                 \_ ->
                     hover """
-                        let thing = { verb_look_at = function(self): return nil end }
+                        let thing = { verb_look_at = fn(self): return nil end }
                         return Input.on_hover(thing)
                         """
                         |> Expect.equal (Ok Nil)
@@ -1996,16 +1996,16 @@ suite =
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use",
-                            verb_use = function(self): return nil end,
-                            can_use = function(self, noun2): return false end }
+                            verb_use = fn(self): return nil end,
+                            can_use = fn(self, noun2): return false end }
                         return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok Nil)
             , test "name can be a function of its object (real getValue)" <|
                 \_ ->
                     hover """
-                        let glass = { filled = true, verb_look_at = function(self): return nil end,
-                            name = function(self):
+                        let glass = { filled = true, verb_look_at = fn(self): return nil end,
+                            name = fn(self):
                                 if self.filled:
                                     return "glass of water"
                                 end
@@ -2017,14 +2017,14 @@ suite =
             , test "an object whose only verb is verb_walk_to hovers with it (registerVerbs' chain)" <|
                 \_ ->
                     hover """
-                        let exit = { name = "Main Street", verb_walk_to = function(self): return nil end }
+                        let exit = { name = "Main Street", verb_walk_to = fn(self): return nil end }
                         return Input.on_hover(exit)
                         """
                         |> Expect.equal (Ok (String "Walk to Main Street"))
             , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
                 \_ ->
                     hover """
-                        let sign = { name = "sign", default_verb = "verb_instant", verb_instant = function(self): return nil end }
+                        let sign = { name = "sign", default_verb = "verb_instant", verb_instant = fn(self): return nil end }
                         return Input.on_hover(sign)
                         """
                         |> Expect.equal (Ok (String "sign"))
@@ -2035,7 +2035,7 @@ suite =
                     runWithState ("return default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
 
                 verb name =
-                    name ++ " = function(self): return nil end"
+                    name ++ " = fn(self): return nil end"
             in
             [ test "an explicit default_verb wins over the chain" <|
                 \_ ->
@@ -2068,7 +2068,7 @@ suite =
                         |> Expect.equal (Ok Nil)
             , test "can_<verb> saying no -> nil" <|
                 \_ ->
-                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
+                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = fn(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
         , describe "Input.verb_menu(object) (shared/VerbHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
@@ -2084,7 +2084,7 @@ suite =
                         |> Result.map Tuple.first
 
                 verb name =
-                    name ++ " = function(self): return nil end"
+                    name ++ " = fn(self): return nil end"
             in
             [ test "rows follow master_verb_list order, not the table's" <|
                 \_ ->
@@ -2092,7 +2092,7 @@ suite =
                         |> Expect.equal (Ok (String "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
             , test "a can_<verb> saying no leaves that verb out" <|
                 \_ ->
-                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = function(self, noun2): return false end }")
+                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = fn(self, noun2): return false end }")
                         |> Expect.equal (Ok (String "|verb_close=Close"))
             , test "two-noun verbs (verb_use_with_list) are never listed" <|
                 \_ ->
@@ -2100,7 +2100,7 @@ suite =
                         |> Expect.equal (Ok (String "|verb_look_at=Look at"))
             , test "<verb>_text replaces the label, and may be a function" <|
                 \_ ->
-                    rows ("{ " ++ verb "verb_use" ++ ", verb_use_text = \"Enter\", " ++ verb "verb_open" ++ ", verb_open_text = function(self): return \"Pry\" end }")
+                    rows ("{ " ++ verb "verb_use" ++ ", verb_use_text = \"Enter\", " ++ verb "verb_open" ++ ", verb_open_text = fn(self): return \"Pry\" end }")
                         |> Expect.equal (Ok (String "|verb_use=Enter|verb_open=Pry"))
             , test "fields that aren't functions, and _desc/_text fields, aren't verbs" <|
                 \_ ->
@@ -2158,7 +2158,7 @@ suite =
                         (setup
                             ++ """
                             let glass = Inventory.define("glass", { name = "glass", filled = true,
-                                icon = function(self):
+                                icon = fn(self):
                                     if self.filled:
                                         return "glass_with_water"
                                     end
@@ -2177,7 +2177,7 @@ suite =
                         (setup
                             ++ """
                             let camera = Inventory.define("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
-                                verb_check = function(self):
+                                verb_check = fn(self):
                                     Actor.say_line(Actor.current(), "Ten shots left.")
                                     return nil
                                 end })

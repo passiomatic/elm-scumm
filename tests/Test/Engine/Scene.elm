@@ -948,8 +948,8 @@ suite =
                             runWithState
                                 """
                                 return define_scene("Diner", {
-                                    enter = function(self, from_door):
-                                        Thread.start(function(): Thread.wait_for(10) end)
+                                    enter = fn(self, from_door):
+                                        Thread.start(fn(): Thread.wait_for(10) end)
                                         Thread.wait_for(1)
                                         Debug.log("Later.")
                                         return nil
@@ -1012,12 +1012,12 @@ suite =
                             runWithState
                                 """
                                 return define_scene("Diner", {
-                                    enter = function(self, from_door):
-                                        Thread.start(function(): Thread.wait_for(10) end)
+                                    enter = fn(self, from_door):
+                                        Thread.start(fn(): Thread.wait_for(10) end)
                                         return nil
                                     end,
-                                    exit = function(self):
-                                        Thread.start(function(): Thread.wait_for(10) end)
+                                    exit = fn(self):
+                                        Thread.start(fn(): Thread.wait_for(10) end)
                                         return nil
                                     end
                                 })
@@ -1052,7 +1052,7 @@ suite =
                             runWithState
                                 """
                                 return define_scene("Diner", {
-                                    enter = function(self, from_door):
+                                    enter = fn(self, from_door):
                                         Debug.log("Something smells delicious.")
                                         return nil
                                     end
@@ -1075,7 +1075,7 @@ suite =
                             runWithState
                                 """
                                 return define_scene("Diner", {
-                                    enter = function(self, from_door): return nil end
+                                    enter = fn(self, from_door): return nil end
                                 })
                                 """
 
@@ -1093,12 +1093,12 @@ suite =
                         ( value, state ) =
                             runWithState
                                 """
-                                Game.on_entered_scene = function(scene):
+                                Game.on_entered_scene = fn(scene):
                                     Debug.log("Entered.")
                                     return nil
                                 end
                                 return define_scene("Diner", {
-                                    enter = function(self, from_door): return this_name_is_undefined end
+                                    enter = fn(self, from_door): return this_name_is_undefined end
                                 })
                                 """
 
@@ -1118,21 +1118,21 @@ suite =
                         ( value, state ) =
                             runWithState
                                 """
-                                Game.on_entered_scene = function(scene):
+                                Game.on_entered_scene = fn(scene):
                                     Debug.log("Game: entered %s.", scene.name)
                                     return nil
                                 end
-                                Game.on_exited_scene = function(scene):
+                                Game.on_exited_scene = fn(scene):
                                     Debug.log("Game: left %s.", scene.name)
                                     return nil
                                 end
                                 return define_scene("Diner", {
                                     name = "Diner",
-                                    enter = function(self, from_door):
+                                    enter = fn(self, from_door):
                                         Debug.log("Diner: enter.")
                                         return nil
                                     end,
-                                    exit = function(self):
+                                    exit = fn(self):
                                         Debug.log("Diner: exit.")
                                         return nil
                                     end
@@ -1153,8 +1153,8 @@ suite =
                         ( value, state ) =
                             runWithState
                                 """
-                                Game.on_exited_scene = function(scene):
-                                    Thread.start(function(): Thread.wait_for(10) end)
+                                Game.on_exited_scene = fn(scene):
+                                    Thread.start(fn(): Thread.wait_for(10) end)
                                     return nil
                                 end
                                 return define_scene("Diner", {})
@@ -1171,11 +1171,11 @@ suite =
                         Zak.run
                             """
                             return {
-                                enter = function(self, from_door):
+                                enter = fn(self, from_door):
                                     Debug.log("Enter.")
                                     return nil
                                 end,
-                                exit = function(self):
+                                exit = fn(self):
                                     Debug.log("Exit.")
                                     return nil
                                 end
@@ -1246,7 +1246,7 @@ suite =
                 \_ ->
                     runWithStateResult
                         """
-                        let setup = function():
+                        let setup = fn():
                             Scene.define("Diner", { radio = { _key = "radio" } })
                             return nil
                         end
@@ -1325,14 +1325,14 @@ suite =
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
                         let diner = define_scene("Diner", {
-                            exit = function(self):
+                            exit = fn(self):
                                 Debug.log("exit")
                                 return nil
                             end
                         })
                         let bank = define_scene("Bank", {
                             radio = define_object("radio", {}),
-                            enter = function(self, from_door):
+                            enter = fn(self, from_door):
                                 Debug.log("enter %s", Scene.current() == self)
                                 return nil
                             end
@@ -1378,7 +1378,7 @@ suite =
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
                         let diner = define_scene("Diner", {
-                            exit = function(self): return this_name_is_undefined end
+                            exit = fn(self): return this_name_is_undefined end
                         })
                         let hero = define_actor("Delores", {})
                         Actor.select(hero)
@@ -1410,7 +1410,7 @@ suite =
                     case
                         runWithStateResult
                             """
-                            let setup = function():
+                            let setup = fn():
                                 define_scene("Diner", {})
                                 return nil
                             end
@@ -1424,8 +1424,8 @@ suite =
                             |> Result.andThen
                                 (\( ran, world ) ->
                                     DefineHelpersFixture.inScene 3 world
-                                        |> runAs (Scene.sceneThreadsOwner 3) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
-                                        |> Result.andThen (runAs (EngineActor.actionThreadsOwner 1000) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
+                                        |> runAs (Scene.sceneThreadsOwner 3) "Thread.start(fn():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
+                                        |> Result.andThen (runAs (EngineActor.actionThreadsOwner 1000) "Thread.start(fn():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
                                         |> Result.andThen (runAs (EngineActor.actionThreadsOwner 1000) "Scene.enter_from(door)")
                                         |> Result.map (Tuple.pair ran)
                                 )
@@ -1527,13 +1527,13 @@ suite =
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
                         let diner = define_scene("Diner", {
-                            exit = function(self):
+                            exit = fn(self):
                                 Debug.log("exit")
                                 return nil
                             end
                         })
                         let bank = define_scene("Bank", {
-                            enter = function(self, from_door):
+                            enter = fn(self, from_door):
                                 Debug.log("enter %s %s", Scene.current() == self, from_door)
                                 return nil
                             end
@@ -1607,13 +1607,13 @@ suite =
                     runPrepared (DefineHelpersFixture.inScene 3 >> Zak.updateGame (\game -> { game | scenes = Zipper.map (\scene -> { scene | isCloseUp = closeUp && scene.id == 2 }) game.scenes }))
                         ("""
                         let diner = define_scene("Diner", {
-                            enter = function(self, from_door):
+                            enter = fn(self, from_door):
                                 Debug.log("enter Diner %s", from_door)
                                 return nil
                             end
                         })
                         let bank = define_scene("Bank", {
-                            exit = function(self):
+                            exit = fn(self):
                                 Debug.log("exit Bank")
                                 return nil
                             end
@@ -1653,16 +1653,16 @@ suite =
                         |> Expect.equal (Ok ( False, 2 ))
             , test "not during a cutscene" <|
                 \_ ->
-                    escaped True "Thread.start(function():\n    Cutscene.run(function():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
+                    escaped True "Thread.start(fn():\n    Cutscene.run(fn():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
                         |> shownId
                         |> Expect.equal (Ok ( False, 2 ))
             , test "not during a Thread.with_input_off block" <|
                 \_ ->
-                    escaped True "Thread.start(function():\n    Thread.with_input_off(function():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
+                    escaped True "Thread.start(fn():\n    Thread.with_input_off(fn():\n        Thread.wait_for(10)\n        return nil\n    end)\n    return nil\nend)"
                         |> shownId
                         |> Expect.equal (Ok ( False, 2 ))
             ]
-        , describe "Scene.start_thread(fn) -- a thread owned by the current scene, whoever starts it" <|
+        , describe "Scene.start_thread(f) -- a thread owned by the current scene, whoever starts it" <|
             let
                 -- `Diner` as the current scene (id 3), Delores selected,
                 -- `door` the Bank's radio, standing in for a door to the
@@ -1670,7 +1670,7 @@ suite =
                 setup =
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
-                        let setup = function():
+                        let setup = fn():
                             define_scene("Diner", {})
                             return nil
                         end
@@ -1689,7 +1689,7 @@ suite =
                         |> Result.mapError Zak.errorProblem
 
                 startFromVerb =
-                    "Scene.start_thread(function():\n    Thread.wait_for(10)\n    ran.value = true\nend)"
+                    "Scene.start_thread(fn():\n    Thread.wait_for(10)\n    ran.value = true\nend)"
 
                 ranAfter : Float -> ( Value, World Game ) -> Maybe Value
                 ranAfter seconds ( ran, world ) =
@@ -1730,7 +1730,7 @@ suite =
                         |> Expect.equal (Ok ( True, Just (Bool False) ))
             , test "fails before the first scene is entered" <|
                 \_ ->
-                    runPrepared beforeAnyScene "return Scene.start_thread(function(): return nil end)"
+                    runPrepared beforeAnyScene "return Scene.start_thread(fn(): return nil end)"
                         |> Expect.equal (Err (Problem "Scene.start_thread: no scene has been entered yet"))
             , test "wrong argument count" <|
                 \_ ->

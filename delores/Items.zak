@@ -27,7 +27,7 @@ const photos_taken = []
 
 # What a photo of `subject` shows: its `photo_name`, or else its `name`,
 # either one possibly computed.
-let _photo_name = function(subject):
+let _photo_name = fn(subject):
     let name = Table.get_default(subject, "photo_name")
     if name == nil:
         name = Table.get_default(subject, "name", "")
@@ -41,7 +41,7 @@ end
 # files have for every object DeloresDev gives a `usepos2`. Only a spot in
 # the current scene counts: Lenore's is the Bank's, and she also stands in
 # AStreet. `nil` when there's none.
-let _photo_spot = function(subject):
+let _photo_spot = fn(subject):
     let scene = Scene.current()
     let spot = Table.get_default(subject, "photo_spot")
     if spot == nil and scene != nil:
@@ -65,7 +65,7 @@ const Items = {
         # close-up, here the `Assignment` scene, the assignment sheet
         # listing this session's stories with a check mark on the
         # photographed ones.
-        verb_read = function(self):
+        verb_read = fn(self):
             if Scene.current() == Bathroom and not Bathroom.lights_on:
                 Actor.say_line(Actor.current(), "It's too dark to read in here.")
             else:
@@ -82,7 +82,7 @@ const Items = {
         shots_left = 10,
         default_verb = "verb_check",
 
-        verb_check = function(self):
+        verb_check = fn(self):
             # DeloresDev calls `sayLine` twice here, so the second line
             # replaces the first at once; one call with both lines says
             # both, as intended.
@@ -91,7 +91,7 @@ const Items = {
         end,
 
         # Real `VERB_OK(takephoto)`: anything without `no_photo`.
-        can_take_photo = function(self, subject):
+        can_take_photo = fn(self, subject):
             return not ("no_photo" in subject)
         end,
 
@@ -115,7 +115,7 @@ const Items = {
         # `DEBUG(retake_photos)`.
         # `subject.photo_taken`, which DeloresDev sets, is skipped: no
         # script reads it.
-        verb_take_photo = function(self, subject):
+        verb_take_photo = fn(self, subject):
             let actor = Actor.current()
             if self.shots_left == 0:
                 Actor.say_line(actor, "I don't have any film left! Maybe I should go see Natalie.")
@@ -156,7 +156,7 @@ const Items = {
             photo.photo_good = Note.is_active_story(story)
             photo.keep_photo = get_value(subject, Table.get_default(subject, "keep_photo", false))
 
-            Thread.with_input_off(function():
+            Thread.with_input_off(fn():
                 if Inventory.contains(subject):
                     Actor.face(actor, BACK)
                     Thread.wait_while_walking(actor)
@@ -240,7 +240,7 @@ const Items = {
                     if is_string(bad_story[0]):
                         bad_story = [bad_story]
                     end
-                    let hint = Array.find(bad_story, function(pair):
+                    let hint = Array.find(bad_story, fn(pair):
                         return Note.is_active_story(pair[0]) and not Note.is_story_photographed(pair[0])
                     end)
                     if hint != nil:
@@ -280,19 +280,19 @@ const Items = {
         # thrown away (the bank sign's, shown to Lenore).
         keep_photo = false,
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), String.format("It's a photo of %s.", [self.photo_of]))
         end,
 
         # Real `VERB_OK(toss)`: into anything `is_trash`.
-        can_toss = function(self, noun2 = nil):
+        can_toss = fn(self, noun2 = nil):
             if noun2 == nil:
                 return false
             end
             return get_value(noun2, Table.get_default(noun2, "is_trash", false))
         end,
 
-        verb_toss = function(self, noun2):
+        verb_toss = fn(self, noun2):
             let actor = Actor.current()
             if self.photo_good or self.keep_photo:
                 Actor.stop_walking(actor)
@@ -322,7 +322,7 @@ const Items = {
         filled_with = nil,
         looked_at = false,
         drink_count = 0,
-        for_story = function(self):
+        for_story = fn(self):
             if self.filled_with == "water":
                 return "bad_water"
             end
@@ -330,13 +330,13 @@ const Items = {
         end,
         bad_story = ["bad_water", "A photo of an empty glass isn't good enough."],
 
-        icon = function(self):
+        icon = fn(self):
             if self.filled_with != nil:
                 return "glass_with_water"
             end
             return "glass"
         end,
-        name = function(self):
+        name = fn(self):
             if self.filled_with == "water":
                 if self.looked_at:
                     return "glass of polluted water"
@@ -345,7 +345,7 @@ const Items = {
             end
             return "empty glass"
         end,
-        photo_name = function(self):
+        photo_name = fn(self):
             if self.filled_with == "water":
                 if self.looked_at:
                     return "a glass of polluted water"
@@ -355,7 +355,7 @@ const Items = {
             return "an empty glass"
         end,
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             if self.filled_with != nil:
                 self.looked_at = true
                 Actor.say_line(Actor.current(), "It's a glass of polluted water!")
@@ -364,13 +364,13 @@ const Items = {
             end
         end,
 
-        can_drink = function(self, noun2 = nil):
+        can_drink = fn(self, noun2 = nil):
             return self.filled_with != nil and not ("on_ladder" in Actor.current())
         end,
 
         # The fourth time, she drinks it, in a cutscene with no skip, as in
         # DeloresDev.
-        verb_drink = function(self):
+        verb_drink = fn(self):
             let actor = Actor.current()
             self.drink_count = self.drink_count + 1
             if self.drink_count < 4:
@@ -383,7 +383,7 @@ const Items = {
                 return
             end
             self.fill_with(self, nil)
-            Cutscene.run(function():
+            Cutscene.run(fn():
                 Actor.face(actor, BACK)
                 Actor.say_line(actor, "Ok, here goes.")
                 Thread.wait_for(0.25)
@@ -414,7 +414,7 @@ const Items = {
 
         # Real `filledWith(stuff)`: `nil` empties it. Renamed, since Zak
         # can't have a field and a function both called `filled_with`.
-        fill_with = function(self, stuff):
+        fill_with = fn(self, stuff):
             self.filled_with = stuff
             if stuff != nil:
                 self.bad_story = nil
@@ -432,7 +432,7 @@ const Items = {
         article = "a",
         for_story = "thimblecon",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "I'm sure it will be a collectible in 30 years.")
         end
     }),
@@ -442,13 +442,13 @@ const Items = {
     # the Bathroom's power back on.
     letter = Inventory.define("letter", {
         has_stamps = false,
-        icon = function(self):
+        icon = fn(self):
             if self.has_stamps:
                 return "letter_with_stamps"
             end
             return "letter_no_stamps"
         end,
-        name = function(self):
+        name = fn(self):
             if self.has_stamps:
                 return "electricity bill with stamps"
             end
@@ -456,7 +456,7 @@ const Items = {
         end,
         article = "an",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             if self.has_stamps:
                 Actor.say_line(Actor.current(), "It's the electricity bill from Leonard.", "Ready to mail.")
             else:
@@ -467,10 +467,10 @@ const Items = {
         # Real `VERB(dropin)`, into anything that `accepts_mail` (the
         # PostOffice's and QuickiePal's mail drops). Not ported:
         # `actorStopReach` (`actor_quick_reach`, ActorHelpers.zak).
-        can_drop_in = function(self, noun2 = nil):
+        can_drop_in = fn(self, noun2 = nil):
             return noun2 != nil and "accepts_mail" in noun2
         end,
-        verb_drop_in = function(self, noun2):
+        verb_drop_in = fn(self, noun2):
             if self.has_stamps:
                 Actor.say_line(Actor.current(), "There! All mailed.")
                 Sound.play(Sounds.mailbox_drop)
@@ -490,19 +490,19 @@ const Items = {
         name = "stamps",
         article = "",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's some stamps from Natalie.")
         end,
-        can_put_on = function(self, noun2 = nil):
+        can_put_on = fn(self, noun2 = nil):
             return noun2 == Items.letter
         end,
-        verb_put_on = function(self, noun2):
+        verb_put_on = fn(self, noun2):
             noun2.has_stamps = true
             Actor.say_line(Actor.current(), "It's stamped and ready to mail.")
             Inventory.remove(self)
             Sound.play(Sounds.small_splat)
         end,
-        verb_lick = function(self):
+        verb_lick = fn(self):
             Actor.say_line(Actor.current(), "Peppermint! Yum!")
         end
     }),
@@ -516,14 +516,14 @@ const Items = {
         article = "a",
         for_story = "trash",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
         end,
-        can_give_to = function(self, noun2 = nil):
+        can_give_to = fn(self, noun2 = nil):
             return noun2 == Leonard
         end,
-        verb_give_to = function(self, noun2):
-            Cutscene.run(function():
+        verb_give_to = fn(self, noun2):
+            Cutscene.run(fn():
                 QuickiePal.stop_ramble(QuickiePal)
                 Actor.walk_to(Leonard, QuickiePal.leonardSpot)
                 Thread.wait_while_walking(Leonard)
@@ -547,14 +547,14 @@ const Items = {
         article = "a",
         for_story = "jefferson",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "I wonder why they put presidents' heads on these and not cool people like Ada Lovelace.")
         end,
-        can_give_to = function(self, noun2 = nil):
+        can_give_to = fn(self, noun2 = nil):
             return noun2 == Leonard
         end,
-        verb_give_to = function(self, noun2):
-            Cutscene.run(function():
+        verb_give_to = fn(self, noun2):
+            Cutscene.run(fn():
                 QuickiePal.stop_ramble(QuickiePal)
                 Actor.walk_to(Leonard, QuickiePal.leonardSpot)
                 Thread.wait_while_walking(Leonard)
@@ -577,19 +577,19 @@ const Items = {
         ],
         eaten = 0,
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
         end,
-        can_eat = function(self, noun2 = nil):
+        can_eat = fn(self, noun2 = nil):
             return self.eaten < 2 and not ("on_ladder" in Actor.current())
         end,
-        verb_eat = function(self):
+        verb_eat = fn(self):
             self.eaten = self.eaten + 1
             if self.eaten > 1:
                 Actor.say_line(Actor.current(), "No way. One broken tooth is enough.")
                 return
             end
-            Thread.with_input_off(function():
+            Thread.with_input_off(fn():
                 Actor.face(Delores, BACK)
                 Thread.wait_for(0.25)
                 actor_quick_reach(Delores, REACH_MED)
@@ -609,7 +609,7 @@ const Items = {
         name = "key",
         article = "a",
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's a large key.")
         end
     }),
@@ -626,19 +626,19 @@ const Items = {
         article = "a",
         shock_count = 0,
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
         end,
-        can_jab_with = function(self, noun2 = nil):
+        can_jab_with = fn(self, noun2 = nil):
             return noun2 == Diner.radio or noun2 == SheriffsOffice.radio or noun2 == Bathroom.lightswitch
         end,
         # A cutscene with no skip, as the real one.
-        verb_jab_with = function(self, noun2 = nil):
+        verb_jab_with = fn(self, noun2 = nil):
             if Scene.current() == Bathroom and not Bathroom.lights_on:
                 Actor.say_line(Actor.current(), "It's too dark to see.")
                 return
             end
-            Cutscene.run(function():
+            Cutscene.run(fn():
                 Thread.wait_for(0.1)
                 actor_stop_reach(Delores)
                 if (noun2 == Diner.radio or noun2 == SheriffsOffice.radio) and Actor.state(noun2) == ON:
@@ -675,7 +675,7 @@ const Items = {
         photo_name = "a Fortran book",
         for_story = "dead_languages",
         # Real `verb_read`: the `Book` close-up, two pages of FORTRAN.
-        verb_read = function(self):
+        verb_read = fn(self):
             if Scene.current() == Bathroom and not Bathroom.lights_on:
                 Actor.say_line(Actor.current(), "It's too dark to read in here.")
             else:
@@ -683,7 +683,7 @@ const Items = {
             end
         end,
         # So Morena doesn't mention the sale any more.
-        done_taking_photo = function(self, photo):
+        done_taking_photo = fn(self, photo):
             BookStore.fortranBook.seen = true
         end
     }),
@@ -701,7 +701,7 @@ const Items = {
         has_power = false,
         bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
 
-        verb_examine = function(self):
+        verb_examine = fn(self):
             if Vista.mansion.sploded:
                 Actor.say_line(Actor.current(), "I think I've caused enough destruction for one day.")
             else if self.has_power:
@@ -711,22 +711,22 @@ const Items = {
             end
         end,
 
-        can_activate = function(self, noun2 = nil):
+        can_activate = fn(self, noun2 = nil):
             return not ("on_ladder" in Actor.current())
         end,
-        verb_activate = function(self):
+        verb_activate = fn(self):
             if Vista.mansion.sploded:
                 Actor.say_line(Actor.current(), "I think I've blown up enough things for today.")
                 return
             end
             Actor.stop_walking(Actor.current())
             # One press of a button.
-            let click = function():
+            let click = fn():
                 Sound.play(Random.pick(Sounds.button_click))
                 actor_quick_reach(Delores, REACH_MED)
             end
             if not self.has_power:
-                Cutscene.run(function():
+                Cutscene.run(fn():
                     Thread.wait_while_talking()
                     for press in [1, 2, 3]:
                         click()
@@ -739,7 +739,7 @@ const Items = {
             Actor.face(Delores, BACK)
             Actor.say_line(Delores, "OK, here goes nothing. I'm going to activate it.")
             if Scene.current() == Vista:
-                Cutscene.run(function():
+                Cutscene.run(fn():
                     Actor.walk_to(Delores, Vista.mansion)
                     Vista.mansion.sploded = true
                     Vista.mansion.bad_story = nil
@@ -772,7 +772,7 @@ const Items = {
                 end)
                 return
             end
-            Cutscene.run(function():
+            Cutscene.run(fn():
                 Thread.wait_while_talking()
                 click()
                 Thread.wait_for(1.0)
@@ -814,7 +814,7 @@ const Items = {
         photo_name = "a speck of dust",
         dust_count = 0,
 
-        add_dust = function(self):
+        add_dust = fn(self):
             self.dust_count = self.dust_count + 1
             if self.dust_count > 1:
                 self.name = String.format("%d specks of dust", [self.dust_count])
@@ -830,7 +830,7 @@ const Items = {
         # The `cleaning_up` story's photo: enough specks make it a good
         # one. Not ported yet: the assignment's bounce
         # (`bounceInventory`), as for the camera's good shots.
-        done_taking_photo = function(self, photo):
+        done_taking_photo = fn(self, photo):
             if Note.is_active_story("cleaning_up") and not Note.is_story_photographed("cleaning_up"):
                 let actor = Actor.current()
                 if self.dust_count < SPECKS_OF_DUST_COMPLETE:
@@ -850,7 +850,7 @@ const Items = {
             end
         end,
 
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             if self.dust_count == 1:
                 Actor.say_line(Actor.current(), "I have 1 speck of dust.")
             else:

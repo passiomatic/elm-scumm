@@ -40,24 +40,24 @@ import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 setupSource : String
 setupSource =
     """
-let setup = function():
+let setup = fn():
     define_actor("Delores", {})
     define_scene("MainStreet", {
         fireHydrantTrigger = define_object("fireHydrantTrigger", {
-            trigger_enter = function(self, actor):
+            trigger_enter = fn(self, actor):
                 Actor.say_line(actor, self._key)
                 return nil
             end
         }),
         gasOffTrigger = define_object("gasOffTrigger", {
-            trigger_leave = function(self, actor):
+            trigger_leave = fn(self, actor):
                 Thread.wait_for(1)
                 Actor.say_line(actor, "Gas off.")
                 return nil
             end
         }),
         fireHydrant = define_object("fireHydrant", {
-            trigger_enter = function(self, actor):
+            trigger_enter = fn(self, actor):
                 return nil
             end
         })
@@ -335,7 +335,7 @@ suite =
         , describe "Entering a scene (Scene.enter_from)"
             [ test "its enter can disable a trigger, which stays disabled" <|
                 \_ ->
-                    Zak.run ("MainStreet.enter = function(self, from_door):\n    Scene.disable_trigger(MainStreet.gasOffTrigger)\n    return nil\nend\n" ++ backToMainStreet) inDiner
+                    Zak.run ("MainStreet.enter = fn(self, from_door):\n    Scene.disable_trigger(MainStreet.gasOffTrigger)\n    return nil\nend\n" ++ backToMainStreet) inDiner
                         |> Result.map (Tuple.second >> enabledIn)
                         |> Expect.equal (Ok [ 3200, 3202 ])
             , test "the actor starts outside its triggers: one she was in, she enters again" <|

@@ -45,14 +45,14 @@ suite =
                         |> (\loaded ->
                                 Zak.run
                                     """
-                                    let waits = function():
+                                    let waits = fn():
                                         Debug.log("before")
                                         Thread.wait_for(1)
                                         Debug.log("after")
                                         return nil
                                     end
                                     Game.on_waiting = waits
-                                    Game.on_failing = function():
+                                    Game.on_failing = fn():
                                         return missing
                                     end
                                     let door = { enter = waits }
@@ -96,7 +96,7 @@ suite =
         , describe "query"
             [ test "gives back the answer, as read" <|
                 \_ ->
-                    worldWith "const Inventory = { items = function(n): return n * 10 end }"
+                    worldWith "const Inventory = { items = fn(n): return n * 10 end }"
                         |> Callback.query number (Callback.Inventory "items") [ Number 2 ]
                         |> Tuple.first
                         |> Expect.equal (Just 20)
@@ -106,7 +106,7 @@ suite =
                         size value world =
                             Zak.getField "size" value world |> Maybe.andThen (\field -> number field world)
                     in
-                    worldWith "const Inventory = { items = function(n): return { size = n } end }"
+                    worldWith "const Inventory = { items = fn(n): return { size = n } end }"
                         |> Callback.query size (Callback.Inventory "items") [ Number 3 ]
                         |> Tuple.first
                         |> Expect.equal (Just 3)
@@ -118,7 +118,7 @@ suite =
                                 """
                                 let count = { n = 0 }
                                 const Input = {
-                                    on_hover = function(x):
+                                    on_hover = fn(x):
                                         count.n = 1
                                         Debug.log("asked")
                                         return nil

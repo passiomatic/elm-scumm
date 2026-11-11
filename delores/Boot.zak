@@ -168,7 +168,7 @@ const DEBUG_SCENARIO = nil
 # `nil` deals the usual five.
 const FORCE_STORY = nil
 
-let start_debug_scenario = function(name):
+let start_debug_scenario = fn(name):
     if name == "Photograph Ransome Poster":
         Bathroom.has_power = true
         Bathroom.tried_switch = true
@@ -212,12 +212,12 @@ end
 # in the Nickel, in front of Natalie's desk, facing front. `with_lines` is
 # real `!DEBUG(skip_intro)`: Natalie sends Delores off, and she has to
 # find the camera first, in the file cabinet.
-let start_in_nickel = function(with_lines):
+let start_in_nickel = fn(with_lines):
     Scene.enter_from(Nickel.door)
     Actor.place(Delores, Nickel, Nickel.natalieTalkSpot)
     Actor.face(Delores, FRONT)
     if with_lines:
-        Thread.with_input_off(function():
+        Thread.with_input_off(fn():
             Actor.say_line(Natalie, String.format("You need to turn in %d more photos before returning to your game developer job at MMucasFlem.", [Note.total_left_to_turn_in()]))
             Thread.wait_while_talking(Natalie)
             Actor.say_line(Delores, "I better find that camera, take a look at the list, and get cracking.")
@@ -237,8 +237,8 @@ end
 # isn't one, and the boot has to show a scene before `new_game()` first waits.
 # AStreet's own `music_pool` starts the town music, as real
 # `startMusicPool("town")` does.
-let start_opening = function():
-    Cutscene.run(function():
+let start_opening = fn():
+    Cutscene.run(fn():
         Scene.fade_out()
         TitleCards.show_titles()
         # Real `actorAt(delores, AStreet, AStreet.startSpot)`, then
@@ -249,7 +249,7 @@ let start_opening = function():
         Yack.start(Delores, Natalie, Yacks.Natalie, "start_assignment")
         Thread.wait_while_yacking()
         Inventory.add(Items.assignment, Delores)
-    end, function():
+    end, fn():
         Scene.fade_in()
         # Real `objectState(Nickel.door, "closed")`: both sides here, as
         # the yack may have opened them.
@@ -277,7 +277,7 @@ end
 # (`Game.save()`, `design/Save Games.md`), taken once nothing holds the
 # input, so a reload never loses more than the scene's own play. It comes
 # last, after the speck has its spot.
-Game.on_entered_scene = function(scene):
+Game.on_entered_scene = fn(scene):
     let pool = Table.get_default(scene, "music_pool")
     if pool != nil:
         start_music_pool(pool)
@@ -292,7 +292,7 @@ Game.on_entered_scene = function(scene):
     Game.save()
 end
 
-let boot = function():
+let boot = fn():
     define_all_actors()
     defineDiner()
     defineAStreet()
@@ -315,7 +315,7 @@ let boot = function():
     defineBook()
 end
 
-let new_game = function():
+let new_game = fn():
     Actor.select(Delores)
     # Real `Boot.dinky:132`, right after selecting Delores.
     Note.create_stories(FORCE_STORY)

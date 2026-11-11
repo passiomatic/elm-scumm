@@ -32,14 +32,14 @@
 # on its walkbox at one of the ladder's three spots. Stepping onto the
 # ladder puts Delores on it, and the ladder can't be pushed from under
 # her. `ladder` is the ladder's field in `BookStore`.
-let _ladder_trigger = function(name, ladder):
+let _ladder_trigger = fn(name, ladder):
     return define_object(name, {
         ladder = ladder,
-        trigger_enter = function(self, actor):
+        trigger_enter = fn(self, actor):
             BookStore.actor_on_ladder(actor, true)
             Actor.set_interactive(Table.get(BookStore, self.ladder), false)
         end,
-        trigger_leave = function(self, actor):
+        trigger_leave = fn(self, actor):
             BookStore.actor_on_ladder(actor, false)
             Actor.set_interactive(Table.get(BookStore, self.ladder), true)
         end
@@ -50,7 +50,7 @@ end
 # along its rail between three spots `offset` px apart, `position` 0 to 2,
 # with a walkbox and a trigger at each (`walkbox` and `trigger` and the
 # spot's number); only the spot it's at has them on.
-let _ladder = function(name, look, offset, walkbox, trigger):
+let _ladder = fn(name, look, offset, walkbox, trigger):
     return define_object(name, {
         name = "ladder",
         article = "a",
@@ -59,21 +59,21 @@ let _ladder = function(name, look, offset, walkbox, trigger):
         walkbox = walkbox,
         trigger = trigger,
         default_verb = "verb_climb",
-        verb_look_at = function(self):
+        verb_look_at = fn(self):
             Actor.say_line(Actor.current(), look)
         end,
-        verb_climb = function(self):
+        verb_climb = fn(self):
             Actor.walk_forward(Actor.current(), 5)
         end,
-        can_push_right = function(self, noun2 = nil): return self.position != 2 end,
-        verb_push_right = function(self):
+        can_push_right = fn(self, noun2 = nil): return self.position != 2 end,
+        verb_push_right = fn(self):
             let ladder = self
-            Scene.start_thread(function(): BookStore.move_ladder(ladder, 1) end)
+            Scene.start_thread(fn(): BookStore.move_ladder(ladder, 1) end)
         end,
-        can_push_left = function(self, noun2 = nil): return self.position != 0 end,
-        verb_push_left = function(self):
+        can_push_left = fn(self, noun2 = nil): return self.position != 0 end,
+        verb_push_left = fn(self):
             let ladder = self
-            Scene.start_thread(function(): BookStore.move_ladder(ladder, -1) end)
+            Scene.start_thread(fn(): BookStore.move_ladder(ladder, -1) end)
         end
     })
 end
@@ -81,11 +81,11 @@ end
 # Deferred into a function, called from `Boot.zak`'s own `boot()` -- same
 # reasoning as the other scenes: `define_scene` registers `BookStore` as
 # a global itself.
-let defineBookStore = function():
+let defineBookStore = fn():
     let BookStore = define_scene("BookStore", {
         knows_about_Fortran_book = false,
 
-        enter = function(self, from_door):
+        enter = fn(self, from_door):
             Scene.disable_walkbox(self, "backroom")
             for ladder in [self.lowerLadder, self.upperLadder]:
                 Actor.set_offset(ladder, { x = ladder.position * ladder.offset, y = 0 })
@@ -97,16 +97,16 @@ let defineBookStore = function():
                 self.random_rat_movement(self, Table.get(self, String.format("registerRat%d", [i])), OPEN)
                 self.random_rat_movement(self, Table.get(self, String.format("railRat%d", [i])), OPEN)
             end
-            Scene.start_thread(function(): BookStore.watch_skull() end)
+            Scene.start_thread(fn(): BookStore.watch_skull() end)
             Sound.loop_at(Sounds.creepy_ambient, self.downstairsAmbient)
             Sound.loop_at(Sounds.creepy_wind_loop, self.upstairsAmbient)
         end,
-        exit = function(self): end,
+        exit = fn(self): end,
 
         # Only `ladder`'s walkbox and trigger at `position` are on, as
         # real `enter` and `moveLadder` leave them; `position` nil turns
         # them all off.
-        ladder_at = function(self, ladder, position):
+        ladder_at = fn(self, ladder, position):
             for i in Array.range(0, 2):
                 Scene.set_walkbox_enabled(self, String.format("%s%d", [ladder.walkbox, i]), i == position)
                 Scene.set_trigger_enabled(Table.get(self, String.format("%s%d", [ladder.trigger, i])), i == position)
@@ -116,7 +116,7 @@ let defineBookStore = function():
         # Real `moveLadder` (`BookStore.dinky:14-33`): the ladder slides one
         # spot along its rail, in a second, with its walkboxes and triggers
         # off until it's there. A thread the scene owns.
-        move_ladder = function(ladder, direction):
+        move_ladder = fn(ladder, direction):
             BookStore.ladder_at(BookStore, ladder, nil)
             ladder.position = ladder.position + direction
             if ladder.position < 0:
@@ -138,7 +138,7 @@ let defineBookStore = function():
         # (`actor_quick_reach` plays `reach_low`, `reach_med` and
         # `reach_high`); the three here give the climbing pose to a reach
         # on the ladder, as taking the Fortran book is.
-        actor_on_ladder = function(actor, on):
+        actor_on_ladder = fn(actor, on):
             if on:
                 actor.on_ladder = true
                 Actor.lock_facing(actor, BACK)
@@ -162,14 +162,14 @@ let defineBookStore = function():
         # open eyes are: the shelf rats' are called `state1` in
         # `BookStore.wimpy`, so the real `"open"` shows them nothing, and
         # their eyes never open there.
-        random_rat_movement = function(self, rat, open):
-            Scene.start_thread(function():
+        random_rat_movement = fn(self, rat, open):
+            Scene.start_thread(fn():
                 while true:
                     Actor.set_state(rat, Random.pick([open, CLOSED]))
                     Thread.wait_for(Random.number(1.0, 4.0))
                 end
             end)
-            Scene.start_thread(function():
+            Scene.start_thread(fn():
                 while true:
                     Actor.set_offset(rat, { x = Random.pick([-1, 0, 1]), y = Random.pick([-1, 0, 1]) }, 0.2, LINEAR)
                     Thread.wait_for(Random.number(2.0, 5.0))
@@ -179,7 +179,7 @@ let defineBookStore = function():
 
         # Real `watchSkull` (`BookStore.dinky:157-174`): the skull's eyes
         # look toward Delores, once a second.
-        watch_skull = function():
+        watch_skull = fn():
             let eyes = BookStore.skullEyes
             Actor.set_state(eyes, OPEN)
             while true:
@@ -207,7 +207,7 @@ let defineBookStore = function():
             is_door = true,
             verb_use_text = "Leave",
             verb_use_desc = "Leave the bookstore",
-            to_door = function(): return AStreet.bookStoreDoor end
+            to_door = fn(): return AStreet.bookStoreDoor end
         }),
 
         ladder1Trigger0 = _ladder_trigger("ladder1Trigger0", "lowerLadder"),
@@ -225,17 +225,17 @@ let defineBookStore = function():
             article = "a",
             for_story = "videogames",
             photo_reach = REACH_LOW,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Actor.current(), "Kind of looks like Dead Cousin Ted from that new game I love.")
             end
         }),
 
         # The doll's eyes open while Delores is near it.
         dollTrigger = define_object("dollTrigger", {
-            trigger_enter = function(self, actor):
+            trigger_enter = fn(self, actor):
                 Actor.set_state(BookStore.dollEyes, OPEN)
             end,
-            trigger_leave = function(self, actor):
+            trigger_leave = fn(self, actor):
                 Actor.set_state(BookStore.dollEyes, CLOSED)
             end
         }),
@@ -243,7 +243,7 @@ let defineBookStore = function():
         doll = define_object("doll", {
             name = "doll",
             article = "a",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Actor.current(), "Creepy.", once("BookStore.doll.look_at", "Not sure why anyone wants to play with dolls."))
             end
         }),
@@ -257,7 +257,7 @@ let defineBookStore = function():
             for_story = "dead_languages",
             initial_state = HERE,
             seen = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 self.seen = true
                 if BookStore.knows_about_Fortran_book:
                     Actor.say_line(Actor.current(), "It's that book on Fortran, a 30-year-old computer language.")
@@ -265,12 +265,12 @@ let defineBookStore = function():
                     Actor.say_line(Actor.current(), "It's a book on Fortran, a 30-year-old computer language.")
                 end
             end,
-            verb_pick_up = function(self):
+            verb_pick_up = fn(self):
                 Inventory.add(Items.fortranBook)
                 self.seen = true
                 Actor.set_state(self, GONE)
             end,
-            done_taking_photo = function(self, photo):
+            done_taking_photo = fn(self, photo):
                 self.seen = true
             end
         }),
@@ -279,7 +279,7 @@ let defineBookStore = function():
             name = "window",
             for_story = "birdeye_view",
             photo_name = "the town",
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 Actor.say_line(Actor.current(), "Nice view from up here. I can see the S&D Diner.")
             end
         }),
@@ -287,7 +287,7 @@ let defineBookStore = function():
         # A note until Delores has read it, then a poem. Reading it is a
         # cutscene; skipping it skims the rest.
         poem = define_object("poem", {
-            name = function(self):
+            name = fn(self):
                 if self.looked_at:
                     return "poem"
                 end
@@ -297,9 +297,9 @@ let defineBookStore = function():
             for_story = "poetry",
             initial_state = HERE,
             looked_at = false,
-            verb_look_at = function(self):
+            verb_look_at = fn(self):
                 let poem = self
-                Cutscene.run(function():
+                Cutscene.run(fn():
                     poem.looked_at = true
                     let reader = Actor.current()
                     for line in ["It reads...", "“Creepy eyes.”", "“Creepy nose.”", "“Creepy feet.”", "“Creepy toes.”"]:
@@ -307,7 +307,7 @@ let defineBookStore = function():
                         Thread.wait_while_talking(reader)
                     end
                     Actor.say_line(reader, "“  - Happy Valentine's Day”")
-                end, function():
+                end, fn():
                     Actor.say_line(Actor.current(), "bla bla bla bla...")
                 end)
             end

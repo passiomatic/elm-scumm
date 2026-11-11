@@ -17,7 +17,7 @@
 #  checks.
 #
 #  `to_door` is the door on the other side, as a zero-argument function
-#  (`function(): return MainStreet.dinerDoor end`): the other scene isn't
+#  (`fn(): return MainStreet.dinerDoor end`): the other scene isn't
 #  defined yet when this one is, the reason the real one is a lazy `@`.
 #
 #  Opening or closing a door does the same to its `to_door`, and each one
@@ -44,7 +44,7 @@ let base_door = {
     initial_state = CLOSED,
     default_verb = "verb_open",
     autoclose = true,
-    verb_open = function(self, noun2 = nil):
+    verb_open = fn(self, noun2 = nil):
         if Actor.state(self) != OPEN:
             if not ("no_animation" in self):
                 set_door_state(self, OPEN)
@@ -60,7 +60,7 @@ let base_door = {
         end
         self.default_verb = "verb_use"
     end,
-    verb_close = function(self, noun2 = nil):
+    verb_close = fn(self, noun2 = nil):
         if Actor.state(self) != CLOSED:
             if not ("no_animation" in self):
                 set_door_state(self, CLOSED)
@@ -82,22 +82,22 @@ let base_door = {
             self.default_verb = "verb_open"
         end
     end,
-    verb_use = function(self, noun2 = nil):
+    verb_use = fn(self, noun2 = nil):
         let to = _to_door(self)
         if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
             exit_scene_from_door(self, to)
         end
     end,
-    can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-    can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-    can_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+    can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+    can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+    can_use = fn(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
 }
 
 # Sets a door's state, then runs its own `state_change(door)`, if it has
 # one: the real `stateChange`, which DeloresDev calls whenever an object's
 # state changes. The Bathroom relights itself through it as its door
 # opens or closes, from either side.
-let set_door_state = function(door, state, instant = false):
+let set_door_state = fn(door, state, instant = false):
     Actor.set_state(door, state, instant)
     if "state_change" in door:
         door.state_change(door)
@@ -106,7 +106,7 @@ end
 
 # The door's own `door_sound` for `which` (`"open"`/`"close"`), else
 # `default`.
-let _door_sound = function(door, which, default):
+let _door_sound = fn(door, which, default):
     let sounds = Table.get_default(door, "door_sound")
     if sounds == nil:
         return default
@@ -116,7 +116,7 @@ end
 
 # Called with no arguments, like the real `to_door()` thunk -- unlike
 # `get_value`, which hands a computed field its owner.
-let _to_door = function(door):
+let _to_door = fn(door):
     let to = Table.get_default(door, "to_door")
     if is_function(to):
         return to()
@@ -132,13 +132,13 @@ end
 # The real callbacks move `quickiePalDoor` by name, whichever door set
 # them up, which only works because both sliding doors have that name;
 # these move their own door.
-let door_trigger = function(name, door):
+let door_trigger = fn(name, door):
     return define_object(name, {
-        trigger_enter = function(self, actor):
+        trigger_enter = fn(self, actor):
             let opened = door()
             opened.verb_open(opened)
         end,
-        trigger_leave = function(self, actor):
+        trigger_leave = fn(self, actor):
             let closed = door()
             closed.verb_close(closed)
         end
@@ -153,7 +153,7 @@ end
 # Also the way through a street exit (MainStreet's `AStreetDoor`): `to` is
 # then a plain object with no door verbs, so there's nothing to open and
 # nothing to close behind.
-let exit_scene_from_door = function(from, to):
+let exit_scene_from_door = fn(from, to):
     let no_animation = "no_animation" in to
     if "verb_open" in to and not no_animation:
         set_door_state(to, OPEN, true)
@@ -173,7 +173,7 @@ let exit_scene_from_door = function(from, to):
         end
         # Closes in parallel with what follows, in a thread of the scene
         # just entered, so a click during its wait doesn't cancel it.
-        Scene.start_thread(function():
+        Scene.start_thread(fn():
             Thread.wait_for(0.1)
             to.verb_close(to)
         end)
@@ -197,31 +197,31 @@ let base_drawer = {
     name = "drawer",
     initial_state = CLOSED,
     default_verb = "verb_open",
-    verb_open = function(self, noun2 = nil):
+    verb_open = fn(self, noun2 = nil):
         if Actor.state(self) != OPEN:
             Actor.set_state(self, OPEN)
             Sound.play(Sounds.drawer_open)
         end
         _drawer_default_verb(self, "verb_close")
     end,
-    verb_close = function(self, noun2 = nil):
+    verb_close = fn(self, noun2 = nil):
         if Actor.state(self) != CLOSED:
             Actor.set_state(self, CLOSED)
             Sound.play(Sounds.drawer_close)
         end
         _drawer_default_verb(self, "verb_open")
     end,
-    verb_look_at = function(self):
+    verb_look_at = fn(self):
         Actor.say_line(Actor.current(), "It's just a drawer.")
     end,
-    can_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-    can_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-    can_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-    can_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+    can_look_in = fn(self, noun2 = nil): return Actor.state(self) == OPEN end,
+    can_look_at = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
+    can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
+    can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN end
 }
 
 # Only a drawer whose default verb is opening or closing follows its state.
-let _drawer_default_verb = function(drawer, verb):
+let _drawer_default_verb = fn(drawer, verb):
     if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
         drawer.default_verb = verb
     end

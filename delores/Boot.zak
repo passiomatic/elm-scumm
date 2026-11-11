@@ -161,7 +161,7 @@ include("Scenes/Book.zak")
 #
 # `start_debug_scenario` returns the door to start at, or `nil` to start
 # in the Nickel, as the real game does after a scenario.
-const DEBUG_SCENARIO = nil
+const DEBUG_SCENARIO = "Nickel w/Camera"
 
 # Real `DEBUG(force_story)`: a story name adds it to the assignment as a
 # sixth story (unless it was dealt anyway), to test photographing it;

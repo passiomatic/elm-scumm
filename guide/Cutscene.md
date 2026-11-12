@@ -65,4 +65,4 @@ end)
 
 ## Cutscene.is_running()
 
-True while a cutscene runs, `on_skip` included.
+Returns `true` while a cutscene runs, `on_skip` included.

@@ -65,7 +65,7 @@ Scene.show(Street)   # the camera starts on her
 
 ## Scene.current()
 
-The scene the player is in, as the table given to `Scene.define`, or `nil` for a scene no script defined. In a scene's `enter` hook, it's that scene already. An error before the game has entered its first scene.
+Returns the scene the player is in, as the table given to `Scene.define`, or `nil` for a scene no script defined. In a scene's `enter` hook, it's that scene already. An error before the game has entered its first scene.
 
 ```
 if Scene.current() == Kitchen:
@@ -75,7 +75,7 @@ end
 
 ## Scene.size(scene)
 
-The whole scene's size in pixels, as `{ x, y }`: `x` is its width and `y` its height, the part off screen included. The table is new each time, so changing it doesn't change the scene.
+Returns the whole scene's size in pixels, as `{ x, y }`: `x` is its width and `y` its height, the part off screen included. The table is new each time, so changing it doesn't change the scene.
 
 ```
 let size = Scene.size(Scene.current())
@@ -103,7 +103,7 @@ A table that already belongs to an actor is a runtime error. The sheet and frame
 
 ## Scene.actor_at(point)
 
-The actor at `point` in the current scene, a `{ x, y }` position: the one whose hotspot holds it, the front one if several do, as the cursor would point at it. `nil` if there's none. Hidden and non-interactive actors don't count, and neither does the actor the player is using (see `Actor.select`).
+Returns the actor at `point` in the current scene, a `{ x, y }` position: the one whose hotspot holds it, the front one if several do, as the cursor would point at it. `nil` if there's none. Hidden and non-interactive actors don't count, and neither does the actor the player is using (see `Actor.select`).
 
 ```
 let size = Scene.size(Scene.current())

@@ -14,7 +14,7 @@ Set the handlers one by one, as above. Don't replace the table itself (`const Ga
 
 ## Game.time()
 
-The seconds the game has been running: the same clock `Thread.wait_for` counts, so a time read now plus 10 is reached on the same frame a `Thread.wait_for(10)` started now ends. It starts at 0 with a new game, and a saved game brings it back.
+Returns the seconds the game has been running: the same clock `Thread.wait_for` counts, so a time read now plus 10 is reached on the same frame a `Thread.wait_for(10)` started now ends. It starts at 0 with a new game, and a saved game brings it back.
 
 ```
 Diner.leave_at = Game.time() + 30
@@ -26,7 +26,7 @@ end
 
 ## Game.is_input_off()
 
-True while the player's input is off: during a cutscene (see [Cutscene](Cutscene.md)) or a conversation (see [Yack](Yack.md)), while a `Thread.with_input_off` block runs, and while the player's actor isn't in the scene on screen (see `Scene.show`). The engine ignores the player's clicks on the scene and the inventory then. For what the game does on its own, such as an idle animation, that shouldn't play in the middle of a scripted moment.
+Returns `true` while the player's input is off: during a cutscene (see [Cutscene](Cutscene.md)) or a conversation (see [Yack](Yack.md)), while a `Thread.with_input_off` block runs, and while the player's actor isn't in the scene on screen (see `Scene.show`). The engine ignores the player's clicks on the scene and the inventory then. For what the game does on its own, such as an idle animation, that shouldn't play in the middle of a scripted moment.
 
 ```
 if not Game.is_input_off():

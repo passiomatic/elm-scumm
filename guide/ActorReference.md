@@ -15,7 +15,7 @@ A few conventions hold for the whole page:
 - A **position** is a `{ x, y }` table in scene pixels, with `y` growing downward. A character's position is where its feet are.
 - A **direction** is one of the strings `"Front"`, `"Back"`, `"Left"`, or `"Right"`.
 - Passing the wrong kind of value (a number where an actor goes, an unknown direction) is a runtime error.
-- Some functions only take some kinds of actor, characters or objects: [Defining and using actors](Actor.md) says which.
+- Each function says which actors it **works on**. Any other is a runtime error, except for a question, which gets a plain answer (`false`, or `nil`) about an actor it doesn't apply to.
 
 ## Actor.define(name, table, costume)
 
@@ -42,9 +42,11 @@ Actor.select(Hero)
 Scene.enter_from(Kitchen.backDoor)
 ```
 
+**Works on:** characters.
+
 ## Actor.current()
 
-The actor the player controls, as set by `Actor.select`. An error if no actor has been selected yet.
+Returns the actor the player controls, as set by `Actor.select`. An error if no actor has been selected yet.
 
 ```
 Actor.say_line(Actor.current(), "I don't think so.")
@@ -64,6 +66,8 @@ Actor.place(Cook, Kitchen, Kitchen.cookSpot)
 Actor.place(Guard, Lobby, { x = 210, y = 140 })
 ```
 
+**Works on:** any actor.
+
 ## Actor.remove(actor)
 
 Takes `actor` out of its scene, standing still. It's in no scene, as before anything placed it: it isn't drawn, can't be clicked, and `Actor.in_scene` is false for every scene, until `Actor.place` puts it somewhere again.
@@ -72,15 +76,19 @@ Takes `actor` out of its scene, standing still. It's in no scene, as before anyt
 Actor.remove(Guard)   # gone on his break
 ```
 
+**Works on:** any actor.
+
 ## Actor.in_scene(actor, scene)
 
-True if `actor` is in `scene`.
+Returns `true` if `actor` is in `scene`.
 
 ```
 if Actor.in_scene(Guard, Lobby):
     Actor.say_line(Guard, "Halt!")
 end
 ```
+
+**Works on:** any actor.
 
 ## Actor.walk_to(actor, target, direction)
 
@@ -98,6 +106,8 @@ Actor.walk_to(Hero, { x = 120, y = 150 }, "Back")
 Actor.walk_to(Guard, Hero)
 ```
 
+**Works on:** characters.
+
 ## Actor.walk_forward(actor, distance)
 
 Starts `actor` walking `distance` pixels the way it's facing, as `Actor.walk_to` does.
@@ -107,6 +117,8 @@ Actor.face(Hero, "Back")
 Actor.walk_forward(Hero, 8)
 ```
 
+**Works on:** characters.
+
 ## Actor.stop_walking(actor)
 
 Stops `actor` where it is. `Actor.is_walking(actor)` is `false` from this call on.
@@ -115,9 +127,11 @@ Stops `actor` where it is. `Actor.is_walking(actor)` is `false` from this call o
 Actor.stop_walking(Guard)
 ```
 
+**Works on:** characters.
+
 ## Actor.is_walking(actor)
 
-True while `actor` is walking.
+Returns `true` while `actor` is walking.
 
 ```
 if not Actor.is_walking(Cook):
@@ -125,9 +139,11 @@ if not Actor.is_walking(Cook):
 end
 ```
 
+**Works on:** any actor: `false` for anything but a character.
+
 ## Actor.position(actor)
 
-Where `actor` is in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
+Returns the position of `actor` in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
 
 Each call gives a new table, so one you keep stays where the actor was when you asked, even after the actor moves on.
 
@@ -136,9 +152,11 @@ let spot = Actor.position(Kitchen.stove)
 let start = Actor.position(Hero)
 ```
 
+**Works on:** any actor.
+
 ## Actor.closest_reachable_point(actor, point)
 
-Where `actor` would end up if sent to `point`, as a `{ x, y }` table: `point` itself if the character can walk there, else the closest point it can reach. Only the walkboxes connected to the ones it stands on count, so a point beyond a wall it can't get around lands on its own side. A character that ignores the walkboxes reaches any point. `nil` for an object.
+Returns the point where `actor` would end up if sent to `point`, as a `{ x, y }` table: `point` itself if the character can walk there, else the closest point it can reach. Only the walkboxes connected to the ones it stands on count, so a point beyond a wall it can't get around lands on its own side. A character that ignores the walkboxes reaches any point.
 
 ```
 let size = Scene.size(Scene.current())
@@ -146,6 +164,8 @@ let spot = Actor.closest_reachable_point(Hero, { x = Random.number(0, size.x), y
 ```
 
 A value that isn't a position is a runtime error.
+
+**Works on:** any actor: `nil` for anything but a character.
 
 ## Actor.ignore_walkboxes(actor)
 
@@ -155,6 +175,8 @@ From now on, `actor` ignores the scene's walkboxes and walks in a straight line 
 Actor.ignore_walkboxes(Ghost)
 ```
 
+**Works on:** characters.
+
 ## Actor.face(actor, direction)
 
 Turns `actor` to face `direction` at once.
@@ -163,15 +185,19 @@ Turns `actor` to face `direction` at once.
 Actor.face(Hero, "Front")
 ```
 
+**Works on:** characters.
+
 ## Actor.facing(actor)
 
-The direction `actor` is shown facing: its locked direction while it has one (see `Actor.lock_facing`), otherwise the way it's really facing.
+Returns the direction `actor` is shown facing: its locked direction while it has one (see `Actor.lock_facing`), otherwise the way it's really facing.
 
 ```
 if Actor.facing(Hero) == "Back":
     Actor.say_line(Hero, "I can't see it from here.")
 end
 ```
+
+**Works on:** any actor: `nil` for anything but a character.
 
 ## Actor.lock_facing(actor, direction)
 
@@ -181,6 +207,8 @@ From now on, `actor` is shown facing `direction` whatever it does, walking inclu
 Actor.lock_facing(Cook, "Front")   # behind the counter, always facing the customers
 ```
 
+**Works on:** characters.
+
 ## Actor.unlock_facing(actor)
 
 Undoes `Actor.lock_facing`: `actor` is shown facing the way it really faces again.
@@ -188,6 +216,8 @@ Undoes `Actor.lock_facing`: `actor` is shown facing the way it really faces agai
 ```
 Actor.unlock_facing(Cook)
 ```
+
+**Works on:** characters.
 
 ## Actor.say_line(actor, line, ...)
 
@@ -201,6 +231,8 @@ Actor.say_line(Cook, "What'll it be?", "We're out of pie.")
 Actor.say_line(Cook, ["What'll it be?", "We're out of pie."])
 ```
 
+**Works on:** characters.
+
 ## Actor.shut_up()
 
 Stops every actor talking, lines still to come included.
@@ -211,13 +243,15 @@ Actor.shut_up()
 
 ## Actor.is_talking(actor)
 
-True while `actor` is saying a line.
+Returns `true` while `actor` is saying a line.
 
 ```
 if not Actor.is_talking(Hero):
     Actor.say_line(Hero, "Hello?")
 end
 ```
+
+**Works on:** any actor: `false` for anything but a character.
 
 ## Actor.play_animation(actor, animation, loop = false)
 
@@ -231,15 +265,19 @@ Thread.wait_for(2)
 Actor.play_animation(Cook, "stand")
 ```
 
+**Works on:** characters, objects and props.
+
 ## Actor.is_animating(actor)
 
-True while `actor` plays an animation other than `"stand"`: a one-off one that isn't over yet, or a looping one.
+Returns `true` while `actor` plays an animation other than `"stand"`: a one-off one that isn't over yet, or a looping one.
 
 ```
 if not Actor.is_animating(Kitchen.toaster):
     Actor.set_state(Kitchen.toaster, "pop")
 end
 ```
+
+**Works on:** any actor: `false` for spots and triggers.
 
 ## Actor.remap_animations(actor, remaps)
 
@@ -253,6 +291,8 @@ Actor.remap_animations(Hero, {})
 Actor.unlock_facing(Hero)
 ```
 
+**Works on:** characters.
+
 ## Actor.set_costume(actor, costume)
 
 Dresses the character `actor` in `costume`, a costume by name, from now on, and the actor stands: an animation it was playing stops, since the new costume may not have it. The costume `Actor.define` gave it is the one it starts with; set it back to that to undo the change. A costume the game doesn't have is a runtime error.
@@ -263,6 +303,8 @@ Thread.wait_for(3)
 Actor.set_costume(Hero, "Hero")
 ```
 
+**Works on:** characters.
+
 ## Actor.hide_layer(actor, layer)
 
 Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one of several heads).
@@ -270,6 +312,8 @@ Hides the layer called `layer` in `actor`'s costume (a hat, a pair of eyes, one 
 ```
 Actor.hide_layer(Hero, "hat")
 ```
+
+**Works on:** characters.
 
 ## Actor.show_layer(actor, layer)
 
@@ -279,6 +323,8 @@ Shows the layer called `layer` in `actor`'s costume.
 Actor.show_layer(Hero, "hat")
 ```
 
+**Works on:** characters.
+
 ## Actor.set_layer_visible(actor, layer, visible)
 
 Shows or hides the layer called `layer` in `actor`'s costume.
@@ -286,6 +332,8 @@ Shows or hides the layer called `layer` in `actor`'s costume.
 ```
 Actor.set_layer_visible(Hero, "hat", wearing_hat)
 ```
+
+**Works on:** characters.
 
 ## Actor.set_state(object, state, instant = false)
 
@@ -298,9 +346,11 @@ Actor.set_state(Kitchen.radio, "on")
 Actor.set_state(Lobby.frontDoor, "open", true)
 ```
 
-## Actor.state(object)
+**Works on:** objects and props.
 
-The state `object` is in, as a string, or `nil` if it has none. Always `nil` for a character, a spot or a trigger.
+## Actor.state(actor)
+
+Returns the state `actor` is in, as a string, or `nil` if it has none.
 
 ```
 if Actor.state(Kitchen.radio) == "on":
@@ -308,17 +358,21 @@ if Actor.state(Kitchen.radio) == "on":
 end
 ```
 
-## Actor.set_interactive(object, interactive)
+**Works on:** any actor: `nil` for characters, spots and triggers.
 
-Whether the player can point at and click `object`. Setting an object's state to `"gone"` turns this off; this turns it back on.
+## Actor.set_interactive(actor, interactive)
+
+Whether the player can point at and click `actor`. Setting an object's state to `"gone"` turns this off; this turns it back on.
 
 ```
 Actor.set_interactive(Kitchen.knife, false)
 ```
 
-## Actor.is_interactive(object)
+**Works on:** characters and objects.
 
-True if the player can point at and click `object`. Always false for a prop, a spot or a trigger.
+## Actor.is_interactive(actor)
+
+Returns `true` if the player can point at and click `actor`.
 
 ```
 if not Actor.is_interactive(Kitchen.knife):
@@ -326,41 +380,51 @@ if not Actor.is_interactive(Kitchen.knife):
 end
 ```
 
-## Actor.hide(object)
+**Works on:** any actor: `false` for props, spots and triggers.
 
-Hides `object`. A hidden actor or object isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
+## Actor.hide(actor)
+
+Hides `actor`. A hidden actor isn't drawn and can't be clicked. Whether it's interactive is left as it was, so showing it again makes it clickable again if it was before.
 
 ```
 Actor.hide(Lobby.poster)
 ```
 
-## Actor.show(object)
+**Works on:** characters, objects and props.
 
-Shows `object` again.
+## Actor.show(actor)
+
+Shows `actor` again.
 
 ```
 Actor.show(Lobby.poster)
 ```
 
-## Actor.set_visible(object, visible)
+**Works on:** characters, objects and props.
 
-Shows or hides `object`, as `Actor.show` and `Actor.hide` do.
+## Actor.set_visible(actor, visible)
+
+Shows or hides `actor`, as `Actor.show` and `Actor.hide` do.
 
 ```
 Actor.set_visible(Lobby.poster, Random.pick([true, false]))
 ```
 
-## Actor.set_offset(object, offset, time = 0, curve = "linear")
+**Works on:** characters, objects and props.
 
-Shifts what's drawn of `object`, its hotspot, and its use position by `offset`, a `{ x, y }` table in pixels, while its position stays where it is. Replaces any earlier offset; `{ x = 0, y = 0 }` puts the object back.
+## Actor.set_offset(actor, offset, time = 0, curve = "linear")
 
-With no `time`, the shift is immediate. With `time` in seconds, the object slides from its current offset to the new one, along `curve`: `"linear"`, `"ease_in"`, `"ease_out"`, or `"ease_inout"`. The call doesn't wait for the slide to finish: wait `time` seconds for that.
+Shifts what's drawn of `actor`, its hotspot, and its use position by `offset`, a `{ x, y }` table in pixels, while its position stays where it is. Replaces any earlier offset; `{ x = 0, y = 0 }` puts it back.
+
+With no `time`, the shift is immediate. With `time` in seconds, it slides from its current offset to the new one, along `curve`: `"linear"`, `"ease_in"`, `"ease_out"`, or `"ease_inout"`. The call doesn't wait for the slide to finish: wait `time` seconds for that.
 
 ```
 Actor.set_offset(Kitchen.drawer, { x = 0, y = 6 })
 Actor.set_offset(Lobby.elevator, { x = 0, y = -40 }, 1.5, "ease_inout")
 Thread.wait_for(1.5)
 ```
+
+**Works on:** characters, objects and props.
 
 ## Actor.set_hotspot(actor, top_left, bottom_right)
 
@@ -369,6 +433,8 @@ Sets the area of `actor` the player can point at and click, as the rectangle bet
 ```
 Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
 ```
+
+**Works on:** characters, objects and triggers.
 
 ## Actor.set_use_position(actor, target)
 
@@ -379,21 +445,27 @@ Actor.place(Cook, Kitchen, Kitchen.cookSpot)
 Actor.set_use_position(Cook, Kitchen.counterSpot)
 ```
 
+**Works on:** characters and objects.
+
 ## Actor.use_position(actor)
 
-Where another actor stands to use `actor`, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or none until then: `nil`.
+Returns the use position of `actor`: where another actor stands to use it, and the direction it faces there, as a `{ x, y, direction }` table. An object has the use position the scene's data gives it; a spot is its own position, facing the way the scene's data gives it; a character has the one `Actor.set_use_position` last gave it, or none until then: `nil`.
 
 ```
 let use = Actor.use_position(Kitchen.stove)
 Actor.walk_to(Cook, { x = use.x, y = use.y }, use.direction)
 ```
 
+**Works on:** characters, objects and spots.
+
 ## Actor.in_trigger(actor, trigger)
 
-True if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it. `trigger` must be a trigger.
+Returns `true` if `actor`'s feet are inside `trigger`'s area. An actor in another scene than the trigger's is never inside it.
 
 ```
 if Actor.in_trigger(Hero, Lobby.doormat):
     Actor.say_line(Guard, "Wipe your feet.")
 end
 ```
+
+**Works on:** any actor. `trigger` must be a trigger.

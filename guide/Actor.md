@@ -155,10 +155,30 @@ The same way, Delores's port glances around and plays idle animations while a ch
 
 ## Footsteps
 
-*To write.*
+Footsteps aren't an engine feature: the costume times them, and the game plays them. A walk animation carries a `"step"` trigger on each frame where a foot lands (see [Costumes](#costumes)), and the engine calls `Game.on_animation_triggered(actor, "step")` every time one is reached. The game then plays a sound with `Sound.play_at`, which plays it where the actor is: louder near the middle of the screen, and from the left or the right.
 
-- Not an engine feature: the walk animations' frames carry a `"step"` trigger, the engine calls `Game.on_animation_triggered(actor, "step")`, and the game plays a sound at the actor (`Sound.play_at`).
-- Delores's way: each character's `footstep_sound`, and `trigger_sound(self, name)` for any other trigger (`shared/SystemHelpers.zak`).
+To give each character its own steps, keep its sounds on its table, and pick one at random for each step:
+
+```
+Actor.define("Cook", {
+    footstep_sounds = [
+        Sound.define("footsteps/heavy-1.mp3"),
+        Sound.define("footsteps/heavy-2.mp3")
+    ]
+}, "Cook")
+
+Game.on_animation_triggered = fn(actor, name):
+    if name == "step":
+        if "footstep_sounds" in actor:
+            Sound.play_at(Random.pick(actor.footstep_sounds), actor)
+        end
+    end
+end
+```
+
+A character without `footstep_sounds` walks silently. The check also covers the scene's objects: the engine calls the same handler for their animations' triggers.
+
+Any other sound timed to a frame works the same way: a coin flipped, a can kicked. The costume names the frame (`"kick_can"`), and the handler plays the sound for that name. Delores's port gives each character a `trigger_sound(self, name)` handler of its own for those, and calls it from `Game.on_animation_triggered` for every name but `"step"`.
 
 ## Facing
 

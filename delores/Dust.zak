@@ -107,7 +107,7 @@ let create_speck_of_dust = fn(scene):
         scene.speck_of_dust_pos = rolled
         scene.speck_expire_time = Game.time() + SPECK_LIFETIME
     end
-    let spot = Table.get_default(scene, "speck_of_dust_pos")
+    let spot = Table.get(scene, "speck_of_dust_pos")
     if spot != nil:
         _create_dust(spot)
     end

@@ -47,7 +47,7 @@ let define_all_actors = fn():
         # pick from (the dances).
         trigger_sound = fn(self, name):
             if Array.contains(["low_boom", "liquid_spill", "kick_can", "dance_swish", "dance_cabbage_step1", "dance_cabbage_step2", "dance_cabbage_arms", "dance_egyptian"], name):
-                let sound = Table.get_default(Sounds, name)
+                let sound = Table.get(Sounds, name)
                 if is_array(sound):
                     sound = Random.pick(sound)
                 end

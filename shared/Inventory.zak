@@ -85,7 +85,7 @@ Inventory.add = fn(item, actor = nil, silent = false):
         actor = Actor.current()
     end
     if not ("is_inventory" in item):
-        Debug.log_warning("Inventory.add: %s is not an inventory item", Table.get_default(item, "_key", "?"))
+        Debug.log_warning("Inventory.add: %s is not an inventory item", Table.get(item, "_key", "?"))
         return false
     end
     let added = Array.add(Inventory.of(actor), item)
@@ -126,7 +126,7 @@ end
 # has to say which partners it takes, or an item with `verb_give_to`
 # would fit every target.
 let _can_use_with = fn(owner, verb, other):
-    if not is_function(Table.get_default(owner, verb)):
+    if not is_function(Table.get(owner, verb)):
         return false
     end
     let ok = can_function(owner, verb)
@@ -137,7 +137,7 @@ end
 # label: the verb's `master_verb_names` template, `$NOUN1$` being the
 # owner ("Give to $NOUN2$").
 let _use_with_sentence = fn(verb, noun1, noun2):
-    let label = replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+    let label = replace_object_item(Table.get(master_verb_names, verb, ""), noun1, noun2)
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
 
@@ -164,7 +164,7 @@ let _drop_sentence = fn(item, target):
             end
         end
         if sentence != nil:
-            if is_function(Table.get_default(target, verb)):
+            if is_function(Table.get(target, verb)):
                 sentence.noun1 = target
                 sentence.noun2 = item
             end

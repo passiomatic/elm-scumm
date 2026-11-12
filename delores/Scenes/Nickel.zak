@@ -73,7 +73,7 @@ let defineNickel = fn():
     # react the next time the Nickel's `enter` runs: as she closes the
     # newspaper, which shows the Nickel again.
     let newspaper = fn(headline):
-        let note = Array.get(headlines, headline - 1)
+        let note = headlines[headline - 1]
         return define_object(String.format("newspaper%d", headline), {
             name = String.upper(note[0]),
             note = note,

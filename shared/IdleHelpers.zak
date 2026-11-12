@@ -83,7 +83,7 @@ end
 # Whether this turn of `actor`'s idles goes ahead: not right after it
 # arrived somewhere, nor while it talks or input is off.
 let _can_idle = fn(actor, time):
-    if Game.time() < Table.get_default(actor, "_arrived_time", 0) + time:
+    if Game.time() < Table.get(actor, "_arrived_time", 0) + time:
         return false
     end
     return not Actor.is_talking(actor) and not Game.is_input_off()

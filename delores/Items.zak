@@ -28,9 +28,9 @@ const photos_taken = []
 # What a photo of `subject` shows: its `photo_name`, or else its `name`,
 # either one possibly computed.
 let _photo_name = fn(subject):
-    let name = Table.get_default(subject, "photo_name")
+    let name = Table.get(subject, "photo_name")
     if name == nil:
-        name = Table.get_default(subject, "name", "")
+        name = Table.get(subject, "name", "")
     end
     return get_value(subject, name)
 end
@@ -43,11 +43,11 @@ end
 # AStreet. `nil` when there's none.
 let _photo_spot = fn(subject):
     let scene = Scene.current()
-    let spot = Table.get_default(subject, "photo_spot")
+    let spot = Table.get(subject, "photo_spot")
     if spot == nil and scene != nil:
-        spot = Table.get_default(scene, String.format("%sPhotoSpot", subject._key))
+        spot = Table.get(scene, String.format("%sPhotoSpot", subject._key))
     end
-    if spot == nil or scene == nil or Table.get_default(spot, "_scene_id") != scene._id:
+    if spot == nil or scene == nil or Table.get(spot, "_scene_id") != scene._id:
         return nil
     end
     return spot
@@ -123,7 +123,7 @@ const Items = {
             end
 
             let subject_name = _photo_name(subject)
-            let story = get_value(subject, Table.get_default(subject, "for_story"))
+            let story = get_value(subject, Table.get(subject, "for_story"))
 
             # Real `photos_taken`: the same subject (same key, scene, name
             # and story) is only photographed once. A changed name or
@@ -147,14 +147,14 @@ const Items = {
 
             let photo = Table.clone(Items.photo)
             photo.photo_of_key = subject._key
-            let article = get_value(subject, Table.get_default(subject, "article", "a"))
+            let article = get_value(subject, Table.get(subject, "article", "a"))
             if article == nil or article == "" or "photo_name" in subject:
                 photo.photo_of = subject_name
             else:
                 photo.photo_of = String.format("%s %s", article, subject_name)
             end
             photo.photo_good = Note.is_active_story(story)
-            photo.keep_photo = get_value(subject, Table.get_default(subject, "keep_photo", false))
+            photo.keep_photo = get_value(subject, Table.get(subject, "keep_photo", false))
 
             Thread.with_input_off(fn():
                 if Inventory.contains(subject):
@@ -164,7 +164,7 @@ const Items = {
                     Thread.wait_for(0.1)
                 else:
                     if "photo_no_move" in subject:
-                        let direction = get_value(subject, Table.get_default(subject, "photo_dir"))
+                        let direction = get_value(subject, Table.get(subject, "photo_dir"))
                         # `photo_dir` is a direction, or the subject itself
                         # to turn towards it.
                         if is_string(direction):
@@ -184,7 +184,7 @@ const Items = {
                     end
                 end
                 let height = "med"
-                let reach = get_value(subject, Table.get_default(subject, "photo_reach", REACH_MED))
+                let reach = get_value(subject, Table.get(subject, "photo_reach", REACH_MED))
                 if reach == REACH_HIGH:
                     height = "high"
                 end
@@ -194,7 +194,7 @@ const Items = {
                 Actor.play_animation(actor, String.format("take_photo_out_%s", height))
                 Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_hold_%s", height))
-                if is_function(Table.get_default(subject, "start_taking_photo")):
+                if is_function(Table.get(subject, "start_taking_photo")):
                     subject.start_taking_photo(subject, photo)
                 end
                 Thread.wait_for(0.5)
@@ -206,7 +206,7 @@ const Items = {
                 Thread.wait_while_animating(actor)
                 Inventory.add(photo)
                 Actor.play_animation(actor, "stand", true)
-                if is_function(Table.get_default(subject, "done_taking_photo")):
+                if is_function(Table.get(subject, "done_taking_photo")):
                     subject.done_taking_photo(subject, photo)
                 end
             end)
@@ -235,7 +235,7 @@ const Items = {
             # them; the first whose story is on the assignment and not
             # photographed yet.
             if not said_good:
-                let bad_story = Table.get_default(subject, "bad_story")
+                let bad_story = Table.get(subject, "bad_story")
                 if is_array(bad_story) and not photo.photo_good:
                     if is_string(bad_story[0]):
                         bad_story = [bad_story]
@@ -289,7 +289,7 @@ const Items = {
             if noun2 == nil:
                 return false
             end
-            return get_value(noun2, Table.get_default(noun2, "is_trash", false))
+            return get_value(noun2, Table.get(noun2, "is_trash", false))
         end,
 
         verb_toss = fn(self, noun2):

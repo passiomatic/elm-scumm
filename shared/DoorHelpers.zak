@@ -107,17 +107,17 @@ end
 # The door's own `door_sound` for `which` (`"open"`/`"close"`), else
 # `default`.
 let _door_sound = fn(door, which, default):
-    let sounds = Table.get_default(door, "door_sound")
+    let sounds = Table.get(door, "door_sound")
     if sounds == nil:
         return default
     end
-    return Table.get_default(sounds, which, default)
+    return Table.get(sounds, which, default)
 end
 
 # Called with no arguments, like the real `to_door()` thunk -- unlike
 # `get_value`, which hands a computed field its owner.
 let _to_door = fn(door):
-    let to = Table.get_default(door, "to_door")
+    let to = Table.get(door, "to_door")
     if is_function(to):
         return to()
     end
@@ -159,13 +159,13 @@ let exit_scene_from_door = fn(from, to):
         set_door_state(to, OPEN, true)
     end
     Scene.enter_from(to)
-    let entered = Table.get_default(to, "entered_using")
+    let entered = Table.get(to, "entered_using")
     if entered != nil:
         entered(to)
     else:
-        Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
+        Actor.walk_forward(Actor.current(), Table.get(to, "walk_forward", 4))
     end
-    if Table.get_default(to, "autoclose", false):
+    if Table.get(to, "autoclose", false):
         if no_animation:
             to.default_verb = "verb_use"
         else:

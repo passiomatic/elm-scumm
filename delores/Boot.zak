@@ -278,11 +278,11 @@ end
 # input, so a reload never loses more than the scene's own play. It comes
 # last, after the speck has its spot.
 Game.on_entered_scene = fn(scene):
-    let pool = Table.get_default(scene, "music_pool")
+    let pool = Table.get(scene, "music_pool")
     if pool != nil:
         start_music_pool(pool)
     end
-    let ambient = Table.get_default(scene, "ambient_sound")
+    let ambient = Table.get(scene, "ambient_sound")
     if ambient != nil:
         start_ambient(ambient)
     else:

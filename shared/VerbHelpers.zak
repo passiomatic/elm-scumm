@@ -52,7 +52,7 @@ let check_verbs = fn(object, label):
     if Array.is_empty(verbs):
         return
     end
-    let default_verb = Table.get_default(object, "default_verb")
+    let default_verb = Table.get(object, "default_verb")
     if default_verb == nil:
         if not Array.any(default_verb_chain, fn(verb): return verb in verbs end):
             Debug.log_warning("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", label)
@@ -69,7 +69,7 @@ end
 # applies before a left click's `execSentence`, and `_checkVerbValid`
 # (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
 let can = fn(object, verb, other = nil):
-    if not is_function(Table.get_default(object, verb)):
+    if not is_function(Table.get(object, verb)):
         return false
     end
     let ok = can_function(object, verb)
@@ -79,7 +79,7 @@ end
 # `object`'s `can_*` for `verb` (`can_open` for `verb_open`), or
 # `nil`.
 let can_function = fn(object, verb):
-    return Table.get_default(object, String.format("can_%s", String.slice(verb, 5)))
+    return Table.get(object, String.format("can_%s", String.slice(verb, 5)))
 end
 
 # The verb a left click on `object` runs, and the one its hover text
@@ -91,10 +91,10 @@ end
 # object at definition time as `registerVerbs` does -- so nothing has to
 # re-run it after verbs are added or removed.
 let default_verb = fn(object):
-    let verb = Table.get_default(object, "default_verb")
+    let verb = Table.get(object, "default_verb")
     if verb == nil:
         verb = Array.find(default_verb_chain, fn(candidate):
-            return is_function(Table.get_default(object, candidate))
+            return is_function(Table.get(object, candidate))
         end)
     end
     if verb == nil or not can(object, verb):
@@ -108,10 +108,10 @@ end
 let replace_object_item = fn(template, noun1, noun2):
     let text = template
     if noun1 != nil:
-        text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
+        text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get(noun1, "name", "")))
     end
     if noun2 != nil:
-        text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
+        text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get(noun2, "name", "")))
     end
     return text
 end
@@ -134,8 +134,8 @@ Input.verb_menu = fn(object):
     let rows = []
     for verb in master_verb_list:
         if not Array.contains(verb_use_with_list, verb) and can(object, verb):
-            let text = Table.get_default(object, String.format("%s_text", verb))
-            let label = Table.get_default(master_verb_names, verb, "")
+            let text = Table.get(object, String.format("%s_text", verb))
+            let label = Table.get(master_verb_names, verb, "")
             if text != nil:
                 label = get_value(object, text)
             end

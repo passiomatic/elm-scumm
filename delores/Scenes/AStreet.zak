@@ -77,11 +77,10 @@ let defineAStreet = fn():
 
         # Real `assignHeadline(obj, headline)`: `headline` counts from 1.
         assign_headline = fn(self, note, headline):
-            let index = headline - 1
-            if index < 0 or index >= Array.length(self.note_headlines):
+            let headline_text = Array.get(self.note_headlines, headline - 1)
+            if headline_text == nil:
                 return
             end
-            let headline_text = Array.get(self.note_headlines, index)
             note.name = headline_text.name
             note.article = headline_text.article
             note.verb_read = fn(note_self):

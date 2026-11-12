@@ -265,7 +265,7 @@ useWithSource extra =
             Actor.say_line(Actor.current(), "Click.")
             return nil
         end,
-        can_take_photo = fn(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
+        can_take_photo = fn(self, noun2): return not Table.get(noun2, "no_photo", false) end
     })
     let bottle = Inventory.define("bottle", {
         icon = "bottle",

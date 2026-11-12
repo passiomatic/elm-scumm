@@ -55,7 +55,7 @@ end
 let define_actor = fn(name, table):
     let actor = Table.merge(Table.clone(_base_actor), table)
     check_verbs(actor, name)
-    Actor.define(name, actor, Table.get_default(actor, "default_costume"))
+    Actor.define(name, actor, Table.get(actor, "default_costume"))
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),
     # point(18,70))`) is authored in ITS OWN engine's convention: actor
@@ -145,7 +145,7 @@ let actor_quick_reach = fn(actor, reach):
         if not Actor.is_walking(actor):
             Actor.play_animation(actor, "stand")
         end
-        if Table.get_default(actor, "_reach") == current:
+        if Table.get(actor, "_reach") == current:
             Table.remove(actor, "_reach")
         end
     end)
@@ -156,7 +156,7 @@ end
 # under way (`actor_quick_reach`) stops, and the actor stands. Nothing
 # when it isn't reaching.
 let actor_stop_reach = fn(actor):
-    let current = Table.get_default(actor, "_reach")
+    let current = Table.get(actor, "_reach")
     if current != nil:
         Thread.stop(current.thread)
         Table.remove(actor, "_reach")

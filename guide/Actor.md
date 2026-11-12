@@ -182,22 +182,103 @@ Any other sound timed to a frame works the same way: a coin flipped, a can kicke
 
 ## Facing
 
-*To write.*
+A character always faces one of four ways: `"Front"`, `"Back"`, `"Left"` or `"Right"`. A new one faces right. `Actor.face` turns it at once, and `Actor.facing` returns the way it faces. Objects have no facing: they're drawn as their art is.
 
-- The way an actor faces (`Actor.face`, `Actor.facing`), and what turns it: walking, arriving at an object's use position, `Actor.walk_to` with a direction, `Actor.place`.
-- Locking: the direction shown against the real one (`Actor.lock_facing`, `Actor.unlock_facing`), for an actor behind a counter or seated.
-- Facing picks the animation (see [Animation](#animation)).
-- Turning toward something: a game helper (Delores's `face_toward`, by TWP's rule).
+Most turns happen on their own:
+
+- A walk turns the character toward each stretch of its path as it sets off along it: back or front for a stretch steeper than 60 degrees, left or right for any other.
+- A walk to an object or a spot ends facing the way its use position says, and a walk to another actor ends facing that actor. A walk to a position ends facing the way the character walked, unless `Actor.walk_to` is given a direction for the end.
+- `Actor.place` at an object or a spot turns the character the same way; at a bare position, it's left facing as it was.
+- `Scene.enter_from` brings the player's actor in through a door facing away from it, into the scene.
+
+The facing picks the animation (see [Animation](#animation)): facing back, `"stand"` shows `stand_back`. The engine looks the animation up again on every frame, so a turn shows at once, even halfway through a walk or a gesture.
+
+### Locking the facing
+
+Some art must show one direction whatever the character does: a cook behind a counter, always facing the customers, or someone on a ladder, back to the camera while going up and down. `Actor.lock_facing` shows the character that way, walking included, until `Actor.unlock_facing`.
+
+```
+Actor.lock_facing(Cook, "Front")
+Actor.walk_to(Cook, { x = 240, y = 130 })   # walks sideways, still facing front
+Thread.wait_while_walking(Cook)
+Actor.unlock_facing(Cook)                   # now facing the way it walked
+```
+
+Under the lock, the character still turns as it would: walks and `Actor.face` change the way it really faces, which shows again once it's unlocked. While the lock is on, `Actor.facing` returns the locked direction, the one on screen.
+
+### Turning toward something
+
+There's no engine function to turn one actor toward another. A game writes one from `Actor.position` and `Actor.face`. TWP's rule, which Delores's port follows, picks the axis along which the two are farther apart:
+
+```
+face_toward = fn(actor, other):
+    let from = Actor.position(actor)
+    let to = Actor.position(other)
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    if Math.abs(dy) > Math.abs(dx):
+        if dy < 0:
+            Actor.face(actor, "Back")
+        else:
+            Actor.face(actor, "Front")
+        end
+    else:
+        if dx > 0:
+            Actor.face(actor, "Right")
+        else:
+            Actor.face(actor, "Left")
+        end
+    end
+end
+```
+
+Delores's port turns the player's actor this way before a verb that's done without walking, such as taking a photo of something across the scene, and turns both characters toward each other when a conversation starts.
 
 ## Placing actors in scenes
 
-*To write.*
+A new character is in the game but in no scene: it isn't drawn and can't be clicked anywhere until something puts it in one. `Actor.place` does, in any scene, the current one or another: at a position, where its feet go, or at the use position of an object, a spot or another character, facing its use direction. Placing a character in a scene takes it out of the one it was in, and stops any walk under way. `Actor.remove` takes it out of every scene, and `Actor.in_scene` asks where it is:
 
-- A character starts in no scene: `Actor.place` (at a position, or at an object's or spot's use position), `Actor.remove`, `Actor.in_scene`.
-- The player's actor: `Actor.select`, and `Scene.enter_from`, which takes it into a scene at a door.
-- Entering the current scene: `Game.on_actor_entered`, where a game starts what each character does while it's there (blinking, idles).
-- Use positions: where another actor stands to use this one, from the scene's data for an object, from `Actor.set_use_position` for a character. A character without one is walked up to instead.
-- Drawing order: characters by how low their feet are, objects by their `zOrder` in the scene's data.
+```
+Actor.place(Cook, Kitchen, Kitchen.stove)
+
+if Actor.in_scene(Cook, Kitchen):
+    Actor.remove(Cook)   # off duty: in no scene until placed again
+end
+```
+
+A character stays in its scene while the player is elsewhere, so a game usually places its characters once, when a new game starts, and moves them as the story asks.
+
+### The player's actor
+
+`Actor.select` picks the character the player controls: the one who walks where the player clicks and uses the verbs. `Scene.enter_from` takes that character through a door into the door's scene, and puts the scene on screen. The game enters its first scene this way, once it has selected someone:
+
+```
+Actor.select(Hero)
+Scene.enter_from(Kitchen.backDoor)
+```
+
+`Actor.place` never changes the scene on screen, even for the player's actor: placed in another scene, the player's actor just vanishes from this one.
+
+### Entering the current scene
+
+Each time a scene goes on screen, the engine calls `Game.on_actor_entered(actor)` for every character in it, and calls it again for a character placed into it from elsewhere while it's on screen. That's where a game starts what a character does while it can be seen: blinking, idle animations (see [What a game adds](#what-a-game-adds)). It runs as one of the scene's threads, so whatever it starts stops when the scene is left, and starts again on the next entry. Moving a character within the scene isn't entering it.
+
+### Use positions
+
+An actor's use position is where another actor stands to use it, and the way it faces there. Walking to an actor, or placing one at it, goes to its use position (see [Facing](#facing)), and `Actor.use_position` returns it.
+
+- An object's comes from the scene's data.
+- A spot is a use position of its own: the spot's position, facing the way the scene's data gives it.
+- A character has none until `Actor.set_use_position` gives it one, copied from a spot, an object or another character that has one. It's a fixed place, which doesn't follow the character around: set it again when the character moves. Without one, an actor walking to the character stops a little short of it, facing it.
+
+```
+Actor.place(Cook, Kitchen, Kitchen.stove)
+Actor.set_use_position(Cook, Kitchen.counterSpot)   # customers talk to him from the counter
+```
+
+### Drawing order
+
+Within a scene, the engine draws characters by how low their feet are: lower on screen, closer to the camera, so a character walking down passes in front of one standing farther up. An object's place comes from its `zOrder` in the scene's data, counted in pixels up from the scene's bottom edge: a character whose feet are below that line is drawn in front of the object, one whose feet are above it is drawn behind. A counter with a `zOrder` of 40 hides the legs of a cook standing behind it, 50 pixels up, and is hidden by a customer standing in front of it, 30 pixels up.
 
 ## Walking
 

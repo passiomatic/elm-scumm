@@ -202,21 +202,19 @@ approachDistance =
     vec2 30 15
 
 
-{-| A character's alternative heads, one mouth shape each: DeloresDev's
-`hideDefaultLayers` (`ActorHelpers.dinky`) shows `head1`, the closed
-mouth, and hides the rest. `head1` comes first.
--}
-headLayerNames : List String
-headLayerNames =
-    [ "head1", "head2", "head3", "head4", "head5", "head6" ]
+{-| A character's heads, one mouth shape each, which a talking character's
+mouth picks from, and how long each pick lasts. `head1`, first, is the
+closed mouth, the one DeloresDev's `hideDefaultLayers`
+(`ActorHelpers.dinky`) leaves shown. DeloresDev has no lip-sync data, and
+makes the mouth up: measured from two recordings of its characters
+talking (Natalie, and Leonard under the QuickiePal's changing light;
+`design/Talking.md`), every 6 or 7 frames, about 0.11 s, it shows one of
+`head1` to `head5`, evenly at random, repeats allowed.
 
+The costumes also have a `head6` (TWP's lip-sync letter F), which
+DeloresDev never shows. It isn't a head here: an ordinary layer, which
+the scripts keep hidden.
 
-{-| The heads a talking character's mouth picks from, and how long each
-pick lasts. DeloresDev has no lip-sync data, and makes the mouth up:
-measured from two recordings of its characters talking (Natalie, and
-Leonard under the QuickiePal's changing light; `design/Talking.md`),
-every 6 or 7 frames, about 0.11 s, it shows one of `head1` to `head5`,
-evenly at random, repeats allowed. `head6` never shows.
 -}
 talkingHeads : ( String, List String )
 talkingHeads =
@@ -1768,9 +1766,9 @@ filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist, the `blink` layer included, which the scripts show and hide
 (`start_blinking`, `shared/ActorHelpers.zak`). And while the actor talks,
-the mouth: of the
-head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
-`hiddenLayers` says, since the scripts hide every head but `head1`.
+the mouth: of the heads (`talkingHeads`), only `talkingHead`'s draws,
+whatever `hiddenLayers` says, since the scripts hide every head but
+`head1`.
 Unless the scripts hid `head1` itself: that actor rests on another head
 set (Ransome's `head_nm`), so its heads keep following `hiddenLayers`.
 Every other layer only ever depends on `hiddenLayers`.
@@ -1794,9 +1792,12 @@ visibleLayers time actor layers =
                 let
                     head =
                         talkingHead time actor (List.map .name layers)
+
+                    ( firstHead, otherHeads ) =
+                        talkingHeads
                 in
                 \layer ->
-                    if List.member layer.name headLayerNames then
+                    if layer.name == firstHead || List.member layer.name otherHeads then
                         layer.name == head
 
                     else

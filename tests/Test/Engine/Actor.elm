@@ -1575,6 +1575,15 @@ suite =
                         , List.length (List.filter ((==) "head1") picks) > 120
                         )
                             |> Expect.equal ( True, True )
+                , test "head6 isn't a head: shown by the scripts, it draws next to the picked one" <|
+                    \_ ->
+                        let
+                            withHead6 =
+                                talking 1000 |> Actor.setLayerVisible "head6" True
+                        in
+                        headsOver 20 withHead6 layers
+                            |> List.all (\heads -> List.length heads == 2 && List.member "head6" heads)
+                            |> Expect.equal True
                 , test "a silent actor shows the scripts' heads: head1" <|
                     \_ ->
                         shown 500 (Actor.character 1000 "Taylor" |> resting) layers

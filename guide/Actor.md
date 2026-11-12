@@ -126,7 +126,7 @@ Actor.set_state(Lobby.frontDoor, "open", true)   # the door is open already
 
 ### Talking heads
 
-A character's costume can have up to six heads, the layers `head1` to `head6`, one mouth shape each, `head1` the closed mouth. While the character talks, the engine moves its mouth: it shows one of `head1` to `head5`, picked at random about every 0.11 seconds, and hides the others. `head6` never shows. Once the character stops talking, its heads are shown or hidden as the scripts left them, which is why a game hides every head but `head1` when it defines the character (see [Costumes](#costumes)).
+The engine treats the layers named `head1` to `head5` as a character's heads, one mouth shape each, `head1` the closed mouth. While the character talks, the engine moves its mouth: it shows one of them, picked at random about every 0.11 seconds, and hides the others. A costume can have fewer heads: one it lacks shows as `head1`. Any other layer, a `head6` included, is an ordinary layer, and doesn't move with the mouth. Once the character stops talking, its heads are shown or hidden as the scripts left them, which is why a game hides every head but `head1` when it defines the character (see [Costumes](#costumes)).
 
 A character whose scripts hide `head1` too keeps the heads the scripts chose, talking or not: one that rests on another set of heads.
 

@@ -41,7 +41,7 @@ A first pass that grouped Natalie's mouths by looks merged `head3` with `head4`,
 
 ## This engine
 
-`Engine.Actor.visibleLayers`: while an actor talks, of its head layers only `talkingHead`'s draws. That's one of `head1` to `head5` (`talkingHeads`), picked every 110 ms (`mouthBeatMs`), seeded from the actor's id and the time slot, so it's a function of the time alone and two actors don't move their mouths together. `head1` shows when the animation lacks the head picked. When the line ends, or `Actor.shut_up` cuts it short, the layers follow `hiddenLayers` again, which the scripts left on `head1`. An actor whose scripts hid `head1`, resting on another head set, keeps following `hiddenLayers` while it talks.
+`Engine.Actor.visibleLayers`: while an actor talks, of its heads, `head1` to `head5` (`talkingHeads`), only `talkingHead`'s draws. `head6` isn't one of them: DeloresDev never shows it, so it's an ordinary layer, which the scripts keep hidden. A new one is picked every 110 ms (`mouthBeatMs`), seeded from the actor's id and the time slot, so it's a function of the time alone and two actors don't move their mouths together. `head1` shows when the animation lacks the head picked. When the line ends, or `Actor.shut_up` cuts it short, the layers follow `hiddenLayers` again, which the scripts left on `head1`. An actor whose scripts hid `head1`, resting on another head set, keeps following `hiddenLayers` while it talks.
 
 Checked in Chromium (Delores saying "I don't think she wants to chat right now." in the Diner, 17 screenshots): her five distinct mouths are `head1` to `head5`, in the sequence 3, 4, 4, 3, 4, 2, 5, 2, 2, 1, 1, 4, 5, then `head1` once the line ended.
 

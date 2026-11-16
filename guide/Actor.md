@@ -282,20 +282,56 @@ Within a scene, the engine draws characters by how low their feet are: lower on 
 
 ## Walking
 
-*To write.*
+Only characters walk. `Actor.walk_to` sends one to a position, where its feet end up, or to an object, a spot or another character, where it ends at that one's use position, or a little short of a character that has none (see [Use positions](#use-positions)). The character plays its `walk` animation over and over on the way, and `stand` once it gets there; which way it faces along the way and at the end is in [Facing](#facing). `Actor.walk_forward` is a shorter way to say "this many pixels straight ahead".
 
-- Walkboxes: the walk follows the scene's walkboxes, and stays in the region the actor stands in; `Actor.ignore_walkboxes` turns them off.
-- Where a walk ends: a position, an object's use position, or a little short of another actor.
-- Arriving: `Game.on_actor_arrived`, and waiting with `Thread.wait_while_walking`.
-- The player's double click walks faster.
+A character walks at the `walk_speed` on its table, in scene pixels per second, or at 86 without one. The engine reads it when a walk starts, so changing it doesn't affect a walk already under way. A new walk replaces the one under way, from wherever the character is, and `Actor.stop_walking` stops it on the spot, back to `stand`.
+
+### Walkboxes
+
+The scene's walkboxes, drawn in its data, are its floor. A walk follows them around whatever's in the way, and a walk to a point off the floor ends at the closest point the character can reach. Walkboxes that don't touch each other make separate floors, like the two sides of a counter, and a character only ever walks on the one it stands on: sent beyond the counter, it stops on its own side. `Actor.closest_reachable_point` tells where a walk would end before starting it.
+
+`Actor.ignore_walkboxes` frees a character from the floor for good: it walks in a straight line to wherever it's sent, through walls too, which suits a ghost or a bird. In a scene with no walkboxes at all, every character walks that way.
+
+### Waiting for a walk
+
+`Actor.walk_to` returns at once, with the character just setting off. A script that needs the character there first waits for it with `Thread.wait_while_walking`, which is how a cutscene moves its actors one beat at a time:
+
+```
+Actor.walk_to(Cook, Kitchen.stove)
+Thread.wait_while_walking(Cook)
+Actor.play_animation(Cook, "stir", true)
+```
+
+When nobody's waiting on the walk, the game still learns of its end: the engine calls `Game.on_actor_arrived(actor)` whenever a walk ends where it was going, for any character. A walk stopped with `Actor.stop_walking`, or replaced by another, never arrives. Delores's port uses it to carry out the verb the player chose once the player's actor has walked up to the object.
+
+Walking also crosses triggers, but only for the player's actor: the engine runs a trigger's `trigger_enter` handler when that actor's feet step into it, and its `trigger_leave` handler when they step out (see [Scene](Scene.md#triggers)).
+
+### The player's walks
+
+A click on the floor is the engine's own: the player's actor walks to the point clicked, and whatever it was doing stops. A click on something else goes to the game (see [Input](Input.md)), which usually walks the player's actor there too, with `Actor.walk_to`. A double click makes the walk the first click started go a little over twice as fast, until the character arrives or is stopped. The walk animation keeps its own pace, as in DeloresDev.
 
 ## Talking
 
-*To write.*
+Only characters talk. `Actor.say_line` puts a line on screen, centered just above the top of the character's hotspot, in the `talk_color` from its table, or in white without one. A long line wraps at three quarters of the screen's width, and a line near an edge moves in to stay on screen. While the line is up, the character moves its mouth (see [Talking heads](#talking-heads)).
 
-- `Actor.say_line`: the lines' color (`talk_color`), how long each stays up, and replacing what the actor was saying.
-- Waiting for a line (`Thread.wait_while_talking`), and `Actor.shut_up`.
-- Conversations are [Yack](Yack.md)'s.
+A line stays up for 2.2 seconds, plus 40 milliseconds for each character in it. That's at the normal text speed: the player can pick a slower or faster one in the options, which makes every line last up to twice as long, or as little as a quarter as long. The player can also cut lines short with the `.` key, which moves every character in the scene on screen on to its next line.
+
+Given several lines, `Actor.say_line` has the character say them one after the other, each for its own time. A new call replaces whatever the character was saying, the lines still to come included, and it doesn't wait for anything: it returns at once, with the first line just put up. So two calls in a row show only the second line. To say more than one thing, give all the lines to one call; to have two characters take turns, wait for each one to finish with `Thread.wait_while_talking`:
+
+```
+Actor.say_line(Cook, "What'll it be?", "We're out of pie.")
+Thread.wait_while_talking(Cook)
+
+Actor.say_line(Hero, "No pie?")
+Thread.wait_while_talking(Hero)
+Actor.say_line(Cook, "Not since Tuesday.")
+```
+
+`Thread.wait_while_talking()`, with no character, waits until nobody is talking, so a line doesn't start over someone else's. `Actor.is_talking` asks the same without waiting. `Actor.shut_up()` stops every character at once, mid-line, with the lines still to come; skipping a cutscene does the same.
+
+### Conversations
+
+A conversation, with its menus of choices for the player, is a yack: a screenplay in a file of its own, which `Yack.start` plays (see [Yack](Yack.md)). Its lines are put up and timed like `Actor.say_line`'s, and the `.` key skips them the same way. The game hears when a conversation starts and when it ends, with `Game.on_yack_started` and `Game.on_yack_ended`; Delores's port uses the first to turn the two characters toward each other (see [Turning toward something](#turning-toward-something)).
 
 ## Clicking
 

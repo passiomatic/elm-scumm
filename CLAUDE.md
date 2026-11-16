@@ -108,6 +108,12 @@ end
 - American spelling everywhere: color, behavior, center.
 - While a design idea is still being discussed, talk it through in chat before rewriting the design doc.
 
+### More on writing style for the dev guide 
+
+- When writing the engine dev guide, write in clear, flowing prose using complete paragraphs. Use standard paragraph breaks for organization. Reserve markdown primarily for inline code, code blocks, and simple headings.
+- DO NOT use ordered lists or unordered lists unless you're presenting truly discrete items where a list format is the best option, or the user explicitly requests a list.
+- Instead of listing items with bullets, incorporate them naturally into sentences. Your goal is readable, flowing text that guides the reader naturally through ideas.
+
 ## Git
 
 - Work and commit on the checked-out branch, `dev`; don't cut a branch for each change.

@@ -50,7 +50,7 @@ edge, mirroring a real, confirmed shape in `Diner.json` (`walkbox1`'s
 width of the scene). A direct line crossing between them, away from
 either box's own corner vertices, is a real regression case: naively
 blocking on _any_ walkbox edge crossing (rather than checking whether
-what's just past the crossing is still walkable) would treat this shared
+both sides of the crossing are walkable) would treat this shared
 seam as a wall, forcing an unnecessary detour out to a distant shared
 corner instead of a direct line straight across.
 -}
@@ -89,6 +89,34 @@ dinerFront =
 diner : List Walkbox
 diner =
     [ dinerFloor, dinerCounter, dinerKitchen, dinerFront ]
+
+
+{-| A floor with a narrow nook rising from its top edge to a tip at
+`(15,40)`. A line from the tip to the floor's corner at `(100,100)`
+leaves the nook at once and comes back onto the floor across the top
+edge, at about `(29,50)`, cutting the corner between them: the shape of
+MainStreet's nook at `(1981,124)`. Two corners, so the graph built for
+the scene decides whether they see each other.
+-}
+nook : List Walkbox
+nook =
+    [ walkbox [ ( 0, 100 ), ( 0, 50 ), ( 10, 50 ), ( 15, 40 ), ( 20, 50 ), ( 100, 50 ), ( 100, 100 ) ] ]
+
+
+{-| Two of Nickel's real walkboxes, as in `delores/Scenes/Nickel.json`
+(Natalie's desk and its path, which don't connect to these, are left
+out). `nickelStacks` is a set of strips around the paper stacks' bases,
+from the door at the back to the band behind the near stack; it meets
+`nickelFloor`, the front floor, only on the right, past the stacks.
+-}
+nickelStacks : Walkbox
+nickelStacks =
+    walkbox [ ( 246, 102 ), ( 290, 102 ), ( 291, 104 ), ( 335, 104 ), ( 337, 105 ), ( 282, 105 ), ( 281, 109 ), ( 340, 109 ), ( 341, 110 ), ( 278, 110 ), ( 277, 107 ), ( 192, 107 ), ( 184, 114 ), ( 317, 114 ), ( 323, 123 ), ( 336, 124 ), ( 351, 138 ), ( 303, 147 ), ( 301, 125 ), ( 300, 120 ), ( 162, 120 ), ( 188, 105 ), ( 244, 105 ) ]
+
+
+nickelFloor : Walkbox
+nickelFloor =
+    walkbox [ ( 3, 147 ), ( 0, 121 ), ( 104, 121 ), ( 124, 110 ), ( 123, 105 ), ( 144, 104 ), ( 118, 125 ), ( 301, 125 ), ( 303, 147 ) ]
 
 
 walkbox : List ( Float, Float ) -> Walkbox
@@ -231,6 +259,14 @@ findPathSuite =
             \_ ->
                 Pathfinding.findPath (Pathfinding.regions adjoiningBoxes) (Vec2 30 20) (Vec2 70 90)
                     |> Expect.equal [ Vec2 70 90 ]
+        , test "a line that leaves the floor at a corner and comes back across an edge is blocked" <|
+            \_ ->
+                Pathfinding.findPath (Pathfinding.regions nook) (Vec2 15 40) (Vec2 100 100)
+                    |> Expect.equal [ Vec2 20 50, Vec2 100 100 ]
+        , test "from Nickel's door, a walk to the front floor goes round behind the paper stacks, not under the middle one" <|
+            \_ ->
+                Pathfinding.findPath (Pathfinding.regions [ nickelStacks, nickelFloor ]) (Vec2 266 103) (Vec2 200 130)
+                    |> Expect.equal [ Vec2 244 105, Vec2 192 107, Vec2 184 114, Vec2 300 120, Vec2 301 125, Vec2 200 130 ]
         , describe "the Diner's real walkboxes: an actor never walks into a region she didn't start in"
             [ test "from the main floor, a target behind the counter stops at the counter's front" <|
                 \_ ->

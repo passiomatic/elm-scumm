@@ -70,7 +70,8 @@ contains point walkbox =
 
 {-| Is `point` strictly inside this one walkbox, with no tolerance on the
 boundary. For checks that must not count a point hugging an edge as
-inside (`Engine.Pathfinding`'s `edgeBlocks`, stepping just past a wall).
+inside (`Engine.Pathfinding`'s `edgeBlocks`, stepping to either side of a
+crossing).
 
 The crossing test from TWP's `Walkbox::contains` (`room.cpp`), without its
 on-edge check (`isOnEdge`, which `contains` adds): `point` is inside when

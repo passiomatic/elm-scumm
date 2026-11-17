@@ -392,13 +392,19 @@ of cutting directly across that shared boundary, because every "tooth"
 vertex near the direct line had its own straight shot to the target
 blocked by this exact edge.
 
-The fix: a crossing only really blocks if stepping a little further past
-it, continuing in the same direction, lands _outside every walkbox_ --
-i.e. the crossing is a genuine boundary of the walkable union, not an
-internal seam between two walkboxes that are both walkable. `losEpsilon`
-covers the "snapped shared vertex" case exactly like TWP's own version
-(no need to walk past a crossing that's already right at `start`/`to`
-themselves).
+The fix: a crossing is a seam, and doesn't block, only when there's floor
+on both sides of it: a `crossingStep` before it and a `crossingStep` past
+it, along the line. Otherwise it's an edge of the floor. Both sides
+matter: a line can leave the floor at a corner, which never blocks, and
+come back in across an edge, where only the side before the edge is off
+the floor. Checking only past the crossing let such lines through: on
+every Delores scene, 616 sight lines that TWP's merged outline blocks,
+372 of them more than a pixel into an obstacle, up to 27 (MainStreet's
+nook at `(1981,124)`; Nickel's door, whose walks cut under a paper stack).
+With both sides checked, what's left differs from TWP by less than a
+pixel, and the test gives the same answer in both directions, as
+`region` assumes. `losEpsilon` covers the "snapped shared vertex" case exactly like
+TWP's own version (a crossing right at `start`/`to` never blocks).
 
 -}
 edgeBlocks : List Walkbox -> Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
@@ -413,29 +419,30 @@ edgeBlocks walkboxes start to ( v1, v2 ) =
 
             else
                 let
-                    justPast =
-                        Vector2.add intersection (Vector2.scale pastCrossingStep (Vector2.normalize (Vector2.sub to start)))
+                    step =
+                        Vector2.scale crossingStep (Vector2.normalize (Vector2.sub to start))
                 in
-                -- Strictly: a point this close past a wall can still be within
-                -- `contains`' own tolerance of it, and must not count as walkable.
-                not (Walkbox.containsAnyStrictly justPast walkboxes)
+                -- Strictly: a point this close to an edge can still be within
+                -- `contains`' own tolerance of it, and must not count as floor.
+                not (Walkbox.containsAnyStrictly (Vector2.sub intersection step) walkboxes)
+                    || not (Walkbox.containsAnyStrictly (Vector2.add intersection step) walkboxes)
 
 
-{-| World units to step past a crossing, continuing in the segment's own
-direction, before re-checking containment (`edgeBlocks`) -- small enough
-to stay well short of any real obstacle a genuine block should catch (the
+{-| World units to step to either side of a crossing, along the line,
+before checking for floor there (`edgeBlocks`) -- small enough to stay
+well short of any real obstacle a genuine block should catch (the
 narrowest real gaps in this codebase's own scene data, e.g. a stool-leg
 notch, are still several units wide), comfortably larger than the
 floating-point noise `losEpsilon`/`crossEpsilon` already guard against.
 -}
-pastCrossingStep : Float
-pastCrossingStep =
+crossingStep : Float
+crossingStep =
     1.0
 
 
 {-| Ported from `lineSegmentsCross` (`engines/twp/util.cpp`), generalized
 to return the actual intersection point (`edgeBlocks` needs it now, to
-check what's just past the crossing) rather than only a boolean -- same
+check what's on either side of the crossing) rather than only a boolean -- same
 classic parametric-segment-intersection math, same two epsilons, same
 `(0, 1)`-exclusive `r`/`s` requirement for a genuine interior crossing of
 both segments.

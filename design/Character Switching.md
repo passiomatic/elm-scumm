@@ -56,7 +56,7 @@ So the assets tool can cut each plain head out of Room50's background into that 
 
 ### 3. Click to switch
 
-**The engine only reports the click.** It calls a Zak handler, `Game.on_actor_picked(actor)`, alongside the other `Game.on_*` handlers (`design/Event API cleanup.md`). A game without the handler gets a plain `Actor.select(actor)`. The effect is the game's choice, as with any scene change (`Engine.SceneFx`). Maniac's handler:
+**The engine only reports the click.** It calls a Zak handler, `Game.on_actor_picked(actor)`, alongside the other `Game.on_*` handlers (`guide/Game.md`). A game without the handler gets a plain `Actor.select(actor)`. The effect is the game's choice, as with any scene change (`Engine.SceneFx`). Maniac's handler:
 
 ```
 Game.on_actor_picked = function(kid):

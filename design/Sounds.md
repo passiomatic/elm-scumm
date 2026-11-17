@@ -524,7 +524,7 @@ Checks:
 - `"step"` plays the actor's `footstep_sound` at the actor; `nil` means none (DeloresDev's Ending sets it to 0);
 - any other name goes to the actor's `trigger_sound(self, name)`, which ignores the names it doesn't know (`@1`, `@soundEyeDrop`: no DeloresDev script handles them either).
 
-The name followed `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14; it was `_on_animation_trigger` until 2026-10-23, `design/Event API cleanup.md`); "animation" keeps it apart from the walk-in zone triggers.
+The name followed `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14; it was `_on_animation_trigger` until 2026-10-23, when the world events moved into the `Game` table); "animation" keeps it apart from the walk-in zone triggers.
 
 **Which frames fire** (`Engine.Animation.triggersReached`), as TWP's `Anim::update` (`scenegraph.cpp`, read from the source):
 - A layer fires the trigger of the frame it moves on to, including the first frame when a loop wraps, but not the first frame of a fresh start. Hidden layers fire too; `null` doesn't.

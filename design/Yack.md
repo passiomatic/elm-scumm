@@ -485,7 +485,7 @@ Game.on_yack_started = function(actor, other): ... end
 Game.on_yack_ended = function(actor, other): ... end
 ```
 
-They follow the `Game` table's rule (`design/Event API cleanup.md`, step 3): a world event the game reacts to game-wide, named in the past tense. Native tables like `Yack` hold only engine functions. They're DeloresDev's `_startYack`/`_endYack` (section 3). `on_yack_started` runs as a thread of the conversation, which waits for it before its first statement, so the first line doesn't start while the actors are still turning; an error before its first wait is `Yack.start`'s.
+They follow the `Game` table's rule (`design/Event API cleanup.md`): a world event the game reacts to game-wide, named in the past tense. Native tables like `Yack` hold only engine functions. They're DeloresDev's `_startYack`/`_endYack` (section 3). `on_yack_started` runs as a thread of the conversation, which waits for it before its first statement, so the first line doesn't start while the actors are still turning; an error before its first wait is `Yack.start`'s.
 
 ## The menu: `Engine.Ui.ChoiceMenu`
 

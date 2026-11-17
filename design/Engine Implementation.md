@@ -334,7 +334,7 @@ Still open, for whichever lands first:
 - **The clock is every frame's `dt`, added up** (`Main`'s `gameTime`), the same seconds `Zak.tick` gets. So it agrees with the waits: a `Thread.wait_for(10)` started at `t` and "`Game.time()` is past `t + 10`" run out on the same frame. It stops when the game does: a background tab gets no frames, and a long gap counts as one clamped `dt` (1/15 s). The wall clock since boot would run ahead of every wait after either.
 - **It starts at 0** at boot, and a saved game brings it back (`Engine.SaveGame`), as TWP's `gameTime` does, so a time a script put off to (`_check_again_at`) keeps its meaning after a load. DeloresDev has no saves.
 - **How a script reads it.** `Game.time` is an engine native (`Engine.Natives.Game`) returning the game's `gameTime`, which `Main` advances at the start of every frame, before Zak's threads resume. A click handled between two frames sees the last frame's time.
-- **In the `Game` table.** It was a bare global, `time()`, while a `Game` table with `time` alone in it would have been empty ceremony. Since the game's world handlers moved into `Game` (2026-10-23, `design/Event API cleanup.md`), it lives there, next to them.
+- **In the `Game` table.** It was a bare global, `time()`, while a `Game` table with `time` alone in it would have been empty ceremony. Since the game's world handlers moved into `Game` (2026-10-23), it lives there, next to them.
 
 ## World loading
 

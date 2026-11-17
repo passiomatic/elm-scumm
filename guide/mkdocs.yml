@@ -14,7 +14,9 @@ nav:
       - Actor:
           - Defining and using actors: Actor.md
           - Actor function reference: ActorReference.md
-      - Scene: Scene.md
+      - Scene:
+          - Defining and using scenes: Scene.md
+          - Scene function reference: SceneReference.md
       - Thread: Thread.md
       - Yack: Yack.md
       - Cutscene: Cutscene.md

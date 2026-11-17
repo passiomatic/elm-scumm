@@ -12,7 +12,9 @@ The functions the engine gives game scripts, besides Zak's own standard library,
 - Actor — characters and scene objects:
     - [Defining and using actors](Actor.md): characters and objects, costumes, animation, facing, placing, walking, talking, and what the player can click
     - [Actor function reference](ActorReference.md): every `Actor` function
-- [Scene](Scene.md) — entering scenes, screen effects, lights, layers, walkboxes, and the threads a scene owns
+- Scene — the places of the game:
+    - [Defining and using scenes](Scene.md): data files and scripts, entering and leaving, close-ups, layers and the camera, walkboxes, lights, triggers, scene threads, screen effects, and what a save keeps
+    - [Scene function reference](SceneReference.md): every `Scene` function
 - [Thread](Thread.md) — the waits the engine adds to Zak's `Thread`: until an actor stops walking, talking, or animating, or a conversation ends; and turning the player's input off
 - [Yack](Yack.md) — conversations: `.yack` files, and starting and stopping them
 - [Cutscene](Cutscene.md) — scripted moments the player watches, and can skip with ESC

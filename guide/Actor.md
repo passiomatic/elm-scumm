@@ -26,8 +26,8 @@ The engine reads a few fields of an actor's table itself:
 |---|---|---|
 | `talk_color` | a character | The color of its lines, a `"#rrggbb"` or `"#rrggbbaa"` string. White without one. |
 | `walk_speed` | a character | How fast it walks, in scene pixels per second. 86 without one. |
-| `initial_state` | an object | The state it starts in (see [Scene](Scene.md#scenedefinename-table)). |
-| `trigger_enter`, `trigger_leave` | a trigger | Called when the player's actor walks in or out (see [Scene](Scene.md#triggers)). |
+| `initial_state` | an object | The state it starts in (see [Defining a scene](Scene.md#defining-a-scene)). |
+| `trigger_enter`, `trigger_leave` | a trigger | Called when the player's actor walks in or out (see [Triggers](Scene.md#triggers)). |
 
 Everything else on the table, the verb handlers included, is the game's own: its scripts read it, and decide what a click does (see [Input](Input.md)).
 
@@ -117,7 +117,7 @@ Thread.wait_while_animating(Cook)
 Actor.play_animation(Cook, "stand")
 ```
 
-An object doesn't face any way. Its animations are its states, one each, by name, in the scene's data file. It starts on `"default"`, or on its `initial_state` (see [Scene](Scene.md#scenedefinename-table)). `Actor.set_state` puts it in another state, and plays that state's animation: once, or looping when the data file marks it `"loop": 1`, like a fire. Its third argument, `instant`, is `false` when left out. With `true`, the object shows the animation's last frame at once, without playing it: a door that's already open when the scene is entered.
+An object doesn't face any way. Its animations are its states, one each, by name, in the scene's data file. It starts on `"default"`, or on its `initial_state` (see [Defining a scene](Scene.md#defining-a-scene)). `Actor.set_state` puts it in another state, and plays that state's animation: once, or looping when the data file marks it `"loop": 1`, like a fire. Its third argument, `instant`, is `false` when left out. With `true`, the object shows the animation's last frame at once, without playing it: a door that's already open when the scene is entered.
 
 ```
 Actor.set_state(Lobby.frontDoor, "open")         # the door swings open
@@ -304,7 +304,7 @@ Actor.play_animation(Cook, "stir", true)
 
 When nobody's waiting on the walk, the game still learns of its end: the engine calls `Game.on_actor_arrived(actor)` whenever a walk ends where it was going, for any character. A walk stopped with `Actor.stop_walking`, or replaced by another, never arrives. Delores's port uses it to carry out the verb the player chose once the player's actor has walked up to the object.
 
-Walking also crosses triggers, but only for the player's actor: the engine runs a trigger's `trigger_enter` handler when that actor's feet step into it, and its `trigger_leave` handler when they step out (see [Scene](Scene.md#triggers)).
+Walking also crosses triggers, but only for the player's actor: the engine runs a trigger's `trigger_enter` handler when that actor's feet step into it, and its `trigger_leave` handler when they step out (see [Triggers](Scene.md#triggers)).
 
 ### The player's walks
 

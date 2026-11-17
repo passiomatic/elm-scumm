@@ -5,15 +5,21 @@ module Engine.Game exposing
     , cameraOffsetFor
     , canLeaveCloseUp
     , canSave
+    , chooseVerb
+    , click
     , closestReachablePoint
     , conversationHost
     , createObject
     , cutsceneHost
+    , drop
+    , dropLabel
     , enterCurrentScene
     , enterSceneFrom
+    , fastWalk
     , findActor
     , findActorAt
     , findActorUnderCursor
+    , gameThreadsOwner
     , hasInputOffThreads
     , init
     , input
@@ -21,12 +27,14 @@ module Engine.Game exposing
     , isInputOff
     , leaveCloseUp
     , options
-    , runTriggers
+    , pickChoice
     , showScene
     , shutUpEveryone
+    , skipCutscene
     , skipLines
     , step
     , updateActor
+    , walkPlayerTo
     , walkRegionsFor
     )
 
@@ -45,7 +53,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation exposing (Costume)
-import Engine.Callback as Callback
+import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
@@ -343,6 +351,21 @@ isn't a character.
 closestReachablePoint : Actor -> Vec2 -> Game -> Maybe Vec2
 closestReachablePoint walker point game =
     Actor.closestReachablePoint (walkRegionsFor game walker) point walker
+
+
+{-| Who a script thread belongs to (`Zak.ThreadOwner`), so it stops with
+its owner. A thread a script starts gets the owner of the code that starts
+it.
+
+The game owns `boot()`, `new_game()` and whatever lives for the whole
+game (`Engine.Boot`); it's also the owner of code run outside any thread,
+set once at `Zak.init`, and of the player's actions before anyone is
+selected (`selectedAction`).
+
+-}
+gameThreadsOwner : Zak.ThreadOwner
+gameThreadsOwner =
+    "game"
 
 
 {-| A `Thread.with_input_off(body)` block: its body and what that starts. The
@@ -835,6 +858,164 @@ settleAnimations time game =
                 Actor.settleIfFinished time actor
     in
     { game | actors = Dict.map settle game.actors }
+
+
+
+
+-- THE PLAYER'S INPUT
+
+
+{-| A click on the floor: the selected actor's action under way stops
+(`cancelAction`), and it walks to `point`, through its scene's walkboxes,
+unless it's already there. Nothing while input is off, or before anyone
+is selected.
+-}
+walkPlayerTo : Vec2 -> World Game -> World Game
+walkPlayerTo point world =
+    case selectedActor (Zak.game world) of
+        Just walker ->
+            if isInputOff world then
+                world
+
+            else if Actor.isCloseTo point walker then
+                cancelAction world
+
+            else
+                world
+                    |> Zak.updateGame (updateActor walker.id (Actor.walkTo (Actor.walkSpeed world walker) (walkRegionsFor (Zak.game world) walker) point Nothing))
+                    |> cancelAction
+
+        Nothing ->
+            world
+
+
+{-| A double click: the selected actor's walk under way goes fast, until
+it ends (`Actor.setFastWalking`), as DeloresDev's `_clickedDownAt`
+(`SystemHelpers.dinky:982`). Nothing while input is off.
+-}
+fastWalk : World Game -> World Game
+fastWalk world =
+    case ( world |> Zak.game |> .currentActorId, isInputOff world ) of
+        ( Just id, False ) ->
+            Zak.updateGame (updateActor id (Actor.setFastWalking True)) world
+
+        _ ->
+            world
+
+
+{-| A left click on `table`, a scene object, an actor or an inventory
+item: the game's `Input.on_click(table)` runs as the player's new action
+(`playerAction`).
+-}
+click : Value -> World Game -> World Game
+click table =
+    playerAction (Callback.Input "on_click") [ table ]
+
+
+{-| The player picked `verb` for `table` in the verb pop-up: the game's
+`Input.on_verb_chosen(table, verb)` runs as the player's new action
+(`playerAction`).
+-}
+chooseVerb : Value -> String -> World Game -> World Game
+chooseVerb table verb =
+    playerAction (Callback.Input "on_verb_chosen") [ table, String verb ]
+
+
+{-| What dropping `item` on `target` would do, as the game's
+`Inventory.on_drag(item, target)` says it ("Give the dime to Dave"), or
+`Nothing` when the drop would do nothing. A query: only what it logged is
+kept. A game with no `Inventory.on_drag` has nothing to say.
+-}
+dropLabel : Value -> Value -> World Game -> ( Maybe String, World Game )
+dropLabel item target =
+    Callback.query dropAnswer (Callback.Inventory "on_drag") [ item, target ]
+
+
+{-| `Inventory.on_drag`'s answer: a string. Anything else, `nil`
+included, means the drop does nothing.
+-}
+dropAnswer : Value -> World Game -> Maybe String
+dropAnswer value _ =
+    case value of
+        String text ->
+            Just text
+
+        _ ->
+            Nothing
+
+
+{-| The player dropped `item` on `target`: the game's
+`Inventory.on_drop(item, target)` runs as the player's new action
+(`playerAction`), when `dropLabel` says the drop does something.
+Otherwise nothing happens, and the action under way carries on.
+-}
+drop : Value -> Value -> World Game -> World Game
+drop item target world =
+    case dropLabel item target world of
+        ( Just _, queried ) ->
+            playerAction (Callback.Inventory "on_drop") [ item, target ] queried
+
+        ( Nothing, queried ) ->
+            queried
+
+
+{-| The player picked the choice in `slot` of the conversation's menu
+(`Engine.Conversation.choose`). Input is off during a conversation, and
+this is the input it takes.
+-}
+pickChoice : Int -> World Game -> World Game
+pickChoice slot =
+    Conversation.choose conversationHost slot
+
+
+{-| The player skips the cutscene running, if it may be skipped
+(`Engine.Cutscene.skipByPlayer`). Input is off during a cutscene, and
+this is the input it takes.
+-}
+skipCutscene : World Game -> World Game
+skipCutscene =
+    Cutscene.skipByPlayer cutsceneHost
+
+
+{-| A new action of the player's: the selected actor's action under way
+stops (`cancelAction`), and `callback` runs as its new one. Nothing while
+input is off.
+-}
+playerAction : Callback -> List Value -> World Game -> World Game
+playerAction callback args world =
+    if isInputOff world then
+        world
+
+    else
+        let
+            stopped =
+                cancelAction world
+        in
+        Callback.run (selectedAction (Zak.game stopped)) callback args stopped
+
+
+{-| The selected actor's action (`Actor.actionThreadsOwner`): what the
+player's input starts. The game's before anyone is selected.
+-}
+selectedAction : Game -> Zak.ThreadOwner
+selectedAction game =
+    game.currentActorId
+        |> Maybe.map Actor.actionThreadsOwner
+        |> Maybe.withDefault gameThreadsOwner
+
+
+{-| Stops the selected actor's action under way: a new action, or a walk,
+replaces it (DeloresDev's `_verb_tid` and `cancelSentence`). Only the
+player's input does this; a script's own walk doesn't.
+-}
+cancelAction : World Game -> World Game
+cancelAction world =
+    case (Zak.game world).currentActorId of
+        Just id ->
+            Zak.stopThreads (Actor.actionThreadsOwner id) world
+
+        Nothing ->
+            world
 
 
 {-| ESC, or the back button, on a close-up (`Scene.isCloseUp`): the

@@ -7,7 +7,6 @@ import Dict exposing (Dict)
 import Ease
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation
-import Engine.Boot as Boot
 import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
@@ -363,7 +362,7 @@ drop extra item target =
         world =
             ctx.world
                 |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-                |> Callback.run Boot.gameThreadsOwner (Callback.Inventory "on_drop") [ ctx.value item, ctx.value target ]
+                |> Callback.run Game.gameThreadsOwner (Callback.Inventory "on_drop") [ ctx.value item, ctx.value target ]
     in
     ( logged LogError world, world, ctx )
 

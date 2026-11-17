@@ -416,7 +416,7 @@ steps stepsToTake callerBody =
                     Cutscene.skip Game.cutsceneHost world
 
                 Escape ->
-                    Cutscene.skipByPlayer Game.cutsceneHost world
+                    Game.skipCutscene world
     in
     List.foldl
         (\step ( looks, world ) ->

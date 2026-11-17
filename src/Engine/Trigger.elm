@@ -4,7 +4,7 @@ module Engine.Trigger exposing (Crossing(..), cross, reset, run)
 just walked into or out of (`cross`), and what each then runs (`run`),
 as TWP's `updateTriggers` and `callTrigger` do. A trigger itself, its
 zone and whether it's enabled, is an actor of its own kind
-(`Engine.Actor.trigger`); `Engine.Game.runTriggers` decides when, and
+(`Engine.Actor.trigger`); the frame (`Engine.Game.step`) decides when, and
 for whom.
 -}
 

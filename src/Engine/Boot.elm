@@ -2,7 +2,6 @@ module Engine.Boot exposing
     ( BootError(..)
     , bootFile
     , compileYacks
-    , gameThreadsOwner
     , natives
     , newGame
     , run
@@ -57,6 +56,7 @@ properly lexically scoped and couldn't do this alone.
 -}
 
 import Dict exposing (Dict)
+import Engine.Game as Game
 import Engine.Yack.Compiler as Compiler
 import Engine.Yack.Script exposing (Yack)
 import Zak exposing (Value, World)
@@ -129,21 +129,8 @@ compileYacks yackTexts world =
         yackTexts
 
 
-{-| Who a script thread belongs to (`Zak.ThreadOwner`), so it stops with
-its owner. A thread a script starts gets the owner of the code that starts it.
-
-The game owns `boot()`, `new_game()` and whatever lives for the whole
-game; it's also the owner of code run outside any thread, set once at
-`Zak.init`.
-
--}
-gameThreadsOwner : Zak.ThreadOwner
-gameThreadsOwner =
-    "game"
-
-
 {-| Runs the function `name` as a thread the game owns
-(`gameThreadsOwner`), so it can wait, and the threads it starts live for
+(`Engine.Game.gameThreadsOwner`), so it can wait, and the threads it starts live for
 the whole game. What it queues before its first wait is applied at once.
 
 `name` is looked up by running `return <name>`, so a missing one is the
@@ -154,7 +141,7 @@ calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
 callGameFunction : String -> World game -> Result BootError (World game)
 callGameFunction name state =
     Zak.run ("return " ++ name) state
-        |> Result.andThen (\( function, state1 ) -> Zak.startThread gameThreadsOwner function [] state1)
+        |> Result.andThen (\( function, state1 ) -> Zak.startThread Game.gameThreadsOwner function [] state1)
         |> Result.map Tuple.second
         |> Result.mapError ScriptError
 

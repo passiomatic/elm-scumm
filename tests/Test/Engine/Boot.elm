@@ -5,7 +5,7 @@ import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
-import Engine.Game exposing (Game)
+import Engine.Game as Game exposing (Game)
 import Engine.Natives.Actor as ActorNatives
 import Engine.Natives.Game as GameNatives
 import Engine.Natives.Scene as SceneNatives
@@ -721,7 +721,7 @@ suite =
                     in
                     case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
-                            ( result.logs, Zak.hasThreads Boot.gameThreadsOwner result.state )
+                            ( result.logs, Zak.hasThreads Game.gameThreadsOwner result.state )
                                 |> Expect.equal ( [ "before" ], True )
 
                         Err error ->
@@ -749,7 +749,7 @@ suite =
                     in
                     case Boot.run sources state |> Result.andThen Boot.newGame of
                         Ok started ->
-                            ( logsOf started, Zak.hasThreads Boot.gameThreadsOwner started )
+                            ( logsOf started, Zak.hasThreads Game.gameThreadsOwner started )
                                 |> Expect.equal ( [ "boot", "new game" ], True )
 
                         Err error ->

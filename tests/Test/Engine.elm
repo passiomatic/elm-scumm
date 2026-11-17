@@ -2,7 +2,6 @@ module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Engine.Actor as Actor
-import Engine.Boot as Boot
 import Engine.Conversation as Conversation
 import Engine.Cutscene as Cutscene
 import Engine.Direction exposing (Direction(..))
@@ -67,7 +66,7 @@ suite =
     describe "The engine's thread owners, and natives acting on the game"
         [ test "the thread owners, each named in the module that uses it, are all different, per scene and per actor too" <|
             \_ ->
-                [ Boot.gameThreadsOwner, Scene.sceneThreadsOwner 3, Scene.sceneThreadsOwner 4, Actor.actionThreadsOwner 1000, Game.inputOffThreadsOwner, Cutscene.cutsceneThreadsOwner, Conversation.yackThreadsOwner ]
+                [ Game.gameThreadsOwner, Scene.sceneThreadsOwner 3, Scene.sceneThreadsOwner 4, Actor.actionThreadsOwner 1000, Game.inputOffThreadsOwner, Cutscene.cutsceneThreadsOwner, Conversation.yackThreadsOwner ]
                     |> Expect.equal [ "game", "scene:3", "scene:4", "action:1000", "input_off", "cutscene", "yack" ]
         , describe "natives act on the game: nothing queued" <|
             [ test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|

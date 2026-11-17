@@ -4,7 +4,7 @@ module Test.Engine.Trigger exposing (suite)
 crossings the selected actor makes (`Engine.Trigger`), the
 `Scene.disable_trigger`/`Scene.enable_trigger` natives, running a
 trigger's `trigger_enter`/`trigger_leave` (`Engine.Trigger.run`), and the
-frame step that ties them together (`Game.runTriggers`).
+frame that ties them together (`Game.step`).
 
 The scene is a small stand-in for MainStreet, with the object ids
 `DefineHelpersFixture.testGame` gives it, and the player in it:
@@ -34,6 +34,7 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines, logged)
+import Time
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -346,7 +347,7 @@ suite =
                         |> Result.map (\( _, state ) -> walk [ vec2 100 100 ] (Zak.game state).actors)
                         |> Expect.equal (Ok [ [ Enter 3200 ] ])
             ]
-        , describe "Game.runTriggers: each frame, the selected actor's crossings run" <|
+        , describe "Game.step: each frame, the selected actor's crossings run" <|
             let
                 -- Delores selected and standing at `feet` in the scene
                 -- `sceneId`, MainStreet's objects with their zones.
@@ -354,20 +355,24 @@ suite =
                     state
                         |> Zak.updateGame (\g -> { g | actors = Dict.union (actorsIn state) g.actors, currentActorId = Just 1000 })
                         |> Zak.updateGame (Game.updateActor 1000 (Actor.setPosition feet >> Actor.setScene sceneId))
+
+                -- A frame, `millis` after the game's clock started.
+                frameAt millis =
+                    Game.step (Time.millisToPosix millis) >> Tuple.second
             in
             [ test "walking into a trigger runs its trigger_enter, once" <|
                 \_ ->
                     world
                         |> standingAt (vec2 100 100) mainStreetId
-                        |> Game.runTriggers
-                        |> Game.runTriggers
+                        |> frameAt 16
+                        |> frameAt 32
                         |> lines
                         |> Expect.equal [ ( 1000, "fireHydrantTrigger" ) ]
             , test "not in the scene on screen, she crosses nothing" <|
                 \_ ->
                     world
                         |> standingAt (vec2 100 100) 3
-                        |> Game.runTriggers
+                        |> frameAt 16
                         |> lines
                         |> Expect.equal []
             ]

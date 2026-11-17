@@ -14,8 +14,6 @@ import Engine.Boot as Boot
 import Engine.Callback as Callback exposing (Callback)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation
-import Engine.Cutscene as Cutscene
-import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Game as Game exposing (Game, Input(..))
 import Engine.Lighting as Lighting
 import Engine.Options as Options exposing (Options)
@@ -224,38 +222,6 @@ shownIn scene actor =
         && Scene.isLayerShown (Actor.sceneLayerOf actor) scene
 
 
-{-| Runs the game's callback, such as `Game.on_actor_arrived`, as a
-thread `owner` owns, if the game set it (`Callback.run`).
--}
-runCallback : Zak.ThreadOwner -> Callback -> List Value -> PlayingModel -> PlayingModel
-runCallback owner callback args model =
-    { model | world = Callback.run owner callback args model.world }
-
-
-{-| The selected actor's action (`Actor.actionThreadsOwner`): what a click
-starts. The game's before anyone is selected.
--}
-selectedAction : PlayingModel -> Zak.ThreadOwner
-selectedAction model =
-    (game model).currentActorId
-        |> Maybe.map Actor.actionThreadsOwner
-        |> Maybe.withDefault Boot.gameThreadsOwner
-
-
-{-| Stops the selected actor's current action: a new sentence, or a walk,
-replaces it (DeloresDev's `_verb_tid` and `cancelSentence`). Only the
-player's input does this; a script's own walk doesn't.
--}
-cancelAction : PlayingModel -> PlayingModel
-cancelAction model =
-    case (game model).currentActorId of
-        Just actorId ->
-            { model | world = Zak.stopThreads (Actor.actionThreadsOwner actorId) model.world }
-
-        Nothing ->
-            model
-
-
 {-| Whether the player's clicks on the scene and the inventory do
 nothing: the input (`Engine.Game.input`) is anything but `InputOn`.
 -}
@@ -277,13 +243,6 @@ dropInteractionsWhileLocked model =
     else
         model
 
-
-{-| Applies `fn` to the actor with id `id` in `actors` (the model's), if
-there is one.
--}
-updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
-updateActor id fn actors =
-    Dict.update id (Maybe.map fn) actors
 
 
 
@@ -452,7 +411,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts yackNames =
 
         world =
             Zak.init initialGame (GameNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ CutsceneNatives.natives ++ YackNatives.natives yackNames ++ Boot.natives sourceTexts)
-                |> Zak.setThreadOwner Boot.gameThreadsOwner
+                |> Zak.setThreadOwner Game.gameThreadsOwner
     in
     { hoverText = Nothing
     , inventory = []
@@ -819,7 +778,7 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Callback.query stringAnswer (Callback.Input "on_hover") [ table ] model.world of
+            case Callback.query hoverAnswer (Callback.Input "on_hover") [ table ] model.world of
                 ( Just text, world ) ->
                     { model | world = world, hoverText = Just { text = text, position = position, target = hoverTarget world table text } }
 
@@ -843,14 +802,14 @@ hoverTarget state table text =
             text
 
 
-{-| A query's answer as a string (`Callback.query`): the hover text, a
-drag's label. Anything else, `nil` included, is no answer.
+{-| `Input.on_hover`'s answer: a string. Anything else, `nil` included,
+is no hover text.
 -}
-stringAnswer : Value -> World Game -> Maybe String
-stringAnswer value _ =
+hoverAnswer : Value -> World Game -> Maybe String
+hoverAnswer value _ =
     case value of
-        String string ->
-            Just string
+        String text ->
+            Just text
 
         _ ->
             Nothing
@@ -919,18 +878,6 @@ dropTarget dragged event model =
             sceneTableAt event model
 
 
-{-| What dropping `item` on `target` would do, as the game's
-`Inventory.on_drag(item, target)` says it ("Give the dime to Dave"), or
-`Nothing` when the drop would do nothing. Read-only, like the hover text:
-only the logs it queued are kept. A game with no `Inventory` has no
-inventory to drag from, so nothing to say.
--}
-dragLabel : Value -> Value -> PlayingModel -> ( Maybe String, PlayingModel )
-dragLabel item target model =
-    Callback.query stringAnswer (Callback.Inventory "on_drag") [ item, target ] model.world
-        |> Tuple.mapSecond (\world -> { model | world = world })
-
-
 {-| The hover text while `item` is dragged over `target`: what a drop would
 do ("Take photo of Dave"), or none. Asked again on
 every mouse move, with nothing remembered between two moves, unlike
@@ -944,50 +891,10 @@ dragHoverText item target position model =
 
         Just table ->
             let
-                ( label, queried ) =
-                    dragLabel item table model
+                ( label, world ) =
+                    Game.dropLabel item table model.world
             in
-            { queried | hoverText = label |> Maybe.map (\text -> { text = text, position = position, target = hoverTarget model.world table text }) }
-
-
-{-| Drops `item` on `target`: the game's `Inventory.on_drop(item, target)`
-runs as the selected actor's new action, when `Inventory.on_drag` said
-the drop does something; otherwise nothing, and the current action
-carries on.
--}
-dropItem : Value -> Maybe Value -> PlayingModel -> PlayingModel
-dropItem item target model =
-    case target of
-        Just table ->
-            let
-                ( label, queried ) =
-                    dragLabel item table model
-            in
-            if label /= Nothing then
-                let
-                    dropped =
-                        cancelAction queried
-                in
-                runCallback (selectedAction dropped) (Callback.Inventory "on_drop") [ item, table ] dropped
-
-            else
-                queried
-
-        Nothing ->
-            model
-
-
-{-| A left click on `table`, a scene object, an actor or an inventory
-item: the game's `Input.on_click(table)` runs as the selected actor's new
-action.
--}
-leftClick : Value -> PlayingModel -> PlayingModel
-leftClick table model =
-    let
-        clicked =
-            cancelAction model
-    in
-    runCallback (selectedAction clicked) (Callback.Input "on_click") [ table ] clicked
+            { model | world = world, hoverText = label |> Maybe.map (\text -> { text = text, position = position, target = hoverTarget model.world table text }) }
 
 
 {-| The `"Inventory"` sprite sheet and texture (DeloresDev's own,
@@ -1532,22 +1439,12 @@ playingUpdate msg model =
             ( model, Cmd.batch [ storeOptions model, restartGame Manifest.baseFolder ] )
 
         ChoicePicked slot ->
-            ( { model | world = Conversation.choose Game.conversationHost slot model.world }, Cmd.none )
+            ( { model | world = Game.pickChoice slot model.world }, Cmd.none )
 
         VerbChosen verb ->
             case model.verbMenu of
                 Just menu ->
-                    if isInputOff model then
-                        ( model, Cmd.none )
-
-                    else
-                        let
-                            chosen =
-                                cancelAction { model | verbMenu = Nothing }
-                        in
-                        ( runCallback (selectedAction chosen) (Callback.Input "on_verb_chosen") [ menu.target, String verb ] chosen
-                        , Cmd.none
-                        )
+                    ( { model | verbMenu = Nothing, world = Game.chooseVerb menu.target verb model.world }, Cmd.none )
 
                 Nothing ->
                     -- A Mac's Ctrl-click can send a row's click after its
@@ -1560,7 +1457,7 @@ playingUpdate msg model =
         EscapePressed ->
             case Game.input model.world of
                 Cutscene _ ->
-                    ( { model | world = Cutscene.skipByPlayer Game.cutsceneHost model.world }, Cmd.none )
+                    ( { model | world = Game.skipCutscene model.world }, Cmd.none )
 
                 _ ->
                     ( { model | world = Game.leaveCloseUp model.world }, Cmd.none )
@@ -1607,14 +1504,7 @@ playingUpdate msg model =
                             -- the walk the first one started goes fast, and
                             -- nothing else happens, as in DeloresDev's
                             -- `_clickedDownAt` (`SystemHelpers.dinky:982`).
-                            ( case (game model).currentActorId of
-                                Just actorId ->
-                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalking True) g.actors }) model
-
-                                Nothing ->
-                                    model
-                            , Cmd.none
-                            )
+                            ( { model | world = Game.fastWalk model.world }, Cmd.none )
 
                         else
                             pressed False event model
@@ -1640,10 +1530,18 @@ playingUpdate msg model =
                 case Drag.release model.drag of
                     Drag.Clicked slot ->
                         -- An item pressed and let go: a left click on it.
-                        ( leftClick slot.item released, Cmd.none )
+                        ( { released | world = Game.click slot.item released.world }, Cmd.none )
 
                     Drag.Dropped slot _ ->
-                        ( dropItem slot.item (dropTarget slot event released) { released | hoverText = Nothing }, Cmd.none )
+                        ( { released
+                            | hoverText = Nothing
+                            , world =
+                                dropTarget slot event released
+                                    |> Maybe.map (\target -> Game.drop slot.item target released.world)
+                                    |> Maybe.withDefault released.world
+                          }
+                        , Cmd.none
+                        )
 
                     Drag.NoRelease ->
                         ( released, Cmd.none )
@@ -1699,7 +1597,7 @@ clickedOutsideMenu rightClick event model =
                 ( openVerbMenu table (screenPoint event) model, Cmd.none )
 
             else
-                ( leftClick table model, Cmd.none )
+                ( { model | world = Game.click table model.world }, Cmd.none )
     in
     case Inventory.hitTest (screenPoint event) model.inventory of
         Just slot ->
@@ -1726,25 +1624,7 @@ clickedOutsideMenu rightClick event model =
                 Nothing ->
                     -- Clicked on the floor: a walk, which cancels
                     -- the current action.
-                    ( cancelAction (walkHero scenePoint model), Cmd.none )
-
-
-{-| The selected actor walks to `point` on the floor, through the
-walkboxes of its scene (`Game.walkRegionsFor`), unless it's already there.
-Nobody selected yet, nobody walks.
--}
-walkHero : Vec2 -> PlayingModel -> PlayingModel
-walkHero point model =
-    case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
-        Just hero ->
-            if Actor.isCloseTo point hero then
-                model
-
-            else
-                updateGame (Game.updateActor hero.id (Actor.walkTo (Actor.walkSpeed model.world hero) (Game.walkRegionsFor (game model) hero) point Nothing)) model
-
-        Nothing ->
-            model
+                    ( { model | world = Game.walkPlayerTo scenePoint model.world }, Cmd.none )
 
 
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory

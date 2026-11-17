@@ -83,23 +83,6 @@ sceneScalingFor maybeAssets =
         |> Maybe.withDefault defaultSceneScaling
 
 
-{-| The interface sounds, DeloresDev's `hover_beep` setting (on by
-default, `Settings.dinky:68`): a beep when the hover text moves to a new
-object, a dragged item's target included, and one when the verb pop-up
-opens. They're sounds as `delores/Sounds.zak` defines them
-(`hover_object`, `open_verb_menu`): Elm plays them itself, since the hover
-text and the verb pop-up are Elm's (`playInterfaceSound`).
--}
-hoverSound : String
-hoverSound =
-    "ui/hover_object.mp3"
-
-
-verbMenuSound : String
-verbMenuSound =
-    "ui/open_verb_menu.mp3"
-
-
 {-| The game's sounds, with their lengths (`Manifest.sounds`).
 -}
 soundLengths : Sound.Lengths
@@ -844,42 +827,6 @@ createHoverText hovered position model =
                     { model | world = world, hoverText = Nothing }
 
 
-{-| DeloresDev's hover beep (`SystemHelpers.dinky:930-933`,
-`UIHelpers.dinky:259`): plays `hoverSound` when the hover text, `before`
-this mouse move, now shows for another object (`HoverText.target`), or
-for one again after the mouse left it. Hovering and dragging an item
-alike.
--}
-beepOnNewHover : PlayingModel -> PlayingModel -> PlayingModel
-beepOnNewHover before after =
-    case after.hoverText of
-        Just { target } ->
-            if Maybe.map .target before.hoverText /= Just target then
-                playInterfaceSound hoverSound after
-
-            else
-                after
-
-        Nothing ->
-            after
-
-
-{-| Plays an interface sound (`hoverSound`, `verbMenuSound`) between two
-frames, at the last frame's time: `elm-audio`'s 50 ms offset still puts
-that in the future (`Sound.audioOffsetMs`), so it plays whole. Its handle
-comes from the scripts' own counter (`Sound.nextHandle`).
--}
-playInterfaceSound : String -> PlayingModel -> PlayingModel
-playInterfaceSound sound model =
-    let
-        ( handle, sounds ) =
-            Sound.nextHandle (game model).sounds
-    in
-    playSound (game model).lastFrameTime
-        { handle = handle, sound = sound, group = Sound.Effects, loop = False, fadeIn = 0, global = False, attachedTo = Nothing }
-        (updateGame (\g -> { g | sounds = sounds }) model)
-
-
 {-| A string unique to a hovered object, keying its hover text: its engine
 id, or for an inventory item (which has none) its key, else the text.
 -}
@@ -1529,7 +1476,6 @@ playingUpdate msg model =
                         -- A dragged item previews what dropping it here
                         -- would do.
                         ( dragHoverText slot.item (dropTarget slot event moved) (screenPoint event) moved
-                            |> beepOnNewHover model
                         , Cmd.none
                         )
 
@@ -1544,7 +1490,6 @@ playingUpdate msg model =
                         -- first: the row is drawn on top) or a scene object alike --
                         -- and follows the mouse while it's over one.
                         ( createHoverText (hoveredTable event moved) (screenPoint event) moved
-                            |> beepOnNewHover model
                         , Cmd.none
                         )
 
@@ -1805,7 +1750,7 @@ walkHero point model =
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
 the game's `Input.verb_menu` for the rows (read-only, like the hover
-text), with its beep (`verbMenuSound`). No rows, or no
+text). No rows, or no
 `Input.verb_menu`, opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
 it.
 -}
@@ -1816,7 +1761,6 @@ openVerbMenu table clickPoint model =
             case VerbMenu.open table rows clickPoint of
                 Just menu ->
                     { model | world = world, verbMenu = Just menu, hoverText = Nothing }
-                        |> playInterfaceSound verbMenuSound
 
                 Nothing ->
                     { model | world = world, verbMenu = Nothing, hoverText = Nothing }
@@ -1840,19 +1784,6 @@ verbMenuRows value world =
                     Nothing
     in
     Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap row)
-
-
-{-| Starts an interface sound (`playInterfaceSound`). One that can't start
-(a sound the game doesn't have) is logged.
--}
-playSound : Posix -> Sound.Request -> PlayingModel -> PlayingModel
-playSound now request model =
-    case Sound.play (game model).soundLengths request now (game model).sounds of
-        Ok sounds ->
-            updateGame (\g -> { g | sounds = sounds }) model
-
-        Err message ->
-            logMessage LogWarning message model
 
 
 toScenePoint point scaling camera =

@@ -334,6 +334,12 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **Why not.** None of them is behavior the game relies on.
 
+### The interface sounds (`hover_beep`, `openInventory`, `closeInventory`)
+
+**What it is.** DeloresDev beeps when the hover text moves to a new object, a dragged item's target included (`hoverObject`, `SystemHelpers.dinky:931`, `UIHelpers.dinky:259`), and when the verb pop-up opens (`openVerbMenu`, `VerbHelpers.dinky:373`), unless the player turns `hover_beep` off (`Settings.dinky:68`). Its inventory plays a sound sliding open and shut (`UIHelpers.dinky:40, 103`).
+
+**Why not.** The beeps are barely audible in DeloresDev too: their files peak at −26 and −23 dB. Playing them meant the engine naming a game's sound files, and a game without them logging a warning on every hover. The inventory row here is always on screen, so its slide sounds have nothing to go with. The files aren't converted (`scripts/convert_sounds.py`'s `SKIPPED_FOLDERS`).
+
 ### The start screen (`StartScreen`)
 
 **What it is.** DeloresDev boots into the StartScreen scene (`Boot.dinky:197`, `StartScreen.dinky:59-115`): its music, a reference card of the controls, and a blinking "click to continue". A click or Esc starts the opening.

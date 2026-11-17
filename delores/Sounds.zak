@@ -18,15 +18,14 @@
 #  table is baked from, and the shipped game has them off
 #  (`SETTING(jibber)`).
 #
+#  Dropped too: the four interface sounds (`hoverObject`, `openVerbMenu`,
+#  `openInventory`, `closeInventory`). The hover and verb pop-up beeps
+#  are barely audible, and the inventory here never slides open or shut
+#  (`design/Unimplemented.md`).
+#
 # ----------------------------------------------------------------------------
 
 const Sounds = {
-    # System + UI
-    hover_object = Sound.define("ui/hover_object.mp3"),
-    open_verb_menu = Sound.define("ui/open_verb_menu.mp3"),
-    open_inventory = Sound.define("ui/open_inventory.mp3"),
-    close_inventory = Sound.define("ui/close_inventory.mp3"),
-
     # Game
     # Generic pickup
     pickup = Sound.define("objects/misc/pickup.mp3"),

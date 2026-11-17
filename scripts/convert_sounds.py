@@ -70,6 +70,9 @@ MP3_QUALITY = "4"  # LAME VBR quality, 0 (best) .. 9
 PEAK = 0.89
 # FMOD folders written under another name: a single word has no `_`.
 FOLDER_NAMES = {"foot_steps": "footsteps"}
+# FMOD folders left out: the interface beeps and the inventory's slide
+# sounds, which the game doesn't play (design/Unimplemented.md).
+SKIPPED_FOLDERS = {"ui"}
 
 
 # --- FMOD metadata ---------------------------------------------------------
@@ -523,6 +526,8 @@ def convert(fmod_dir, out_dir):
         if not any(project.get(i).get("class") == "Event" for i in ids):
             continue
         event = Event(project, ids, assets)
+        if event.path.removeprefix("event:/").split("/")[0] in SKIPPED_FOLDERS:
+            continue
         variants = render_event(event, sources)
 
         # The gain goes into the samples, down to PEAK where mixing or

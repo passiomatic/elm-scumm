@@ -99,7 +99,7 @@ Opening the pause or options screen pauses the `music`, `effects` and `voice` gr
 
 - The options sliders set the `music` and `effects` mix volumes in 0.1 steps, clamped to 0..2.0 (`Options.dinky:291-313`). Music is mirrored to `paused`. There's no voice slider.
 - The scripts don't save these; per the doc the engine persists mix volumes.
-- Hover sounds are behind a `hover_beep` setting (`Settings.dinky:68`, `SystemHelpers.dinky:931`).
+- Hover sounds are behind a `hover_beep` setting (`Settings.dinky:68`, `SystemHelpers.dinky:931`). Not ported: see the interface beeps below.
 
 ### Timing dependencies
 
@@ -562,12 +562,7 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 **System sounds (done).**
 - **Doors:** `base_door`'s open and close play the door's `door_sound` (`{ open = ..., close = ... }`), else `door_open`/`door_close`; DeloresDev's close falls back to the open sound, a bug not copied. The AStreet and PostOffice doors have sliding-door sounds.
 - **Pickups:** `Inventory.add(object, actor, silent)` plays `pickup` unless `silent`; the boot's pickups are silent, as `Boot.dinky:145-146`'s. `pickup_sound` isn't ported: no item sets one.
-- **Interface beeps** (DeloresDev's `hover_beep`, on by default): `hover_object` when the hover text moves to another object (hovering, or dragging an item over a target), or comes back after the mouse left one; `open_verb_menu` when the verb pop-up opens. The hover text and the pop-up are Elm's, so `Main` plays them itself (`playInterfaceSound`):
-  - its handle comes from the scripts' counter (`Sound.nextHandle`), so the two never share one;
-  - it starts at the last frame's time, between two frames: `elm-audio`'s 50 ms offset still puts that in the future, so it plays whole;
-  - it isn't queued as a change, since a pending change holds back the click that usually follows a mouse move.
-- There's no setting to turn the beeps off yet; that waits for an options screen ([Later](#later)).
-- Checked in Chromium: one beep entering Sandy and none for moving over her again, one entering the menu board, the pop-up's own beep, and the Diner door's open sound.
+- **Interface beeps: dropped** (2026-11-17). DeloresDev's `hover_beep` sounds (`hover_object` on a new hover, `open_verb_menu` on the pop-up) were played by `Main` itself, but they're barely audible (peaks of −26 and −23 dB), and they hardcoded Delores's file paths in the engine. `open_inventory`/`close_inventory` never had a moment to play: the inventory row here doesn't slide. All four are gone, files included, and `scripts/convert_sounds.py` skips FMOD's `ui` folder (`design/Unimplemented.md`).
 
 **The commented-out calls (done),** each checked in Chromium (the audio port, or the sources Web Audio starts):
 - **Diner:** the grill's `sizzle_loop` at `daveSpot2` and the `hotdog_machine` loop on entry, and `sizzle_flare_up` on each flare-up. Leaving stops both loops.
@@ -643,7 +638,7 @@ Sounds played at an actor (`Sound.play_at`, `Sound.loop_at`) pan with the actor'
 
 ### Later
 
-- **Pause menu:** pausing sounds (gone in the simplification's phase 1; TWP has none), `pause_music`, and saving the volume settings, and the `hover_beep` toggle (the interface beeps are always on until then). This waits until the engine has a pause screen.
+- **Pause menu:** pausing sounds (gone in the simplification's phase 1; TWP has none), `pause_music`, and saving the volume settings. This waits until the engine has a pause screen.
 - **Unloading sounds:** an `elm-audio` change that frees a decoded file, if memory measured in Safari calls for it (see [Loading](#loading)). It would go in the pan fork, `../elm-audio`.
 
 ## Open questions

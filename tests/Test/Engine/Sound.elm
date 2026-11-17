@@ -17,9 +17,9 @@ suite =
         [ describe "preloaded"
             [ test "lists the sounds shorter than 4 s" <|
                 \_ ->
-                    Dict.fromList [ ( "ui/hover_object.mp3", 0.13 ), ( "music/town-1.mp3", 14.4 ), ( "footsteps/normal-1.mp3", 0.41 ) ]
+                    Dict.fromList [ ( "objects/misc/pickup.mp3", 0.5 ), ( "music/town-1.mp3", 14.4 ), ( "footsteps/normal-1.mp3", 0.41 ) ]
                         |> Sound.preloaded
-                        |> Expect.equal [ "footsteps/normal-1.mp3", "ui/hover_object.mp3" ]
+                        |> Expect.equal [ "footsteps/normal-1.mp3", "objects/misc/pickup.mp3" ]
             ]
         , playingSuite
         , nativesSuite

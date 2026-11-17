@@ -10,7 +10,7 @@ How a game is saved to the browser's `localStorage` and restored from it, what s
 - The options dialog's "Restart game" deletes the save and reloads the page.
 - Storage errors (a private window, blocked site data) are console warnings.
 
-**Checkpoints.** A script calls `Game.save()` where progress is worth keeping. It sets `Game.saveRequested` and returns at once. `Main.takeCheckpoint` takes the save at the first quiet frame, when `Engine.Game.canSave` holds: no `Thread.with_input_off` block, no cutscene, no running yack, and not in `Scene.void`. Several requests before then make one save. Delores asks on every scene entered (`Game.on_entered_scene`, `delores/Boot.zak`) and after each good shot (`Items.zak`'s `verb_take_photo`). Its save is about 390 KB, and a scene change with the save takes no longer than one without, in the dev build.
+**Checkpoints.** A script calls `Game.save()` where progress is worth keeping. It sets `Game.saveRequested` and returns at once. `SaveGame.captureRequested` captures the save at the first quiet moment, and `Main.writeRequestedSave` writes it, when `Engine.Game.canSave` holds: no `Thread.with_input_off` block, no cutscene, no running yack, and not in `Scene.void`. Several requests before then make one save. Delores asks on every scene entered (`Game.on_entered_scene`, `delores/Boot.zak`) and after each good shot (`Items.zak`'s `verb_take_photo`). Its save is about 390 KB, and a scene change with the save takes no longer than one without, in the dev build.
 
 **The boot is split in two** (`Engine.Boot`), so that a load can boot without starting a new game:
 - `boot()` runs on every start, a load included. It only defines things.
@@ -131,5 +131,5 @@ Code that runs again on a load must be safe to run again. `boot()` only defines,
 
 ## Code and tests
 
-- `src/Engine/SaveGame.elm` (the file, the engine part, `load`), `src/Engine/SaveGame/Zak.elm` (the scripts' part), `src/Engine/Boot.elm`, `Engine.Game.canSave` and `enterCurrentScene`, `Main.loadOrStart` and `takeCheckpoint`, and `game.html` (the `writeSave` and `restartGame` ports).
+- `src/Engine/SaveGame.elm` (the file, the engine part, `load`), `src/Engine/SaveGame/Zak.elm` (the scripts' part), `src/Engine/Boot.elm`, `Engine.Game.canSave` and `enterCurrentScene`, `SaveGame.captureRequested`, `Main.loadOrStart` and `writeRequestedSave`, and `game.html` (the `writeSave` and `restartGame` ports).
 - `tests/Test/Engine/SaveGame.elm`, `tests/Test/Engine/SaveGame/Zak.elm`, `tests/Test/Engine/Boot.elm`, and the `Game.save` tests in `tests/Test/Engine/Natives/Game.elm`.

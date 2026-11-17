@@ -552,7 +552,7 @@ update msg model =
                         |> Tuple.mapFirst (dropOnSceneChange model_ >> drainZakLogs)
 
                 ( saved, saveCmd ) =
-                    takeCheckpoint newModel
+                    writeRequestedSave newModel
             in
             ( Playing saved, Cmd.batch [ newMsg, saveCmd ] )
                 |> withConsoleLogs
@@ -561,28 +561,22 @@ update msg model =
             ( model, Cmd.none )
 
 
-{-| The save a script asked for (`Game.save()`), taken once the game may
-be saved (`Engine.Game.canSave`) and written to the browser's storage
-under this game's folder (`writeSave`), with a console warning for each
-value it can't keep. Checked after every message, so a save asked for in
-the middle of a sequence is taken as soon as it ends.
+{-| The save a script asked for, once it can be taken
+(`SaveGame.captureRequested`), written to the browser's storage under
+this game's folder (`writeSave`), with a console warning for each value
+it can't keep. Checked after every message, so a save asked for in the
+middle of a sequence is taken as soon as it ends.
 -}
-takeCheckpoint : PlayingModel -> ( PlayingModel, Cmd Msg )
-takeCheckpoint model =
-    if (game model).saveRequested && Game.canSave model.world then
-        let
-            asked =
-                Zak.updateGame (\g -> { g | saveRequested = False }) model.world
+writeRequestedSave : PlayingModel -> ( PlayingModel, Cmd Msg )
+writeRequestedSave model =
+    case SaveGame.captureRequested model.world of
+        ( Just ( saveGame, warnings ), world ) ->
+            ( List.foldl (\warning -> logMessage LogWarning ("Saving the game: " ++ warning)) { model | world = world } warnings
+            , writeSave { game = Manifest.baseFolder, json = SaveGame.encode saveGame }
+            )
 
-            ( saveGame, warnings ) =
-                SaveGame.capture (game model).lastFrameTime asked
-        in
-        ( List.foldl (\warning -> logMessage LogWarning ("Saving the game: " ++ warning)) { model | world = asked } warnings
-        , writeSave { game = Manifest.baseFolder, json = SaveGame.encode saveGame }
-        )
-
-    else
-        ( model, Cmd.none )
+        ( Nothing, _ ) ->
+            ( model, Cmd.none )
 
 
 {-| The player's options as the game has them, written to the browser's

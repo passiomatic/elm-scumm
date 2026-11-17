@@ -1,4 +1,4 @@
-module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode, load)
+module Engine.SaveGame exposing (SaveGame, apply, capture, captureRequested, decode, encode, load)
 
 {-| A saved game: what scripts change in `Engine.Game.Game` that the boot
 doesn't build again, and the data the scripts themselves keep
@@ -132,6 +132,29 @@ capture time world =
         }
     , warnings
     )
+
+
+{-| The save a script asked for (`Game.save()`, `saveRequested`),
+captured (`capture`) once the game may be saved (`Engine.Game.canSave`),
+at the time of the last frame; the request is cleared then. `Nothing`,
+and the world as it was, while there's no request, or while it waits for
+a moment the game can be saved, such as the end of a cutscene.
+-}
+captureRequested : World Game -> ( Maybe ( SaveGame, List String ), World Game )
+captureRequested world =
+    let
+        game =
+            Zak.game world
+    in
+    if game.saveRequested && Game.canSave world then
+        let
+            cleared =
+                Zak.updateGame (\g -> { g | saveRequested = False }) world
+        in
+        ( Just (capture game.lastFrameTime cleared), cleared )
+
+    else
+        ( Nothing, world )
 
 
 

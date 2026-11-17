@@ -214,10 +214,39 @@ noZak =
     """"zak": { "characters": {}, "objects": {}, "scenes": {}, "globals": {} }"""
 
 
+{-| `SaveGame.captureRequested` on `game`, in a world with no scripts:
+whether it captured a save, and whether a save is still asked for.
+-}
+captureRequestedIn : Game -> ( Bool, Bool )
+captureRequestedIn game =
+    SaveGame.captureRequested (Zak.init game [])
+        |> Tuple.mapBoth ((/=) Nothing) (Zak.game >> .saveRequested)
+
+
 suite : Test
 suite =
     describe "Engine.SaveGame"
-        [ test "a played game comes back exactly, with no warnings" <|
+        [ describe "captureRequested"
+            [ test "with no save asked for, nothing is captured" <|
+                \_ ->
+                    captureRequestedIn played
+                        |> Expect.equal ( False, False )
+            , test "a save asked for is captured, and the request cleared" <|
+                \_ ->
+                    captureRequestedIn { played | saveRequested = True }
+                        |> Expect.equal ( True, False )
+            , test "before the game is in a scene, the request waits" <|
+                \_ ->
+                    captureRequestedIn { booted | saveRequested = True, scenes = Zipper.first booted.scenes }
+                        |> Expect.equal ( False, True )
+            , test "what it captures is the game as it is" <|
+                \_ ->
+                    SaveGame.captureRequested (Zak.init { played | saveRequested = True } [])
+                        |> Tuple.first
+                        |> Maybe.map (Tuple.first >> SaveGame.encode >> SaveGame.decode >> Result.map (applyTo booted >> Tuple.first >> .gameTime))
+                        |> Expect.equal (Just (Ok played.gameTime))
+            ]
+        , test "a played game comes back exactly, with no warnings" <|
             \_ ->
                 reload played |> Expect.equal (Ok ( played, [] ))
         , test "an object named the same in two scenes comes back in the right one" <|

@@ -348,6 +348,7 @@ suite =
                     )
                     [ ( "=== 401k ===", "Expected a name: letters, digits and `_`, not starting with a digit, and not a Zak keyword." )
                     , ( "=== end ===", "Expected a name: letters, digits and `_`, not starting with a digit, and not a Zak keyword." )
+                    , ( "=== fn ===", "Expected a name: letters, digits and `_`, not starting with a digit, and not a Zak keyword." )
                     , ( "=== main", "A label is written `=== name ===`." )
                     , ( "\"Hi\"", "I don't understand this line." )
                     , ( "// hi", "Comments start with `#`, not `//`." )

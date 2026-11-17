@@ -18,7 +18,7 @@ import Set
 -}
 zakKeywords : List String
 zakKeywords =
-    [ "and", "const", "else", "end", "for", "function", "if", "in", "let", "not", "or", "return", "while", "break", "continue" ]
+    [ "and", "const", "else", "end", "for", "fn", "if", "in", "let", "not", "or", "return", "while", "break", "continue" ]
 
 
 {-| The lines of a `.yack` source, each with the line it's on; or the

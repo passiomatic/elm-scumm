@@ -101,7 +101,6 @@ let defineBookStore = fn():
             Sound.loop_at(Sounds.creepy_ambient, self.downstairsAmbient)
             Sound.loop_at(Sounds.creepy_wind_loop, self.upstairsAmbient)
         end,
-        exit = fn(self): end,
 
         # Only `ladder`'s walkbox and trigger at `position` are on, as
         # real `enter` and `moveLadder` leave them; `position` nil turns

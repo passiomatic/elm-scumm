@@ -35,7 +35,6 @@ let definePostOffice = fn():
         enter = fn(self, from_door):
             self.postal_worker_working(self)
         end,
-        exit = fn(self): end,
 
         # Real `postalWorkerWorking`: George goes from one sorting slot to
         # another, putting mail in at the slot's height. Its thread

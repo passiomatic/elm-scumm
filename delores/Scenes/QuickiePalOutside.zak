@@ -42,7 +42,6 @@ let defineQuickiePalOutside = fn():
                 Actor.set_offset(Table.get(self, String.format("starB%d", i)), { x = 159, y = 0 })
             end
         end,
-        exit = fn(self): end,
 
         # Real `flashQuickiePal`: the big sign lights up letter by letter,
         # blinks twice, goes dark, and starts over. Its thread belongs to

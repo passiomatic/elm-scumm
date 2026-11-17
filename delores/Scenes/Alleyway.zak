@@ -25,7 +25,6 @@ let defineAlleyway = fn():
         enter = fn(self, from_door):
             self.flicker_light(self)
         end,
-        exit = fn(self): end,
 
         # Real `flickerLight`: the blue neon sign blinks at random. Its
         # thread belongs to the scene, so it stops when Delores leaves it.

@@ -116,7 +116,6 @@ let defineNickel = fn():
             end
             Actor.set_offset(self.starB1, { x = 30, y = 0 })
         end,
-        exit = fn(self): end,
 
         # Real `startTyping`: Natalie types, and the paper moves on: each
         # line takes her 3 to 6 seconds and ends with the carriage return;

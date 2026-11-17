@@ -26,9 +26,6 @@ let defineVista = fn():
         music_pool = "vista",
         ambient_sound = Sounds.ambient_county,
 
-        enter = fn(self, from_door): end,
-        exit = fn(self): end,
-
         # --------------------------------------------------------------
         # Objects
 

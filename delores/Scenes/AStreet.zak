@@ -182,7 +182,6 @@ let defineAStreet = fn():
 
             Actor.set_state(self.willie, GONE)
         end,
-        exit = fn(self): end,
 
         # --------------------------------------------------------------
         # Objects

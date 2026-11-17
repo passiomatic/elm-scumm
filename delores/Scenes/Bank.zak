@@ -67,7 +67,6 @@ let defineBank = fn():
             Actor.set_offset(self.star2, { x = 114, y = 0 })
             Actor.set_offset(self.starB1, { x = 114, y = 0 })
         end,
-        exit = fn(self): end,
 
         # --------------------------------------------------------------
         # Objects

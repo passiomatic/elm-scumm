@@ -73,7 +73,6 @@ let defineCoronersOffice = fn():
             # Reset each time.
             self.looked_at_trons = 0
         end,
-        exit = fn(self): end,
 
         # Real `flickerLight`: the office light is on for 1 to 8 seconds,
         # then out for a moment. The gurney's lit art follows it, which the

@@ -43,7 +43,6 @@ let defineQuickiePal = fn():
             self.flash_fluorescent_light(self)
             self.start_ramble(self)
         end,
-        exit = fn(self): end,
 
         # Real `leonardGreeting`: Leonard welcomes Delores, then every so
         # often offers to help, unless she's talking, and moves to another

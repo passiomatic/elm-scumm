@@ -37,7 +37,6 @@ let defineCityHall = fn():
                 end)
             end
         end,
-        exit = fn(self): end,
 
         # --------------------------------------------------------------
         # Objects

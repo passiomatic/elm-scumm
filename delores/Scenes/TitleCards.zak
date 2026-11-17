@@ -23,9 +23,6 @@
 # global itself.
 let defineTitleCards = fn():
     let TitleCards = define_scene("TitleCards", {
-        enter = fn(self, from_door): end,
-        exit = fn(self): end,
-
         # Real `showTitles`: shows the scene and plays the cards, in 19
         # seconds. The screen is uncovered when it returns, on the
         # empty black scene. Real `showTitles` plays them in a thread the

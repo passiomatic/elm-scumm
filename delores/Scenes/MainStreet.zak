@@ -65,7 +65,6 @@ let defineMainStreet = fn():
                 Actor.set_state(self.fireHydrantWater, "closed")
             end
         end,
-        exit = fn(self): end,
 
         # Real `flickerNeonLight`: the alley's blue neon blinks at random.
         # Its thread belongs to the scene, so it stops when Delores leaves.

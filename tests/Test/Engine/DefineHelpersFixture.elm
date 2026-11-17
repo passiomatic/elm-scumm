@@ -518,20 +518,20 @@ systemHelpersSource =
 
     const MIN_TALK_DIST = 60
 
-    let _reach_for = fn(actor, verb, target, noun2):
+    let _reach_for = fn(actor, verb, object, other):
         if Array.contains(verb_no_reach, verb):
             return
         end
-        let noun = nil
-        if not Inventory.contains(target):
-            noun = target
+        let reached = nil
+        if not Inventory.contains(object):
+            reached = object
         else:
-            if noun2 != nil and not Inventory.contains(noun2):
-                noun = noun2
+            if other != nil and not Inventory.contains(other):
+                reached = other
             end
         end
-        if noun != nil:
-            actor_quick_reach(actor, Table.get(noun, "reach", REACH_MED))
+        if reached != nil:
+            actor_quick_reach(actor, Table.get(reached, "reach", REACH_MED))
         end
     end
 
@@ -558,69 +558,69 @@ systemHelpersSource =
     Input.on_click = fn(target):
         let verb = default_verb(target)
         if verb != nil:
-            exec_sentence(verb, target, nil)
+            do_action(verb, target, nil)
         end
     end
 
     Input.on_verb_chosen = fn(target, verb):
-        exec_sentence(verb, target, nil)
+        do_action(verb, target, nil)
     end
 
-    let exec_sentence = fn(verb, noun1, noun2):
+    let do_action = fn(verb, object, other):
         let actor = Actor.current()
-        let place = _scene_noun(noun1, noun2)
+        let place = _walk_target(object, other)
         if place == nil:
-            _call_verb(actor, noun1, verb, noun2)
+            _call_verb(actor, object, verb, other)
             return
         end
         if Array.contains(verb_no_walk_to, verb):
             if verb != "verb_instant":
                 face_toward(actor, place)
             end
-            _call_verb(actor, noun1, verb, noun2)
+            _call_verb(actor, object, verb, other)
             return
         end
-        actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
+        actor._next_action = { verb = verb, object = object, other = other, walk_to = place }
         Actor.walk_to(actor, place)
     end
 
-    let _scene_noun = fn(noun1, noun2):
-        if not Inventory.contains(noun1):
-            return noun1
+    let _walk_target = fn(object, other):
+        if not Inventory.contains(object):
+            return object
         end
-        if noun2 != nil and not Inventory.contains(noun2):
-            return noun2
+        if other != nil and not Inventory.contains(other):
+            return other
         end
         return nil
     end
 
     Game.on_actor_arrived = fn(actor):
         actor._arrived_time = Game.time()
-        let exec = Table.get(actor, "_exec")
-        if exec == nil:
+        let action = Table.get(actor, "_next_action")
+        if action == nil:
             return
         end
-        actor._exec = nil
-        if not Actor.is_interactive(exec.walk_to):
+        actor._next_action = nil
+        if not Actor.is_interactive(action.walk_to):
             return
         end
-        let use = Actor.use_position(exec.walk_to)
+        let use = Actor.use_position(action.walk_to)
         let target = use
         if use == nil:
-            target = Actor.position(exec.walk_to)
+            target = Actor.position(action.walk_to)
         end
         let min_dist = MIN_USE_DIST
-        if exec.verb == "verb_talk_to":
+        if action.verb == "verb_talk_to":
             min_dist = MIN_TALK_DIST
         end
-        if not Array.contains(verb_not_close, exec.verb) and Math.distance(Actor.position(actor), target) > min_dist:
+        if not Array.contains(verb_not_close, action.verb) and Math.distance(Actor.position(actor), target) > min_dist:
             Actor.say_line(actor, "I can't reach that.")
             return
         end
         if use != nil:
             Actor.face(actor, use.direction)
         end
-        _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
+        _call_verb(actor, action.object, action.verb, action.other)
     end
 
     Game.on_entered_scene = fn(scene):
@@ -657,20 +657,20 @@ systemHelpersSource =
         end
     end
 
-    let _call_verb = fn(actor, noun1, verb, noun2):
-        if noun2 != nil and not can(noun1, verb, noun2):
+    let _call_verb = fn(actor, object, verb, other):
+        if other != nil and not can(object, verb, other):
             return
         end
-        _reach_for(actor, verb, noun1, noun2)
-        let verb_function = Table.get(noun1, verb)
+        _reach_for(actor, verb, object, other)
+        let verb_function = Table.get(object, verb)
         if verb_function == nil:
-            Debug.log_warning("_call_verb: %s has no %s", Table.get(noun1, "_key", "?"), verb)
+            Debug.log_warning("_call_verb: %s has no %s", Table.get(object, "_key", "?"), verb)
             return
         end
-        if noun2 == nil:
-            verb_function(noun1)
+        if other == nil:
+            verb_function(object)
         else:
-            verb_function(noun1, noun2)
+            verb_function(object, other)
         end
     end
     """
@@ -744,24 +744,24 @@ verbsSource =
         verb_eat = "Eat",
         verb_dance = "Dance",
         verb_instant = "",
-        verb_take_from = "Give to $NOUN1$",
-        verb_give_to = "Give to $NOUN2$",
-        verb_burn_in = "Burn $NOUN1$ in $NOUN2$",
-        verb_drop_in = "Drop in $NOUN2$",
-        verb_fill = "Fill $NOUN2$",
-        verb_empty = "Empty $NOUN2$ in $NOUN1$",
-        verb_take_photo = "Take photo of $NOUN2$",
-        verb_put_on = "Put $NOUN1$ on $NOUN2$",
-        verb_unlock_with = "Unlock $NOUN1$ with $NOUN2$",
-        verb_vandalize_with = "Vandalize $NOUN1$ with $NOUN2$",
-        verb_jab_with = "Jab $NOUN2$ with $NOUN1$",
-        verb_dissolve = "Dissolve poster glue with $NOUN2$",
-        verb_loosen = "Loosen $NOUN1$ with $NOUN2$",
-        verb_tighten = "Tighten $NOUN1$ with $NOUN2$",
-        verb_show = "Show $NOUN1$ the $NOUN2$",
-        verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
-        verb_toss = "Toss $NOUN1$ in $NOUN2$",
-        verb_repair = "Repair $NOUN1$ with $NOUN2$"
+        verb_take_from = "Give to $OBJECT$",
+        verb_give_to = "Give to $OTHER$",
+        verb_burn_in = "Burn $OBJECT$ in $OTHER$",
+        verb_drop_in = "Drop in $OTHER$",
+        verb_fill = "Fill $OTHER$",
+        verb_empty = "Empty $OTHER$ in $OBJECT$",
+        verb_take_photo = "Take photo of $OTHER$",
+        verb_put_on = "Put $OBJECT$ on $OTHER$",
+        verb_unlock_with = "Unlock $OBJECT$ with $OTHER$",
+        verb_vandalize_with = "Vandalize $OBJECT$ with $OTHER$",
+        verb_jab_with = "Jab $OTHER$ with $OBJECT$",
+        verb_dissolve = "Dissolve poster glue with $OTHER$",
+        verb_loosen = "Loosen $OBJECT$ with $OTHER$",
+        verb_tighten = "Tighten $OBJECT$ with $OTHER$",
+        verb_show = "Show $OBJECT$ the $OTHER$",
+        verb_scrape = "Scrape $OBJECT$ with $OTHER$",
+        verb_toss = "Toss $OBJECT$ in $OTHER$",
+        verb_repair = "Repair $OBJECT$ with $OTHER$"
     }
 
     const verb_not_close = ["verb_look_at"]
@@ -841,13 +841,13 @@ verbHelpersSource =
         return verb
     end
 
-    let replace_object_item = fn(template, noun1, noun2):
+    let replace_object_item = fn(template, object, other):
         let text = template
-        if noun1 != nil:
-            text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get(noun1, "name", "")))
+        if object != nil:
+            text = String.replace(text, "$OBJECT$", get_value(object, Table.get(object, "name", "")))
         end
-        if noun2 != nil:
-            text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get(noun2, "name", "")))
+        if other != nil:
+            text = String.replace(text, "$OTHER$", get_value(other, Table.get(other, "name", "")))
         end
         return text
     end
@@ -876,7 +876,7 @@ doorHelpersSource =
         initial_state = CLOSED,
         default_verb = "verb_open",
         autoclose = true,
-        verb_open = fn(self, noun2 = nil):
+        verb_open = fn(self, other = nil):
             if Actor.state(self) != OPEN:
                 if not ("no_animation" in self):
                     set_door_state(self, OPEN)
@@ -892,7 +892,7 @@ doorHelpersSource =
             end
             self.default_verb = "verb_use"
         end,
-        verb_close = fn(self, noun2 = nil):
+        verb_close = fn(self, other = nil):
             if Actor.state(self) != CLOSED:
                 if not ("no_animation" in self):
                     set_door_state(self, CLOSED)
@@ -914,15 +914,15 @@ doorHelpersSource =
                 self.default_verb = "verb_open"
             end
         end,
-        verb_use = fn(self, noun2 = nil):
+        verb_use = fn(self, other = nil):
             let to = _to_door(self)
             if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
                 exit_scene_from_door(self, to)
             end
         end,
-        can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
-        can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
-        can_use = fn(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
+        can_open = fn(self, other = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        can_close = fn(self, other = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        can_use = fn(self, other = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
 
     let set_door_state = fn(door, state, instant = false):
@@ -990,14 +990,14 @@ doorHelpersSource =
         name = "drawer",
         initial_state = CLOSED,
         default_verb = "verb_open",
-        verb_open = fn(self, noun2 = nil):
+        verb_open = fn(self, other = nil):
             if Actor.state(self) != OPEN:
                 Actor.set_state(self, OPEN)
                 Sound.play(Sounds.drawer_open)
             end
             _drawer_default_verb(self, "verb_close")
         end,
-        verb_close = fn(self, noun2 = nil):
+        verb_close = fn(self, other = nil):
             if Actor.state(self) != CLOSED:
                 Actor.set_state(self, CLOSED)
                 Sound.play(Sounds.drawer_close)
@@ -1007,10 +1007,10 @@ doorHelpersSource =
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's just a drawer.")
         end,
-        can_look_in = fn(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        can_look_at = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_open = fn(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        can_close = fn(self, noun2 = nil): return Actor.state(self) == OPEN end
+        can_look_in = fn(self, other = nil): return Actor.state(self) == OPEN end,
+        can_look_at = fn(self, other = nil): return Actor.state(self) != OPEN end,
+        can_open = fn(self, other = nil): return Actor.state(self) != OPEN end,
+        can_close = fn(self, other = nil): return Actor.state(self) == OPEN end
     }
 
     let _drawer_default_verb = fn(drawer, verb):
@@ -1172,27 +1172,27 @@ inventorySource =
         return ok != nil and ok(owner, other)
     end
 
-    let _use_with_sentence = fn(verb, noun1, noun2):
-        let label = replace_object_item(Table.get(master_verb_names, verb, ""), noun1, noun2)
-        return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
+    let _use_with_action = fn(verb, object, other):
+        let label = replace_object_item(Table.get(master_verb_names, verb, ""), object, other)
+        return { verb = verb, object = object, other = other, label = label }
     end
 
-    let _drop_sentence = fn(item, target):
+    let _drop_action = fn(item, target):
         for verb in verb_use_with_list:
-            let sentence = nil
+            let action = nil
             if _can_use_with(target, verb, item):
-                sentence = _use_with_sentence(verb, target, item)
+                action = _use_with_action(verb, target, item)
             else:
                 if _can_use_with(item, verb, target):
-                    sentence = _use_with_sentence(verb, item, target)
+                    action = _use_with_action(verb, item, target)
                 end
             end
-            if sentence != nil:
+            if action != nil:
                 if is_function(Table.get(target, verb)):
-                    sentence.noun1 = target
-                    sentence.noun2 = item
+                    action.object = target
+                    action.other = item
                 end
-                return sentence
+                return action
             end
         end
         return nil
@@ -1205,17 +1205,17 @@ inventorySource =
     end
 
     Inventory.on_drag = fn(item, target):
-        let sentence = _drop_sentence(item, target)
-        if sentence == nil:
+        let action = _drop_action(item, target)
+        if action == nil:
             return nil
         end
-        return sentence.label
+        return action.label
     end
 
     Inventory.on_drop = fn(item, target):
-        let sentence = _drop_sentence(item, target)
-        if sentence != nil:
-            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+        let action = _drop_action(item, target)
+        if action != nil:
+            do_action(action.verb, action.object, action.other)
         end
     end
     """

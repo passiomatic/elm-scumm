@@ -129,7 +129,7 @@ let definePostOffice = fn():
                 Actor.say_line(Delores, "They are locked.")
                 self.tried_to_open = true
             end,
-            can_unlock = fn(self, noun2 = nil):
+            can_unlock = fn(self, other = nil):
                 return self.tried_to_open
             end,
             verb_unlock = fn(self):
@@ -161,7 +161,7 @@ let definePostOffice = fn():
             bad_story = ["vandalism", "The mailbox damage is really minor. Not good enough for the photo."],
             photo_reach = REACH_HIGH,
 
-            can_look_in = fn(self, noun2 = nil):
+            can_look_in = fn(self, other = nil):
                 return self.broken
             end,
             verb_look_in = fn(self):
@@ -176,10 +176,10 @@ let definePostOffice = fn():
                 end
             end,
 
-            can_vandalize_with = fn(self, noun2 = nil):
-                return not self.broken and noun2 == Items.screwdriver
+            can_vandalize_with = fn(self, other = nil):
+                return not self.broken and other == Items.screwdriver
             end,
-            verb_vandalize_with = fn(self, noun2):
+            verb_vandalize_with = fn(self, other):
                 self.broken = true
                 Thread.with_input_off(fn():
                     let actor = Actor.current()

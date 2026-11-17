@@ -237,12 +237,12 @@ let defineNickel = fn():
             verb_use_desc = "Leave the Nickel",
             to_door = fn(): return AStreet.nickelDoor end,
             # Real `VERB_PRE(open)`: not without the camera.
-            verb_open = fn(self, noun2 = nil):
+            verb_open = fn(self, other = nil):
                 if not Inventory.contains(Items.camera):
                     Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
                     return
                 end
-                base_door.verb_open(self, noun2)
+                base_door.verb_open(self, other)
             end
         }),
 
@@ -322,8 +322,8 @@ let defineNickel = fn():
                     Actor.say_line(Actor.current(), "This is where Natalie said the camera should be.", once("Nickel.fileDrawer.look_at", "Must be a treasure trove of old stories in there."))
                 end
             end,
-            verb_open = fn(self, noun2 = nil):
-                base_drawer.verb_open(self, noun2)
+            verb_open = fn(self, other = nil):
+                base_drawer.verb_open(self, other)
                 let count = self.open_count
                 self.open_count = count + 1
                 if count % 4 == 0 and not Inventory.contains(Items.camera):

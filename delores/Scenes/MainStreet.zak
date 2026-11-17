@@ -197,11 +197,11 @@ let defineMainStreet = fn():
             ],
             smell_count = 0,
             isWaterSource = true,
-            can_fill = fn(self, noun2 = nil):
-                return noun2 == Items.glass and Items.glass.filled_with == nil and self.isWaterSource
+            can_fill = fn(self, other = nil):
+                return other == Items.glass and Items.glass.filled_with == nil and self.isWaterSource
             end,
-            verb_fill = fn(self, noun2):
-                if noun2 == Items.glass:
+            verb_fill = fn(self, other):
+                if other == Items.glass:
                     Thread.with_input_off(fn():
                         Actor.play_animation(Delores, "reach_med")
                         Thread.wait_for(0.25)

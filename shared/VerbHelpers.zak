@@ -7,8 +7,8 @@
 #  are: checked once when it's defined (`check_verbs`),
 #  which ones it can run (`can`), the one a left click runs
 #  (`default_verb`), and the rows of the right-click pop-up
-#  (`Input.verb_menu`). The hover text and the sentence that runs a verb are in
-#  SystemHelpers.zak.
+#  (`Input.verb_menu`). The hover text and the action that runs a verb
+#  are in SystemHelpers.zak.
 #
 # ----------------------------------------------------------------------------
 
@@ -103,15 +103,17 @@ let default_verb = fn(object):
     return verb
 end
 
-# Real `_replaceObjectItem` (`VerbHelpers.dinky:281-286`): fills a two-noun
-# label template with each noun's (possibly computed) `name`.
-let replace_object_item = fn(template, noun1, noun2):
+# Real `_replaceObjectItem` (`VerbHelpers.dinky:281-286`): fills a
+# two-object verb's label template with each one's (possibly computed)
+# `name`: `object`'s for `$OBJECT$`, `other`'s for `$OTHER$` (DeloresDev's
+# `$NOUN1$` and `$NOUN2$`).
+let replace_object_item = fn(template, object, other):
     let text = template
-    if noun1 != nil:
-        text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get(noun1, "name", "")))
+    if object != nil:
+        text = String.replace(text, "$OBJECT$", get_value(object, Table.get(object, "name", "")))
     end
-    if noun2 != nil:
-        text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get(noun2, "name", "")))
+    if other != nil:
+        text = String.replace(text, "$OTHER$", get_value(other, Table.get(other, "name", "")))
     end
     return text
 end
@@ -123,7 +125,7 @@ end
 #
 # Real `openVerbsFor` (`VerbHelpers.dinky:300-376`), minus the drawing:
 # one `{ verb, label }` per verb the object can run (`can`), in
-# `master_verb_list` order, never a two-noun verb (`verb_use_with_list`,
+# `master_verb_list` order, never a two-object verb (`verb_use_with_list`,
 # real `_checkVerbValid`). The label is the object's `<verb>_text` if it
 # has one ("Enter"), else the verb's own name ("Pick up").
 #

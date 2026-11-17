@@ -56,11 +56,11 @@ let defineCityHall = fn():
             verb_look_at = fn(self):
                 Actor.say_line(Delores, "It's been shut off.", once("CityHall.waterFountain.look_at", "Even if it was working, I wouldn't drink from it."))
             end,
-            can_fill = fn(self, noun2 = nil):
-                return noun2 == Items.glass
+            can_fill = fn(self, other = nil):
+                return other == Items.glass
             end,
-            verb_fill = fn(self, noun2):
-                if noun2 == Items.glass:
+            verb_fill = fn(self, other):
+                if other == Items.glass:
                     self.verb_look_at(self)
                 end
             end

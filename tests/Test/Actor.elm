@@ -48,7 +48,7 @@ freshWorld =
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object`, and the click → walk → verb-dispatch
-orchestration (`exec_sentence`/`Game.on_actor_arrived`/`_call_verb`) are all
+orchestration (`do_action`/`Game.on_actor_arrived`/`_call_verb`) are all
 real Zak source now (`shared/ActorHelpers.zak`/`SystemHelpers.zak`,
 `shared/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
@@ -164,11 +164,11 @@ clickTarget fields entryPoint extraArgs =
     ( heroValue, changes, world )
 
 
-{-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
+{-| The verb of `actor`'s next action (`_next_action.verb`), if any.
 -}
 pendingVerb : World Game -> Value -> Maybe Value
 pendingVerb world actor =
-    Zak.getField "_exec" actor world
+    Zak.getField "_next_action" actor world
         |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue world)
 
 
@@ -214,7 +214,7 @@ checkVerbsSuite =
                     |> Expect.equal [ "Thing: verb verb_lookat isn't in master_verb_list" ]
         , test "a can_* guarding a verb missing from master_verb_list is flagged" <|
             \_ ->
-                checkVerbs "{ verb_look_at = fn(self): return nil end, can_pickup = fn(self, noun2 = nil): return true end }"
+                checkVerbs "{ verb_look_at = fn(self): return nil end, can_pickup = fn(self, other = nil): return true end }"
                     |> Expect.equal [ "Thing: can_pickup guards verb_pickup, which isn't in master_verb_list" ]
         , test "verbs, but no default_verb and none of default_verb_chain" <|
             \_ ->
@@ -226,7 +226,7 @@ checkVerbsSuite =
                     |> Expect.equal [ "Default verb for Thing must be a defined verb." ]
         , test "a well-formed object gives none: its guard, `_text`/`_desc` labels and other fields aren't verbs" <|
             \_ ->
-                checkVerbs "{ name = \"door\", verb_open = fn(self): return nil end, can_open = fn(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = fn(self): return nil end }"
+                checkVerbs "{ name = \"door\", verb_open = fn(self): return nil end, can_open = fn(self, other = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = fn(self): return nil end }"
                     |> Expect.equal []
         , test "no verbs at all: its default_verb isn't checked, as in the real one" <|
             \_ ->
@@ -251,32 +251,32 @@ useWithSource extra =
     Actor.select(hero)
     let taylor = define_actor("Taylor", {
         name = "Taylor",
-        verb_give_to = fn(self, noun2):
+        verb_give_to = fn(self, other):
             Actor.say_line(self, "For me?")
             return nil
         end,
-        can_give_to = fn(self, noun2): return noun2._key == "bottle" end
+        can_give_to = fn(self, other): return other._key == "bottle" end
     })
     let camera = Inventory.define("camera", {
         icon = "camera",
         name = "camera",
-        verb_take_photo = fn(self, noun2):
+        verb_take_photo = fn(self, other):
             Actor.say_line(Actor.current(), "Click.")
             return nil
         end,
-        can_take_photo = fn(self, noun2): return not Table.get(noun2, "no_photo", false) end
+        can_take_photo = fn(self, other): return not Table.get(other, "no_photo", false) end
     })
     let bottle = Inventory.define("bottle", {
         icon = "bottle",
         name = "bottle",
-        verb_give_to = fn(self, noun2):
+        verb_give_to = fn(self, other):
             Actor.say_line(Actor.current(), "Here.")
             return nil
         end,
-        can_give_to = fn(self, noun2): return noun2 == taylor end,
-        verb_toss = fn(self, noun2): return nil end,
-        can_toss = fn(self, noun2): return noun2._key == "assignment" end,
-        verb_drop_in = fn(self, noun2): return nil end
+        can_give_to = fn(self, other): return other == taylor end,
+        verb_toss = fn(self, other): return nil end,
+        can_toss = fn(self, other): return other._key == "assignment" end,
+        verb_drop_in = fn(self, other): return nil end
     })
     let assignment = Inventory.define("assignment", { icon = "tasks", name = "my assignment" })
     let marker = Inventory.define("marker", { icon = "marker", name = "marker", no_photo = true })
@@ -313,21 +313,21 @@ useWith extra =
     }
 
 
-{-| `_drop_sentence(item, target)`'s verb, the key of its `noun1`, and its
-label, or `Nothing` for no sentence.
+{-| `_drop_action(item, target)`'s verb, the key of its `object`, and its
+label, or `Nothing` for no action.
 -}
-dragSentence : String -> String -> Maybe ( String, String, String )
-dragSentence item target =
+dropAction : String -> String -> Maybe ( String, String, String )
+dropAction item target =
     let
         ctx =
             useWith ""
 
-        field name sentence world =
-            Zak.getField name sentence world
+        field name action world =
+            Zak.getField name action world
     in
-    case Calls.queryGlobal "_drop_sentence" [ ctx.value item, ctx.value target ] ctx.world of
-        Ok ( Table sentence, world ) ->
-            case ( Zak.getField "verb" (Table sentence) world, Zak.getField "noun1" (Table sentence) world |> Maybe.andThen (\noun1 -> field "_key" noun1 world), Zak.getField "label" (Table sentence) world ) of
+    case Calls.queryGlobal "_drop_action" [ ctx.value item, ctx.value target ] ctx.world of
+        Ok ( Table action, world ) ->
+            case ( Zak.getField "verb" (Table action) world, Zak.getField "object" (Table action) world |> Maybe.andThen (\owner -> field "_key" owner world), Zak.getField "label" (Table action) world ) of
                 ( Just (String verb), Just (String owner), Just (String label) ) ->
                     Just ( verb, owner, label )
 
@@ -369,65 +369,65 @@ drop extra item target =
 
 useWithSuite : Test
 useWithSuite =
-    describe "two-object verbs (Delores: _drop_sentence, Inventory.on_drag / on_drop)"
-        [ test "_drop_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
+    describe "two-object verbs (Delores: _drop_action, Inventory.on_drag / on_drop)"
+        [ test "_drop_action: an item whose verb accepts the target owns the action, labeled from the verb's template" <|
             \_ ->
-                dragSentence "camera" "taylor"
+                dropAction "camera" "taylor"
                     |> Expect.equal (Just ( "verb_take_photo", "camera", "Take photo of Taylor" ))
-        , test "_drop_sentence: the target is tried before the item, for the same verb" <|
+        , test "_drop_action: the target is tried before the item, for the same verb" <|
             \_ ->
-                dragSentence "bottle" "taylor"
+                dropAction "bottle" "taylor"
                     |> Maybe.map (\( verb, owner, _ ) -> ( verb, owner ))
                     |> Expect.equal (Just ( "verb_give_to", "Taylor" ))
-        , test "_drop_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
+        , test "_drop_action: verbs are tried in verb_use_with_list order (give to before toss)" <|
             \_ ->
                 -- Taylor refuses the camera's give_to: only the bottle's toss fits the assignment.
-                ( dragSentence "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dragSentence "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
+                ( dropAction "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dropAction "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
                     |> Expect.equal ( Just "verb_give_to", Just "verb_toss" )
-        , test "_drop_sentence: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
+        , test "_drop_action: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
             \_ ->
                 -- Onto the bottle, the marker could be dropped in (no can_drop_in) or tossed
                 -- (refused); the camera refuses the marker (no_photo).
-                ( dragSentence "marker" "bottle", dragSentence "camera" "marker" )
+                ( dropAction "marker" "bottle", dropAction "camera" "marker" )
                     |> Expect.equal ( Nothing, Nothing )
         , test "Inventory.on_drag: the text of what the drop would do, or nil when it would do nothing" <|
             \_ ->
                 ( onDrag "camera" "taylor", onDrag "camera" "marker" )
                     |> Expect.equal ( Just (String "Take photo of Taylor"), Just Nil )
-        , test "Inventory.on_drop, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
+        , test "Inventory.on_drop, an item onto a character: walks to the character, the item's verb pending with the item as object" <|
             \_ ->
                 let
                     -- Taylor has no give_to of his own: only the bottle's fits.
                     ( _, world, ctx ) =
                         drop "taylor.can_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
 
-                    exec name =
-                        Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
+                    nextAction name =
+                        Zak.getField "_next_action" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
-                ( walkTarget 1000 world, ( exec "verb", exec "noun1", exec "walk_to" ) )
+                ( walkTarget 1000 world, ( nextAction "verb", nextAction "object", nextAction "walk_to" ) )
                     |> Expect.equal ( Just (vec2 90 20), ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
         , test "Inventory.on_drop: the target runs the verb whenever it has one, even when only the item's can_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
             \_ ->
                 let
-                    -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
+                    -- Taylor refuses the bottle, the bottle accepts Taylor: the action is
                     -- the bottle's, but Taylor has a give_to, so his runs.
                     ( _, world, ctx ) =
-                        drop "taylor.can_give_to = fn(self, noun2): return false end" "bottle" "taylor"
+                        drop "taylor.can_give_to = fn(self, other): return false end" "bottle" "taylor"
 
-                    exec name =
-                        Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
+                    nextAction name =
+                        Zak.getField "_next_action" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
-                ( exec "noun1", exec "noun2" )
+                ( nextAction "object", nextAction "other" )
                     |> Expect.equal ( Just (ctx.value "taylor"), Just (ctx.value "bottle") )
         , test "Inventory.on_drop: a target with the verb and no can_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
-                        drop "taylor.verb_take_photo = fn(self, noun2):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
+                        drop "taylor.verb_take_photo = fn(self, other):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
                 in
                 ( changes, directionOf 1000 world, lines world )
                     |> Expect.equal ( [], Just Right, [ ( 1001, "No pictures!" ) ] )
-        , test "Inventory.on_drop, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
+        , test "Inventory.on_drop, a verb_no_walk_to verb: no walk, the actor turns to the one in the scene and the verb runs" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
@@ -439,22 +439,22 @@ useWithSuite =
             \_ ->
                 let
                     ( changes, world, _ ) =
-                        drop "bottle.verb_toss = fn(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
+                        drop "bottle.verb_toss = fn(self, other): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
                 in
                 ( changes, lines world ) |> Expect.equal ( [], [ ( 1000, "Gone." ) ] )
-        , test "Inventory.on_drop with no sentence does nothing" <|
+        , test "Inventory.on_drop with no action does nothing" <|
             \_ ->
                 let
                     ( changes, world, ctx ) =
                         drop "" "camera" "marker"
                 in
-                ( changes, Zak.getField "_exec" (ctx.value "hero") world, lines world )
+                ( changes, Zak.getField "_next_action" (ctx.value "hero") world, lines world )
                     |> Expect.equal ( [], Nothing, [] )
-        , test "Game.on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
+        , test "Game.on_actor_arrived for an item's verb: the distance is measured to the one walked to, the actor reaches for it, then the item's verb runs with it" <|
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }"
+                        useWith "hero._next_action = { verb = \"verb_give_to\", object = bottle, other = taylor, walk_to = taylor }"
 
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
@@ -468,7 +468,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.can_give_to = fn(self, noun2): return false end"
+                        useWith "hero._next_action = { verb = \"verb_give_to\", object = bottle, other = taylor, walk_to = taylor }\nbottle.can_give_to = fn(self, other): return false end"
 
                     actors =
                         Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
@@ -482,7 +482,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "taylor.verb_talk_to = fn(self): Actor.say_line(self, \"Hi.\") end\nhero._exec = { verb = \"verb_talk_to\", noun1 = taylor, noun2 = nil, walk_to = taylor }"
+                        useWith "taylor.verb_talk_to = fn(self): Actor.say_line(self, \"Hi.\") end\nhero._next_action = { verb = \"verb_talk_to\", object = taylor, other = nil, walk_to = taylor }"
 
                     actors =
                         ctx.actors
@@ -498,7 +498,7 @@ useWithSuite =
             \_ ->
                 let
                     ctx =
-                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }"
+                        useWith "hero._next_action = { verb = \"verb_give_to\", object = bottle, other = taylor, walk_to = taylor }"
 
                     actors =
                         ctx.actors
@@ -532,7 +532,7 @@ useWithSuite =
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "click → walk → react orchestration (shared/SystemHelpers.zak: exec_sentence / Game.on_actor_arrived / _call_verb)"
+    describe "click → walk → react orchestration (shared/SystemHelpers.zak: do_action / Game.on_actor_arrived / _call_verb)"
         [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
@@ -643,7 +643,7 @@ runScriptSuite =
 
                     other ->
                         Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
-        , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (noun1 stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward noun1's use_position" <|
+        , test "do_action stashes the pending verb on the selected actor's own _next_action table (object stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward object's use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -673,22 +673,22 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, target ) ]
 
                     ( changes, newWorld ) =
-                        callGlobal "exec_sentence" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
+                        callGlobal "do_action" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
-                        Zak.getField "_exec" heroValue newWorld
+                        Zak.getField "_next_action" heroValue newWorld
                             |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue newWorld)
                             |> Expect.equal (Just (String "verb_look_at"))
                     , \_ ->
-                        Zak.getField "_exec" heroValue newWorld
-                            |> Maybe.andThen (\execValue -> Zak.getField "noun1" execValue newWorld)
+                        Zak.getField "_next_action" heroValue newWorld
+                            |> Maybe.andThen (\execValue -> Zak.getField "object" execValue newWorld)
                             |> Expect.equal (Just targetValue)
                     , \_ ->
                         walkTarget 1000 newWorld |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "Input.on_click, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
+        , test "Input.on_click, left click: runs the target's default verb through do_action (the pending _next_action and the walk)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
@@ -699,7 +699,7 @@ runScriptSuite =
                     , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "Input.on_click, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
+        , test "Input.on_click, left click with no usable default verb: does nothing at all -- no _next_action, no walk (real _clickedDownAt)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
@@ -710,7 +710,7 @@ runScriptSuite =
                     , \_ -> walkTarget 1000 world |> Expect.equal Nothing
                     ]
                     ()
-        , test "Input.on_verb_chosen: runs the chosen verb through exec_sentence, whatever the default verb (a verb pop-up row)" <|
+        , test "Input.on_verb_chosen: runs the chosen verb through do_action, whatever the default verb (a verb pop-up row)" <|
             \_ ->
                 let
                     ( heroValue, changes, world ) =
@@ -721,7 +721,7 @@ runScriptSuite =
                     , \_ -> walkTarget 1000 world |> Expect.equal (Just (vec2 50 0))
                     ]
                     ()
-        , test "Game.on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
+        , test "Game.on_actor_arrived faces the target, dispatches the verb (self = target), and clears _next_action, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -734,7 +734,7 @@ runScriptSuite =
                                     return nil
                                 end
                             })
-                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
+                            hero._next_action = { verb = "verb_look_at", object = taylor, other = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -765,7 +765,7 @@ runScriptSuite =
                         ( changes, directionOf 1000 newWorld, lines newWorld )
                             |> Expect.equal ( [], Just Back, [ ( 1001, "A friendly face." ) ] )
                     , \_ ->
-                        Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
+                        Zak.getField "_next_action" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "Game.on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
@@ -779,7 +779,7 @@ runScriptSuite =
                                 default_verb = "verb_use",
                                 verb_use = fn(self): return nil end
                             })
-                            hero._exec = { verb = "verb_use", noun1 = taylor, noun2 = nil, walk_to = taylor }
+                            hero._next_action = { verb = "verb_use", object = taylor, other = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -809,7 +809,7 @@ runScriptSuite =
                     [ \_ ->
                         ( changes, lines newWorld )
                             |> Expect.equal ( [], [ ( 1000, "I can't reach that." ) ] )
-                    , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
+                    , \_ -> Zak.getField "_next_action" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "Game.on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
@@ -825,7 +825,7 @@ runScriptSuite =
                                     return nil
                                 end
                             })
-                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
+                            hero._next_action = { verb = "verb_look_at", object = taylor, other = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -856,7 +856,7 @@ runScriptSuite =
                     [ \_ ->
                         ( changes, directionOf 1000 newWorld, lines newWorld )
                             |> Expect.equal ( [], Just Right, [ ( 1001, "Too far to tell, but it's something." ) ] )
-                    , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
+                    , \_ -> Zak.getField "_next_action" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "Game.on_actor_arrived skips dispatch entirely (no error, no say_line) when the target became untouchable while the actor was walking there" <|
@@ -869,7 +869,7 @@ runScriptSuite =
                             let taylor = define_actor("Taylor", {
                                 verb_look_at = fn(self): return nil end
                             })
-                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
+                            hero._next_action = { verb = "verb_look_at", object = taylor, other = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -898,10 +898,10 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> ( changes, lines newWorld ) |> Expect.equal ( [], [] )
-                    , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
+                    , \_ -> Zak.getField "_next_action" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "Game.on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
+        , test "Game.on_actor_arrived is a no-op when the actor has no pending _next_action at all (arriving from an ordinary walk, no verb queued)" <|
             \_ ->
                 let
                     ( value, state0 ) =
@@ -1432,7 +1432,7 @@ queryStateSuite =
                 in
                 Zak.getField "seen" value called
                     |> Expect.equal (Just (String "true false true Back 10,20"))
-        , test "querying another actor's own live state, by its own global binding rather than self/noun2, reflects that actor's real data -- proves the refresh covers the whole dict" <|
+        , test "querying another actor's own live state, by its own global binding rather than self/other, reflects that actor's real data -- proves the refresh covers the whole dict" <|
             \_ ->
                 let
                     ( combined, state ) =

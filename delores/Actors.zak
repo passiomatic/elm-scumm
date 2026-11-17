@@ -90,10 +90,10 @@ let define_all_actors = fn():
         # yack's `assignment_done` is a stand-in that only exits: the
         # turn-in isn't ported (`Yacks/Natalie.yack`), so this doesn't
         # start it.
-        can_take_from = fn(self, noun2 = nil):
-            return noun2 == Items.assignment or (noun2 != nil and "is_photo" in noun2)
+        can_take_from = fn(self, other = nil):
+            return other == Items.assignment or (other != nil and "is_photo" in other)
         end,
-        verb_take_from = fn(self, noun2):
+        verb_take_from = fn(self, other):
             if Note.is_done():
                 Actor.say_line(Actor.current(), "I think I'm done with the assignment.")
             else:
@@ -163,7 +163,7 @@ let define_all_actors = fn():
         # His place is the SheriffsOffice's `sheriffSpot`, where that scene
         # puts him (his real `init()`).
 
-        can_talk_to = fn(self, noun2 = nil):
+        can_talk_to = fn(self, other = nil):
             return not Actor.is_walking(self) and not self.busy
         end,
 
@@ -275,11 +275,11 @@ let define_all_actors = fn():
         end,
 
         # Real `VERB(takefrom)`: handing him the letter or the stamps.
-        can_take_from = fn(self, noun2 = nil):
-            return noun2 == Items.letter or noun2 == Items.stamps
+        can_take_from = fn(self, other = nil):
+            return other == Items.letter or other == Items.stamps
         end,
-        verb_take_from = fn(self, noun2):
-            if noun2 == Items.letter:
+        verb_take_from = fn(self, other):
+            if other == Items.letter:
                 if Items.letter.has_stamps:
                     Actor.say_line(self, "I'm too busy to take your letter. Just use the mail drop.")
                 else:
@@ -345,10 +345,10 @@ let define_all_actors = fn():
         # (`MainStreet.bankDoorSign`) until she works at the Bank. Not
         # ported: her `VERB(takefrom)`, for the nickel, which isn't an
         # item yet.
-        can_show = fn(self, noun2 = nil):
-            return noun2 != nil and "bank_sign_photo" in noun2 and hired_lenore_state <= 1
+        can_show = fn(self, other = nil):
+            return other != nil and "bank_sign_photo" in other and hired_lenore_state <= 1
         end,
-        verb_show = fn(self, noun2):
+        verb_show = fn(self, other):
             Yack.start(Actor.current(), self, Yacks.Lenore, "show_photo")
         end
     })
@@ -407,17 +407,17 @@ let define_all_actors = fn():
 
         # Real `VERB(takefrom)`: he takes anything until he has his
         # present, and only the Ransome candy is one.
-        can_take_from = fn(self, noun2 = nil):
+        can_take_from = fn(self, other = nil):
             return not self.gave_toy
         end,
-        verb_take_from = fn(self, noun2):
-            if noun2 == Items.nickel:
+        verb_take_from = fn(self, other):
+            if other == Items.nickel:
                 Actor.say_line(self, "A nickel won't buy a good toy. I want a toy!")
-            else if noun2 != Items.ransomeCandy:
+            else if other != Items.ransomeCandy:
                 Actor.say_line(self, Random.pick(["I don't want that!", "I want a toy!", "Kids don't want that!"]))
             else:
                 self.gave_toy = true
-                Inventory.remove(noun2)
+                Inventory.remove(other)
                 Actor.say_line(self, "Thanks!")
                 Thread.wait_while_talking(self)
                 Actor.say_line(Actor.current(), "Don't let them rot your teeth like they did mine.")
@@ -426,14 +426,14 @@ let define_all_actors = fn():
 
         # Real `VERB(takephoto)`: no photo before he gets a present
         # (`gave_toy`, the Ransome candy). The camera dropped on him runs
-        # this one, not the camera's (`_drop_sentence`).
-        verb_take_photo = fn(self, noun2):
+        # this one, not the camera's (`_drop_action`).
+        verb_take_photo = fn(self, other):
             if not self.gave_toy:
                 Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")
                 return
             end
             Actor.say_line(Actor.current(), "Smile!")
-            noun2.verb_take_photo(noun2, self)
+            other.verb_take_photo(other, self)
         end
     })
 end

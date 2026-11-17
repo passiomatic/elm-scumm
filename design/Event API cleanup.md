@@ -16,7 +16,7 @@ The engine first stops the selected actor's current action (`cancelAction`), the
 |---|---|---|---|
 | `Input.on_click` | left click on a scene object, an actor or an inventory item | object | picks the default verb, walks there, runs it |
 | `Input.on_verb_chosen` | a verb picked in the pop-up | object, verb | the same, with the chosen verb |
-| `Inventory.on_drop` | an item dropped where `Inventory.on_drag` gave text | item, target | finds the two-object sentence again and runs it |
+| `Inventory.on_drop` | an item dropped where `Inventory.on_drag` gave text | item, target | finds the two-object action again and runs it |
 
 ### 2. UI questions: fill in the engine's widgets
 
@@ -35,7 +35,7 @@ Threads that return nothing. The engine fires them and doesn't care what the gam
 
 | Function | Fired when | Owner | Arguments | What Delores does |
 |---|---|---|---|---|
-| `Game.on_actor_arrived` | any actor finishes a walk | that actor's action | actor | runs the verb waiting for the walk (`_exec`), if any |
+| `Game.on_actor_arrived` | any actor finishes a walk | that actor's action | actor | runs the verb waiting for the walk (`_next_action`), if any |
 | `trigger.trigger_enter` / `trigger_leave` | the selected actor enters or leaves a trigger area | current scene | self, actor | per trigger: a sliding door opens, a line is said (step 4) |
 | `Game.on_animation_triggered` | an animation frame carries a trigger | current scene | actor, name | footsteps through `footstep_sound`, otherwise the actor's `trigger_sound` |
 | `Game.on_yack_started` | a conversation starts, before its first line | the conversation, which waits for it | actor, other | the two face each other |
@@ -100,7 +100,7 @@ That suggests two separate designs instead of one handler table:
 - `on_drag` returns the text to show, or `nil`, like `_create_hover_name` (now `Input.on_hover`, step 5). It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
 - The engine calls `on_drop` only when `on_drag` gave text, as the selected actor's new action, as before.
 - A game with no `Inventory` table has nothing to drag, so no error. (Step 3 made every missing handler silent.)
-- Delores keeps the sentence building as its own helper, `_drop_sentence` (`Inventory.zak`); both handlers use it (`Inventory.zak`).
+- Delores keeps the action building as its own helper, `_drop_action` (`Inventory.zak`, renamed from `_drop_sentence` later); both handlers use it (`Inventory.zak`).
 - The guide moved the two entries from `guide/Input.md` to `guide/Inventory.md`.
 
 ## Step 3: the world events in a `Game` table (done, 2026-10-23)

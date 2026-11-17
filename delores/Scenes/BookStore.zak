@@ -65,12 +65,12 @@ let _ladder = fn(name, look, offset, walkbox, trigger):
         verb_climb = fn(self):
             Actor.walk_forward(Actor.current(), 5)
         end,
-        can_push_right = fn(self, noun2 = nil): return self.position != 2 end,
+        can_push_right = fn(self, other = nil): return self.position != 2 end,
         verb_push_right = fn(self):
             let ladder = self
             Scene.start_thread(fn(): BookStore.move_ladder(ladder, 1) end)
         end,
-        can_push_left = fn(self, noun2 = nil): return self.position != 0 end,
+        can_push_left = fn(self, other = nil): return self.position != 0 end,
         verb_push_left = fn(self):
             let ladder = self
             Scene.start_thread(fn(): BookStore.move_ladder(ladder, -1) end)

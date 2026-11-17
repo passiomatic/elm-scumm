@@ -32,7 +32,7 @@ const master_verb_list = [
 ]
 
 # The real `ROOT(verb_usewith_list)` (`VerbHelpers.dinky:140-159`),
-# underscored like the verb names: the two-noun verbs, which the pop-up
+# underscored like the verb names: the two-object verbs, which the pop-up
 # never offers (they only work by dropping one object on another).
 const verb_use_with_list = [
     "verb_give_to", "verb_drop_in", "verb_take_photo", "verb_fill", "verb_empty",
@@ -43,8 +43,8 @@ const verb_use_with_list = [
 
 # The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
 # -> label, plain strings (no `TEXT(...)` -- no localization yet). The
-# two-noun entries are `replace_object_item` templates, where `$NOUN1$` is
-# always whichever object *owns* the verb.
+# two-object entries are `replace_object_item` templates, where `$OBJECT$`
+# is always whichever object *owns* the verb, and `$OTHER$` the other one.
 const master_verb_names = {
     verb_default = "NEVER SEEN",
     verb_walk_to = "Walk to",
@@ -85,24 +85,24 @@ const master_verb_names = {
     verb_eat = "Eat",
     verb_dance = "Dance",
     verb_instant = "",
-    verb_take_from = "Give to $NOUN1$",
-    verb_give_to = "Give to $NOUN2$",
-    verb_burn_in = "Burn $NOUN1$ in $NOUN2$",
-    verb_drop_in = "Drop in $NOUN2$",
-    verb_fill = "Fill $NOUN2$",
-    verb_empty = "Empty $NOUN2$ in $NOUN1$",
-    verb_take_photo = "Take photo of $NOUN2$",
-    verb_put_on = "Put $NOUN1$ on $NOUN2$",
-    verb_unlock_with = "Unlock $NOUN1$ with $NOUN2$",
-    verb_vandalize_with = "Vandalize $NOUN1$ with $NOUN2$",
-    verb_jab_with = "Jab $NOUN2$ with $NOUN1$",
-    verb_dissolve = "Dissolve poster glue with $NOUN2$",
-    verb_loosen = "Loosen $NOUN1$ with $NOUN2$",
-    verb_tighten = "Tighten $NOUN1$ with $NOUN2$",
-    verb_show = "Show $NOUN1$ the $NOUN2$",
-    verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
-    verb_toss = "Toss $NOUN1$ in $NOUN2$",
-    verb_repair = "Repair $NOUN1$ with $NOUN2$"
+    verb_take_from = "Give to $OBJECT$",
+    verb_give_to = "Give to $OTHER$",
+    verb_burn_in = "Burn $OBJECT$ in $OTHER$",
+    verb_drop_in = "Drop in $OTHER$",
+    verb_fill = "Fill $OTHER$",
+    verb_empty = "Empty $OTHER$ in $OBJECT$",
+    verb_take_photo = "Take photo of $OTHER$",
+    verb_put_on = "Put $OBJECT$ on $OTHER$",
+    verb_unlock_with = "Unlock $OBJECT$ with $OTHER$",
+    verb_vandalize_with = "Vandalize $OBJECT$ with $OTHER$",
+    verb_jab_with = "Jab $OTHER$ with $OBJECT$",
+    verb_dissolve = "Dissolve poster glue with $OTHER$",
+    verb_loosen = "Loosen $OBJECT$ with $OTHER$",
+    verb_tighten = "Tighten $OBJECT$ with $OTHER$",
+    verb_show = "Show $OBJECT$ the $OTHER$",
+    verb_scrape = "Scrape $OBJECT$ with $OTHER$",
+    verb_toss = "Toss $OBJECT$ in $OTHER$",
+    verb_repair = "Repair $OBJECT$ with $OTHER$"
 }
 
 # Real `VerbHelpers.dinky:190-192`'s own `verb_not_close` list, ported
@@ -124,7 +124,7 @@ const verb_not_close = ["verb_look_at"]
 
 # Real `ROOT(verb_no_walkto)` (`VerbHelpers.dinky:162-168`), underscored
 # like the verb names: verbs the actor runs from where it stands, turned
-# toward the object (`exec_sentence`).
+# toward the object (`do_action`).
 const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
 
 # Real `ROOT(verb_no_reach)` (`VerbHelpers.dinky:171-187`), underscored

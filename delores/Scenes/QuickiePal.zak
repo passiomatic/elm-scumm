@@ -203,11 +203,11 @@ let defineQuickiePal = fn():
             verb_look_at = fn(self):
                 Actor.say_line(Delores, "Yikes!")
             end,
-            can_empty = fn(self, noun2 = nil):
-                return noun2 == Items.glass and Items.glass.filled_with != nil and not self.poisoned
+            can_empty = fn(self, other = nil):
+                return other == Items.glass and Items.glass.filled_with != nil and not self.poisoned
             end,
-            verb_empty = fn(self, noun2):
-                if noun2 == Items.glass:
+            verb_empty = fn(self, other):
+                if other == Items.glass:
                     self.poisoned = true
                     Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
@@ -270,7 +270,7 @@ let defineQuickiePal = fn():
                     self.default_verb = "verb_take"
                 end)
             end,
-            can_take = fn(self, noun2 = nil):
+            can_take = fn(self, other = nil):
                 return self.looked_at
             end,
             verb_take = fn(self):

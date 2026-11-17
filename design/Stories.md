@@ -93,8 +93,8 @@ Most puzzles exist to make a story's subject photographable.
 - **Items:** the bottle is "trash" too.
 - **Characters:** Lenore's photo name; Chuckie refuses a photo until he gets a present (his own `verb_take_photo`).
 - **Two-object verbs,** two fixes to match DeloresDev, both needed by Chuckie:
-  - `_drag_sentence`: the label comes from the noun whose `can_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
-  - `_call_verb`: `noun1` runs a two-object verb when it has no `can_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `can_*`.
+  - `_drop_action`: the label comes from the one whose `can_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
+  - `_call_verb`: `object` runs a two-object verb when it has no `can_*`, or one that accepts `other` (real `_callVerb`). Only the drag's search requires a `can_*`.
 
 ### Divergences, deliberate
 - **No sessions** (`design/Save Games.md`). DeloresDev's turn-in ends a session by quitting the game (`Natalie.yack:139-176`), and the next launch deals 5 new stories from two private prefs, `completed_stories` and `bathroom_power` (items 3-5 above). Sessions are Delores's own, and the engine's save is for any game, so here the turn-in will deal the next 5 stories and play goes on. `completed_stories` is a public global, which the save keeps, and there are no prefs. When the turn-in is ported, Natalie's "The prototype is now over." choice loop and her quit lines ("Play again and I'll have more photos for you to take.") get rewritten. Until then, nothing calls `save_game`.

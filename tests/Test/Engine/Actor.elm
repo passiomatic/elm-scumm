@@ -999,7 +999,7 @@ suite =
                         |> Expect.equal (Ok (String "closed verb_open true"))
             , test "what a door sets itself wins over the base, verbs included" <|
                 \_ ->
-                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = fn(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", String.from(d.autoclose), d.verb_open(d))"
+                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = fn(self, other = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", String.from(d.autoclose), d.verb_open(d))"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "false mine"))
             , test "an object that isn't a door is left as it was" <|
@@ -1961,7 +1961,7 @@ suite =
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
-        , describe "Input.on_hover(object) (shared/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+        , describe "Input.on_hover(object) (shared/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text)" <|
             let
                 hover body =
                     runWithState body |> Result.map Tuple.first
@@ -1980,7 +1980,7 @@ suite =
                         return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok (String "Use radio"))
-            , test "<verb>_desc replaces the whole sentence" <|
+            , test "<verb>_desc replaces the whole text" <|
                 \_ ->
                     hover """
                         let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = fn(self): return nil end }
@@ -2006,7 +2006,7 @@ suite =
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use",
                             verb_use = fn(self): return nil end,
-                            can_use = fn(self, noun2): return false end }
+                            can_use = fn(self, other): return false end }
                         return Input.on_hover(radio)
                         """
                         |> Expect.equal (Ok Nil)
@@ -2077,7 +2077,7 @@ suite =
                         |> Expect.equal (Ok Nil)
             , test "can_<verb> saying no -> nil" <|
                 \_ ->
-                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = fn(self, noun2): return false end }")
+                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = fn(self, other): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
         , describe "Input.verb_menu(object) (shared/VerbHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
@@ -2101,9 +2101,9 @@ suite =
                         |> Expect.equal (Ok (String "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
             , test "a can_<verb> saying no leaves that verb out" <|
                 \_ ->
-                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = fn(self, noun2): return false end }")
+                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", can_open = fn(self, other): return false end }")
                         |> Expect.equal (Ok (String "|verb_close=Close"))
-            , test "two-noun verbs (verb_use_with_list) are never listed" <|
+            , test "two-object verbs (verb_use_with_list) are never listed" <|
                 \_ ->
                     rows ("{ " ++ verb "verb_give_to" ++ ", " ++ verb "verb_look_at" ++ " }")
                         |> Expect.equal (Ok (String "|verb_look_at=Look at"))
@@ -2180,7 +2180,7 @@ suite =
                             """
                         )
                         |> Expect.equal (Ok (String "jail_key glass_with_water"))
-            , test "a sentence about an inventory item runs its verb right away, without walking" <|
+            , test "an action on an inventory item runs its verb right away, without walking" <|
                 \_ ->
                     runWithState
                         (setup

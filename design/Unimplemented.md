@@ -289,7 +289,7 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **What we do.** `default_verb` and the pop-up check `can_*` at the click. `_call_verb` (`shared/SystemHelpers.zak`) checks it again only for a two-object verb.
 
-**What it takes.** `_call_verb` calling `can(noun1, verb, nil)` for a one-object verb too, and running nothing when it says no.
+**What it takes.** `_call_verb` calling `can(object, verb, nil)` for a one-object verb too, and running nothing when it says no.
 
 ### Translations (`TEXT`, `TR`)
 

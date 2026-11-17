@@ -57,7 +57,7 @@ import Zak exposing (Value, World)
 
 {-| Whether a table's field `key` is saved: not a `_` one, but `_key`.
 A `_` field is the table's own working state (`_blink_thread`,
-`_radio_sid`, `_exec`), as a top-level `_` name is a file's, or an
+`_radio_sid`, `_next_action`), as a top-level `_` name is a file's, or an
 engine id (`_id`, `_scene_id`), which the boot stamps again and which
 shifts when a scene is added. A table that comes from the boot keeps its
 booted ones. `_key` is a name, which scripts set on tables of their own

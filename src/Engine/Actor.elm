@@ -1096,10 +1096,10 @@ setZakBehavior value actor =
     { actor | zakBehavior = Just value }
 
 
-{-| An actor's current action: the sentence it's carrying out (a click on
-an object, then the verb once it arrives), and what that starts. A new
-sentence, or a walk, replaces it, stopping the old one; a scene change
-doesn't, so a door's verb survives the change it causes.
+{-| An actor's current action: the verb it's carrying out (a click on
+an object, the walk there, then the verb once it arrives), and what that
+starts. A new action, or a walk, replaces it, stopping the old one; a
+scene change doesn't, so a door's verb survives the change it causes.
 -}
 actionThreadsOwner : ActorId -> Zak.ThreadOwner
 actionThreadsOwner id =

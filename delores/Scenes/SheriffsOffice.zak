@@ -580,12 +580,12 @@ let defineSheriffsOffice = fn():
                     Actor.say_line(Delores, "Needs more KSCUM!")
                 end
             end,
-            can_turn_on = fn(self, noun2 = nil): return Actor.state(self) == OFF end,
+            can_turn_on = fn(self, other = nil): return Actor.state(self) == OFF end,
             verb_turn_on = fn(self):
                 Actor.set_state(self, ON)
                 self.state_change(self)
             end,
-            can_turn_off = fn(self, noun2 = nil): return Actor.state(self) == ON end,
+            can_turn_off = fn(self, other = nil): return Actor.state(self) == ON end,
             verb_turn_off = fn(self):
                 Actor.set_state(self, OFF)
                 self.state_change(self)
@@ -594,11 +594,11 @@ let defineSheriffsOffice = fn():
             # Real `VERB_OK(empty)`/`VERB(empty)`: the glass's water poured on
             # the radio turns it off and shocks Delores (the screwdriver's
             # `verb_jab_with`).
-            can_empty = fn(self, noun2 = nil):
-                return noun2 == Items.glass and Items.glass.filled_with != nil
+            can_empty = fn(self, other = nil):
+                return other == Items.glass and Items.glass.filled_with != nil
             end,
-            verb_empty = fn(self, noun2):
-                if noun2 == Items.glass:
+            verb_empty = fn(self, other):
+                if other == Items.glass:
                     Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
                     self.verb_turn_off(self)
@@ -608,7 +608,7 @@ let defineSheriffsOffice = fn():
 
             # Real `VERB_OK(dance)`/`VERB(dance)`: dancing to KSCUM, as to
             # the Diner's radio (`Diner.delores_dance`).
-            can_dance = fn(self, noun2 = nil): return Actor.state(self) == ON end,
+            can_dance = fn(self, other = nil): return Actor.state(self) == ON end,
             verb_dance = fn(self):
                 Diner.delores_dance()
             end,
@@ -701,7 +701,7 @@ let defineSheriffsOffice = fn():
                 Actor.say_line(Delores, "I'd hate to get locked up in here.")
             end,
 
-            can_open = fn(self, noun2 = nil): return not self.open end,
+            can_open = fn(self, other = nil): return not self.open end,
             verb_open = fn(self):
                 if not self.open:
                     Sound.play(Sounds.jiggle_jail)
@@ -715,7 +715,7 @@ let defineSheriffsOffice = fn():
 
             # The scene runs the slides (`Scene.start_thread`), so a click
             # during one doesn't stop it halfway.
-            can_close = fn(self, noun2 = nil): return self.open end,
+            can_close = fn(self, other = nil): return self.open end,
             verb_close = fn(self):
                 if self.open:
                     let door = self
@@ -725,8 +725,8 @@ let defineSheriffsOffice = fn():
                 end
             end,
 
-            can_unlock_with = fn(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
-            verb_unlock_with = fn(self, noun2):
+            can_unlock_with = fn(self, other = nil): return not self.open and other == Items.jailKey end,
+            verb_unlock_with = fn(self, other):
                 if Actor.is_interactive(SheriffsOffice.sheriffCoroner):
                     Actor.say_line(Delores, "I don't want to let him out while they are so upset.")
                 else:

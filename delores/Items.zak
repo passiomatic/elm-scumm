@@ -96,7 +96,7 @@ const Items = {
         end,
 
         # Real `takePhoto(subject)`. `verb_take_photo` is in
-        # `verb_no_walk_to`, so the sentence itself doesn't walk; this
+        # `verb_no_walk_to`, so the action itself doesn't walk; this
         # does, with input off, as the real one does:
         #   1. Out of film, or a subject already photographed: a line,
         #      and no shot.
@@ -285,14 +285,14 @@ const Items = {
         end,
 
         # Real `VERB_OK(toss)`: into anything `is_trash`.
-        can_toss = fn(self, noun2 = nil):
-            if noun2 == nil:
+        can_toss = fn(self, other = nil):
+            if other == nil:
                 return false
             end
-            return get_value(noun2, Table.get(noun2, "is_trash", false))
+            return get_value(other, Table.get(other, "is_trash", false))
         end,
 
-        verb_toss = fn(self, noun2):
+        verb_toss = fn(self, other):
             let actor = Actor.current()
             if self.photo_good or self.keep_photo:
                 Actor.stop_walking(actor)
@@ -309,7 +309,7 @@ const Items = {
                 end
             else:
                 Inventory.remove(self)
-                Sound.play_at(Sounds.toss_trash, noun2)
+                Sound.play_at(Sounds.toss_trash, other)
             end
         end
     }),
@@ -364,7 +364,7 @@ const Items = {
             end
         end,
 
-        can_drink = fn(self, noun2 = nil):
+        can_drink = fn(self, other = nil):
             return self.filled_with != nil and not ("on_ladder" in Actor.current())
         end,
 
@@ -467,10 +467,10 @@ const Items = {
         # Real `VERB(dropin)`, into anything that `accepts_mail` (the
         # PostOffice's and QuickiePal's mail drops). Not ported:
         # `actorStopReach` (`actor_quick_reach`, ActorHelpers.zak).
-        can_drop_in = fn(self, noun2 = nil):
-            return noun2 != nil and "accepts_mail" in noun2
+        can_drop_in = fn(self, other = nil):
+            return other != nil and "accepts_mail" in other
         end,
-        verb_drop_in = fn(self, noun2):
+        verb_drop_in = fn(self, other):
             if self.has_stamps:
                 Actor.say_line(Actor.current(), "There! All mailed.")
                 Sound.play(Sounds.mailbox_drop)
@@ -493,11 +493,11 @@ const Items = {
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's some stamps from Natalie.")
         end,
-        can_put_on = fn(self, noun2 = nil):
-            return noun2 == Items.letter
+        can_put_on = fn(self, other = nil):
+            return other == Items.letter
         end,
-        verb_put_on = fn(self, noun2):
-            noun2.has_stamps = true
+        verb_put_on = fn(self, other):
+            other.has_stamps = true
             Actor.say_line(Actor.current(), "It's stamped and ready to mail.")
             Inventory.remove(self)
             Sound.play(Sounds.small_splat)
@@ -519,10 +519,10 @@ const Items = {
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
         end,
-        can_give_to = fn(self, noun2 = nil):
-            return noun2 == Leonard
+        can_give_to = fn(self, other = nil):
+            return other == Leonard
         end,
-        verb_give_to = fn(self, noun2):
+        verb_give_to = fn(self, other):
             Cutscene.run(fn():
                 QuickiePal.stop_ramble(QuickiePal)
                 Actor.walk_to(Leonard, QuickiePal.leonardSpot)
@@ -550,10 +550,10 @@ const Items = {
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "I wonder why they put presidents' heads on these and not cool people like Ada Lovelace.")
         end,
-        can_give_to = fn(self, noun2 = nil):
-            return noun2 == Leonard
+        can_give_to = fn(self, other = nil):
+            return other == Leonard
         end,
-        verb_give_to = fn(self, noun2):
+        verb_give_to = fn(self, other):
             Cutscene.run(fn():
                 QuickiePal.stop_ramble(QuickiePal)
                 Actor.walk_to(Leonard, QuickiePal.leonardSpot)
@@ -580,7 +580,7 @@ const Items = {
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
         end,
-        can_eat = fn(self, noun2 = nil):
+        can_eat = fn(self, other = nil):
             return self.eaten < 2 and not ("on_ladder" in Actor.current())
         end,
         verb_eat = fn(self):
@@ -618,7 +618,7 @@ const Items = {
     # Bathroom. Jabbed into the Diner's or the SheriffsOffice's radio, or
     # the Bathroom's light switch, it shocks Delores, which powers the
     # strange device if she carries it. The radios' `verb_empty` (the
-    # glass poured on one) calls `verb_jab_with` too, with no `noun2`,
+    # glass poured on one) calls `verb_jab_with` too, with no `other`,
     # whether she has the screwdriver or not, as the real ones do.
     screwdriver = Inventory.define("screwdriver", {
         icon = "screwdriver",
@@ -629,11 +629,11 @@ const Items = {
         verb_look_at = fn(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
         end,
-        can_jab_with = fn(self, noun2 = nil):
-            return noun2 == Diner.radio or noun2 == SheriffsOffice.radio or noun2 == Bathroom.lightswitch
+        can_jab_with = fn(self, other = nil):
+            return other == Diner.radio or other == SheriffsOffice.radio or other == Bathroom.lightswitch
         end,
         # A cutscene with no skip, as the real one.
-        verb_jab_with = fn(self, noun2 = nil):
+        verb_jab_with = fn(self, other = nil):
             if Scene.current() == Bathroom and not Bathroom.lights_on:
                 Actor.say_line(Actor.current(), "It's too dark to see.")
                 return
@@ -641,8 +641,8 @@ const Items = {
             Cutscene.run(fn():
                 Thread.wait_for(0.1)
                 actor_stop_reach(Delores)
-                if (noun2 == Diner.radio or noun2 == SheriffsOffice.radio) and Actor.state(noun2) == ON:
-                    noun2.verb_turn_off(noun2)
+                if (other == Diner.radio or other == SheriffsOffice.radio) and Actor.state(other) == ON:
+                    other.verb_turn_off(other)
                 end
                 Sound.play(Sounds.electric_shock)
                 Actor.play_animation(Delores, "electrocution_zap_back")
@@ -711,7 +711,7 @@ const Items = {
             end
         end,
 
-        can_activate = fn(self, noun2 = nil):
+        can_activate = fn(self, other = nil):
             return not ("on_ladder" in Actor.current())
         end,
         verb_activate = fn(self):

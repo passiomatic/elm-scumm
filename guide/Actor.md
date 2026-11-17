@@ -208,7 +208,7 @@ Under the lock, the character still turns as it would: walks and `Actor.face` ch
 
 ### Turning toward something
 
-There's no engine function to turn one actor toward another. A game writes one from `Actor.position` and `Actor.face`. TWP's rule, which Delores's port follows, picks the axis along which the two are farther apart:
+There's no engine function to turn one actor toward another. A game writes one from `Actor.position` and `Actor.face`. This one turns the actor sideways when the other is more to the side than above or below it, and to the front or the back otherwise:
 
 ```
 face_toward = fn(actor, other):
@@ -308,7 +308,7 @@ Walking also crosses triggers, but only for the player's actor: the engine runs 
 
 ### The player's walks
 
-A click on the floor is the engine's own: the player's actor walks to the point clicked, and whatever it was doing stops. A click on something else goes to the game (see [Input](Input.md)), which usually walks the player's actor there too, with `Actor.walk_to`. A double click makes the walk the first click started go a little over twice as fast, until the character arrives or is stopped. The walk animation keeps its own pace, as in DeloresDev.
+A click on the floor is the engine's own: the player's actor walks to the point clicked, and whatever it was doing stops. A click on something else goes to the game (see [Input](Input.md)), which usually walks the player's actor there too, with `Actor.walk_to`. A double click makes the walk the first click started go a little over twice as fast, until the character arrives or is stopped. Only the speed changes: the walk animation plays at its usual pace.
 
 ## Talking
 
@@ -335,7 +335,18 @@ A conversation, with its menus of choices for the player, is a yack: a screenpla
 
 ## Clicking
 
-*To write.*
+What the player points at is an actor's hotspot, a rectangle around it. An object's hotspot comes from the scene's data. A character has none until the game gives it one with `Actor.set_hotspot`, so a new character can't be pointed at; Delores's port gives every character the same hotspot in its own `define_actor` helper. The two corners are relative to the actor's position, the center of a character's frame or an object's own position, with `y` growing downward, so the hotspot follows the actor as it walks, and moves with it when `Actor.set_offset` shifts it:
 
-- What the player can point at: an actor's hotspot (`Actor.set_hotspot`), whether it's interactive (`Actor.set_interactive`, the `"gone"` state), and whether it's shown (`Actor.hide`, `Actor.show`).
-- What a click does is the game's (see [Input](Input.md)).
+```
+Actor.set_hotspot(Cook, { x = -18, y = -25 }, { x = 18, y = 45 })
+```
+
+Not every actor under the pointer counts. A hidden actor (`Actor.hide`) can't be clicked, and neither can one that isn't interactive (`Actor.set_interactive`), though it's still drawn: a knife on the table that there's nothing more to do with. Setting an object's state to `"gone"` turns it non-interactive on its own, and `Actor.set_interactive` turns it back on. Hiding an actor leaves it interactive or not as it was, so showing it again brings it back as it was. The actors on a scene layer a script has hidden don't count either. Props, spots and triggers are never clicked, and neither is the player's own actor: a click on it goes through to whatever is behind it.
+
+When hotspots overlap, the actor drawn in front wins, by the same order as the drawing (see [Drawing order](#drawing-order)): a character standing in front of a counter is clicked rather than the counter. An object on a layer that scrolls at its own speed is found where its art is on screen. A script can ask the same question with `Scene.actor_at`, which finds what the pointer would at a given point.
+
+### What a click does
+
+What a click means is up to the game. The engine handles only a click on the floor, which walks the player's actor there (see [Walking](#walking)). On an actor, it asks the game's `Input` handlers, giving each the actor's own table: `Input.on_hover` for the hover text while the pointer is over it, `Input.on_click` for a left click, and `Input.verb_menu` for the verbs a right click offers (see [Input](Input.md)). An inventory item dropped on an actor goes to `Inventory.on_drag` and `Inventory.on_drop` instead (see [Inventory](Inventory.md#inventoryon_dragitem-target)). While input is off, during a cutscene, a conversation or a `Thread.with_input_off` block, clicks do nothing.
+
+In a debug build, the `d` key draws every actor's hotspot with its name, spots and triggers included, which is the quickest way to check a hotspot set by hand.

@@ -1,4 +1,4 @@
-module Test.Engine.SaveGame exposing (suite)
+module Test.Engine.SaveGame.SaveGame exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -14,7 +14,7 @@ import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.Rect as Rect
-import Engine.SaveGame as SaveGame
+import Engine.SaveGame.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Yack.Script exposing (Yack)
 import Expect
@@ -225,7 +225,7 @@ captureRequestedIn game =
 
 suite : Test
 suite =
-    describe "Engine.SaveGame"
+    describe "Engine.SaveGame.SaveGame"
         [ describe "captureRequested"
             [ test "with no save asked for, nothing is captured" <|
                 \_ ->

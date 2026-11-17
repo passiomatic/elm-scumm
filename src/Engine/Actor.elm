@@ -2282,7 +2282,7 @@ angleToFacing degrees =
 -- SAVES
 
 
-{-| What a save keeps of an actor (`Engine.SaveGame`): the fields scripts
+{-| What a save keeps of an actor (`Engine.SaveGame.SaveGame`): the fields scripts
 change, each only for the kinds that have it, so a load lays it over the
 booted actor (`restore`) and whatever it doesn't mention keeps what the
 boot gave it.

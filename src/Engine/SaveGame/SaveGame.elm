@@ -1,4 +1,4 @@
-module Engine.SaveGame exposing (SaveGame, apply, capture, captureRequested, decode, encode, load)
+module Engine.SaveGame.SaveGame exposing (SaveGame, apply, capture, captureRequested, decode, encode, load)
 
 {-| A saved game: what scripts change in `Engine.Game.Game` that the boot
 doesn't build again, and the data the scripts themselves keep

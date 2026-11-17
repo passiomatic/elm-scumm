@@ -203,7 +203,7 @@ onceFlags (Conversations conversations) =
 
 
 {-| The `[once]` and `[showonce]` flags of a saved game
-(`Engine.SaveGame`), set in place of these: the boot's, which are none. A
+(`Engine.SaveGame.SaveGame`), set in place of these: the boot's, which are none. A
 flag whose yack, or label, the game no longer has is dropped, with one
 warning for each yack and label gone. The statements before a yack's
 first label are under the label `""`, which every yack has.

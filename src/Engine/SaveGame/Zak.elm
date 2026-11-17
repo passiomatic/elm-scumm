@@ -420,7 +420,7 @@ type Slot
 {-| Lays `data` over `world`, a freshly booted one, and gives back a
 warning for each saved value it can't place. An engine table whose
 character, object or scene the game no longer has is skipped quietly:
-`Engine.SaveGame` already warns about the name. So is a global that's a
+`Engine.SaveGame.SaveGame` already warns about the name. So is a global that's a
 top-level `_` name now: the scripts made it private since the save.
 -}
 apply : Data -> World Game -> ( World Game, List String )

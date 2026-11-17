@@ -24,7 +24,7 @@ import Engine.Natives.Scene as SceneNatives
 import Engine.Natives.Sound as SoundNatives
 import Engine.Natives.Thread as ThreadNatives
 import Engine.Natives.Yack as YackNatives
-import Engine.SaveGame as SaveGame
+import Engine.SaveGame.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
@@ -517,7 +517,7 @@ can't call itself: `game.html` subscribes.
 port showModal : String -> Cmd msg
 
 
-{-| Stores `json`, a saved game (`Engine.SaveGame.encode`), as `game`'s
+{-| Stores `json`, a saved game (`Engine.SaveGame.SaveGame.encode`), as `game`'s
 one save, over the one before: `game.html` writes it to `localStorage`.
 -}
 port writeSave : { game : String, json : String } -> Cmd msg

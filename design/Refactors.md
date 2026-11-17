@@ -1,9 +1,5 @@
 # Light refactors
 
-# Move `SaveGame.elm` into `SaveGame` folder
-
-So the save game code it's grouped together.
-
 ## Unify the scene's `ObjectKind` with `Actor.Kind`
 
 Issues:

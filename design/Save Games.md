@@ -18,7 +18,7 @@ How a game is saved to the browser's `localStorage` and restored from it, what s
 
 Both run as threads the game owns; a missing one fails as `UndefinedName`.
 
-**Loading** (`Engine.SaveGame.load`) runs over the world `boot()` leaves, still in `Scene.void`:
+**Loading** (`Engine.SaveGame.SaveGame.load`) runs over the world `boot()` leaves, still in `Scene.void`:
 1. The engine part and then the scripts' part are laid over what the boot made (`apply`).
 2. The saved scene is entered without a door and without leaving another (`Engine.Game.enterCurrentScene`): its `enter` runs and its triggers are armed; no `exit` runs. The camera snaps onto the selected actor and follows her when she's in that scene. On a close-up she isn't in, it's at the scene's center, and ESC leads back to her.
 
@@ -55,7 +55,7 @@ There's no load hook, and the random generator isn't reseeded.
 
 `format` is the file's version: another one is refused, with a warning. The optional fields (`actor`, `onceFlags`, a trigger's `triggerEnabled`, and the fields only some kinds of actor have) read as empty when absent, so older saves still load. A field this engine no longer writes is ignored: the scenes' `disabledTriggers` of the saves from before triggers kept their own state, whose triggers come back enabled.
 
-### The engine part (`Engine.SaveGame`)
+### The engine part (`Engine.SaveGame.SaveGame`)
 
 Everything is keyed by name, never by engine id, since ids shift when a scene is added: characters by name, objects by scene and name, scenes by name.
 
@@ -125,11 +125,10 @@ Code that runs again on a load must be safe to run again. `boot()` only defines,
 - **A confirmation for "Restart game".** It doesn't ask first, since a dialog on top of the options dialog is bad UX; it waits for a better design.
 - **`Game.restart()`** for scripts, when a game's ending needs it.
 - **The options' settings** (volumes, text speed) aren't kept: they're preferences, not progress, and need a `localStorage` key of their own (`design/Unimplemented.md`).
-- **The module layout:** `Engine.SaveGame` sits beside an `Engine/SaveGame/` folder, to be reorganized now that saves work.
 - **`maniac/Boot.zak`** (on the `maniac` branch) needs the `boot()`/`new_game()` split when it's merged.
 - **The engine owning the music,** a separate piece of work. Today each scene's `enter` and `music_pool` start it again after a load.
 
 ## Code and tests
 
-- `src/Engine/SaveGame.elm` (the file, the engine part, `load`), `src/Engine/SaveGame/Zak.elm` (the scripts' part), `src/Engine/Boot.elm`, `Engine.Game.canSave` and `enterCurrentScene`, `SaveGame.captureRequested`, `Main.loadOrStart` and `writeRequestedSave`, and `game.html` (the `writeSave` and `restartGame` ports).
-- `tests/Test/Engine/SaveGame.elm`, `tests/Test/Engine/SaveGame/Zak.elm`, `tests/Test/Engine/Boot.elm`, and the `Game.save` tests in `tests/Test/Engine/Natives/Game.elm`.
+- `src/Engine/SaveGame/SaveGame.elm` (the file, the engine part, `load`), `src/Engine/SaveGame/Zak.elm` (the scripts' part), `src/Engine/Boot.elm`, `Engine.Game.canSave` and `enterCurrentScene`, `SaveGame.captureRequested`, `Main.loadOrStart` and `writeRequestedSave`, and `game.html` (the `writeSave` and `restartGame` ports).
+- `tests/Test/Engine/SaveGame/SaveGame.elm`, `tests/Test/Engine/SaveGame/Zak.elm`, `tests/Test/Engine/Boot.elm`, and the `Game.save` tests in `tests/Test/Engine/Natives/Game.elm`.

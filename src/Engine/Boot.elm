@@ -33,7 +33,7 @@ map is never silent: an `include` that resolves against it produces a real
 **Two required functions, `boot()` and `new_game()`.** Once `bootFile`'s
 own source (and everything it includes) has run, `run` calls `boot()`,
 which defines every actor and scene and starts nothing. Then the game
-either loads a save over that world (`Engine.SaveGame.load`) or starts a
+either loads a save over that world (`Engine.SaveGame.SaveGame.load`) or starts a
 new one: `newGame` calls `new_game()`, which selects the first actor,
 deals what's random and enters the first scene. Since a load runs
 `boot()` too, whatever starts a game goes in `new_game()`. DeloresDev's

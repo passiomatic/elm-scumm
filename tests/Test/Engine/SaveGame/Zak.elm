@@ -5,7 +5,7 @@ import Dict
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera as Camera
 import Engine.Game as Game exposing (Game)
-import Engine.SaveGame as SaveGame
+import Engine.SaveGame.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
 import Expect
 import List.Zipper as Zipper
@@ -279,7 +279,7 @@ events world =
 
 suite : Test
 suite =
-    describe "Engine.SaveGame"
+    describe "Engine.SaveGame.SaveGame"
         [ describe "the scripts' data" scriptsData
         , describe "load" loading
         ]

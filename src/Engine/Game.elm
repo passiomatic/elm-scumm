@@ -450,7 +450,7 @@ isAway game =
             False
 
 
-{-| Whether a save may be taken now (`Engine.SaveGame.capture`): not
+{-| Whether a save may be taken now (`Engine.SaveGame.SaveGame.capture`): not
 while a `Thread.with_input_off` block, a cutscene or a conversation runs,
 since a save can't keep a script that's half run, and not before the game
 is in a scene (`Scene.void`). A close-up is fine: a load shows it again.
@@ -567,7 +567,7 @@ showScene sceneId world =
 
 
 {-| The current scene is entered without leaving another first: after a
-load (`Engine.SaveGame.load`), the save has made it current, and the game
+load (`Engine.SaveGame.SaveGame.load`), the save has made it current, and the game
 has never been in it, so its `exit` mustn't run. The camera is aimed as
 `showScene` aims it.
 -}

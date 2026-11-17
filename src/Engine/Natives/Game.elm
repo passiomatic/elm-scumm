@@ -42,7 +42,7 @@ natives =
 been running, every frame's `dt` added up (`Game.gameTime`), the seconds
 `Thread.wait_for` counts, so "`Game.time()` is past `t + 10`" and a
 `Thread.wait_for(10)` started at `t` run out on the same frame. It starts
-at 0, and a saved game brings it back (`Engine.SaveGame`).
+at 0, and a saved game brings it back (`Engine.SaveGame.SaveGame`).
 -}
 time : List Value -> World Game -> Result Problem ( Value, World Game )
 time args world =

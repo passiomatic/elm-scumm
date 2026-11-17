@@ -50,7 +50,7 @@ for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
-matching this codebase's own established convention — see `Engine.SaveGame`
+matching this codebase's own established convention — see `Engine.SaveGame.SaveGame`
 and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
@@ -110,7 +110,7 @@ over:**
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
   - **Resolved:** `size` (renamed from `roomSize`, JSON key included)
-    decodes via the same `AltMath.Vector2.Extra.codec` `Engine.SaveGame`/
+    decodes via the same `AltMath.Vector2.Extra.codec` `Engine.SaveGame.SaveGame`/
     `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
     `Bank.json` was changed to match (originally ported from `.wimpy`'s
@@ -727,7 +727,7 @@ find id scenes =
 {-| The scene `id`'s ambient light becomes `color`, until a script changes
 it again (`Scene.set_ambient_light`). It isn't reset when the scene is
 entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
-scene's file only gives its first value. Saves keep it (`Engine.SaveGame`).
+scene's file only gives its first value. Saves keep it (`Engine.SaveGame.SaveGame`).
 -}
 setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
 setAmbientLight id color =
@@ -792,7 +792,7 @@ layerWarning layer scene =
 walk regions are rebuilt from the enabled walkboxes, as TWP rebuilds its
 merged walkbox polygon. Walks already under way keep their path, as in
 TWP. Like the layers, it isn't reset when the scene is entered again;
-saves keep it (`Engine.SaveGame`).
+saves keep it (`Engine.SaveGame.SaveGame`).
 -}
 enableWalkbox : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
 enableWalkbox id name enabled =
@@ -1323,7 +1323,7 @@ toGL v =
 -- SAVES
 
 
-{-| What a save keeps of a scene (`Engine.SaveGame`): the fields scripts
+{-| What a save keeps of a scene (`Engine.SaveGame.SaveGame`): the fields scripts
 change, laid over the booted scene by `restore`. Its layers hidden, by
 `zOrder`; its walkboxes turned off, by name; its ambient color; and its
 lights, by id, on or off.

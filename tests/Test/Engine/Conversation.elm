@@ -469,18 +469,6 @@ suite =
                         |> frame
                         |> menu
                         |> Expect.equal [ ( 2, "b" ) ]
-            , test "a [temponce] choice comes back in the next conversation" <|
-                \_ ->
-                    let
-                        shown =
-                            worldWith "=== start ===\n1 \"a\" -> start [temponce]\n2 \"b\" -> start\n3 \"c\" -> exit\n" "Yack.start(Delores, Sandy, Yacks.Test)"
-                                |> frame
-                                |> choose 2
-                                |> shutUp
-                                |> frame
-                    in
-                    ( menu shown, shown |> choose 3 |> shutUp |> frame |> run "Yack.start(Delores, Sandy, Yacks.Test)" |> frame |> menu )
-                        |> Expect.equal ( [ ( 2, "b" ), ( 3, "c" ) ], [ ( 1, "a" ), ( 2, "b" ), ( 3, "c" ) ] )
             , test "the flags are the player's: by yack, actor, label and position" <|
                 \_ ->
                     let

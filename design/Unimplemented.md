@@ -334,6 +334,12 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 **Why not.** None of them is behavior the game relies on.
 
+### Once per conversation (`[temponce]`)
+
+**What it is.** A yack choice marked `[temponce]` is spent when the menu shows it, whether or not it's picked, and comes back in the next conversation (`design/Yack.md`, section 4). DeloresDev uses it twice, both on Natalie's main menu.
+
+**Why not.** A third kind of once marker, with state of its own in the running conversation, for two choices that don't need it. "Want to see my work so far?" already hides itself once it's picked (`natalie_seen_work`), and "How long will this assignment last?" does no harm asked twice. Both keep their other conditions. A leftover `[temponce]` is now an ordinary Zak condition, an undefined name.
+
 ### The interface sounds (`hover_beep`, `openInventory`, `closeInventory`)
 
 **What it is.** DeloresDev beeps when the hover text moves to a new object, a dragged item's target included (`hoverObject`, `SystemHelpers.dinky:931`, `UIHelpers.dinky:259`), and when the verb pop-up opens (`openVerbMenu`, `VerbHelpers.dinky:373`), unless the player turns `hover_beep` off (`Settings.dinky:68`). Its inventory plays a sound sliding open and shut (`UIHelpers.dinky:40, 103`).

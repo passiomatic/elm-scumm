@@ -57,15 +57,13 @@ type alias Statement code =
 
   - `Once`: until the choice is picked (or the line has run).
   - `ShowOnce`: until the choice has been in a menu once.
-  - `TempOnce`: as `ShowOnce`, but only for this conversation.
 
-`ShowOnce` and `TempOnce` are about the menu, so only a choice has one.
+`ShowOnce` is about the menu, so only a choice has one.
 
 -}
 type Once
     = Once
     | ShowOnce
-    | TempOnce
 
 
 {-| What a statement does. `actor`, `text` and the `WaitFor` actor are

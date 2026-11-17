@@ -70,7 +70,7 @@ Not saved, because the boot or the scene's entry rebuilds it: walks under way, a
 
 A load sets an object's state first, then its other fields, so a saved `interactive` wins over what a `"gone"` state turns off. Whatever the save doesn't mention keeps its booted value, and a name the game no longer has is skipped, with a warning.
 
-**Yacks.** The `[once]` and `[showonce]` flags are saved as `onceFlags`, each keyed by the yack's name, the actor's name, and the statement's label and its position in that label (`Conversation.OnceKey`; the statements before a yack's first label are under `""`). Editing a yack only moves the flags of the label edited. A load drops, with a warning, a flag whose yack or label is gone. `[temponce]` flags aren't saved, and no save is taken while a yack runs.
+**Yacks.** The `[once]` and `[showonce]` flags are saved as `onceFlags`, each keyed by the yack's name, the actor's name, and the statement's label and its position in that label (`Conversation.OnceKey`; the statements before a yack's first label are under `""`). Editing a yack only moves the flags of the label edited. A load drops, with a warning, a flag whose yack or label is gone. No save is taken while a yack runs.
 
 ### The scripts' part (`Engine.SaveGame.Zak`)
 

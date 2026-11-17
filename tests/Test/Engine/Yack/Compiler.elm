@@ -224,14 +224,13 @@ suite =
                         |> Expect.equal (Ok [ ( "start", 0 ), ( "start", 1 ), ( "start", 2 ), ( "start", 3 ), ( "main", 0 ), ( "main", 1 ) ])
             ]
         , describe "conditions"
-            [ test "once, showonce and temponce, and Zak expressions in order" <|
+            [ test "once and showonce, and Zak expressions in order" <|
                 \_ ->
-                    conditionsOf "=== start ===\n1 \"a\" -> start [once] [x == 1]\n2 \"b\" -> start [showonce]\n3 \"c\" -> start [temponce]\nSandy: \"Hi\" [a] [not b]\n"
+                    conditionsOf "=== start ===\n1 \"a\" -> start [once] [x == 1]\n2 \"b\" -> start [showonce]\nSandy: \"Hi\" [a] [not b]\n"
                         |> Expect.equal
                             (Ok
                                 [ ( Just Once, [ "x == 1" ] )
                                 , ( Just ShowOnce, [] )
-                                , ( Just TempOnce, [] )
                                 , ( Nothing, [ "a", "not b" ] )
                                 ]
                             )
@@ -321,16 +320,15 @@ suite =
                             [ ( 2, "There's no label named `nowhere`." )
                             , ( 3, "There's already a label named `start`, at line 1." )
                             , ( 4, "A label can't be named `exit`: `-> exit` ends the conversation." )
-                            , ( 5, "A line can only have one of `[once]`, `[showonce]` and `[temponce]`." )
+                            , ( 5, "A line can only have one of `[once]` and `[showonce]`." )
                             , ( 6, "This condition is empty." )
                             ]
-            , test "only a choice can have showonce or temponce" <|
+            , test "only a choice can have showonce" <|
                 \_ ->
-                    errorsOf "=== start ===\nSandy: \"Hi\" [showonce]\n-> start [temponce]\nif showonce:\nend\n"
+                    errorsOf "=== start ===\nSandy: \"Hi\" [showonce]\nif showonce:\nend\n"
                         |> Expect.equal
                             [ ( 2, "Only a choice can have `[showonce]`: it's about the menu." )
-                            , ( 3, "Only a choice can have `[temponce]`: it's about the menu." )
-                            , ( 4, "Only a choice can have `[showonce]`: it's about the menu." )
+                            , ( 3, "Only a choice can have `[showonce]`: it's about the menu." )
                             ]
             , test "a line before the first label" <|
                 \_ ->

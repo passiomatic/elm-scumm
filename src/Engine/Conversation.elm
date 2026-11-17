@@ -80,9 +80,6 @@ type Conversations
     file.
   - `parrot`: whether the player says the picked choice before the
     jump (`parrot on|off`). On by default, as in TWP.
-  - `tempOnce`: the `[temponce]` choices already shown, by statement
-    index. They last one conversation, so they live here; the `[once]`
-    and `[showonce]` flags outlive it, in `Conversations`.
   - `waiting`: what the runner is waiting for before it carries on.
 
 -}
@@ -93,7 +90,6 @@ type alias Conversation =
     , next : Int
     , menu : List Choice
     , parrot : Bool
-    , tempOnce : Set Int
     , waiting : Waiting
     }
 
@@ -287,7 +283,6 @@ start host args world =
                                         , next = next
                                         , menu = []
                                         , parrot = True
-                                        , tempOnce = Set.empty
                                         , waiting = waiting
                                         }
                                         started
@@ -647,9 +642,6 @@ passes host conversation statement world =
     let
         spent =
             case statement.once of
-                Just TempOnce ->
-                    Set.member conversation.next conversation.tempOnce
-
                 Just _ ->
                     Set.member (onceKey host conversation statement (Zak.game world)) (onceFlags (host.get (Zak.game world)))
 
@@ -685,26 +677,17 @@ conditionsHold statement conditions world =
 
 
 {-| Shows the menu: the player picks from it next (`choose`). Its
-`[showonce]` and `[temponce]` choices are spent from now on.
+`[showonce]` choices are spent from now on.
 -}
 showMenu : Host game -> Conversation -> World game -> World game
 showMenu host conversation world =
     let
         shown =
-            List.filterMap (\choice -> Array.get choice.statement conversation.yack.statements |> Maybe.map (Tuple.pair choice.statement)) conversation.menu
+            List.filterMap (\choice -> Array.get choice.statement conversation.yack.statements) conversation.menu
     in
     world
-        |> (\w -> List.foldl (\( _, statement ) -> spend ShowOnce host conversation statement) w shown)
-        |> save host
-            { conversation
-                | waiting = Pick
-                , tempOnce =
-                    shown
-                        |> List.filter (\( _, statement ) -> statement.once == Just TempOnce)
-                        |> List.map Tuple.first
-                        |> Set.fromList
-                        |> Set.union conversation.tempOnce
-            }
+        |> (\w -> List.foldl (spend ShowOnce host conversation) w shown)
+        |> save host { conversation | waiting = Pick }
 
 
 {-| Spends a statement's `[once]`: when it runs, or, for a choice, when

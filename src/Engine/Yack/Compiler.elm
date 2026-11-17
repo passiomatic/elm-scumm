@@ -44,12 +44,12 @@ Each line is one of these:
 | `# ...` | A comment, also at the end of a line. |
 
 Every line but a label and an `if`'s own lines can end with conditions,
-each in `[ ]`: `[once]`, `[showonce]`, `[temponce]`, or a Zak
+each in `[ ]`: `[once]`, `[showonce]`, or a Zak
 expression. A line whose conditions aren't all true is skipped. In a
 say's or a choice's text, the first `[` outside brackets starts the
 conditions, so an index goes in parentheses: `Lenore: (lines[0])`.
-An `if`'s condition is a Zak expression, or `once`, `showonce` or
-`temponce` on its own.
+An `if`'s condition is a Zak expression, or `once` or `showonce` on its
+own.
 
 Zak never sees the yack lines themselves, only what's inside them: a
 speaker, a `text` and a condition are Zak expressions, and a `{ }`
@@ -281,14 +281,8 @@ push number conditions command state =
                         ( Just ShowOnce, Choice _ ) ->
                             Ok ( once, tests )
 
-                        ( Just TempOnce, Choice _ ) ->
-                            Ok ( once, tests )
-
                         ( Just ShowOnce, _ ) ->
                             Err "Only a choice can have `[showonce]`: it's about the menu."
-
-                        ( Just TempOnce, _ ) ->
-                            Err "Only a choice can have `[temponce]`: it's about the menu."
 
                         _ ->
                             Ok ( once, tests )
@@ -328,7 +322,7 @@ readConditions conditions =
                 (\( once, tests ) ->
                     case ( onceFromName condition, once ) of
                         ( Just _, Just _ ) ->
-                            Err "A line can only have one of `[once]`, `[showonce]` and `[temponce]`."
+                            Err "A line can only have one of `[once]` and `[showonce]`."
 
                         ( Just new, Nothing ) ->
                             Ok ( Just new, tests )
@@ -354,9 +348,6 @@ onceFromName name =
 
         "showonce" ->
             Just ShowOnce
-
-        "temponce" ->
-            Just TempOnce
 
         _ ->
             Nothing

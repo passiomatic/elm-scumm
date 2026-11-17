@@ -298,7 +298,7 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
    * **A pause and the menu wait for the line before them.** A recording of DeloresDev's opening (2026-11-03) shows both. After "I can't wait to get started!" (Natalie:22), Delores stands still until the line ends and walks to the door 0.5 s later, so the `pause 0.50` before the walk waited for the line. The menu after "My, aren't we the eager beaver this morning." appears about 0.3 s after the line ends. The same recording backs the code-block rule: Delores turns to the front (`{ actorTurnTo(delores, DIR_FRONT) }`, Natalie:60) as soon as "Photojournalist! That makes it sound important!" starts. TWP holds its menu too, through the say's `_action` (section 4, "The main loop"). The waits were first built the other way, from a misreading of TWP's `Dialog::running` that looked only at its `isSomeoneTalking()` check, and from Natalie:170's `waitfor` before its `pause 1.0`, which turned out to be redundant.
    * **`-> exit` doesn't cut off a line still playing:** `meetWillie` waits for Willie's last line after `breakwhileyacking()`.
 2. **Choice index base.** 1-based: slots 1 to 9, the keys that pick them, as the `_addYackChoice` doc says. We build both ends, so DeloresDev's 0-based `onKeyYack` doesn't matter.
-3. **`temponce` and `showonceever`.** `temponce` is once per conversation: spent when the menu shows, cleared by each start. `showonceever` is in no file and isn't supported.
+3. **`temponce` and `showonceever`.** Neither is supported. `temponce` was, as once per conversation, until 2026-11-17 (section 10); `showonceever` is in no file.
 4. **Missing `start` label.** `Yack.start` starts at `start` unless given a label. Natalie's and Sandy's files have none, and every call to them gives one. A label the yack doesn't have is `Yack.start`'s error.
 5. **End of file.** Running off the end ends the conversation, as `-> exit` does.
 6. **Room hook naming.** Confirmed dead upstream: `_startYack` only calls `currentRoom.beginYack`, so the SheriffsOffice's `startYack` never runs. Neither of its hooks is ported (section 9).
@@ -334,7 +334,7 @@ The yack skeleton (labels, gotos, choice slots, fall-through) has no Zak equival
 * **Constructs in the grammar that no file uses:** `onceever`, `showonceever`, `shutup`, `limit`, `override`. Leave them out until a file needs one.
 * **Two say forms (`"..."` and `$expr`).** A string literal is already a Zak expression, so a single `Speaker: <zak expr> [conds]` covers both, and the `$` goes. The same goes for choice text: `1 <zak expr> -> label [conds]`.
 * **A label inside an `if`** (Lenore:18-32 only). Restructure that file and ban the pattern, so an `if` compiles to plain jumps.
-* **`if` is written as in Zak:** `if cond:`, `else if cond:`, `else:`, `end`, not DeloresDev's `if [cond]`/`else`/`endif`. We can't have two syntaxes for the same thing. Lenore's `if [once]` becomes `if once:`; `once`, `showonce` and `temponce` work as an `if`'s condition when they stand on their own.
+* **`if` is written as in Zak:** `if cond:`, `else if cond:`, `else:`, `end`, not DeloresDev's `if [cond]`/`else`/`endif`. We can't have two syntaxes for the same thing. Lenore's `if [once]` becomes `if once:`; `once` and `showonce` work as an `if`'s condition when they stand on their own.
 * **Statements to keep as yack syntax:** `pause`, `waitfor` and `parrot`. Each is shorter than the Zak it would expand to.
 
 Coroner, ported this way:
@@ -361,8 +361,8 @@ let asked_for_coroner_time = 0
 ### Rules
 
 * **Label names are Zak names, not keywords**, and can't repeat. Natalie's `401k` is `retirement`; Lenore's second `chuckie` is `bankteller_chuckie`. That removes TWP's "first label at or after the goto" rule.
-* **`if` is Zak's:** `if cond:`, `else if cond:`, `else:` and `end`, nested as needed. The condition is a Zak expression, or `once`, `showonce` or `temponce` on its own. Each block starts on the line after its `:`, and a label can't be inside one.
-* **Once markers:** `[once]` goes on any statement; `[showonce]` and `[temponce]` only on choices (anything else is a parse error, `if showonce:` included: no file needs them elsewhere).
+* **`if` is Zak's:** `if cond:`, `else if cond:`, `else:` and `end`, nested as needed. The condition is a Zak expression, or `once` or `showonce` on its own. Each block starts on the line after its `:`, and a label can't be inside one.
+* **Once markers:** `[once]` goes on any statement; `[showonce]` only on choices (anything else is a parse error, `if showonce:` included: no file needs it elsewhere). There's no `[temponce]` (section 10, 2026-11-17).
 * **In a say's or a choice's text, the first `[` outside brackets starts the conditions,** so an index goes in parentheses: `Lenore: (lines[0])`.
 * **`parrot` takes `on` or `off`.** `#` comments can also end a line, and `//` is an error.
 * **Strings in yack lines and code blocks stay on one line.** Zak allows multi-line strings, but no yack needs one.
@@ -422,7 +422,6 @@ type alias Conversation =
     , next : Int -- the statement to run next; a label is a statement, so this is all the position there is
     , menu : List Choice -- the choices collected so far, in source order, at most one per slot
     , parrot : Bool -- whether the player says the picked choice; on by default, as in TWP
-    , tempOnce : Set Int -- the [temponce] choices shown, by statement index
     , waiting : Waiting
     }
 
@@ -459,7 +458,7 @@ type Waiting
 
 * **Conditions** are called left to right and ANDed, stopping at the first `false`, as TWP's `acceptConditions` does. One giving anything but `true` or `false` is an error: Zak has no truthiness.
 * **Picking** (`choose`, keys 1–9 or a click) spends the choice's `[once]`, has the player say its text if parrot is on, and jumps to its target. The next say, pause or menu waits for the parroted line. A slot the menu doesn't have does nothing.
-* **Once flags:** a saved game keeps the `once` and `showonce` ones (`Engine.SaveGame.SaveGame`, `Conversation.restoreOnceFlags`), not the `temponce` ones. `once` is spent when the statement runs (a choice's when it's picked), `showonce` and `temponce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`; `temponce` ones live in it.
+* **Once flags:** a saved game keeps the `once` and `showonce` ones (`Engine.SaveGame.SaveGame`, `Conversation.restoreOnceFlags`). `once` is spent when the statement runs (a choice's when it's picked), `showonce` when the menu shows. TWP only spends a choice's `once` (`CondStateVisitor`), but DeloresDev puts `[once]` on 13 say lines and gotos. A flag's key is `OnceKey`: the yack, the player's side's name, and the statement's label and position there, so editing a yack only moves the flags of the label edited. `once` and `showonce` flags outlive the conversation, in `Conversations`.
 * **A conversation ends** at `-> exit`, past the last statement, or by `Yack.stop()`. Ending clears it, stops `Engine.Conversation.yackThreadsOwner`'s threads (so a thread a code block started stops too: one that must outlive the conversation is started with `Scene.start_thread`), and starts `Game.on_yack_ended` as a thread of the current scene.
 * **A runtime error** in a condition, text, speaker or code block before its first wait is logged with the yack's name and the statement's line, and ends the conversation.
 * **Input:** while a conversation runs, `Main` ignores clicks, hover and drags on the scene and hides the inventory (`Main.isInputOff`), but the menu still takes clicks, and keys 1–9 go through `shortcutKey`. `Engine.Game.hasInputOffThreads` stays as it is.
@@ -541,6 +540,7 @@ Every file drops its `init` label (the variables are in `Globals.zak`) and any l
 * **2026-10-27:** Morena's yack, with the BookStore. Its `[showonce]` see-loop choices drop out once the menu has shown them, so picking anything else ends the loop, as in DeloresDev.
 * **2026-11-03:** a pause and the menu wait for the line before them, as a say does (section 6, question 1). The menu showed during Natalie's first line of the opening, and picking a choice put the player's line on screen next to hers.
 * **2026-11-05:** the `once` and `showonce` flags are saved with the game, keyed by yack, actor, label and position (`design/Save Games.md`, "Yacks"); `temponce` ones aren't.
+* **2026-11-17:** `[temponce]` is gone from the engine (`design/Unimplemented.md`, "Won't do"). Natalie's two choices that had it keep their other conditions: "Want to see my work so far?" stays until it's picked (`natalie_seen_work`), and "How long will this assignment last?" can be asked again.
 
 # 11. What's still waiting
 

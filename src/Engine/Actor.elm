@@ -1392,9 +1392,9 @@ Verified against `delores/Diner.json`'s own real numbers (`sceneHeight =
 against the real game's own reference rendering); an actor at `y = 150`
 keys `4970`, over it (drawn in front, correct).
 
-Called once per frame per costumed actor, not cached -- see `Main.elm`'s
-`playingUpdate`, `AnimationFrame` branch, the same place `actor.position`
-itself already gets recomputed every frame. `y` is expected to already
+Called once per frame per character, not cached -- see
+`Engine.Game.step`, the same place `actor.position` itself already gets
+recomputed every frame. `y` is expected to already
 be anchor-resolved (`absAnchor`'s "feet" point, not the raw sprite-center
 `actor.position`) -- the same Y source `Engine.Scene.scaleAt`'s own
 scene-driven scale curve already uses, for the same reason (a real,
@@ -1621,9 +1621,8 @@ setCostume costume actor =
 {-| Sets the actor's `zOrder` -- `sceneObject`'s own use (from an object's
 authored `ObjectEntry.zOrder`, scaled through `objectZOrder`) sets it
 once, at promotion, for a static object-actor. A costumed actor's own
-value is kept fresh a different way -- refreshed every frame from its
-current position (`actorZOrder`), by `Main.elm`'s `playingUpdate`
-(`AnimationFrame` branch), not through this setter.
+value is refreshed through it every frame from its current position
+(`actorZOrder`), by `Engine.Game.step`.
 -}
 setZOrder : Int -> Actor -> Actor
 setZOrder zOrder =

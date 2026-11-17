@@ -1505,99 +1505,12 @@ playingUpdate msg model =
     case msg of
         AnimationFrame time ->
             let
-                -- Turn into seconds, clamped to a sane maximum: a
-                -- backgrounded tab resuming later would otherwise compute
-                -- one huge dt (discovered live, back when `lastFrameTime`
-                -- started at the Unix epoch, before `startPlaying` gave it
-                -- the boot's real time: it froze the blinds fx fully
-                -- "closed" forever, since its own 0.4s duration is
-                -- instantly blown through in one huge step -- see
-                -- SceneFx.update -- and sent every dt-driven actor update
-                -- just as far out).
-                dt =
-                    min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis (game model).lastFrameTime) / 1000)
-
-                scene =
-                    Zipper.current (game model).scenes
-
-                -- By id, each read from the game when its turn comes: an
-                -- earlier actor's `Game.on_actor_arrived` can change it.
-                actorIds =
-                    Actor.actorsInScene (Just scene.id) (game model).actors
-                        |> List.map .id
-
-                advance id accum =
-                    case Actor.get id (game accum).actors of
-                        Just a ->
-                            advanceActor a accum
-
-                        Nothing ->
-                            accum
-
-                advanceActor a accum =
-                    let
-                        ( arrived, updatedActor ) =
-                            Actor.update dt a
-
-                        -- Keeps a character's `zOrder` genuinely
-                        -- position-driven, refreshed every frame
-                        -- right alongside its own position -- an
-                        -- object's is static, set once at promotion,
-                        -- and never touched here. See
-                        -- `Engine.Actor.actorZOrder`'s own doc for
-                        -- the numeric scheme.
-                        newActor =
-                            if Actor.isCharacter updatedActor then
-                                let
-                                    y =
-                                        (Actor.absAnchor updatedActor).y
-                                in
-                                Actor.setZOrder (Actor.actorZOrder scene.size.y y) updatedActor
-
-                            else
-                                updatedActor
-
-                        accumWithActor =
-                            updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
-                    in
-                    case ( arrived, newActor.zakBehavior ) of
-                        ( True, Just targetValue ) ->
-                            -- A `Walking` motor just completed: the game's
-                            -- `Game.on_actor_arrived`, on every arrival,
-                            -- as real `_actorArrived`. Delores's decides
-                            -- whether a verb deferred by `exec_sentence`
-                            -- (`self._exec`) is waiting.
-                            runCallback (Actor.actionThreadsOwner a.id) (Callback.Game "on_actor_arrived") [ targetValue ] accumWithActor
-
-                        _ ->
-                            accumWithActor
-
-                newModel =
-                    List.foldl advance
-                        -- The frame's time first, so what a native starts
-                        -- during the frame starts now.
-                        (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)
-                        actorIds
-                        |> updateGame (SceneFx.update dt)
-                        |> (\moved -> { moved | world = Game.runTriggers moved.world })
-                        |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
-                        |> settleAnimations time
-                        |> updateGame (Camera.update dt)
-                        -- Before the threads run, so `Cutscene.run`'s
-                        -- caller carries on the frame the cutscene ends.
-                        |> (\settling -> { settling | world = Cutscene.settle Game.cutsceneHost settling.world })
-                        |> tickZak dt
-                        |> (\ticked -> { ticked | world = Conversation.update Game.conversationHost dt ticked.world })
-                        |> dropInteractionsWhileLocked
-                        |> refreshInventory
+                ( threadErrors, stepped ) =
+                    Game.step time model.world
             in
-            let
-                -- A sound that ended (or was stopped) this frame reads as
-                -- stopped to scripts from the next (`Sound.is_playing`).
-                sounds =
-                    Sound.prune time (game newModel).sounds
-            in
-            ( { newModel | world = Zak.updateGame (\g -> { g | sounds = sounds }) newModel.world }
+            ( List.foldl (threadErrorMessage >> logError) { model | world = stepped } threadErrors
+                |> dropInteractionsWhileLocked
+                |> refreshInventory
             , Cmd.none
             )
 
@@ -1927,76 +1840,6 @@ verbMenuRows value world =
                     Nothing
     in
     Just (Zak.items value world |> Maybe.withDefault [] |> List.filterMap row)
-
-
-{-| Calls the game's `Game.on_animation_triggered(actor, name)` for every
-animation frame trigger an actor in the current scene reaches between the
-frame at `before` and this one at `now` (`Actor.triggersReached`),
-DeloresDev's `_triggerSound` callback: footsteps and other sounds timed
-to a frame. `previousActors` are the actors as they were at `before`, to
-tell an animation that just replaced another.
-
-Runs before `settleAnimations`, so a trigger on a non-looping
-animation's last frame still fires. What the scripts ask for is applied
-next frame, as for a trigger's `trigger_enter`.
-
--}
-fireAnimationTriggers : Posix -> Posix -> Dict ActorId Actor -> PlayingModel -> PlayingModel
-fireAnimationTriggers before now previousActors model =
-    let
-        scene =
-            Zipper.current (game model).scenes
-
-        fire actor accum =
-            case actor.zakBehavior of
-                Just actorValue ->
-                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.animation) actor
-                        |> List.foldl
-                            (\name -> runCallback (Scene.sceneThreadsOwner scene.id) (Callback.Game "on_animation_triggered") [ actorValue, String name ])
-                            accum
-
-                Nothing ->
-                    accum
-    in
-    List.foldl fire model (Actor.actorsInScene (Just scene.id) (game model).actors)
-
-
-{-| Settles every actor's finished animation (`Actor.settleIfFinished`),
-in any scene. Runs after the motors and the triggers, so an animation a
-script just started is already there, and before `tickZak`, so the
-scripts see it end (`Actor.is_animating`, `Thread.wait_while_animating`)
-on the frame it does. An actor in no scene is left as it is.
--}
-settleAnimations : Posix -> PlayingModel -> PlayingModel
-settleAnimations time model =
-    let
-        settle _ actor =
-            if actor.sceneId == Nothing then
-                actor
-
-            else
-                Actor.settleIfFinished time actor
-    in
-    updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
-
-
-{-| Advances every waiting Zak thread by one scheduler step. A thread
-resuming here reads the game as this frame left it: `tickZak` runs last
-in the per-frame pipe, after the motors and the arrival dispatch.
-
-Per-thread runtime errors from a bad resume (the thread itself is
-dropped by `Zak.tick`) go to the browser console, via
-`logError`/`withConsoleLogs`.
-
--}
-tickZak : Float -> PlayingModel -> PlayingModel
-tickZak dt model =
-    let
-        ( threadErrors, ticked ) =
-            Zak.tick dt model.world
-    in
-    -- `tick` gives the errors back in the order the threads failed.
-    List.foldl (threadErrorMessage >> logError) { model | world = ticked } threadErrors
 
 
 {-| Starts an interface sound (`playInterfaceSound`). One that can't start

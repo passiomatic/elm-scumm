@@ -194,8 +194,8 @@ none =
 {-| Advances a character's three motors by `dt` seconds, its walk, its
 line and its slide, for a walker at `position`, giving back where it is
 then. `arrived` is `True` on the
-frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
-(`shared/SystemHelpers.zak`), which runs the verb the walk was for. A line
+frame a walk ends -- `Engine.Game.step` then runs the game's
+`Game.on_actor_arrived`, which runs the verb the walk was for. A line
 ending needs no such signal: a script that waits for one polls
 `Actor.is_talking`.
 -}

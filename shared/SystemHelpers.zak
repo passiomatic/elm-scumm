@@ -82,8 +82,8 @@ end
 #  happens once clicked/arrived is Zak, same as the real source.
 #
 #  `Input.on_click`/`Input.on_verb_chosen`/`Game.on_actor_arrived` are the
-#  genuinely engine-fired entry points -- `Main.elm`'s click handlers and
-#  its two arrival-detection sites call these, unprompted by any other Zak
+#  genuinely engine-fired entry points -- the engine's click handlers and
+#  its arrival detection call these, unprompted by any other Zak
 #  code, so they're fields of the tables the engine gives the game
 #  (`Input`, `Game`), apart from the script's own helpers.
 #  `exec_sentence`/`_call_verb` are ordinary internal helpers, only ever

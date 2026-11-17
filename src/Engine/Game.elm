@@ -25,6 +25,7 @@ module Engine.Game exposing
     , showScene
     , shutUpEveryone
     , skipLines
+    , step
     , updateActor
     , walkRegionsFor
     )
@@ -44,6 +45,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine.Actor as Actor exposing (Actor, ActorId)
 import Engine.Animation exposing (Costume)
+import Engine.Callback as Callback
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Conversation as Conversation exposing (Conversations)
 import Engine.Cutscene as Cutscene exposing (Cutscene)
@@ -56,7 +58,17 @@ import Engine.Sound as Sound
 import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
-import Zak exposing (Value, World)
+import Zak exposing (Value(..), World)
+
+
+{-| The longest a frame can be, in seconds (`step`): a tab coming back
+from the background would otherwise make one huge step, which blows
+through a scene effect's whole duration at once (the blinds froze
+closed this way) and sends every walk just as far.
+-}
+maxFrameSeconds : Float
+maxFrameSeconds =
+    1 / 15
 
 
 {-| The game the scripts act on, which Zak's world carries (`Zak.World
@@ -664,6 +676,165 @@ runTriggers world =
 
         Nothing ->
             world
+
+
+
+-- THE FRAME
+
+
+{-| One frame of the game, which starts at `time`: everything that moves
+on its own moves on, then the scripts' threads run. In this order:
+
+  - the game's clock (`gameTime`, `lastFrameTime`), so what a native
+    starts during the frame starts now;
+  - the current scene's actors, one by one (`advanceActor`);
+  - the scene effect (`Engine.SceneFx`);
+  - the selected actor's triggers (`runTriggers`);
+  - the animation frame triggers (`fireAnimationTriggers`), then the
+    animations that are over (`settleAnimations`);
+  - the camera;
+  - the cutscene that ended (`Engine.Cutscene.settle`), before the
+    threads run, so `Cutscene.run`'s caller carries on this frame;
+  - the threads (`Zak.tick`), which read the game as all this left it;
+  - the conversation (`Engine.Conversation.update`);
+  - the sounds that ended, which read as stopped from the next frame
+    (`Sound.is_playing`).
+
+The frame lasts from the last one's start to `time`, at most
+`maxFrameSeconds`. Also gives back the errors of the threads that failed,
+in the order they failed: Zak has dropped those threads.
+
+-}
+step : Posix -> World Game -> ( List Zak.Error, World Game )
+step time world =
+    let
+        before =
+            Zak.game world
+
+        dt =
+            min maxFrameSeconds (toFloat (Time.posixToMillis time - Time.posixToMillis before.lastFrameTime) / 1000)
+
+        scene =
+            Zipper.current before.scenes
+
+        -- By id, each read from the game when its turn comes: an
+        -- earlier actor's `Game.on_actor_arrived` can change it.
+        actorIds =
+            Actor.actorsInScene (Just scene.id) before.actors |> List.map .id
+
+        ( threadErrors, ticked ) =
+            world
+                |> Zak.updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time })
+                |> (\clocked -> List.foldl (advanceActor dt scene.size.y) clocked actorIds)
+                |> Zak.updateGame (SceneFx.update dt)
+                |> runTriggers
+                |> fireAnimationTriggers before.lastFrameTime time before.actors
+                |> Zak.updateGame (settleAnimations time)
+                |> Zak.updateGame (Camera.update dt)
+                |> Cutscene.settle cutsceneHost
+                |> Zak.tick dt
+    in
+    ( threadErrors
+    , ticked
+        |> Conversation.update conversationHost dt
+        |> Zak.updateGame (\g -> { g | sounds = Sound.prune time g.sounds })
+    )
+
+
+{-| The actor with this id moves on by `dt` (`Actor.update`): its walk,
+its line, its slide. A character's draw order follows its feet
+(`Actor.actorZOrder`), in a scene `sceneHeight` pixels high; an object's
+is set once, from the scene's data. A
+walk that ends runs the game's `Game.on_actor_arrived(actor)`, as part of
+the actor's action, as DeloresDev's `_actorArrived`: Delores's carries
+out a verb waiting for the walk.
+-}
+advanceActor : Float -> Float -> ActorId -> World Game -> World Game
+advanceActor dt sceneHeight id world =
+    let
+        game =
+            Zak.game world
+    in
+    case findActor id game of
+        Just actor ->
+            let
+                ( arrived, moved ) =
+                    Actor.update dt actor
+
+                sorted =
+                    if Actor.isCharacter moved then
+                        Actor.setZOrder (Actor.actorZOrder sceneHeight (Actor.absAnchor moved).y) moved
+
+                    else
+                        moved
+
+                advanced =
+                    Zak.updateGame (\g -> { g | actors = Dict.insert id sorted g.actors }) world
+            in
+            case ( arrived, sorted.zakBehavior ) of
+                ( True, Just table ) ->
+                    Callback.run (Actor.actionThreadsOwner id) (Callback.Game "on_actor_arrived") [ table ] advanced
+
+                _ ->
+                    advanced
+
+        Nothing ->
+            world
+
+
+{-| Runs the game's `Game.on_animation_triggered(actor, name)` for every
+animation frame trigger an actor in the current scene reaches between the
+frame at `before` and this one at `now` (`Actor.triggersReached`),
+DeloresDev's `_triggerSound` callback: footsteps and other sounds timed
+to a frame. `previousActors` are the actors as they were at `before`, to
+tell an animation that just replaced another. Each runs as a thread the
+current scene owns.
+
+Runs before `settleAnimations`, so a trigger on a non-looping
+animation's last frame still fires. What the scripts ask for is applied
+next frame, as for a trigger's `trigger_enter`.
+
+-}
+fireAnimationTriggers : Posix -> Posix -> Dict ActorId Actor -> World Game -> World Game
+fireAnimationTriggers before now previousActors world =
+    let
+        game =
+            Zak.game world
+
+        sceneId =
+            (Zipper.current game.scenes).id
+
+        fire actor accum =
+            case actor.zakBehavior of
+                Just table ->
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen Actor.animation) actor
+                        |> List.foldl
+                            (\name -> Callback.run (Scene.sceneThreadsOwner sceneId) (Callback.Game "on_animation_triggered") [ table, String name ])
+                            accum
+
+                Nothing ->
+                    accum
+    in
+    List.foldl fire world (Actor.actorsInScene (Just sceneId) game.actors)
+
+
+{-| Settles every actor's finished animation (`Actor.settleIfFinished`),
+in any scene. Runs after the motors and the triggers, so an animation a
+script just started is already there, and before the threads run, so the
+scripts see it end (`Actor.is_animating`, `Thread.wait_while_animating`)
+on the frame it does. An actor in no scene is left as it is.
+-}
+settleAnimations : Posix -> Game -> Game
+settleAnimations time game =
+    let
+        settle _ actor =
+            if actor.sceneId == Nothing then
+                actor
+
+            else
+                Actor.settleIfFinished time actor
+    in
+    { game | actors = Dict.map settle game.actors }
 
 
 {-| ESC, or the back button, on a close-up (`Scene.isCloseUp`): the
